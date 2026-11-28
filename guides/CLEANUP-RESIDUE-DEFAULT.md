@@ -10,10 +10,10 @@ status: active
 
 ## Default
 
-- On END, remove the exact integrated worktree and Git registration when the checkout has no local-only bytes.
-- Retain the local branch, reflogs, and Git objects; no force removal or garbage collection.
-- Prefer the cheapest native planner that proves the cleanup path instead of keeping an idle checkout mounted.
-- Use `agentic-os cleanup auto` to select the matching planner from current local facts.
+- On END, remove the exact clean worktree and Git registration when current `main` contains its lane changes.
+- Use `agentic-os cleanup auto --target=<worktree>` for a clean lane. It proves current Git inclusion and delegates to ordinary `git worktree remove` without force.
+- Retain local and remote-tracking branch refs, reflogs, and Git objects; do not prune or garbage-collect them as part of cleanup.
+- Use recovery quarantine only when ignored, untracked, or modified bytes need preservation.
 - Profiles that omit `cleanup` select `remove-clean` for the worktree projection and registration. Explicit quarantine remains available.
 
 ## Exceptions
@@ -27,7 +27,8 @@ Preserve or stop for recovery when one of these is true:
 
 Ignored files, untracked files, hidden entries, active readers, incomplete scans, or inventory drift prevent clean
 removal. Captured ignored bytes use the recoverable quarantine path; unresolved authored or unobservable bytes stay
-mounted until recovery. A cleanup receipt never proves provider authority or claim retirement.
+mounted until recovery. A cleanup receipt proves only its recorded local cleanup and integration facts; it never
+proves provider authority, claim retirement, delivery, or full ADLC completion.
 
 ## Operator cues
 
