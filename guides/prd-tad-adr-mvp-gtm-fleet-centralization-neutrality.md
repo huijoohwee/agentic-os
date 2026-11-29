@@ -332,7 +332,7 @@ No deployment is in scope. Source changes integrate by each repository's protect
 
 | Boundary | From lane | To lane | Evidence Reference | Operator instruction | Rollback statement | State |
 |---|---|---|---|---|---|---|
-| Source integration | Authoring | Mirror | None yet | none | Revert the merge; restore prior pin | closed |
+| Source integration | Authoring | Mirror | FCN-E5 | Land the source owner first through its required checks, then rebuild and audit | Revert the merge and restore the prior pin | open · first owner integrated |
 | Delivery | Mirror | Delivery | None; not in scope | none | Not applicable: nothing is delivered | closed |
 
 ## ADR
@@ -528,4 +528,6 @@ Reproduce from `agentic-os`: write a JSON object mapping each registry repositor
 | FCN-E3 | Local lifecycle candidate | `membership.json` compares the release, registry and audited-baseline identity sets. The sets contain the same 15 members, including `joohwee`. |
 | FCN-E4 | Local shared profile and consumer styles | `render.json` records 36 bounded scenarios. The owner change has zero computed-style differences against its preceding protected source. The Trading installed-pin probe changes one control color and the existing design matrix refuses Base's pin. Consumer rollout is held. |
 
-The approved GameXR rehearsal uses the existing Graph packer for a Game OS–only archive. The storage adapter verifies the original saved-world wire format and writes it back for rollback. Chromium and WebKit exercised both versions against one database. The original player databases were never accessed. Protected source admission and the full native gate are outstanding.
+The approved GameXR rehearsal uses the existing Graph packer for a Game OS–only archive. The storage adapter verifies the original saved-world wire format and writes it back for rollback. Chromium and WebKit exercised both versions against one database. The original player databases were never accessed. The source revision used in this rehearsal was awaiting protected admission.
+
+**FCN-E5 · Protected integration, 2026-11-29.** Graph PR #2180 passed its Integration Gate and landed as `541cc3d9efe53b92097c1984c2f41f6cc31868c7`. Two rebuilds yielded identical GameXR archives. The ownership scan and all 15 reuse audits passed with the local consumer and registry changes. Protected-only verification still reports pending planning and archive changes. GameXR native qualification requires full Xcode. `protected-integration/REPORT.md` in the workspace evidence directory records the checks and exact revisions.
