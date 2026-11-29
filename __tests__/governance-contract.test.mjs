@@ -447,6 +447,25 @@ test('accepts a completed protected push with exact required jobs', async () => 
   assert.equal(result.port, null);
   assert.deepEqual(result.evidence, [{ revision, url, attempt: 2, jobs: ['test'] }]);
 });
+test('the additional owners require their own protected push workflows', () => {
+  for (const [workflow, names] of [
+    ['ci.yml', ['agentic-base', 'agentic-canvas-os', 'agentic-commerce-os', 'agentic-geo', 'joohwee']],
+    ['integration.yml', ['agentic-trading-platform']], ['check.yml', ['agentic-sheets']],
+    ['guideline-contract.yml', ['huijoohwee.github.io']],
+  ]) {
+    for (const name of names) {
+      const repository = 'huijoohwee/' + name;
+      const proof = protectedPushEvidence({ ...args, repository }, provider((response, path) => {
+        const run = response.workflow_runs?.[0];
+        if (!run) return;
+        assert.ok(path.includes('/workflows/' + workflow + '/runs?'));
+        Object.assign(run, { path: '.github/workflows/' + workflow, repository: { full_name: repository },
+          html_url: 'https://github.com/' + repository + '/actions/runs/71' });
+      }));
+      assert.equal(proof.revision, revision);
+    }
+  }
+});
 test('rejects other workflows, PR runs, failing or missing jobs and superseded attempts', () => {
   for (const mutation of [{ event: 'pull_request' }, { head_sha: expectedHead }, { status: 'queued' },
     { path: '.github/workflows/other.yml' }, { conclusion: 'failure' }]) {
