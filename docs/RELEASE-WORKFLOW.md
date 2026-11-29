@@ -24,9 +24,9 @@ also needs `--authority-head=<sha>`. Required checks/reviews gate integration.
 Reuse covered grants; rerun after interruption. Exit `2` names a wait or
 uncovered effect; receipts grant no authority. Merge, sync, recoverable cleanup
 and allocation release retain separate proof. Refs/objects and unrelated bytes
-stay. Default cleanup removes only exactly integrated, clean linked worktrees
-without force; see [cleanup policy](../guides/CLEANUP-RESIDUE-DEFAULT.md).
-Branches/reflogs remain. Cleanup stands alone; retire provider claims only with exact integration evidence.
+stay. For clean lanes merged into current main, use `cleanup auto --target=<worktree>`.
+It uses ordinary no-force `git worktree remove`; Git refs and objects remain. Provider
+authority stays separate. See [cleanup policy](../guides/CLEANUP-RESIDUE-DEFAULT.md).
 `merge` proves remote inclusion; `sync` aligns canonical for
 `npm run dev`. Tracked edits, collisions or identity drift require recovery. See
 [recovery](../guides/USER-CLEANUP.md).
@@ -34,7 +34,6 @@ Batch: `agentic-os complete-adlc --worktrees=<registered-root>`.
 Delivery: [DEPLOY](../guides/DEPLOY-WORKFLOW.md) requires Dev/Prod identity and rollback proofs.
 Source closure never implies product delivery.
 
-## Consumer repositories
+## Verify Dev
 
-Profiles, exact OS pins and required CI job rules are on demand in
-[consumer release enforcement](../guides/CONSUMER-RELEASE-ENFORCEMENT.md).
+Verify the Dev port and push CI for the [protected SHA](../guides/CONSUMER-RELEASE-ENFORCEMENT.md#default-dev-release).

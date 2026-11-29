@@ -7,3 +7,32 @@ For each candidate, the action reads `.agentic-os.json` from the protected base 
 The protected base profile prevents a pull request from weakening its own policy in the same change. A profile migration must land separately under the repository's normal protected review. The shared action is source enforcement; Production publication remains a separately authorized effect.
 
 Pin the shared action to its exact reviewed AOS commit. The lifecycle package may remain on a separate exact AOS commit when its lockfile records matching resolution and integrity. The current source contract targets Commerce, Design System, Graph, Sheets, Base, and Geo. Extend enrollment through a reviewed AOS source change before treating another consumer as covered.
+
+## Default Dev release
+
+1. Check the published PR head against the current protected base. Wait for all required checks and reviews to pass.
+   If the base moves and protection requires an update, refresh the same PR and check the new head.
+2. Merge the checked head under its existing grant. Record the merge SHA from the provider.
+3. Sync the canonical checkout. For the merged SHA and any newer serving SHA, require the latest
+   protected `main` push run in the repository's CI workflow and successful required jobs in that attempt.
+4. Verify the runtime revision on the canonical local Dev port. Headless owners verify the clean protected
+   checkout. Recheck the protected tip after reading the port. Keep the run URL, attempt and revision in the Dev receipt.
+
+For the repositories below, default END and explicit merge/sync closeout verify this gate
+before cleanup. A missing or failed check, an offline or stale preview, or revision drift returns exit 2
+with `verify-dev-release`. Refresh the preview when needed and retry the same closeout. Ordinary preview
+startup remains available during development. Production delivery retains its own receipts.
+
+| Repository | Local Dev evidence after protected CI |
+| --- | --- |
+| Graph | Canonical `npm run turn:end -- --json` receipt on 5173 |
+| Base, Sheets | Demo on 4174, Sheets artifact manifest on 4177 |
+| Gateway, Design System | Gateway pin on 4178, design catalog on 4180 |
+| Trading Platform | Desk stylesheet on 4181 |
+| Canvas OS | Public observability workspace manifest on 5175, with the Canvas OS startup revision |
+| Commerce OS | Local-first asset on the fresh loopback port printed by `npm run dev`. Supply that port as `PORT` to closeout. |
+| OS, Geo, joohwee, huijoohwee.github.io | Canonical source checkout and protected CI. Pages verifies its sealed artifact separately during authorized delivery. |
+
+Use the owner-reported port when verifying a configured preview override.
+If the protected tip advances during verification, keep the merge SHA and its CI result, sync to the new tip,
+and verify the serving revision and its push CI before reporting the port current.
