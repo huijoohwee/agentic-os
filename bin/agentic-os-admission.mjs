@@ -3,7 +3,7 @@ import { existsSync, lstatSync, readFileSync, realpathSync } from 'node:fs';
 import { basename, dirname, isAbsolute, resolve } from 'node:path';
 import { acquireOperationLock, finishOperationLock, currentBranch, decodeNulFields, git, gitLines, headSha,
   fetch as gitFetch, observeGit, observeGitLines, remoteRefSha, remoteTransport, repoRoot, trackedChanges,
-  untrackedPaths, worktrees } from '../src/git.mjs';
+  untrackedPaths, worktreeInventory, worktrees } from '../src/git.mjs';
 import { snapshotWorktreeEntry } from '../src/file-integrity.mjs';
 import { assertDevice, deviceSegment, isLaneRef, laneRef, parseLaneRef } from '../src/lane-id.mjs';
 import { DEFAULT_TASK_CHECKOUTS, MAX_TASK_CHECKOUTS, assertCheckoutPlacement } from '../src/canonical-resources.mjs';
@@ -454,6 +454,18 @@ function planLaneRecertification({ cwd, ref, base, baseSha, targetPath, expected
     request: { base, baseSha, targetPath, expectedHead, pr, ...(acceptUnrecoverable ? { acceptUnrecoverable: true } : {}), ...(mounted ? { mounted: true } : {}), createdAt } };
   return { ...body, digest: rebindDigest(body) };
 }
+function displacedLanePath(root, record, occupant, targetPath) {
+  const peer = occupant?.branch && store.get(occupant.branch, root);
+  const priorPath = record.worktree;
+  if (!peer || peer.ref === record.ref || peer.worktree !== priorPath
+    || occupant.locked || occupant.prunable || realpathSync(priorPath) !== priorPath
+    || currentBranch(priorPath) !== peer.ref || headSha('HEAD', priorPath) !== occupant.head
+    || peer.head != null && peer.head !== occupant.head)
+    throw rebindBlock('identity', 'the recorded path must hold a separately bound live lane');
+  const directory = path => { const { dev, ino, mode } = lstatSync(path); return { dev, ino, mode }; };
+  return { priorPath, occupant: peer.ref, head: occupant.head, recordDigest: rebindDigest(peer),
+    priorDirectory: directory(priorPath), targetDirectory: directory(targetPath) };
+}
 function planLaneRebindCore({ cwd = process.cwd(), ref, mode, ...request }) {
   if (!isLaneRef(ref)) throw rebindBlock('ref', 'an exact agent/<device>/<scope> ref is required');
   if (mode === 'recertify') return planLaneRecertification({ cwd, ref, ...request });
@@ -466,15 +478,20 @@ function planLaneRebindCore({ cwd = process.cwd(), ref, mode, ...request }) {
   const publishedRestore = record?.state === 'published' && mode === 'restore' && Number.isSafeInteger(record.pr) && record.pr > 0;
   if (!record || record.state !== 'active' && !publishedRestore) throw rebindBlock('record', 'recovery requires one exact active lane or PR-bound published restore');
   if (!record.worktree || !isAbsolute(record.worktree) || !record.base || !record.baseSha) throw rebindBlock('record', 'lane record lacks an exact worktree or base binding');
-  const targetPath = resolve(record.worktree), head = headSha(`refs/heads/${ref}`, root);
+  const cachedPath = resolve(record.worktree), head = headSha(`refs/heads/${ref}`, root);
   if (!head) throw rebindBlock('branch', `local branch is missing: ${ref}`);
   if (!record.head || !headSha(record.head, root) || head !== record.head
     && observeGit(['merge-base', '--is-ancestor', record.head, head], { cwd: root, allowFail: true }) === null) throw rebindBlock('ancestry', 'observed branch is not the recorded head or its descendant');
-  const registrations = worktrees(root), entry = registrations.find(row => row.branch === ref),
-    pathEntry = registrations.find(row => row.path === targetPath);
+  const registrations = worktreeInventory(root), entry = registrations.find(row => row.branch === ref),
+    pathEntry = registrations.find(row => row.path === cachedPath), targetPath = mode === 'mounted' ? entry?.path : cachedPath;
+  let displaced;
   if (mode === 'mounted') {
-    if (!entry || entry.path !== targetPath || currentBranch(targetPath) !== ref
+    if (!entry || entry.head !== head || entry.locked || entry.prunable || currentBranch(targetPath) !== ref
       || headSha('HEAD', targetPath) !== head || realpathSync(targetPath) !== targetPath) throw rebindBlock('identity', 'mounted worktree, branch, path or head differs from its recorded identity');
+    if (targetPath !== cachedPath) {
+      if (record.pr !== null || record.head !== head || record.recovery) throw rebindBlock('identity', 'path repair requires the exact unpublished lane without unresolved recovery');
+      displaced = displacedLanePath(root, record, pathEntry, targetPath);
+    }
   } else {
     if (entry || pathEntry || existsSync(targetPath)) throw rebindBlock('restore-path', 'recorded worktree path or branch is already mounted or occupied');
     const parent = resolve(targetPath, '..');
@@ -484,11 +501,15 @@ function planLaneRebindCore({ cwd = process.cwd(), ref, mode, ...request }) {
   if (!protectedHead) throw rebindBlock('base', `recorded protected base is unavailable: ${record.base}`);
   const dirty = mode === 'mounted' ? laneDirtyEvidence(targetPath)
     : { entries: [], indexSha256: null, statusSha256: null, bytes: 0 };
-  const writePaths = [...new Set([...(record.writePaths ?? []), ...laneChangedPaths(record.base, head, root),
+  const reserved = record.writePaths ?? [];
+  const observedPaths = [...new Set([...reserved, ...laneChangedPaths(record.base, head, root),
     ...dirty.entries.map(row => row.path)])].sort();
+  const writePaths = displaced ? reserved : observedPaths;
   if (!writePaths.length || writePaths.length > REBIND_MAX_PATHS) throw rebindBlock('reservation', 'expanded reservation is empty or exceeds its bound');
   writePaths.forEach(validateRebindPath);
-  try { assertDisjointReservation({ cwd: root, ref, writePaths, protectedRef: record.base, records: store.load(root).lanes }); }
+  if (displaced && observedPaths.some(path => !covered(path, reserved)))
+    throw rebindBlock('reservation', 'path repair cannot expand the existing reservation');
+  try { if (!displaced) assertDisjointReservation({ cwd: root, ref, writePaths, protectedRef: record.base, records: store.load(root).lanes }); }
   catch (error) { throw rebindBlock('path-overlap', error.message); }
   const remote = record.base.match(/^refs\/remotes\/([^/]+)\//u)?.[1],
     transport = publishedRestore && remote ? remoteTransport(remote, root) : null,
@@ -496,6 +517,7 @@ function planLaneRebindCore({ cwd = process.cwd(), ref, mode, ...request }) {
       : headSha(`refs/remotes/${remote}/${ref}`, root);
   if (publishedRestore && remoteHead !== head) throw rebindBlock('published-head', 'live remote lane ref must exactly match the recorded published head');
   const body = { schema: REBIND_SCHEMA, mode, ref, root, targetPath,
+    ...(displaced ? { displaced } : {}),
     previousRecordSha256: rebindDigest(record), previousHead: record.head, head,
     protectedRef: record.base, protectedHead, baseSha: record.baseSha, remoteHead,
     refsSha256: refInventoryDigest(root), writePathsBefore: [...(record.writePaths ?? [])],
