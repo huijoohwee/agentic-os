@@ -5,6 +5,12 @@ version: 1.0.0
 owner: agentic-os
 status: draft
 load_policy: on-demand
+continuity_id: "design-system-ownership-enforcement"
+prd_revision: "1.0.0"
+tad_revision: "1.0.0"
+adr_revision: "1.0.0"
+mvp_revision: "1.0.0"
+gtm_revision: "1.0.0"
 ---
 
 # Shared Design System ownership and lane admission continuity

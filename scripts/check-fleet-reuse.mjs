@@ -2,7 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join, resolve } from 'node:path';
+import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { readBoundedFile } from '../src/catalog-input.mjs';
 import { parseArgs } from 'node:util';
@@ -49,12 +49,12 @@ const gitText = (root, args) => decode(git(root, args)).trim();
 const overlaps = (a,b) => a === b || a.startsWith(b + '/') || b.startsWith(a + '/');
 const manifestLock = 'package-lock.json';
 const short = owner => owner.split('/').at(-1);
-const primary = proof => proof.document ?? proof.snapshot ?? proof.pin ?? proof.manifest;
+const primary = proof => proof.archive ?? proof.document ?? proof.snapshot ?? proof.pin ?? proof.manifest;
 // A consumer declares each owner package once, as a runtime or a development dependency.
 const declaredIn = (pkg, name) => [pkg?.dependencies?.[name], pkg?.devDependencies?.[name]].filter(spec => spec !== undefined);
 
 function proofPaths(proof) {
-  return [...new Set([proof.pin, proof.projection, proof.manifest, proof.manifest && 'package.json',
+  return [...new Set([proof.pin, proof.projection, proof.archive, proof.manifest, proof.manifest && 'package.json',
     proof.manifest && manifestLock, proof.entry, proof.snapshot, proof.document].filter(Boolean))];
 }
 
@@ -104,6 +104,15 @@ function checkPackage(role, read) {
   const lock = JSON.parse(read(manifestLock));
   const context = dirname(manifest) === '.' ? '' : dirname(manifest);
   const specs = declaredIn(project, name), declared = specs[0];
+  if (role.reuse.archive) {
+    const {archive, revision, sha256} = role.reuse, spec = 'file:' + archive;
+    const bytes = read(archive), resolved = lock.packages?.['node_modules/' + name];
+    const integrity = 'sha512-' + createHash('sha512').update(bytes).digest('base64');
+    if (context || specs.length !== 1 || declared !== spec || declaredIn(lock.packages?.[''], name)[0] !== spec ||
+        resolved?.resolved !== spec || resolved.integrity !== integrity || digestBytes(bytes) !== sha256)
+      fail('unverified archive ' + archive);
+    return {revision, resolved: spec, integrity};
+  }
   const prefix = role.owner.replace(/^github\.com\//u, '');
   const archive = 'https://codeload.github.com/' + prefix + '/tar.gz/';
   const hosted = 'github:' + prefix + '#';
@@ -130,6 +139,11 @@ function checkPackage(role, read) {
 // A snapshot names one exact owner revision: a flat owner map or a consumer artifact source record.
 function snapshotRevision(role, read) {
   const value = JSON.parse(read(role.reuse.snapshot));
+  if (value?.repository === role.owner.replace(/^github\.com\//u, '')) return value.revision;
+  if (Array.isArray(value?.repositories)) {
+    const entries = value.repositories.filter(row => row.id === short(role.owner));
+    if (entries.length === 1) return entries[0].buildRevision;
+  }
   return value?.source?.repository === role.owner ? value.source.revision : value?.[short(role.owner)];
 }
 
@@ -156,6 +170,7 @@ function documentRevision(role, read) {
 function pinnedRevision(role, read) {
   const proof = role.reuse;
   try {
+    if (proof.archive) return proof.revision;
     if (proof.document) return documentRevision(role, read);
     if (proof.snapshot) return snapshotRevision(role, read);
     if (proof.pin) return JSON.parse(read(proof.pin)).revision;
@@ -236,40 +251,123 @@ export function fleetBindings(repository, policy = readPolicy()) {
     .filter(proof => proof.consumer === repository).map(reuse => ({...role, reuse})));
 }
 
+export function readOwnershipField(frontmatter, key) {
+  const lines = frontmatter.split(/\r?\n/u);
+  const pattern = new RegExp(`^(?:${key}|"${key}"|'${key}'):\\s*(.*?)\\s*$`);
+  const matches = lines.map(line => line.match(pattern)).filter(Boolean);
+  if (matches.length > 1) fail(`duplicate ${key} field`);
+  if (!matches.length) return null;
+  const raw = matches[0][1];
+  const quoted = raw.match(/^("(?:\\.|[^"\\])*")\s*(?:#.*)?$/u);
+  if (quoted) return JSON.parse(quoted[1]);
+  const single = raw.match(/^'((?:''|[^'])*)'\s*(?:#.*)?$/u);
+  if (single) return single[1].replace(/''/gu, "'");
+  const plain = raw.replace(/\s+#.*$/u, '').trim();
+  if (!/^[A-Za-z0-9][A-Za-z0-9._:/ -]*$/u.test(plain)) fail(`unsupported ${key} scalar`);
+  return plain;
+}
+
+// Read immutable blobs in bounded batches. Mode, length and object identity come from the selected tree.
+export function* ownershipFiles(run, root, pathspec, includes, revision, limits) {
+  if (revision === null) {
+    const paths = run(root, ['ls-files', '-z', '--cached', '--others', '--exclude-standard', '--', ...pathspec]);
+    for (const path of [...new Set(paths.split('\0').filter(includes))].sort()) {
+      const file = resolve(root, path), real = realpathSync(file);
+      if (relative(root, real).startsWith('..') || real !== file) fail('symlinked artifact is not an ownership source');
+      yield [path, readBoundedFile(file, limits.fileBytes, 'ownership artifact')];
+    }
+    return;
+  }
+  const listing = run(root, ['ls-tree', '-rlz', revision, '--', ...pathspec]);
+  let group = [], size = 0;
+  function* readGroup() {
+    if (!group.length) return;
+    const output = run(root, ['cat-file', '--batch'], {
+      encoding: null, input: group.map(row => row.oid).join('\n') + '\n',
+      maxBuffer: size + 128 * group.length,
+    });
+    let at = 0;
+    for (const {oid, path, length} of group) {
+      const header = Buffer.from(oid + ' blob ' + length + '\n');
+      if (!output.subarray(at, at + header.length).equals(header)) fail('unexpected ownership blob');
+      at += header.length;
+      const bytes = output.subarray(at, at + length);
+      at += length;
+      if (output[at++] !== 10) fail('truncated ownership blob');
+      yield [path, bytes];
+    }
+    if (at !== output.length) fail('unexpected ownership batch size');
+  }
+  for (const row of listing.split('\0').filter(Boolean)) {
+    const tab = row.indexOf('\t'), path = row.slice(tab + 1);
+    if (!includes(path)) continue;
+    const match = row.slice(0, tab).match(/^100(?:644|755) blob ([a-f0-9]{40}) +([0-9]+)$/u);
+    if (!match) fail('nonregular ownership artifact: ' + path);
+    const length = Number(match[2]);
+    if (length > limits.fileBytes) fail('oversized ownership artifact: ' + path);
+    if (group.length && size + length + (group.length + 1) * 128 > limits.fileBytes) {
+      yield* readGroup(); group = []; size = 0;
+    }
+    group.push({oid: match[1], path, length}); size += length;
+  }
+  yield* readGroup();
+}
+
 // An enrolled consumer may not carry an owner dependency that no binding names.
 function checkCoverage(policy, bindings, repository, root, revision, read) {
-  const packages = new Set(policy.responsibilities.flatMap(role => [role.reuse ?? []].flat())
+  const packages = new Set(policy.responsibilities.filter(role => role.owner !== repository).flatMap(role => [role.reuse ?? []].flat())
     .map(proof => proof.package).filter(Boolean));
   const owners = policy.repositories.map(entry => entry.id)
     .filter(id => id !== repository && id.startsWith('github.com/'))
-    .map(id => [id, new RegExp('(?:github\\.com[/:]|^github:)' + id.slice(11).replace(/[.]/gu, '\\.') + '(?:\\.git)?(?:[#/]|$)', 'iu')]);
-  const manifests = decode(execFileSync('git', ['--no-optional-locks','ls-tree','-r','--name-only',revision],
-    {cwd: root, timeout: 5000, maxBuffer: 16 * 1024 * 1024})).split('\n')
+    .map(id => [id, new RegExp(String.raw`^(?:(?:(?:git\+)?(?:git|https?|ssh)://(?:git@)?(?:codeload\.)?github\.com/)|git@github\.com:|github:)?` +
+      id.slice(11).replaceAll('.', '\\.') + String.raw`(?:\.git)?(?:[#/]|$)`, 'iu')]);
+  const manifests = decode(execFileSync('git', ['--no-optional-locks','ls-tree','-rz','--name-only',revision],
+    {cwd: root, timeout: 5000, maxBuffer: 16 * 1024 * 1024})).split('\0')
     .filter(path => /(?:^|\/)package\.json$/u.test(path) && !/(?:^|\/)node_modules\//u.test(path));
   if (manifests.length > 64) fail('manifest budget exceeded');
+  let ownerDependencies = 0;
   for (const manifest of manifests) {
     let project;
-    try { project = JSON.parse(read(manifest)); } catch { continue; }
-    for (const [name, spec] of ['dependencies','devDependencies','optionalDependencies']
-      .flatMap(section => Object.entries(project?.[section] ?? {}))) {
-      const owner = owners.find(([, origin]) => origin.test(String(spec)))?.[0];
-      if (!owner && !packages.has(name)) continue;
+    try { project = JSON.parse(read(manifest)); } catch (error) { fail('unreadable manifest ' + manifest + ': ' + error.message); }
+    if (!project || typeof project !== 'object' || Array.isArray(project)) fail('invalid manifest ' + manifest);
+    const declarations = ['dependencies','devDependencies','optionalDependencies'].flatMap(section => {
+      const deps = project[section];
+      if (deps === undefined) return [];
+      if (!deps || typeof deps !== 'object' || Array.isArray(deps)) fail('invalid ' + section + ' in ' + manifest);
+      return Object.entries(deps);
+    });
+    for (const [name, spec] of declarations) {
+      if (typeof spec !== 'string') fail('invalid dependency ' + name + ' in ' + manifest);
+      const owner = owners.find(([, origin]) => origin.test(spec))?.[0];
+      if (!owner && !packages.has(name) && !owners.some(([id]) => name === short(id) || name.startsWith('@' + short(id) + '/'))) continue;
+      ownerDependencies++;
       if (!bindings.some(role => role.reuse.manifest === manifest && role.reuse.package === name
         && (!owner || role.owner === owner))) fail('unregistered owner dependency ' + name + ' in ' + manifest);
     }
   }
+  return {manifests, ownerDependencies};
 }
 
 // Both workflow hooks and the explicit audit inspect Git objects. No candidate code executes.
 // `only` restricts the audit to one binding; `fresh` refuses a pin whose registered source moved on.
-export function checkFleetReuse({root,repository,revision,base,writePaths,ownerRoot,ownerRoots,fresh,only}) {
-  const policy = readPolicy(), bindings = fleetBindings(repository, policy);
+export function checkFleetReuse({root,repository,revision,base,writePaths,ownerRoot,ownerRoots,fresh,only,policy = readPolicy()}) {
+  const bindings = fleetBindings(repository, policy);
   const cache = new Map();
   const read = path => cache.get(path) ?? cache.set(path, readCandidate(root, revision, path)).get(path);
   const checked = [], repairs = [], stale = [];
   const explicit = !writePaths && !base && !only;
-  if (explicit && bindings.length) {
-    try { checkCoverage(policy, bindings, repository, root, revision, read); }
+  let coverage;
+  if (explicit) {
+    if (!policy.repositories.some(entry => entry.id === repository)) fail('unregistered fleet repository ' + repository);
+    const edges = policy.responsibilities.filter(role => role.consumers.includes(repository));
+    const dispositions = [];
+    for (const edge of edges) {
+      if (bindings.some(binding => binding.id === edge.id)) continue;
+      const row = edge.dispositions?.find(row => row.consumer === repository);
+      if (!row?.reason?.trim()) fail('missing reuse proof or disposition for ' + edge.id + ' in ' + repository);
+      dispositions.push({capability: edge.id, owner: edge.owner, contract: edge.source, reason: row.reason});
+    }
+    try { coverage = checkCoverage(policy, bindings, repository, root, revision, read); coverage.dispositions = dispositions; }
     catch (error) { throw new Error('fleet-reuse: ' + error.message + '; enroll it in catalog/fleet-ownership.json'); }
   }
   for (const role of only ? [only] : bindings) {
@@ -292,16 +390,20 @@ export function checkFleetReuse({root,repository,revision,base,writePaths,ownerR
       repairs.push(detail);
     }
   }
-  return {repository, revision, checked, repairs, stale};
+  if (coverage && !checked.length) checked.push('manifest-owner-dependencies');
+  return {repository, revision, checked, repairs, stale, ...(coverage && {coverage})};
 }
 
 // Write fixture objects and the index only in a disposable repository. Its object
 // alternate makes even a large consumer tree available without a working copy.
 function qualificationFixture(root, revision, role, fixture) {
-  const proof = role.reuse, path = proof.projection ?? proof.entry ?? primary(proof);
+  const proof = role.reuse, path = proof.archive ?? proof.projection ?? proof.entry ?? primary(proof);
   const before = readCandidate(root, revision, path);
   let after, reason;
-  if (proof.document) {
+  if (proof.archive) {
+    after = Buffer.concat([before, Buffer.from('!')]);
+    reason = 'unverified archive ' + path;
+  } else if (proof.document) {
     const id = proof.referenceIds[0], label = '[`' + id + '`]';
     after = Buffer.from(decode(before).replace(label + '[gateway]', label + '(./local-guideline.md)'));
     reason = 'expected one Gateway link for ' + id + ' in ' + path;
@@ -311,7 +413,10 @@ function qualificationFixture(root, revision, role, fixture) {
   } else if (!proof.entry) {
     const value = JSON.parse(decode(before));
     if (proof.snapshot) {
-      if (value.source?.repository === role.owner) value.source.revision = 'main'; else value[short(role.owner)] = 'main';
+      if (value.source?.repository === role.owner) value.source.revision = 'main';
+      else if (value.repository === role.owner.replace(/^github\.com\//u, '')) value.revision = 'main';
+      else if (Array.isArray(value.repositories)) value.repositories.find(row => row.id === short(role.owner)).buildRevision = 'main';
+      else value[short(role.owner)] = 'main';
       reason = 'floating snapshot revision in ' + path;
     } else {
       for (const section of ['dependencies','devDependencies']) {
@@ -327,22 +432,25 @@ function qualificationFixture(root, revision, role, fixture) {
     after = Buffer.from(replaced);
     reason = 'registered static import missing from ' + path;
   }
-  git(fixture, ['read-tree', revision]);
   const mode = gitText(root, ['ls-tree', '--format=%(objectmode)', revision, '--', path]);
+  return {candidate: fixtureCommit(fixture, revision, path, mode, after, role.id), path, reason};
+}
+
+function fixtureCommit(fixture, revision, path, mode, after, label) {
+  git(fixture, ['read-tree', revision]);
   const blob = decode(git(fixture, ['hash-object', '-w', '--stdin'], after)).trim();
-  git(fixture, ['update-index', '--cacheinfo', [mode, blob, path].join(',')]);
+  git(fixture, ['update-index', '--add', '--cacheinfo', [mode, blob, path].join(',')]);
   const tree = gitText(fixture, ['write-tree']);
   const name = 'Fleet fixture', email = 'fixture@example.invalid', date = '2000-01-01T00:00:00Z';
   const candidate = decode(git(fixture, ['-c', 'commit.gpgsign=false', 'commit-tree', tree, '-p', revision,
-    '-m', 'Qualification of ' + role.id], undefined, {...process.env, GIT_AUTHOR_NAME:name,
+    '-m', 'Qualification of ' + label], undefined, {...process.env, GIT_AUTHOR_NAME:name,
     GIT_COMMITTER_NAME:name, GIT_AUTHOR_EMAIL:email, GIT_COMMITTER_EMAIL:email, GIT_AUTHOR_DATE:date,
     GIT_COMMITTER_DATE:date})).trim();
-  return {candidate, path, reason};
+  return candidate;
 }
 
-function qualify({root, repository, revision, ownerRoot, fetchOwners, fresh}) {
-  const roles = fleetBindings(repository);
-  if (!roles.length) fail('no enrolled reuse bindings for ' + repository);
+export function qualify({root, repository, revision, ownerRoot, fetchOwners, fresh, policy = readPolicy()}) {
+  const roles = fleetBindings(repository, policy);
   const scratch = mkdtempSync(join(tmpdir(), 'fleet-qualification-'));
   const ownerRoots = new Map();
   try {
@@ -359,7 +467,7 @@ function qualify({root, repository, revision, ownerRoot, fetchOwners, fresh}) {
     } else {
       for (const role of roles) ownerRoots.set(role.owner, ownerRoot ?? siblingOwner(root, role));
     }
-    const options = {root, repository, revision, ownerRoot, ownerRoots, fresh};
+    const options = {root, repository, revision, ownerRoot, ownerRoots, fresh, policy};
     const accepted = checkFleetReuse(options);
     const fixture = join(scratch, 'fixture');
     git(scratch, ['init', '--quiet', fixture]);
@@ -377,7 +485,20 @@ function qualify({root, repository, revision, ownerRoot, fetchOwners, fresh}) {
       }
       fail('accepted substituted candidate for ' + role.id);
     });
-    return {repository, revision, accepted: accepted.checked, refused, stale: accepted.stale};
+    const path = '.fleet-qualification/package.json';
+    if (gitText(root, ['ls-tree', revision, '--', path.split('/')[0]])) fail('qualification path occupied');
+    const owner = policy.repositories.find(row => row.role === 'source' && row.id !== repository).id;
+    const name = 'fleet-unregistered-fixture', reason = 'unregistered owner dependency ' + name + ' in ' + path;
+    const manifest = JSON.stringify({dependencies: {[name]: 'https://' + owner + '.git#' + revision}});
+    const candidate = fixtureCommit(fixture, revision, path, '100644', manifest, name);
+    try {
+      checkFleetReuse({...options, root: fixture, revision: candidate});
+      fail('accepted unregistered dependency');
+    } catch (error) {
+      if (error.message !== 'fleet-reuse: ' + reason + '; enroll it in catalog/fleet-ownership.json') throw error;
+    }
+    refused.push({owner, candidate, path, reason});
+    return {repository, revision, accepted: accepted.checked, coverage: accepted.coverage, refused, stale: accepted.stale};
   } finally {
     rmSync(scratch, {recursive: true, force: true});
   }

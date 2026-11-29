@@ -5,7 +5,7 @@ import { realpathSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
-import { readOwnerSource } from '../scripts/check-fleet-reuse.mjs';
+import { readOwnerSource, ownershipFiles, readOwnershipField } from '../scripts/check-fleet-reuse.mjs';
 import { readBoundedFile } from '../src/catalog-input.mjs';
 import { canonicalJson, governanceDigest } from '../src/governance.mjs';
 import { parseWritePaths, pathsOverlap } from '../src/worktree.mjs';
@@ -153,7 +153,7 @@ export function evaluateFleetAllocation(value) {
 export function runFleetCli(argv, io = console) {
   try {
     if (argv[0] === '--discover') return runCapabilityCli(argv.slice(1), io);
-    if (argv.some(arg => arg.startsWith('--ownership='))) return runOwnershipCli(argv, io);
+    if (argv.some(arg => /^--ownership(?:-root)?=/u.test(arg))) return runOwnershipCli(argv, io);
     if (argv.length !== 1 || !argv[0].startsWith('--input=') || argv[0] === '--input=')
       fail('usage: npm run fleet:check -- --input=/absolute/path/to/registry-snapshot.json');
     const bytes = readBoundedFile(resolve(argv[0].slice(8)), FLEET_LIMITS.bytes, 'fleet snapshot');
@@ -163,7 +163,7 @@ export function runFleetCli(argv, io = console) {
   } catch (error) { io.error(`fleet allocation: ${error.message}`); return 1; }
 }
 
-export const OWNERSHIP_LIMITS = Object.freeze({ repositories: 14, artifacts: 2048,
+export const OWNERSHIP_LIMITS = Object.freeze({ repositories: 15, artifacts: 2048,
   fileBytes: 500_000, totalBytes: 32_000_000, milliseconds: 10_000, findings: 128 });
 const POLICY_PATH = fileURLToPath(new URL('../catalog/fleet-ownership.json', import.meta.url));
 const CAPABILITY_KINDS = ['catalog', 'prompt', 'agent', 'skill', 'command', 'contract', 'runtime', 'guide', 'projection', 'reference'];
@@ -188,11 +188,21 @@ export function validateOwnershipPolicy(value) {
   const repos = new Set(policy.repositories.map(r => r.id));
   list(policy.responsibilities, 64, 'responsibilities', true);
   for (const item of policy.responsibilities) {
-    exact(item, ['id', 'owner', 'source', 'consumers', ...('discovery' in item ? ['discovery'] : []), ...('reuse' in item ? ['reuse'] : [])], 'responsibility');
+    exact(item, ['id', 'owner', 'source', 'consumers', ...('discovery' in item ? ['discovery'] : []), ...('reuse' in item ? ['reuse'] : []), ...('dispositions' in item ? ['dispositions'] : [])], 'responsibility');
     id(item.id, 'responsibility.id'); relativePath(item.source, 'responsibility.source');
     if (!repos.has(item.owner)) fail('unknown responsibility owner');
     list(item.consumers, OWNERSHIP_LIMITS.repositories, 'consumers'); unique(item.consumers, 'consumers');
     if (item.consumers.some(r => !repos.has(r) || r === item.owner)) fail('unknown or recursive consumer');
+    if ('dispositions' in item) {
+      const rows = list(item.dispositions, OWNERSHIP_LIMITS.repositories, 'dispositions', true);
+      unique(rows.map(row => row.consumer), 'disposition consumers');
+      for (const row of rows) {
+        exact(row, ['consumer', 'reason'], 'edge disposition');
+        text(row.reason, 'edge disposition reason');
+        if (!item.consumers.includes(row.consumer) || [item.reuse ?? []].flat().some(proof => proof.consumer === row.consumer))
+          fail('unbound or redundant edge disposition');
+      }
+    }
     if ('reuse' in item) for (const proof of [item.reuse].flat()) {
       if (!proof || !item.consumers.includes(proof.consumer) || !item.discovery) fail('unbound consumer proof');
       if ('document' in proof) {
@@ -200,6 +210,12 @@ export function validateOwnershipPolicy(value) {
         relativePath(proof.document, 'document');
         unique(list(proof.referenceIds, 32, 'reference IDs', true), 'reference IDs');
         if (proof.referenceIds.some(id => typeof id !== 'string' || !/^guideline\/[a-z0-9-]+$/u.test(id))) fail('invalid guideline ID');
+        continue;
+      }
+      if ('archive' in proof) {
+        exact(proof, ['consumer', 'manifest', 'package', 'archive', 'revision', 'sha256'], 'archive proof');
+        for (const key of ['manifest', 'package', 'archive']) relativePath(proof[key], key);
+        if (!/^[a-f0-9]{40}$/u.test(proof.revision) || !/^[a-f0-9]{64}$/u.test(proof.sha256)) fail('invalid archive identity');
         continue;
       }
       const pairs = [['manifest','package'], ['pin','projection'], ['entry','specifier'], ['snapshot']];
@@ -282,7 +298,7 @@ export function runCapabilityCli(argv, io = console) {
 }
 
 /** One finite observation, never an authority grant or proof of arbitrary semantic equivalence. */
-export function evaluateFleetOwnership(policyValue, observations, previous = null) {
+export function evaluateFleetOwnership(policyValue, observations, previous = null, repositoryId = null) {
   const base = { schema: 'agentic-os/fleet-ownership-report/v1', authority: false, liveClaimsVerified: false };
   const findings = [], add = (code, detail) => {
     if (findings.length >= OWNERSHIP_LIMITS.findings) fail('ownership finding budget exceeded');
@@ -293,7 +309,8 @@ export function evaluateFleetOwnership(policyValue, observations, previous = nul
     const input = JSON.parse(canonicalJson(observations));
     list(input, OWNERSHIP_LIMITS.repositories, 'observations', true);
     unique(input.map(r => r.id), 'observed repositories');
-    if (input.length !== policy.repositories.length) fail('incomplete repository observation');
+    if (repositoryId === null ? input.length !== policy.repositories.length
+      : input.length !== 1 || input[0].id !== repositoryId) fail('incomplete repository observation');
     const declarations = new Map(policy.repositories.map(r => [r.id, r]));
     const cids = new Map(), copies = new Map(); let count = 0;
     for (const repo of input) {
@@ -326,16 +343,16 @@ export function evaluateFleetOwnership(policyValue, observations, previous = nul
     }
     for (const role of policy.responsibilities) {
       const owner = input.find(r => r.id === role.owner);
-      if (!owner.artifacts.some(a => a.path === role.source)) add('missing-responsibility-source', { responsibility: role.id, owner: role.owner, path: role.source });
+      if (owner && !owner.artifacts.some(a => a.path === role.source)) add('missing-responsibility-source', { responsibility: role.id, owner: role.owner, path: role.source });
       for (const other of input) {
         if (other.id !== role.owner && declarations.get(other.id).role === 'source'
           && other.artifacts.some(a => a.path === role.source))
           add('competing-responsibility-source', { responsibility: role.id, owner: role.owner, competitor: other.id, path: role.source });
       }
     }
-    const inputDigest = governanceDigest({ policy, observations: input });
+    const inputDigest = governanceDigest({ policy, observations: input, ...(repositoryId && {repositoryId}) });
     const unchanged = previous?.schema === base.schema && previous.inputDigest === inputDigest;
-    return { ...base, ok: !findings.length, inputDigest, repositories: input.length, artifacts: count,
+    return { ...base, ok: !findings.length, inputDigest, ...(repositoryId && {repositoryId}), repositories: input.length, artifacts: count,
       responsibilities: policy.responsibilities.length, planningFamilies: cids.size, findings,
       nextAction: findings.length ? (unchanged ? 'stop-unchanged-input' : 'fix-owning-source')
         : (unchanged ? 'reuse-passed-evidence' : 'continue-authorized-work') };
@@ -345,31 +362,19 @@ export function evaluateFleetOwnership(policyValue, observations, previous = nul
 }
 
 
-export function readOwnershipField(frontmatter, key) {
-  const lines = frontmatter.split(/\r?\n/u);
-  const pattern = new RegExp(`^(?:${key}|"${key}"|'${key}'):\\s*(.*?)\\s*$`);
-  const matches = lines.map(line => line.match(pattern)).filter(Boolean);
-  if (matches.length > 1) fail(`duplicate ${key} field`);
-  if (!matches.length) return null;
-  const raw = matches[0][1];
-  const quoted = raw.match(/^("(?:\\.|[^"\\])*")\s*(?:#.*)?$/u);
-  if (quoted) return JSON.parse(quoted[1]);
-  const single = raw.match(/^'((?:''|[^'])*)'\s*(?:#.*)?$/u);
-  if (single) return single[1].replace(/''/gu, "'");
-  const plain = raw.replace(/\s+#.*$/u, '').trim();
-  if (!/^[A-Za-z0-9][A-Za-z0-9._:/ -]*$/u.test(plain)) fail(`unsupported ${key} scalar`);
-  return plain;
-}
+export { readOwnershipField };
 
-export function collectFleetOwnership(policyValue, roots) {
+export function collectFleetOwnership(policyValue, roots, repositoryId = null, candidate = null) {
   const policy = validateOwnershipPolicy(policyValue), started = Date.now(); let bytesRead = 0, count = 0;
   roots = JSON.parse(canonicalJson(roots));
-  exact(roots, policy.repositories.map(r => r.id), 'explicit repository roots');
+  const repositories = repositoryId === null ? policy.repositories : policy.repositories.filter(r => r.id === repositoryId);
+  if (!repositories.length) fail('unknown ownership repository');
+  exact(roots, repositories.map(r => r.id), 'explicit repository roots');
   const bound = () => { if (Date.now() - started >= OWNERSHIP_LIMITS.milliseconds) fail('ownership time budget exceeded'); };
-  const run = (root, args) => { bound(); return execFileSync('git', args, { cwd: root, encoding: 'utf8',
-    timeout: Math.max(1, Math.min(2000, OWNERSHIP_LIMITS.milliseconds - (Date.now() - started))), maxBuffer: 500_000 }); };
+  const run = (root, args, options = {}) => { bound(); return execFileSync('git', ['--no-replace-objects', '--literal-pathspecs', ...args], { cwd: root, encoding: 'utf8',
+    timeout: Math.max(1, Math.min(2000, OWNERSHIP_LIMITS.milliseconds - (Date.now() - started))), maxBuffer: 500_000, ...options }); };
   const observedRoots = new Set();
-  return policy.repositories.map(repo => {
+  return repositories.map(repo => {
     if (!isAbsolute(roots[repo.id])) fail('repository roots must be absolute');
     const root = realpathSync(roots[repo.id]);
     if (observedRoots.has(root) || realpathSync(run(root, ['rev-parse', '--show-toplevel']).trim()) !== root) fail('duplicate or non-root repository');
@@ -385,14 +390,14 @@ export function collectFleetOwnership(policyValue, roots) {
     if (identity !== repo.id) fail(`repository identity mismatch for ${repo.directory}`);
     const revision = run(root, ['rev-parse', 'HEAD']).trim();
     const sources = policy.responsibilities.map(r => r.source);
-    const paths = [...new Set(run(root, ['ls-files', '-z', '--cached', '--others', '--exclude-standard', '--', ...repo.planningRoots, ...sources]).split('\0').filter(Boolean))].sort();
+    const pathspec = [...repo.planningRoots, ...sources];
+    const includes = path => path.endsWith('.md') || sources.includes(path);
+    if (candidate !== null && candidate !== revision) fail('ownership candidate revision mismatch');
+    const files = ownershipFiles(run, root, pathspec, includes, repositoryId === null ? null : revision, OWNERSHIP_LIMITS);
     const artifacts = [];
-    for (const path of paths) {
-      if (!path.endsWith('.md') && !sources.includes(path)) continue;
+    for (const [path, bytes] of files) {
       bound(); if (++count > OWNERSHIP_LIMITS.artifacts) fail('total artifact budget exceeded');
-      relativePath(path, 'observed path'); const file = resolve(root, path), real = realpathSync(file);
-      if (relative(root, real).startsWith('..') || real !== file) fail('symlinked artifact is not an ownership source');
-      const bytes = readBoundedFile(file, OWNERSHIP_LIMITS.fileBytes, 'ownership artifact');
+      relativePath(path, 'observed path');
       bytesRead += bytes.length; if (bytesRead > OWNERSHIP_LIMITS.totalBytes) fail('ownership byte budget exceeded');
       const source = decode(bytes), fm = source.match(/^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/u);
       const field = key => readOwnershipField(fm?.[1] ?? '', key);
@@ -413,13 +418,17 @@ export function collectFleetOwnership(policyValue, roots) {
 function runOwnershipCli(argv, io) {
   const options = new Map();
   for (const arg of argv) {
-    const match = arg.match(/^--(ownership|previous)=(.+)$/u);
+    const match = arg.match(/^--(ownership|ownership-root|repository|revision|previous)=(.+)$/u);
     if (!match || options.has(match[1])) fail('use --ownership=<explicit-roots.json> [--previous=<report.json>]');
     options.set(match[1], match[2]);
   }
-  const policy = readJson(POLICY_PATH), roots = readJson(resolve(options.get('ownership')));
-  const observations = collectFleetOwnership(policy, roots);
-  const report = evaluateFleetOwnership(policy, observations, options.has('previous') ? readJson(resolve(options.get('previous'))) : null);
+  const policy = readJson(POLICY_PATH), single = options.has('ownership-root');
+  if (single === options.has('ownership') || single !== options.has('repository') ||
+      !single && options.has('revision')) fail('select either --ownership=<roots.json> or --ownership-root=<checkout> --repository=<id> [--revision=<sha>]');
+  const id = single ? options.get('repository').toLowerCase() : null;
+  const roots = single ? { [id]: resolve(options.get('ownership-root')) } : readJson(resolve(options.get('ownership')));
+  const observations = collectFleetOwnership(policy, roots, id, options.get('revision') ?? null);
+  const report = evaluateFleetOwnership(policy, observations, options.has('previous') ? readJson(resolve(options.get('previous'))) : null, id);
   io.log(JSON.stringify(report, null, 2)); return report.ok ? 0 : 1;
 }
 

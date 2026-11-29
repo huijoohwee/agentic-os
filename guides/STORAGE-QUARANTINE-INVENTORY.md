@@ -3,9 +3,9 @@ title: Exact quarantine inventory
 doc_type: "PRD-TAD-ADR-MVP-GTM"
 owner: "agentic-os"
 continuity_id: "STORAGE-001"
-prd_revision: "1.7.0"
-tad_revision: "1.7.0"
-adr_revision: "1.7.0"
+prd_revision: "1.12.0"
+tad_revision: "1.12.0"
+adr_revision: "1.12.0"
 load_policy: on-demand
 version: "1.7.0"
 date: "2026-10-14"
@@ -21,11 +21,13 @@ guideline_revision: "2.7.0"
 guideline_source: "https://github.com/huijoohwee/huijoohwee.github.io/blob/e8d2a10a8d3e5735c43edf350a22523df05fdf91/\
   guidelines/prd-tad-adr-mvp-gtm-guidelines.md"
 reviewed_source_revision: "0a62aae2c1d6dd60a1ac75164fad415dde4f809f"
-mvp_revision: "1.7.0"
-gtm_revision: "1.7.0"
+mvp_revision: "1.12.0"
+gtm_revision: "1.12.0"
 ---
 
 # Exact quarantine inventory
+
+The current five-role join is [`STORAGE-001@1.12.0`](STORAGE.md). The dated observations below retain their recorded revisions.
 
 [Storage](STORAGE.md) owns the common report and all effects. This on-demand recipe helps
 prioritize exact quarantine records without walking or opening their projection data.

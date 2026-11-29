@@ -9,6 +9,11 @@ local_rung: implementation-candidate
 delivered_rung: undocumented
 load_policy: on-demand
 upstream: PRD-TAD-ADR-ADLC-PIPELINE-001@1.4.52
+prd_revision: "0.3.0"
+tad_revision: "0.3.0"
+adr_revision: "0.3.0"
+mvp_revision: "0.3.0"
+gtm_revision: "0.3.0"
 ---
 
 # START uses the canonical checkout and local PRD drafts
