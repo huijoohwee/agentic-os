@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync, readlinkSync, symlinkSync, rmSync, realpathSync } from 'node:fs';
+import { closeSync, openSync, mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync, readlinkSync, symlinkSync, rmSync, realpathSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -122,7 +122,12 @@ test('a held clone lock or partial journal is not bypassed or automatically repa
 function currentProjectionFixture(t, { ignored = false } = {}) {
   const parent = realpathSync(mkdtempSync(join(tmpdir(), 'agentic-os-current-projection-')));
   const root = join(parent, 'root'), target = join(parent, 'lane');
-  t.after(() => rmSync(parent, { recursive: true, force: true }));
+  t.after(() => {
+    if (process.platform === 'darwin') for (const path of [target, root]) {
+      if (existsSync(path)) try { gitMonitor(path, 'stop'); } catch {}
+    }
+    rmSync(parent, { recursive: true, force: true });
+  });
   mkdirSync(root);
   g(root, 'init', '--quiet', '--initial-branch=main');
   g(root, 'config', 'user.name', 'Fixture');
@@ -176,14 +181,30 @@ function currentProjectionFixture(t, { ignored = false } = {}) {
   return { root, target, profile, branch, base, canonical, head, priorHead,
     options: { observeRemote: () => `${canonical}\trefs/heads/main` } };
 }
+const gitMonitor = (root, action) => g(root, 'fsmonitor--daemon', action);
 test('clean exact current integration removes only the worktree and retains its branch and objects', t => {
   const s = currentProjectionFixture(t), refs = g(s.root, 'show-ref');
   const plan = planRecoveryCleanupFromLane({ cwd: s.root, ref: s.branch }, s.options);
   assert.equal(plan.head, s.head);
   assert.equal(plan.currentIntegration.record.head, s.priorHead);
   assert.equal(plan.currentIntegration.proof.kind, 'exact-tree-projection');
-  const receipt = applyUserCleanup(plan, { cwd: s.root, ...s.options,
+  const apply = () => applyUserCleanup(plan, { cwd: s.root, ...s.options,
     authorization: `agentic-os:user-cleanup:${plan.planDigest}`, stopped: true });
+  if (process.platform === 'darwin') {
+    gitMonitor(s.root, 'start');
+    gitMonitor(s.target, 'start');
+  }
+  const reader = openSync(join(s.target, 'source.txt'), 'r');
+  try {
+    assert.throws(apply, /retirement-open-files/);
+    assert.equal(existsSync(s.target), true);
+  } finally { closeSync(reader); }
+  if (process.platform === 'darwin') {
+    assert.throws(() => gitMonitor(s.target, 'status'), { status: 1 });
+    gitMonitor(s.target, 'start');
+  }
+  const receipt = apply();
+  if (process.platform === 'darwin') gitMonitor(s.root, 'status');
   assert.equal(receipt.selectedChecksVerified, false);
   assert.equal(receipt.providerAuthority, false);
   assert.equal(receipt.result, 'removed-clean');
