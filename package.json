@@ -5,6 +5,7 @@
   "license": "MIT",
   "type": "module",
   "exports": {
+    "./dev-release": "./lib/dev-release.mjs",
     "./design": "./src/design.mjs",
     "./content-security-policy": {
       "types": "./lib/content-security-policy.d.mts",
