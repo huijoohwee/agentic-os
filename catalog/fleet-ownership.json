@@ -405,9 +405,9 @@
         "transport": "module"
       },
       "reuse": [
-        {"consumer": "github.com/huijoohwee/gamexr", "manifest": "package.json", "package": "@agenticgraph/apple-spatial-input", "archive": "vendor/agenticgraph-apple-spatial-input-0.1.0.tgz", "revision": "19f9da8bc537b782e23ae7669c4a919d94171529", "sha256": "06ce0ee14b53a97f5981df38d66f0b83bdb0aedd8b54a313b02aa47ca4a7028b"},
-        {"consumer": "github.com/huijoohwee/gamexr", "manifest": "package.json", "package": "grph-shared", "archive": "vendor/grph-shared-0.0.0.tgz", "revision": "19f9da8bc537b782e23ae7669c4a919d94171529", "sha256": "12b943cd79be56c258b3fd4a97dac1c0db7ffc334719942376fb5f3c38ad5363"},
-        {"consumer": "github.com/huijoohwee/gamexr", "manifest": "package.json", "package": "@agentic-graph/spatial-review", "archive": "vendor/agentic-graph-spatial-review-0.1.0.tgz", "revision": "14f993caba1a3ee1e3edb8b435d240c34c34339c", "sha256": "167c71cc54a60848cc649db6f7f5d59eb902adbb63cbbfc98b880a1d61a20c99"}
+        {"consumer": "github.com/huijoohwee/gamexr", "manifest": "package.json", "package": "@agentic-graph/apple-spatial-input", "archive": "vendor/agentic-graph-apple-spatial-input-0.1.0.tgz", "revision": "541cc3d9efe53b92097c1984c2f41f6cc31868c7", "sha256": "ed1fe56f0dab852af6077b23e279483fa1463b5af9a82e3f4aa6270df3f60d26"},
+        {"consumer": "github.com/huijoohwee/gamexr", "manifest": "package.json", "package": "grph-shared", "archive": "vendor/grph-shared-0.0.0.tgz", "revision": "541cc3d9efe53b92097c1984c2f41f6cc31868c7", "sha256": "8958f49f87208e6a0f89c573d7e88d3e96036a0b04a9ae590eff420c38492956"},
+        {"consumer": "github.com/huijoohwee/gamexr", "manifest": "package.json", "package": "@agentic-graph/spatial-review", "archive": "vendor/agentic-graph-spatial-review-0.1.0.tgz", "revision": "541cc3d9efe53b92097c1984c2f41f6cc31868c7", "sha256": "ee3847a40c5017f157ae6864c61f819782a42f8658d1a642b86e29828a288b42"}
       ]
     },
     {
