@@ -77,9 +77,12 @@ Consumers must not add an alternate marker attribute, selector, audit, release a
 or visual override. Each product that ships a browser page calls the shared assertion from
 its rendered-page release check and requires at least one target on surfaces expected to
 support annotation. Import it from the exact pinned Design System release; do not copy the
-implementation into consumer repositories. The assertion is self-contained so browser
-automation can run the same function in page context. It verifies DOM exposure and
-hit-testing; it does not promise behavior of a particular browser's annotation overlay.
+implementation into consumer repositories. The assertion is self-contained for browser automation. Each protected product gate names its
+required targets and runs against the real served page after the product surface renders.
+Require a pointer hit that resolves to each named marker and require the shared shadow-root
+stylesheet probe under the page's served CSP. A target count or a page-wide landmark on its
+own is insufficient. Keep the production policy strict and any stylesheet accommodation
+scoped to the loopback document. Check the Codex toolbar separately when qualifying that UI.
 Until a consumer's exact Design System pin contains this export, source markers alone do
 not satisfy the rendered-page release check. Headless libraries such as `agentic-geo` add
 no DOM, renderer, or Design System runtime dependency; their UI consumers own page targets
