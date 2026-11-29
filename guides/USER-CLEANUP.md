@@ -547,6 +547,11 @@ archive retention, no integration or supersession claim, and `cleanupSatisfied: 
 Then finish the enclosing wrapper with its own `complete-adlc --cleanup --stopped` plan and receipt. Abandonment
 does not authorize branch deletion or quarantine retirement.
 
+If the active lane cache points at a different registered worktree, use `release-common rebind plan --mode=mounted`
+and its exact authorization before planning abandonment. The repair binds the live ref, both directory identities
+and the separate occupant's cache record. Apply updates only the selected cache row through compare-and-swap.
+Abandonment then preserves the checkout under its own receipt. The repair leaves the other worktree and its bytes in place.
+
 The streamed projection manifest is bounded by the existing recovery limits of 4 GiB and 250,000 entries. The
 registration manifest is bounded by 16 MiB and 20,000 entries, and shared-state observation remains bounded by
 256 MiB and 100,000 entries. Any exceeded bound blocks the operation; there is no per-run override.

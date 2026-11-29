@@ -14,6 +14,7 @@ import { observeQuarantineManifest } from '../src/cleanup-manifest.mjs';
 import { applyQuarantineRetirement, createRetirementOpenReaderProbe, planQuarantineRetirement } from '../bin/agentic-os-cleanup-user.mjs';
 import { applyUnpublishedLaneAbandonment, planUnpublishedLaneAbandonment } from '../bin/agentic-os-lane-abandon.mjs';
 import { deriveCloseoutVerdict, inspectCompletionStatus } from '../bin/agentic-os-completion-status.mjs';
+import { applyLaneRebind, planLaneRebind } from '../bin/agentic-os-admission.mjs';
 import { trustedRepositoryProfile } from '../bin/agentic-os-auxiliary.mjs';
 
 const NOW = Date.parse('2026-10-11T00:05:00Z');
@@ -83,7 +84,7 @@ function apply(state, extra = {}) {
     authorization: state.authorization, stopped: true, discardRecovery: true,
     now: () => NOW + 1_000, probe: () => {}, ...extra });
 }
-function unpublishedDirtyLane(t, { recordHead = true } = {}) {
+function unpublishedDirtyLane(t, { recordHead = true, cacheCollision = false } = {}) {
   const parent = realpathSync(mkdtempSync(join(tmpdir(), 'agentic-os-abandonment-'))), root = join(parent, 'repo'), target = join(parent, 'lane');
   t.after(() => rmSync(parent, { recursive: true, force: true })); mkdirSync(root);
   g(root, 'init', '--quiet', '--initial-branch=main'); g(root, 'config', 'user.name', 'Fixture'); g(root, 'config', 'user.email', 'fixture@example.invalid');
@@ -92,10 +93,19 @@ function unpublishedDirtyLane(t, { recordHead = true } = {}) {
   g(root, 'add', '.'); g(root, 'commit', '--quiet', '-m', 'trusted canonical profile'); const baseSha = g(root, 'rev-parse', 'HEAD');
   g(root, 'update-ref', 'refs/remotes/origin/main', baseSha); ensureRepositoryTrust(root, profile, { allowCreate: true });
   const ref = 'agent/device/unpublished-abandonment'; g(root, 'worktree', 'add', '--quiet', '-b', ref, target, 'main');
+  const stalePath = cacheCollision ? join(parent, 'occupied') : null, staleRef = cacheCollision
+    ? 'agent/device/unpublished-abandonment-cache-occupant' : null;
+  if (cacheCollision) {
+    g(root, 'worktree', 'add', '--quiet', '-b', staleRef, stalePath, 'main');
+    const staleHead = g(stalePath, 'rev-parse', 'HEAD');
+    put({ ...newRecord({ ref: staleRef, device: 'device', scope: 'cache-occupant', base: 'refs/remotes/origin/main',
+      baseSha, worktree: stalePath }), state: 'active', head: staleHead }, root);
+  }
   writeFileSync(join(target, 'candidate.txt'), 'unreviewed candidate\n'); g(target, 'add', 'candidate.txt'); g(target, 'commit', '--quiet', '-m', 'local candidate');
   const head = g(target, 'rev-parse', 'HEAD'); writeFileSync(join(target, 'tracked.txt'), 'dirty tracked bytes\n'); writeFileSync(join(target, 'untracked.txt'), 'dirty untracked bytes\n');
-  put({ ...newRecord({ ref, device: 'device', scope: 'unpublished-abandonment', base: 'refs/remotes/origin/main', baseSha, worktree: target, writePaths: ['candidate.txt', 'tracked.txt'] }), state: 'active', ...(recordHead ? { head } : {}) }, root);
-  return { root, target, ref, head, profile, publicationCheck: () => {} };
+  put({ ...newRecord({ ref, device: 'device', scope: 'unpublished-abandonment', base: 'refs/remotes/origin/main', baseSha,
+    worktree: stalePath ?? target, writePaths: ['candidate.txt', 'tracked.txt', ...(cacheCollision ? ['untracked.txt'] : [])] }), state: 'active', ...(recordHead ? { head } : {}) }, root);
+  return { root, target, stalePath, staleRef, ref, head, profile, publicationCheck: () => {} };
 }
 function interrupt(state) {
   const content = { schema: 'agentic-os/quarantine-retirement-intent/v2', planDigest: state.plan.planDigest,
@@ -190,6 +200,51 @@ test('unpublished abandonment refuses dirty-byte drift before the quarantine eff
     authorization: `agentic-os:unpublished-lane-abandonment:${plan.planDigest}`, stopped: true,
     now: () => NOW + 1000, probe: () => {}, publicationCheck: state.publicationCheck }), error => error.reason === 'blocked-lane-abandonment-recovery-drift');
   assert.equal(existsSync(state.target), true); assert.equal(g(state.root, 'rev-parse', `refs/heads/${state.ref}`), state.head);
+});
+
+function mountedRepair(state) {
+  const plan = planLaneRebind({ cwd: state.root, ref: state.ref, mode: 'mounted' });
+  const planPath = join(state.root, '.git', 'mounted-repair.json');
+  writeFileSync(planPath, JSON.stringify(plan));
+  const apply = () => applyLaneRebind({ cwd: state.root, planPath,
+    authorization: `agentic-os:lane-rebind:${plan.digest}`, stopped: true });
+  return { plan, apply };
+}
+
+test('mounted rebind repairs only the selected cache path before abandonment', t => {
+  const state = unpublishedDirtyLane(t, { cacheCollision: true });
+  const occupantBefore = load(state.root).lanes[state.staleRef];
+  const refsBefore = g(state.root, 'for-each-ref', 'refs/heads', '--format=%(refname) %(objectname)');
+  const { plan, apply } = mountedRepair(state);
+  assert.equal(plan.targetPath, state.target);
+  assert.equal(plan.displaced.occupant, state.staleRef);
+  assert.deepEqual(plan.addedPaths, []);
+  apply();
+  assert.equal(apply().resumed, true);
+  assert.equal(load(state.root).lanes[state.ref].worktree, state.target);
+  assert.deepEqual(load(state.root).lanes[state.staleRef], occupantBefore);
+  assert.equal(g(state.root, 'for-each-ref', 'refs/heads', '--format=%(refname) %(objectname)'), refsBefore);
+
+  const archivePlan = planUnpublishedLaneAbandonment({ cwd: state.root, ref: state.ref,
+    reason: 'Close obsolete unpublished work while preserving its recovery archive.', now: () => NOW,
+    publicationCheck: state.publicationCheck });
+  const cacheBefore = g(state.root, 'rev-parse', 'refs/agentic-os/cache/lanes-v1');
+  const receipt = applyUnpublishedLaneAbandonment(archivePlan, { cwd: state.root,
+    authorization: `agentic-os:unpublished-lane-abandonment:${archivePlan.planDigest}`, stopped: true,
+    now: () => NOW + 1000, probe: () => {}, publicationCheck: state.publicationCheck });
+  assert.equal(receipt.sourceAbandoned, true);
+  assert.equal(existsSync(state.target), false);
+  assert.equal(existsSync(state.stalePath), true);
+  assert.equal(g(state.root, 'rev-parse', 'refs/agentic-os/cache/lanes-v1'), cacheBefore);
+});
+
+test('mounted rebind refuses stale path occupant drift before changing the selected row', t => {
+  const state = unpublishedDirtyLane(t, { cacheCollision: true }), { apply } = mountedRepair(state);
+  put({ ...load(state.root).lanes[state.staleRef], scope: 'changed-after-plan' }, state.root);
+  assert.throws(apply, { reason: 'blocked-lane-rebind-stale-plan' });
+  assert.equal(load(state.root).lanes[state.ref].worktree, state.stalePath);
+  assert.equal(existsSync(state.target), true);
+  assert.equal(existsSync(state.stalePath), true);
 });
 
 test('closeout labels owner abandonment separately from integration and supersession', () => {
