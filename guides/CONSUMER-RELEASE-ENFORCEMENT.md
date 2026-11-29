@@ -18,12 +18,21 @@ Pin the shared action to its exact reviewed AOS commit. The lifecycle package ma
 4. Verify the runtime revision on the canonical local Dev port. Headless owners verify the clean protected
    checkout. Recheck the protected tip after reading the port. Keep the run URL, attempt and revision in the Dev receipt.
 
-For OS, Graph, Gateway and Design System, default END and explicit merge/sync closeout verify this gate
+For the repositories below, default END and explicit merge/sync closeout verify this gate
 before cleanup. A missing or failed check, an offline or stale preview, or revision drift returns exit 2
 with `verify-dev-release`. Refresh the preview when needed and retry the same closeout. Ordinary preview
 startup remains available during development. Production delivery retains its own receipts.
 
-Graph uses its canonical `npm run turn:end -- --json` receipt for port 5173. Gateway and Design System use
-their own `npm run dev` previews on 4178 and 4180 respectively. Use the owner-reported port for a configured override.
+| Repository | Local Dev evidence after protected CI |
+| --- | --- |
+| Graph | Canonical `npm run turn:end -- --json` receipt on 5173 |
+| Base, Sheets | Demo on 4174, Sheets artifact manifest on 4177 |
+| Gateway, Design System | Gateway pin on 4178, design catalog on 4180 |
+| Trading Platform | Desk stylesheet on 4181 |
+| Canvas OS | Public observability workspace manifest on 5175, with the Canvas OS startup revision |
+| Commerce OS | Local-first asset on the fresh loopback port printed by `npm run dev`. Supply that port as `PORT` to closeout. |
+| OS, Geo, joohwee, huijoohwee.github.io | Canonical source checkout and protected CI. Pages verifies its sealed artifact separately during authorized delivery. |
+
+Use the owner-reported port when verifying a configured preview override.
 If the protected tip advances during verification, keep the merge SHA and its CI result, sync to the new tip,
 and verify the serving revision and its push CI before reporting the port current.
