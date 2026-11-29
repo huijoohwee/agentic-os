@@ -1,6 +1,7 @@
 {
   "schema": "agentic-os/fleet-ownership-policy/v1",
   "repositories": [
+    {"id": "github.com/huijoohwee/joohwee", "directory": "joohwee", "role": "reference", "planningRoots": []},
     {
       "id": "github.com/huijoohwee/agentic-base",
       "directory": "agentic-base",
@@ -51,25 +52,19 @@
       "id": "github.com/huijoohwee/huijoohwee.github.io",
       "directory": "huijoohwee.github.io",
       "role": "source",
-      "planningRoots": [
-        "docs"
-      ]
+      "planningRoots": ["docs"]
     },
     {
       "id": "github.com/huijoohwee/agentic-commerce-os",
       "directory": "agentic-commerce-os",
       "role": "source",
-      "planningRoots": [
-        "docs"
-      ]
+      "planningRoots": ["docs"]
     },
     {
       "id": "github.com/huijoohwee/agentic-canvas-os",
       "directory": "agentic-canvas-os",
       "role": "source",
-      "planningRoots": [
-        "docs"
-      ]
+      "planningRoots": ["docs"]
     },
     {
       "id": "github.com/huijoohwee/huijoohwee",
@@ -90,17 +85,13 @@
       "id": "github.com/huijoohwee/81rv10",
       "directory": "81rv10",
       "role": "reference",
-      "planningRoots": [
-        "docs"
-      ]
+      "planningRoots": ["docs"]
     },
     {
       "id": "github.com/huijoohwee/gamexr",
       "directory": "GameXR",
       "role": "source",
-      "planningRoots": [
-        "docs"
-      ]
+      "planningRoots": ["docs"]
     }
   ],
   "responsibilities": [
@@ -119,14 +110,9 @@
       ],
       "owner": "github.com/huijoohwee/agentic-gateway",
       "source": "resolver.mjs",
-      "consumers": [
-        "github.com/huijoohwee/agentic-graph",
-        "github.com/huijoohwee/agentic-trading-platform"
-      ],
+      "consumers": ["github.com/huijoohwee/agentic-graph", "github.com/huijoohwee/agentic-trading-platform"],
       "discovery": {
-        "kinds": [
-          "contract"
-        ],
+        "kinds": ["contract"],
         "summary": "Local capability discovery and resolution. Host grants and native handlers stay with the product.",
         "transport": "source"
       }
@@ -137,18 +123,16 @@
       "source": "references.mjs",
       "consumers": [
         "github.com/huijoohwee/agentic-os",
-        "github.com/huijoohwee/agentic-commerce-os"
+        "github.com/huijoohwee/agentic-commerce-os",
+        "github.com/huijoohwee/agentic-sheets",
+        "github.com/huijoohwee/agentic-canvas-os"
       ],
-      "reuse": [{
-        "consumer": "github.com/huijoohwee/agentic-commerce-os",
-        "manifest": "package.json",
-        "package": "agentic-gateway",
-        "entry": "scripts/project-guideline-sources.mjs",
-        "specifier": "agentic-gateway/references"
-      }, {
-        "consumer": "github.com/huijoohwee/agentic-os", "document": "DOCUMENTS.md",
-        "referenceIds": ["guideline/prd-tad-adr-mvp-gtm", "guideline/adlc", "guideline/pd-bp-fm", "guideline/lean-startup", "guideline/pitch-deck", "guideline/business-plan", "guideline/financial-model"]
-      }],
+      "reuse": [
+        {"consumer": "github.com/huijoohwee/agentic-commerce-os", "manifest": "package.json", "package": "agentic-gateway", "entry": "scripts/project-guideline-sources.mjs", "specifier": "agentic-gateway/references"},
+        {"consumer": "github.com/huijoohwee/agentic-os", "document": "DOCUMENTS.md", "referenceIds": ["guideline/prd-tad-adr-mvp-gtm", "guideline/adlc", "guideline/pd-bp-fm", "guideline/lean-startup", "guideline/pitch-deck", "guideline/business-plan", "guideline/financial-model"]},
+        {"consumer": "github.com/huijoohwee/agentic-sheets", "manifest": "package.json", "package": "agentic-gateway"},
+        {"consumer": "github.com/huijoohwee/agentic-canvas-os", "manifest": "package.json", "package": "agentic-gateway"}
+      ],
       "discovery": {
         "kinds": ["contract"],
         "summary": "Resolve pinned owner files and verify selected bytes offline.",
@@ -158,10 +142,12 @@
     {
       "id": "shared-ui-profile",
       "reuse": [
-        { "consumer": "github.com/huijoohwee/agentic-graph", "manifest": "package.json", "package": "agentic-design-system" },
-        { "consumer": "github.com/huijoohwee/agentic-graph", "manifest": "canvas/package.json", "package": "agentic-design-system" },
-        { "consumer": "github.com/huijoohwee/agentic-commerce-os", "manifest": "package.json", "package": "agentic-design-system" },
-        { "consumer": "github.com/huijoohwee/agentic-trading-platform", "snapshot": "scripts/owner-revisions.json" }
+        {"consumer": "github.com/huijoohwee/agentic-graph", "manifest": "package.json", "package": "agentic-design-system"},
+        {"consumer": "github.com/huijoohwee/agentic-graph", "manifest": "canvas/package.json", "package": "agentic-design-system"},
+        {"consumer": "github.com/huijoohwee/agentic-commerce-os", "manifest": "package.json", "package": "agentic-design-system"},
+        {"consumer": "github.com/huijoohwee/agentic-trading-platform", "snapshot": "scripts/owner-revisions.json"},
+        {"consumer": "github.com/huijoohwee/agentic-base", "manifest": "package.json", "package": "agentic-design-system"},
+        {"consumer": "github.com/huijoohwee/agentic-sheets", "manifest": "package.json", "package": "agentic-design-system"}
       ],
       "owner": "github.com/huijoohwee/agentic-design-system",
       "source": "site/tokens/shared-ui-profile.json",
@@ -174,28 +160,25 @@
         "github.com/huijoohwee/agentic-canvas-os"
       ],
       "discovery": {
-        "kinds": [
-          "contract"
-        ],
+        "kinds": ["contract"],
         "summary": "Shared UI profile. The existing design consumer matrix qualifies delivered tokens and alignment.",
         "transport": "source"
-      }
+      },
+      "dispositions": [
+        {"consumer": "github.com/huijoohwee/agentic-canvas-os", "reason": "Indirect through the Graph observability build. The design consumer matrix and web/build.mjs verify the delivered surface."}
+      ]
     },
     {
       "id": "workbook-calculation",
       "reuse": [
-        { "consumer": "github.com/huijoohwee/agentic-trading-platform", "snapshot": "scripts/owner-revisions.json" }
+        {"consumer": "github.com/huijoohwee/agentic-trading-platform", "snapshot": "scripts/owner-revisions.json"},
+        {"consumer": "github.com/huijoohwee/agentic-base", "snapshot": "sheets/owner.json"}
       ],
       "owner": "github.com/huijoohwee/agentic-sheets",
       "source": "sheets/formula.mjs",
-      "consumers": [
-        "github.com/huijoohwee/agentic-base",
-        "github.com/huijoohwee/agentic-trading-platform"
-      ],
+      "consumers": ["github.com/huijoohwee/agentic-base", "github.com/huijoohwee/agentic-trading-platform"],
       "discovery": {
-        "kinds": [
-          "contract"
-        ],
+        "kinds": ["contract"],
         "summary": "Workbook formula calculations. Embedded editors and compatibility exports pin the owner release.",
         "transport": "source"
       }
@@ -203,22 +186,22 @@
     {
       "id": "base-record-engine",
       "reuse": [
-        { "consumer": "github.com/huijoohwee/agentic-graph", "manifest": "package.json", "package": "@agentic-base/views-react" },
-        { "consumer": "github.com/huijoohwee/agentic-graph", "manifest": "canvas/package.json", "package": "@agentic-base/views-react" },
-        { "consumer": "github.com/huijoohwee/agentic-commerce-os", "snapshot": "config/agentic-base-data-view.json" },
-        { "consumer": "github.com/huijoohwee/agentic-trading-platform", "snapshot": "scripts/owner-revisions.json" }
+        {"consumer": "github.com/huijoohwee/agentic-graph", "manifest": "package.json", "package": "@agentic-base/views-react"},
+        {"consumer": "github.com/huijoohwee/agentic-graph", "manifest": "canvas/package.json", "package": "@agentic-base/views-react"},
+        {"consumer": "github.com/huijoohwee/agentic-commerce-os", "snapshot": "config/agentic-base-data-view.json"},
+        {"consumer": "github.com/huijoohwee/agentic-trading-platform", "snapshot": "scripts/owner-revisions.json"},
+        {"consumer": "github.com/huijoohwee/agentic-gateway", "manifest": "package.json", "package": "@agentic-base/views-react"}
       ],
       "owner": "github.com/huijoohwee/agentic-base",
       "source": "src/engine.mjs",
       "consumers": [
         "github.com/huijoohwee/agentic-graph",
         "github.com/huijoohwee/agentic-commerce-os",
-        "github.com/huijoohwee/agentic-trading-platform"
+        "github.com/huijoohwee/agentic-trading-platform",
+        "github.com/huijoohwee/agentic-gateway"
       ],
       "discovery": {
-        "kinds": [
-          "contract"
-        ],
+        "kinds": ["contract"],
         "summary": "Base-owned records and their operations. Consumer data, authorization and product policy stay local.",
         "transport": "source"
       }
@@ -239,10 +222,7 @@
       ],
       "owner": "github.com/huijoohwee/agentic-geo",
       "source": "src/core.mjs",
-      "consumers": [
-        "github.com/huijoohwee/agentic-graph",
-        "github.com/huijoohwee/agentic-commerce-os"
-      ],
+      "consumers": ["github.com/huijoohwee/agentic-graph", "github.com/huijoohwee/agentic-commerce-os"],
       "discovery": {
         "kinds": ["contract"],
         "summary": "Portable longitude normalization, shortest wrapped span and unwrapping; product policy and maps remain with consumers.",
@@ -252,9 +232,20 @@
     {
       "id": "lifecycle-governance",
       "reuse": [
-        { "consumer": "github.com/huijoohwee/agentic-commerce-os", "manifest": "package.json", "package": "agentic-os" },
-        { "consumer": "github.com/huijoohwee/agentic-graph", "manifest": "package.json", "package": "agentic-os" },
-        { "consumer": "github.com/huijoohwee/agentic-trading-platform", "manifest": "package.json", "package": "agentic-os" }
+        {"consumer": "github.com/huijoohwee/agentic-commerce-os", "manifest": "package.json", "package": "agentic-os"},
+        {"consumer": "github.com/huijoohwee/agentic-graph", "manifest": "package.json", "package": "agentic-os"},
+        {"consumer": "github.com/huijoohwee/agentic-trading-platform", "manifest": "package.json", "package": "agentic-os"},
+        {"consumer": "github.com/huijoohwee/81rv10", "manifest": "package.json", "package": "agentic-os"},
+        {"consumer": "github.com/huijoohwee/agentic-base", "manifest": "package.json", "package": "agentic-os"},
+        {"consumer": "github.com/huijoohwee/agentic-design-system", "manifest": "package.json", "package": "agentic-os"},
+        {"consumer": "github.com/huijoohwee/agentic-gateway", "manifest": "package.json", "package": "agentic-os"},
+        {"consumer": "github.com/huijoohwee/agentic-sheets", "manifest": "package.json", "package": "agentic-os"},
+        {"consumer": "github.com/huijoohwee/agentic-geo", "manifest": "package.json", "package": "agentic-os"},
+        {"consumer": "github.com/huijoohwee/joohwee", "manifest": "package.json", "package": "agentic-os"},
+        {"consumer": "github.com/huijoohwee/gamexr", "manifest": "package.json", "package": "agentic-os"},
+        {"consumer": "github.com/huijoohwee/huijoohwee.github.io", "manifest": "package.json", "package": "agentic-os"},
+        {"consumer": "github.com/huijoohwee/agentic-canvas-os", "manifest": "package.json", "package": "agentic-os"},
+        {"consumer": "github.com/huijoohwee/huijoohwee", "manifest": "package.json", "package": "agentic-os"}
       ],
       "owner": "github.com/huijoohwee/agentic-os",
       "source": "bin/agentic-os.mjs",
@@ -264,7 +255,15 @@
         "github.com/huijoohwee/agentic-canvas-os",
         "github.com/huijoohwee/huijoohwee",
         "github.com/huijoohwee/agentic-graph",
-        "github.com/huijoohwee/agentic-trading-platform"
+        "github.com/huijoohwee/agentic-trading-platform",
+        "github.com/huijoohwee/81rv10",
+        "github.com/huijoohwee/agentic-base",
+        "github.com/huijoohwee/agentic-design-system",
+        "github.com/huijoohwee/agentic-gateway",
+        "github.com/huijoohwee/agentic-sheets",
+        "github.com/huijoohwee/agentic-geo",
+        "github.com/huijoohwee/joohwee",
+        "github.com/huijoohwee/gamexr"
       ],
       "discovery": {
         "kinds": [
@@ -294,37 +293,44 @@
         ],
         "summary": "Shared PRD TAD ADR MVP GTM authoring guidelines and schema vocabulary.",
         "transport": "source"
-      }
+      },
+      "dispositions": [
+        {"consumer": "github.com/huijoohwee/agentic-os", "reason": "Authoring reference to the planning guideline. The guideline is resolved through the Gateway or referenced by the plan, without a package dependency on the guideline repository."},
+        {"consumer": "github.com/huijoohwee/agentic-commerce-os", "reason": "Authoring reference to the planning guideline. The guideline is resolved through the Gateway or referenced by the plan, without a package dependency on the guideline repository."},
+        {"consumer": "github.com/huijoohwee/agentic-canvas-os", "reason": "Authoring reference to the planning guideline. The guideline is resolved through the Gateway or referenced by the plan, without a package dependency on the guideline repository."},
+        {"consumer": "github.com/huijoohwee/agentic-graph", "reason": "Authoring reference to the planning guideline. The guideline is resolved through the Gateway or referenced by the plan, without a package dependency on the guideline repository."},
+        {"consumer": "github.com/huijoohwee/81rv10", "reason": "Authoring reference to the planning guideline. The guideline is resolved through the Gateway or referenced by the plan, without a package dependency on the guideline repository."},
+        {"consumer": "github.com/huijoohwee/gamexr", "reason": "Authoring reference to the planning guideline. The guideline is resolved through the Gateway or referenced by the plan, without a package dependency on the guideline repository."}
+      ]
     },
     {
       "id": "commerce-control-plane",
       "owner": "github.com/huijoohwee/agentic-commerce-os",
       "source": "wrangler.edge.jsonc",
-      "consumers": [
-        "github.com/huijoohwee/agentic-graph"
-      ],
+      "consumers": ["github.com/huijoohwee/agentic-graph", "github.com/huijoohwee/agentic-canvas-os"],
       "discovery": {
-        "kinds": [
-          "runtime"
-        ],
+        "kinds": ["runtime"],
         "summary": "Commerce coordination and provider-routing control plane; execution stays with its owner.",
         "transport": "http"
-      }
+      },
+      "reuse": [{"consumer": "github.com/huijoohwee/agentic-canvas-os", "manifest": "package.json", "package": "agentic-commerce-os"}],
+      "dispositions": [
+        {"consumer": "github.com/huijoohwee/agentic-graph", "reason": "Runtime integration with the Commerce control plane. The Worker configuration stays at the owner."}
+      ]
     },
     {
       "id": "invocation-control-surface",
       "owner": "github.com/huijoohwee/agentic-canvas-os",
       "source": "docs/PRD-TAD-ADR-MVP-GTM.md",
-      "consumers": [
-        "github.com/huijoohwee/agentic-graph"
-      ],
+      "consumers": ["github.com/huijoohwee/agentic-graph"],
       "discovery": {
-        "kinds": [
-          "contract"
-        ],
+        "kinds": ["contract"],
         "summary": "Reusable composition and safety interfaces for source-owned capabilities.",
         "transport": "source"
-      }
+      },
+      "dispositions": [
+        {"consumer": "github.com/huijoohwee/agentic-graph", "reason": "Consumes the documented composition contract. Product-owned invocation routes are exercised by Graph."}
+      ]
     },
     {
       "id": "graph-runtime",
@@ -342,15 +348,18 @@
         ],
         "summary": "Graph import, deterministic query and edge explanation runtime.",
         "transport": "mcp"
-      }
+      },
+      "reuse": [{"consumer": "github.com/huijoohwee/agentic-canvas-os", "snapshot": "config/observability-workspace.json"}],
+      "dispositions": [
+        {"consumer": "github.com/huijoohwee/huijoohwee", "reason": "Generated delivery mirror. Graph owns runtime source and release readback. The mirror does not install the Graph runtime package."},
+        {"consumer": "github.com/huijoohwee/gamexr", "reason": "Runtime interoperability. The local spatial archives are checked under spatial-shared-core."}
+      ]
     },
     {
       "id": "launch-copilot-plan",
       "owner": "github.com/huijoohwee/agentic-graph",
       "source": "docs/documents/launch-copilot-prd-tad-adr-mvp-gtm.md",
-      "consumers": [
-        "github.com/huijoohwee/81rv10"
-      ],
+      "consumers": ["github.com/huijoohwee/81rv10"],
       "discovery": {
         "kinds": [
           "guide",
@@ -358,16 +367,16 @@
         ],
         "summary": "Launch Copilot product plan: five joined roles, preserved predecessor and source-bound acceptance evidence.",
         "transport": "source"
-      }
+      },
+      "dispositions": [
+        {"consumer": "github.com/huijoohwee/81rv10", "reason": "Product reference links to the plan in Graph. The README assigns the plan and release to Graph."}
+      ]
     },
     {
       "id": "launch-copilot-runtime",
       "owner": "github.com/huijoohwee/agentic-graph",
       "source": "docs/launch-copilot.md",
-      "consumers": [
-        "github.com/huijoohwee/81rv10",
-        "github.com/huijoohwee/huijoohwee"
-      ],
+      "consumers": ["github.com/huijoohwee/81rv10", "github.com/huijoohwee/huijoohwee"],
       "discovery": {
         "kinds": [
           "runtime",
@@ -376,15 +385,17 @@
         ],
         "summary": "81rv10 Launch Copilot source-grounded five-document proposal and native Chat operations.",
         "transport": "native-chat"
-      }
+      },
+      "dispositions": [
+        {"consumer": "github.com/huijoohwee/81rv10", "reason": "Product reference or delivered route. The native Chat operations contract is maintained in Graph."},
+        {"consumer": "github.com/huijoohwee/huijoohwee", "reason": "Product reference or delivered route. The native Chat operations contract is maintained in Graph."}
+      ]
     },
     {
       "id": "spatial-shared-core",
       "owner": "github.com/huijoohwee/agentic-graph",
       "source": "Package.swift",
-      "consumers": [
-        "github.com/huijoohwee/gamexr"
-      ],
+      "consumers": ["github.com/huijoohwee/gamexr"],
       "discovery": {
         "kinds": [
           "runtime",
@@ -392,7 +403,12 @@
         ],
         "summary": "Shared spatial core consumed by GameXR hosts.",
         "transport": "module"
-      }
+      },
+      "reuse": [
+        {"consumer": "github.com/huijoohwee/gamexr", "manifest": "package.json", "package": "@agentic-graph/apple-spatial-input", "archive": "vendor/agentic-graph-apple-spatial-input-0.1.0.tgz", "revision": "541cc3d9efe53b92097c1984c2f41f6cc31868c7", "sha256": "ed1fe56f0dab852af6077b23e279483fa1463b5af9a82e3f4aa6270df3f60d26"},
+        {"consumer": "github.com/huijoohwee/gamexr", "manifest": "package.json", "package": "grph-shared", "archive": "vendor/grph-shared-0.0.0.tgz", "revision": "541cc3d9efe53b92097c1984c2f41f6cc31868c7", "sha256": "8958f49f87208e6a0f89c573d7e88d3e96036a0b04a9ae590eff420c38492956"},
+        {"consumer": "github.com/huijoohwee/gamexr", "manifest": "package.json", "package": "@agentic-graph/spatial-review", "archive": "vendor/agentic-graph-spatial-review-0.1.0.tgz", "revision": "541cc3d9efe53b92097c1984c2f41f6cc31868c7", "sha256": "ee3847a40c5017f157ae6864c61f819782a42f8658d1a642b86e29828a288b42"}
+      ]
     },
     {
       "id": "gamexr-frontend",
@@ -400,9 +416,7 @@
       "source": "src/runtime/GameRuntime.ts",
       "consumers": [],
       "discovery": {
-        "kinds": [
-          "runtime"
-        ],
+        "kinds": ["runtime"],
         "summary": "GameXR browser and platform-specific game capabilities.",
         "transport": "module"
       }
@@ -413,9 +427,7 @@
       "source": "_routes.json",
       "consumers": [],
       "discovery": {
-        "kinds": [
-          "projection"
-        ],
+        "kinds": ["projection"],
         "summary": "Generated production routes; authored capability definitions stay upstream.",
         "transport": "source"
       }
@@ -440,9 +452,7 @@
       "source": "guides/SYSTEM-PROMPT-RUNTIME.md",
       "consumers": [],
       "discovery": {
-        "kinds": [
-          "prompt"
-        ],
+        "kinds": ["prompt"],
         "summary": "Portable model-neutral ADLC instructions.",
         "transport": "source"
       }
@@ -453,9 +463,7 @@
       "source": "skills/canvas/SKILL.md",
       "consumers": [],
       "discovery": {
-        "kinds": [
-          "skill"
-        ],
+        "kinds": ["skill"],
         "summary": "Portable canvas skill routes to source-owned browser, commerce and document capabilities.",
         "transport": "source"
       }
@@ -516,9 +524,7 @@
       "source": "skills/esp-idf/SKILL.md",
       "consumers": [],
       "discovery": {
-        "kinds": [
-          "skill"
-        ],
+        "kinds": ["skill"],
         "summary": "ESP32 firmware with the native ESP-IDF toolchain, selected-device evidence and optional editor/debug recipes.",
         "transport": "source"
       }
@@ -527,23 +533,20 @@
       "id": "shared-task-memory",
       "owner": "github.com/huijoohwee/agentic-os",
       "source": "guides/MEMORY.md",
-      "consumers": [
-        "github.com/huijoohwee/agentic-canvas-os",
-        "github.com/huijoohwee/agentic-graph"
-      ],
+      "consumers": ["github.com/huijoohwee/agentic-canvas-os", "github.com/huijoohwee/agentic-graph"],
       "discovery": {
-        "kinds": [
-          "command"
-        ],
+        "kinds": ["command"],
         "summary": "Pinned shared workspace memory search, read and reviewed capture proposals; no source write or implicit refresh.",
         "transport": "mcp"
-      }
+      },
+      "dispositions": [
+        {"consumer": "github.com/huijoohwee/agentic-canvas-os", "reason": "Runtime access to the shared workspace under the OS memory contract. The lifecycle package itself is checked separately."},
+        {"consumer": "github.com/huijoohwee/agentic-graph", "reason": "Runtime access to the shared workspace under the OS memory contract. The lifecycle package itself is checked separately."}
+      ]
     },
     {
       "id": "trading-skill",
-      "reuse": [
-        { "consumer": "github.com/huijoohwee/agentic-trading-platform", "snapshot": "scripts/owner-revisions.json" }
-      ],
+      "reuse": [{ "consumer": "github.com/huijoohwee/agentic-trading-platform", "snapshot": "scripts/owner-revisions.json" }],
       "owner": "github.com/huijoohwee/agentic-os",
       "source": "skills/trading/SKILL.md",
       "consumers": ["github.com/huijoohwee/agentic-trading-platform"],
@@ -555,9 +558,7 @@
     },
     {
       "id": "trading-provider-coverage",
-      "reuse": [
-        { "consumer": "github.com/huijoohwee/agentic-graph", "manifest": "canvas/package.json", "package": "agentic-trading-platform" }
-      ],
+      "reuse": [{ "consumer": "github.com/huijoohwee/agentic-graph", "manifest": "canvas/package.json", "package": "agentic-trading-platform" }],
       "owner": "github.com/huijoohwee/agentic-trading-platform",
       "source": "src/provider-coverage.mjs",
       "consumers": ["github.com/huijoohwee/agentic-graph"],

@@ -48,6 +48,8 @@ runs:
         fetch_commit "$AUDITED_BASE"
         fetch_commit "$protected_base"
         unset FETCH_TOKEN auth GIT_AUTH_HEADER
+        node "$GITHUB_ACTION_PATH/../../../bin/agentic-os-fleet.mjs" --ownership-root=. \
+          --repository="github.com/$GITHUB_REPOSITORY" --revision="$candidate"
         node "$GITHUB_ACTION_PATH/../../../scripts/check-owner-reuse.mjs" --root=. \
           --repo="${GITHUB_REPOSITORY#*/}" --base="$AUDITED_BASE" --revision="$candidate"
         if [[ "$GITHUB_REPOSITORY" != "huijoohwee/agentic-os" ]]; then

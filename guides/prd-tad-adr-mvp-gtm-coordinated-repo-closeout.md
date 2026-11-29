@@ -7,6 +7,11 @@ owner: agentic-os
 date: 2026-11-11
 load_policy: on-demand
 upstream: PRD-TAD-ADR-ADLC-PIPELINE-001
+prd_revision: "0.2.0"
+tad_revision: "0.2.0"
+adr_revision: "0.2.0"
+mvp_revision: "0.2.0"
+gtm_revision: "0.2.0"
 ---
 
 # Coordinated repository work without repeated closeout

@@ -193,15 +193,15 @@ const fleetObservations = () => [
 ];
 const ownershipCodes = (p, o) => evaluateFleetOwnership(p, o).findings.map(f => f.code);
 
-test('ownership catalog admits the fourteen registered repositories and bounds expansion', () => {
+test('ownership catalog admits the fifteen registered repositories and bounds expansion', () => {
   const policy = fleetPolicy();
-  for (let index = policy.repositories.length; index < 14; index++) {
+  for (let index = policy.repositories.length; index < 15; index++) {
     policy.repositories.push({ id: `example.org/owner/repo-${index}`, directory: `repo-${index}`,
       role: 'source', planningRoots: ['docs'] });
   }
-  assert.equal(validateOwnershipPolicy(policy).repositories.length, 14);
-  policy.repositories.push({ id: 'example.org/owner/repo-14', directory: 'repo-14', role: 'source', planningRoots: ['docs'] });
-  assert.throws(() => validateOwnershipPolicy(policy), /at most 14/u);
+  assert.equal(validateOwnershipPolicy(policy).repositories.length, 15);
+  policy.repositories.push({ id: 'example.org/owner/repo-15', directory: 'repo-15', role: 'source', planningRoots: ['docs'] });
+  assert.throws(() => validateOwnershipPolicy(policy), /at most 15/u);
 });
 
 test('fleet policy has one owner per responsibility and covers every observed repository', () => {
@@ -284,7 +284,15 @@ test('ownership collection enforces canonical clone names and exempts registered
   const projectId = policy.repositories[0].id, consumerId = policy.repositories[1].id;
   const project = initialize('project', projectId, true), consumer = initialize('consumer', consumerId);
   const roots = { [projectId]: project.root, [consumerId]: consumer.root };
-  assert.equal(evaluateFleetOwnership(policy, collectFleetOwnership(policy, roots)).ok, true);
+  const all = collectFleetOwnership(policy, roots);
+  const one = () => collectFleetOwnership(policy, {[projectId]: project.root}, projectId);
+  assert.deepEqual(one(), all.slice(0, 1));
+  assert.equal(evaluateFleetOwnership(policy, one(), null, projectId).ok, true);
+  assert.equal(evaluateFleetOwnership(policy, one()).ok, false);
+  writeFileSync(join(project.root, 'src/runtime.mjs'), 'uncommitted');
+  assert.deepEqual(one(), all.slice(0, 1));
+  project.git('restore', 'src/runtime.mjs');
+  assert.equal(evaluateFleetOwnership(policy, all).ok, true);
 
   const wrong = initialize('project--candidate-runtime', projectId, true);
   assert.throws(() => collectFleetOwnership(policy, { ...roots, [projectId]: wrong.root }),
@@ -405,13 +413,17 @@ test('the existing package export matches the gateway pin and fleet discovery na
   assert.match(execFileSync(process.execPath, [script], {encoding: 'utf8'}), /Verified/);
 });
 
-test('fleet-workflow-contract binds START and ADLC to the registered authority', () => {
+test('fleet-workflow-contract binds START and ADLC to the registered authority', async () => {
   const read = path => readFileSync(new URL('../' + path, import.meta.url), 'utf8');
   const actual = validateOwnershipPolicy(JSON.parse(read('catalog/fleet-ownership.json')));
-  assert.equal(actual.repositories.length, 14);
+  assert.equal(actual.repositories.length, 15);
+  const { devReleaseRepositories } = await import('../lib/dev-release.mjs');
+  assert.deepEqual(devReleaseRepositories().sort(), actual.repositories.map(r => r.id).sort());
+  assert.deepEqual(Object.keys(JSON.parse(read('catalog/owner-reuse.json')).baselines).sort(),
+    actual.repositories.map(r => r.directory).sort());
   const pilot = actual.responsibilities.filter(role => role.reuse).map(role => role.id);
-  assert.deepEqual(pilot.sort(), ['base-record-engine','chat-prompt-presets','gateway-references','gateway-resolution','geo-longitude-core',
-    'lifecycle-governance','shared-ui-profile','trading-provider-coverage','trading-skill','workbook-calculation']);
+  assert.deepEqual(pilot.sort(), ['base-record-engine','chat-prompt-presets','commerce-control-plane','gateway-references','gateway-resolution','geo-longitude-core','graph-runtime',
+    'lifecycle-governance','shared-ui-profile','spatial-shared-core','trading-provider-coverage','trading-skill','workbook-calculation']);
   // An empty check list proves no adoption: each audited product enrolls every owner it pins.
   const enrolled = name => new Set(actual.responsibilities.flatMap(role => [role.reuse ?? []].flat()
     .filter(proof => proof.consumer === 'github.com/huijoohwee/agentic-' + name).map(() => role.owner.split('/').at(-1))));
@@ -450,6 +462,23 @@ test('registered reuse accepts pinned offline inputs and rejects altered consume
     writeFileSync(join(root,path), typeof value === 'string' ? value : JSON.stringify(value));
   };
   const commit = root => { git(root,'add','-A'); git(root,'commit','-qm','fixture'); return git(root,'rev-parse','HEAD'); };
+  const empty = make('empty'), sample = 'github.com/huijoohwee/empty';
+  const noBindings = {...actual, repositories: [...actual.repositories, {id:sample, role:'source'}]};
+  put(empty, 'README.md', 'Nothing installed'); const noManifest = commit(empty);
+  const {qualify: qualifyCoverage} = await import('../scripts/check-fleet-reuse.mjs');
+  const proof = qualifyCoverage({root:empty, repository:sample, revision:noManifest, policy:noBindings});
+  assert.deepEqual(proof.accepted, ['manifest-owner-dependencies']);
+  assert.deepEqual(proof.coverage.manifests, []);
+  assert.match(proof.refused[0].reason, /unregistered owner dependency/u);
+  for (const deps of [
+    {peerDependencies: {'@agentic-base/views-react':'0.1.0'}},
+    {optionalDependencies: {alias:'npm:@agentic-base/views-react@0.1.0'}},
+  ]) {
+    put(empty, 'package.json', deps);
+    assert.throws(() => checkFleetReuse({root:empty,repository:sample,revision:commit(empty),policy:noBindings}), /unregistered owner dependency/u);
+  }
+  put(empty, 'package.json', '{');
+  assert.throws(() => checkFleetReuse({root:empty,repository:sample,revision:commit(empty),policy:noBindings}), /unreadable manifest/u);
   const gateway = make('agentic-gateway'), os = make('agentic-os'), graph = make('agentic-graph');
   const osBindings = fleetBindings('github.com/huijoohwee/agentic-os', actual);
   const osRole = osBindings.find(role => role.id === 'chat-prompt-presets');

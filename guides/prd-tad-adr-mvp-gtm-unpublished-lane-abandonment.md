@@ -4,6 +4,12 @@ title: Unpublished lane abandonment with recoverable quarantine
 doc_type: PRD-TAD-ADR-MVP-GTM
 version: 1.1.0
 owner: agentic-os
+continuity_id: "unpublished-lane-abandonment"
+prd_revision: "1.1.0"
+tad_revision: "1.1.0"
+adr_revision: "1.1.0"
+mvp_revision: "1.1.0"
+gtm_revision: "1.1.0"
 ---
 # Unpublished lane abandonment
 

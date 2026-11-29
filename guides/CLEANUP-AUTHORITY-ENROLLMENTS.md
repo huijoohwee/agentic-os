@@ -4,15 +4,17 @@ title: Exact current-recovery enrollments
 doc_type: PRD-TAD-ADR-MVP-GTM
 continuity_id: CLEANUP-AUTHORITY-001
 version: 1.2.7
-prd_revision: 1.2.7
-tad_revision: 1.2.7
-adr_revision: 1.2.7
-mvp_revision: 1.2.7
-gtm_revision: 1.2.7
+prd_revision: "1.2.8"
+tad_revision: "1.2.8"
+adr_revision: "1.2.8"
+mvp_revision: "1.2.8"
+gtm_revision: "1.2.8"
 load_policy: on-demand
 lifecycle_status: active
 ---
 # Exact current-recovery enrollments
+
+The current five-role join is [`CLEANUP-AUTHORITY-001@1.2.8`](CLEANUP-AUTHORITY.md). The dated observations below retain their recorded revisions.
 
 These records bind exact current observations in `.agentic-os/github-transition-policy.json`. They grant no effects. For ordinary current-facts integration, use reusable `prepare-current-facts` in [lifecycle completion](../docs/LIFECYCLE-COMPLETION.md); add a per-review enrollment only for an explicit historical-content claim.
 
