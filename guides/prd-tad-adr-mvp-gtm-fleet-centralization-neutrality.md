@@ -21,9 +21,9 @@ universal_scope: false
 worktree_id: "device-0232231d4a19--fleet-centralization-neutrality"
 agent_id: "cursor-agent"
 upstream: "fleet-registry@1.0.3"
+guidelines_ref: "guideline/prd-tad-adr-mvp-gtm"
 guideline_revision: "3.5.1"
 source_docs:
-  - "huijoohwee.github.io@c6d923bd7ff76ba30531afa95cc1d5c8b932414f:guidelines/prd-tad-adr-mvp-gtm-guidelines.md"
   - "huijoohwee.github.io@c6d923bd7ff76ba30531afa95cc1d5c8b932414f:guidelines/prd-tad-adr-mvp-gtm-templates.md"
 ---
 
