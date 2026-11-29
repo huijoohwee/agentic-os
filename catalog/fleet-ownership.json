@@ -2,36 +2,16 @@
   "schema": "agentic-os/fleet-ownership-policy/v1",
   "repositories": [
     {"id": "github.com/huijoohwee/joohwee", "directory": "joohwee", "role": "reference", "planningRoots": []},
-    {
-      "id": "github.com/huijoohwee/agentic-base",
-      "directory": "agentic-base",
-      "role": "source",
-      "planningRoots": []
-    },
-    {
-      "id": "github.com/huijoohwee/agentic-design-system",
-      "directory": "agentic-design-system",
-      "role": "source",
-      "planningRoots": []
-    },
-    {
-      "id": "github.com/huijoohwee/agentic-sheets",
-      "directory": "agentic-sheets",
-      "role": "source",
-      "planningRoots": []
-    },
+    {"id": "github.com/huijoohwee/agentic-base", "directory": "agentic-base", "role": "source", "planningRoots": []},
+    {"id": "github.com/huijoohwee/agentic-design-system", "directory": "agentic-design-system", "role": "source", "planningRoots": []},
+    {"id": "github.com/huijoohwee/agentic-sheets", "directory": "agentic-sheets", "role": "source", "planningRoots": []},
     {
       "id": "github.com/huijoohwee/agentic-trading-platform",
       "directory": "agentic-trading-platform",
       "role": "source",
       "planningRoots": []
     },
-    {
-      "id": "github.com/huijoohwee/agentic-gateway",
-      "directory": "agentic-gateway",
-      "role": "source",
-      "planningRoots": []
-    },
+    {"id": "github.com/huijoohwee/agentic-gateway", "directory": "agentic-gateway", "role": "source", "planningRoots": []},
     {
       "id": "github.com/huijoohwee/agentic-geo",
       "directory": "agentic-geo",
@@ -138,6 +118,24 @@
         "summary": "Resolve pinned owner files and verify selected bytes offline.",
         "transport": "source"
       }
+    },
+    {
+      "id": "annotation-targets",
+      "owner": "github.com/huijoohwee/agentic-design-system",
+      "source": "site/annotation-targets.js",
+      "consumers": ["github.com/huijoohwee/agentic-canvas-os", "github.com/huijoohwee/agentic-gateway", "github.com/huijoohwee/agentic-trading-platform"],
+      "reuse": [
+        {"consumer": "github.com/huijoohwee/agentic-trading-platform", "snapshot": "scripts/owner-revisions.json"},
+        {"consumer": "github.com/huijoohwee/agentic-canvas-os", "manifest": "package.json", "package": "agentic-design-system",
+          "entry": "scripts/check-observability-annotation.mjs", "specifier": "agentic-design-system/annotation-targets"},
+        {
+          "consumer": "github.com/huijoohwee/agentic-gateway",
+          "manifest": "package.json", "package": "agentic-design-system",
+          "entry": "tools/dev.mjs",
+          "specifier": "agentic-design-system/annotation-targets"
+        }
+      ],
+      "discovery": {"kinds": ["contract"], "summary": "Browser selection targets and their hit-test audit.", "transport": "source"}
     },
     {
       "id": "shared-ui-profile",
