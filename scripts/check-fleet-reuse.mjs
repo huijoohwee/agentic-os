@@ -51,7 +51,7 @@ const manifestLock = 'package-lock.json';
 const short = owner => owner.split('/').at(-1);
 const primary = proof => proof.archive ?? proof.document ?? proof.snapshot ?? proof.pin ?? proof.manifest;
 // A consumer declares each owner package once, as a runtime or a development dependency.
-const declaredIn = (pkg, name) => [pkg?.dependencies?.[name], pkg?.devDependencies?.[name]].filter(spec => spec !== undefined);
+const declaredIn = (pkg, name) => [pkg?.optionalDependencies?.[name] ?? pkg?.dependencies?.[name], pkg?.devDependencies?.[name]].filter(spec => spec !== undefined);
 
 function proofPaths(proof) {
   return [...new Set([proof.pin, proof.projection, proof.archive, proof.manifest, proof.manifest && 'package.json',
@@ -325,22 +325,35 @@ function checkCoverage(policy, bindings, repository, root, revision, read) {
     {cwd: root, timeout: 5000, maxBuffer: 16 * 1024 * 1024})).split('\0')
     .filter(path => /(?:^|\/)package\.json$/u.test(path) && !/(?:^|\/)node_modules\//u.test(path));
   if (manifests.length > 64) fail('manifest budget exceeded');
-  let ownerDependencies = 0;
+  let ownerDependencies = 0, lock;
   for (const manifest of manifests) {
     let project;
     try { project = JSON.parse(read(manifest)); } catch (error) { fail('unreadable manifest ' + manifest + ': ' + error.message); }
     if (!project || typeof project !== 'object' || Array.isArray(project)) fail('invalid manifest ' + manifest);
-    const declarations = ['dependencies','devDependencies','optionalDependencies'].flatMap(section => {
+    const declarations = ['dependencies','devDependencies','optionalDependencies','peerDependencies'].flatMap(section => {
       const deps = project[section];
       if (deps === undefined) return [];
       if (!deps || typeof deps !== 'object' || Array.isArray(deps)) fail('invalid ' + section + ' in ' + manifest);
-      return Object.entries(deps);
+      return Object.entries(deps).map(([name, spec]) => ({name, spec, section}));
     });
-    for (const [name, spec] of declarations) {
+    for (const {name, spec, section} of declarations) {
       if (typeof spec !== 'string') fail('invalid dependency ' + name + ' in ' + manifest);
       const owner = owners.find(([, origin]) => origin.test(spec))?.[0];
-      if (!owner && !packages.has(name) && !owners.some(([id]) => name === short(id) || name.startsWith('@' + short(id) + '/'))) continue;
+      const target = spec.match(/^npm:((?:@[^/@]+\/)?[^/@]+)(?:@|$)/u)?.[1] ?? name;
+      const registered = [name, target].some(pkg => packages.has(pkg) ||
+        owners.some(([id]) => pkg === short(id) || pkg.startsWith('@' + short(id) + '/')));
+      if (!owner && !registered) continue;
       ownerDependencies++;
+      // A workspace peer can use the root's verified package. Reject a shadowing installation.
+      if (section === 'peerDependencies' && target === name && !owner
+          && bindings.some(role => role.reuse.manifest === 'package.json' && role.reuse.package === name)) {
+        lock ??= JSON.parse(read(manifestLock)).packages;
+        const dir = manifest === 'package.json' ? '' : dirname(manifest);
+        const ancestors = dir.split('/').map((_, index, parts) => parts.slice(0, index + 1).join('/')).filter(Boolean);
+        if (lock?.[dir]?.peerDependencies?.[name] === spec && !ancestors.some(parent =>
+          lock[parent + '/node_modules/' + name])) continue;
+        fail('unverified peer dependency ' + name + ' in ' + manifest);
+      }
       if (!bindings.some(role => role.reuse.manifest === manifest && role.reuse.package === name
         && (!owner || role.owner === owner))) fail('unregistered owner dependency ' + name + ' in ' + manifest);
     }
@@ -419,7 +432,7 @@ function qualificationFixture(root, revision, role, fixture) {
       else value[short(role.owner)] = 'main';
       reason = 'floating snapshot revision in ' + path;
     } else {
-      for (const section of ['dependencies','devDependencies']) {
+      for (const section of ['dependencies','devDependencies','optionalDependencies']) {
         if (value[section]?.[proof.package]) value[section][proof.package] = 'github:fleet-refusal/fixture#' + '0'.repeat(40);
       }
       reason = 'fork, floating revision or lock disagreement in ' + path;

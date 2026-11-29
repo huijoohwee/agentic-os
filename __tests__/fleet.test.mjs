@@ -470,6 +470,13 @@ test('registered reuse accepts pinned offline inputs and rejects altered consume
   assert.deepEqual(proof.accepted, ['manifest-owner-dependencies']);
   assert.deepEqual(proof.coverage.manifests, []);
   assert.match(proof.refused[0].reason, /unregistered owner dependency/u);
+  for (const deps of [
+    {peerDependencies: {'@agentic-base/views-react':'0.1.0'}},
+    {optionalDependencies: {alias:'npm:@agentic-base/views-react@0.1.0'}},
+  ]) {
+    put(empty, 'package.json', deps);
+    assert.throws(() => checkFleetReuse({root:empty,repository:sample,revision:commit(empty),policy:noBindings}), /unregistered owner dependency/u);
+  }
   put(empty, 'package.json', '{');
   assert.throws(() => checkFleetReuse({root:empty,repository:sample,revision:commit(empty),policy:noBindings}), /unreadable manifest/u);
   const gateway = make('agentic-gateway'), os = make('agentic-os'), graph = make('agentic-graph');
