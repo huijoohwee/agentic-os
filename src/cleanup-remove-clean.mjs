@@ -4,7 +4,6 @@ import { observeGit, commonDir } from './git.mjs';
 import { realpathSync } from 'node:fs';
 import { observeWorktreeCleanupTarget, verifyCleanWorktreeRemoval } from './cleanup-quarantine.mjs';
 function fail(reason, message) { throw Object.assign(new Error(message), { reason }); }
-
 export function removeCleanWorktreeTarget(plan, before, {
   cwd = process.cwd(), authorizeEffects, observePolicy, createReaderProbe,
 } = {}) {
@@ -19,6 +18,7 @@ export function removeCleanWorktreeTarget(plan, before, {
     observePolicy, forceFreshRecoveryInventory: true });
   if (canonicalJson(fresh) !== canonicalJson(before) || !fresh.cleanRemovalEligible)
     fail('blocked-clean-removal-drift', 'worktree bytes or shared Git state changed before removal');
+  observeGit(['fsmonitor--daemon', 'stop'], { cwd: plan.targetPath, allowFail: true });
   createReaderProbe()(plan.targetPath);
   observeGit(['worktree', 'remove', '--', plan.targetPath], { cwd: controller });
   verifyCleanWorktreeRemoval(plan, before, { cwd: controller });
