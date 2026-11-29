@@ -31,7 +31,8 @@ function sourceSupersessionReceipt(root, ref, profile, laneHead, record) {
 const finding = (code, owner, action) => ({ code, owner, action }), quarantines = p => ['quarantine', 'remove-clean'].includes(p?.cleanup?.worktreeProjection) && p?.cleanup?.worktreeProjection === p?.cleanup?.worktreeRegistration, observeBranchDisposition = (root, ref, laneHead, profile) => { const remote = /^refs\/remotes\/([^/]+)\//u.exec(profile.canonical.remoteRef ?? '')?.[1] ?? null, remoteTrackingRef = remote ? `refs/remotes/${remote}/${ref}` : null, remoteTrackingHead = remoteTrackingRef ? headSha(remoteTrackingRef, root) : null, cleanup = profile.cleanup ?? {}; return Object.freeze({ schema: 'agentic-os/branch-disposition/v1', policy: Object.freeze({ localBranch: cleanup.localBranch ?? 'retain', remoteBranch: cleanup.remoteBranch ?? 'retain', remoteTrackingRef: cleanup.remoteTrackingRef ?? 'retain', unreachableObjects: cleanup.unreachableObjects ?? 'retain' }), localRef: Object.freeze({ ref: `refs/heads/${ref}`, state: laneHead ? 'present' : 'absent', head: laneHead ?? null }), remoteTrackingRef: Object.freeze({ ref: remoteTrackingRef, state: remoteTrackingRef ? remoteTrackingHead ? 'present' : 'absent' : 'unavailable', head: remoteTrackingHead }), liveRemoteState: 'not-observed', deletionReceiptDigest: null }); };
 
 const DOCS_ONLY_GLOBS = [/^docs\//u, /^guides\//u, /\.md$/u, /^AGENTS\.md$/u, /^README\.md$/u, /^DOCUMENTS\.md$/u, /^FLEET\.md$/u, /^PRD-.*\.md$/u];
-function classifyChangeClass(root, ref, protectedBranch, remoteRef) { const head = headSha(`refs/heads/${ref}`, root); if (!head) return 'unknown'; const paths = lanePaths(root, protectedBranch, ref, head, remoteRef); if (!paths) return 'unknown'; return paths.length === 0 ? 'empty' : paths.length === 1 && paths[0] === DELIVERY_DISPOSITION_SET_PATH ? 'control-ledger-only' : paths.some(p => p.startsWith('docs/reports/')) && paths.every(p => p === DELIVERY_DISPOSITION_SET_PATH || p.startsWith('docs/reports/')) ? 'delivery-evidence-only' : paths.every(p => DOCS_ONLY_GLOBS.some(re => re.test(p))) ? 'docs-only' : 'mixed'; }
+const isDeliveryEvidencePath = path => path === DELIVERY_DISPOSITION_SET_PATH || path.startsWith('docs/reports/');
+function classifyChangeClass(root, ref, protectedBranch, remoteRef) { const head = headSha(`refs/heads/${ref}`, root); if (!head) return 'unknown'; const paths = lanePaths(root, protectedBranch, ref, head, remoteRef); if (!paths) return 'unknown'; return paths.length === 0 ? 'empty' : paths.length === 1 && paths[0] === DELIVERY_DISPOSITION_SET_PATH ? 'control-ledger-only' : paths.some(p => p.startsWith('docs/reports/')) && paths.every(isDeliveryEvidencePath) ? 'delivery-evidence-only' : paths.every(p => DOCS_ONLY_GLOBS.some(re => re.test(p))) ? 'docs-only' : 'mixed'; }
 const APPLICABILITY = Object.freeze({ 'docs-only': { 'provider-authority-unverified': { applicable: false, reason: 'change-class: docs-only; local-consent sufficient per cleanup-user --no-ci' }, 'cleanup-receipt-unverified': { applicable: false, reason: 'change-class: docs-only; local-consent cleanup path available' } } });
 const controlLedgerProof = row => row?.disposition === 'no-deploy' && row.evidencePath !== DELIVERY_DISPOSITION_SET_PATH && /excluded from (?:the )?product artifact/iu.test(row.reason);
 function localCurrentIntegrationReceipt(receipt, root, ref, laneHead, laneRecord) {
@@ -42,7 +43,6 @@ function localCurrentIntegrationReceipt(receipt, root, ref, laneHead, laneRecord
   if (!binding || Object.keys(binding).sort().join(',') !== 'proof,record'
     || !record || Object.keys(record).sort().join(',') !== 'baseSha,head,pr,state'
     || !proof || !proofKinds.includes(proof.kind)) return false;
-
   const proofFields = proof.kind === 'ancestor'
     ? 'baseHead,detail,head,kind,pending'
     : 'baseHead,detail,head,kind,pathCount,pending';
@@ -65,50 +65,58 @@ function localCurrentIntegrationReceipt(receipt, root, ref, laneHead, laneRecord
     && (!receipt.providerReview || receipt.providerReview.branch === ref && receipt.providerReview.head === laneHead && receipt.providerReview.pr === record.pr && /^[a-f0-9]{40}$/u.test(receipt.providerReview.merge ?? '') && isAncestor(receipt.providerReview.merge, proof.baseHead, root) && Array.isArray(receipt.providerReview.checks) && receipt.providerReview.checks.length > 0 && receipt.providerReview.checks.every(check => check?.conclusion === 'success'))
     && receipt.selectedChecksVerified === false && receipt.providerAuthority === false
     && receipt.protectionProven === false && receipt.claimRetired === false
-    && receipt.targetPath === laneRecord?.worktree
-    && /^[a-f0-9]{64}$/u.test(receipt.planDigest ?? '')
+    && receipt.targetPath === laneRecord?.worktree && /^[a-f0-9]{64}$/u.test(receipt.planDigest ?? '')
     && isAncestor(record.baseSha, record.head, root)
     && isAncestor(record.head, laneHead, root) && isAncestor(record.baseSha, proof.baseHead, root);
   if (!shapeValid) return false;
-
   const observed = exactCurrentIntegrationProof(proof.baseHead, ref, { cwd: root });
   return Boolean(observed) && governanceDigest(observed) === governanceDigest(proof);
 }
-function localCleanupReceipt(cleanupReceipt, root, ref, laneHead, laneRecord) {
-  const validLocalProof = localCurrentIntegrationReceipt(cleanupReceipt, root, ref, laneHead, laneRecord);
-  const hasLocalProof = Object.hasOwn(cleanupReceipt ?? {}, 'currentIntegration');
-  return cleanupReceipt?.schema === 'agentic-os/user-cleanup-receipt/v1'
-    && cleanupReceipt.mode === 'explicit-local-user-consent-recovery'
-    && cleanupReceipt.review?.branch === ref
-    && (cleanupReceipt.review.kind === 'local-current-integration' ? validLocalProof : !hasLocalProof)
-    && cleanupReceipt.targetPath === laneRecord?.worktree ? cleanupReceipt : null;
+function localCleanupReceipt(receipt, root, ref, laneHead, laneRecord) {
+  if (receipt?.schema !== 'agentic-os/user-cleanup-receipt/v1' || receipt.mode !== 'explicit-local-user-consent-recovery'
+    || receipt.review?.branch !== ref || receipt.targetPath !== laneRecord?.worktree) return null;
+  const valid = receipt.review.kind === 'local-current-integration'
+    ? localCurrentIntegrationReceipt(receipt, root, ref, laneHead, laneRecord) : !Object.hasOwn(receipt, 'currentIntegration');
+  return valid ? receipt : null;
 }
-const localCleanRemovalReceipt = (receipt, root, ref, laneHead, laneRecord, canonicalRef, profile) => { const { receiptDigest, ...payload } = receipt ?? {}, local = localCleanupReceipt(receipt, root, ref, laneHead, laneRecord); return Boolean(local) && receipt.result === 'removed-clean' && receiptDigest === governanceDigest(payload) && receipt.expectedBranch === ref && receipt.expectedHeadRevision === laneHead && receipt.profileDigest === profile?.profileDigest && profile?.cleanup?.worktreeProjection === 'remove-clean' && receipt.worktreeRemoved === true && receipt.registrationRemoved === true && receipt.branchRetained === true && receipt.objectsRetained === true && receipt.removalMode === 'git-worktree-remove-no-force' && receipt.bytesDeleted === true && receipt.branchRefsMutated === false && receipt.objectDatabaseMutated === false && receipt.canonicalRevision === headSha(canonicalRef, root) && headSha(`refs/heads/${ref}`, root) === laneHead && !worktrees(root).some(row => row.path === receipt.targetPath || row.branch === ref) && !lstatSync(receipt.targetPath, { throwIfNoEntry: false }); }; const cleanupObserved = (root, ref, laneHead, laneRecord, cleanupReceipt, canonicalRef, profile) => {
-  if (!laneHead) return false; if (localCleanRemovalReceipt(cleanupReceipt, root, ref, laneHead, laneRecord, canonicalRef, profile)) return true;
-  if (cleanupReceipt?.schema === LEGACY_WORKTREE_CLEANUP_RECEIPT_SCHEMA)
-    return cleanupReceipt.result === 'quarantined'
-      && /^[0-9a-f]{64}$/u.test(cleanupReceipt.cleanupPlanDigest ?? '')
-      && Boolean(observeRetainedQuarantineEvidence(root, ref, laneHead,
-        cleanupReceipt.cleanupPlanDigest, { canonicalRef }));
-  if (cleanupReceipt?.schema === WORKTREE_CLEANUP_RECEIPT_SCHEMA) {
-    try {
-      const receipt = validateWorktreeCleanupReceipt(cleanupReceipt);
-      if (receipt.result === 'quarantined')
-        return Boolean(observeRetainedQuarantineEvidence(root, ref, laneHead,
-          receipt.cleanupPlanDigest, { canonicalRef }));
-      return receipt.result === 'removed-clean'
-        && profile?.cleanup?.worktreeProjection === 'remove-clean'
-        && receipt.targetPath === laneRecord?.worktree && receipt.expectedBranch === ref
-        && receipt.expectedHeadRevision === laneHead
-        && receipt.profileDigest === profile?.profileDigest
-        && receipt.canonicalRevision === headSha(canonicalRef, root)
-        && !worktrees(root).some(row => row.path === receipt.targetPath || row.branch === ref)
-        && !lstatSync(receipt.targetPath, { throwIfNoEntry: false });
-    } catch { return false; }
-  }
-  return observeRetainedWorktreeQuarantine(root, ref, laneHead,
-    localCleanupReceipt(cleanupReceipt, root, ref, laneHead, laneRecord), canonicalRef);
-};
+function cleanRemovalRevisionMatches(root, revision, profile) {
+  const canonical = headSha(profile.canonical.localRef, root);
+  if (canonical && revision === canonical) return true;
+  if (!/^[a-f0-9]{40}$/u.test(revision ?? '') || !canonical || canonical !== headSha(profile.canonical.remoteRef, root)) return false;
+  const range = `${revision}..${canonical}`;
+  const history = read(root, ['rev-list', '--first-parent', '--boundary', range]);
+  if (!history || history.split('\n').at(-1) !== `-${revision}`) return false;
+  // Inspect each protected commit so a runtime edit followed by a revert still invalidates the receipt.
+  const paths = observeGit(['log', '--first-parent', '--diff-merges=first-parent', '--format=',
+    '--name-only', '--no-renames', '--no-relative', '--ignore-submodules=none',
+    '--no-ext-diff', '--no-textconv', '--no-show-signature', '-z', range], { cwd: root, allowFail: true, raw: true, encoding: 'utf8', maxBuffer: 131072 });
+  return paths !== null && paths.split('\0').filter(Boolean).every(isDeliveryEvidencePath);
+}
+function cleanupObserved(root, ref, laneHead, laneRecord, value, profile) {
+  if (!laneHead) return false;
+  const canonicalRef = profile.canonical.localRef;
+  try {
+    const provider = value?.schema === WORKTREE_CLEANUP_RECEIPT_SCHEMA;
+    const legacy = value?.schema === LEGACY_WORKTREE_CLEANUP_RECEIPT_SCHEMA;
+    const receipt = provider ? validateWorktreeCleanupReceipt(value)
+      : legacy ? value : localCleanupReceipt(value, root, ref, laneHead, laneRecord);
+    if ((legacy || provider) && receipt.result === 'quarantined')
+      return /^[a-f0-9]{64}$/u.test(receipt.cleanupPlanDigest ?? '')
+        && Boolean(observeRetainedQuarantineEvidence(root, ref, laneHead, receipt.cleanupPlanDigest, { canonicalRef }));
+    if (legacy) return false;
+    if (receipt?.result !== 'removed-clean') return !provider && observeRetainedWorktreeQuarantine(root, ref, laneHead, receipt, canonicalRef);
+    const { receiptDigest, ...payload } = receipt;
+    return (provider || receiptDigest === governanceDigest(payload) && receipt.worktreeRemoved === true
+      && receipt.registrationRemoved === true && receipt.branchRetained === true && receipt.objectsRetained === true
+      && receipt.removalMode === 'git-worktree-remove-no-force' && receipt.bytesDeleted === true
+      && receipt.branchRefsMutated === false && receipt.objectDatabaseMutated === false)
+      && receipt.targetPath === laneRecord?.worktree && receipt.expectedBranch === ref && receipt.expectedHeadRevision === laneHead
+      && receipt.profileDigest === profile.profileDigest && profile.cleanup?.worktreeProjection === 'remove-clean'
+      && headSha(`refs/heads/${ref}`, root) === laneHead
+      && !worktrees(root).some(row => row.path === receipt.targetPath || row.branch === ref)
+      && !lstatSync(receipt.targetPath, { throwIfNoEntry: false }) && cleanRemovalRevisionMatches(root, receipt.canonicalRevision, profile);
+  } catch { return false; }
+}
 function withApplicability(findings, changeClass) {
   const table = APPLICABILITY[changeClass] ?? {};
   return findings.map(item => { const entry = table[item.code]; return entry
@@ -166,7 +174,7 @@ export function inspectCompletionStatus(root, ref, policy, profile, { successor 
   const lanePath = lane?.path ?? null, laneMounted = lanePath !== null, laneClean = laneMounted ? read(lanePath, ['status', '--porcelain', '--untracked-files=all']) === '' : null, recoveryDisposition = laneRecord?.recovery?.disposition, retainedPath = (() => { try { return realpathSync(laneRecord?.worktree); } catch { return null; } })(), retainedRegistration = registrations.find(entry => entry.path === retainedPath) ?? null, retainedHead = retainedRegistration ? headSha('HEAD', retainedRegistration.path) : null, retainedClean = Boolean(retainedRegistration && read(retainedRegistration.path, ['status', '--porcelain', '--untracked-files=all']) === ''), retainedCheckout = retainedRegistration ? { path: retainedRegistration.path, branch: retainedRegistration.branch, head: retainedHead, clean: retainedClean } : null;
   const abandonmentReceipt = laneHead && !laneMounted ? observeUnpublishedLaneAbandonment(root, ref, laneHead, laneRecord, profile) : null;
   const quarantineProfile = quarantines(profile), quarantineObserved = Boolean(laneHead) && !laneMounted
-    && (Boolean(abandonmentReceipt) || cleanupObserved(root, ref, laneHead, laneRecord, cleanupReceipt, profile.canonical.localRef, profile)), cleanupDisposition = cleanupReceipt?.result === 'removed-clean' ? 'removed-clean' : 'quarantined', discardedEvidence = Boolean(laneHead) && !laneMounted && cleanupReceipt?.schema === 'agentic-os/quarantine-retirement-receipt/v2' ? observeDiscardedQuarantineEvidence(root, ref, laneHead, cleanupReceipt.coordinate, { originalReceipt: cleanupReceipt }) : null;
+    && (Boolean(abandonmentReceipt) || cleanupObserved(root, ref, laneHead, laneRecord, cleanupReceipt, profile)), cleanupDisposition = cleanupReceipt?.result === 'removed-clean' ? 'removed-clean' : 'quarantined', discardedEvidence = Boolean(laneHead) && !laneMounted && cleanupReceipt?.schema === 'agentic-os/quarantine-retirement-receipt/v2' ? observeDiscardedQuarantineEvidence(root, ref, laneHead, cleanupReceipt.coordinate, { originalReceipt: cleanupReceipt }) : null;
   const reservationReleased = laneRecord?.state === 'integrated' && Array.isArray(laneRecord?.writePaths) && laneRecord.writePaths.length === 0;
   const acceptedMissingBytes = Boolean((retainedClean || quarantineObserved) && recoveryDisposition?.outcome === 'unrecoverable-accepted' && recoveryDisposition.ref === ref && recoveryDisposition.head === laneHead && recoveryDisposition.worktree === laneRecord?.worktree && recoveryDisposition.preserveCheckout === true && recoveryDisposition.preserveRef === true && recoveryDisposition.cleanupAuthorized === false && recoveryDisposition.deploymentAuthorized === false);
   const preservation = preservationReceipt ? verifySuccessorPreservation(root, preservationReceipt, { localOnly: true }) : null;

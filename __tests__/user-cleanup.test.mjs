@@ -200,6 +200,35 @@ test('clean exact current integration removes only the worktree and retains its 
     { cleanupReceipt: receipt });
   assert.equal(status.closeout.sourceIntegrated, true);
   assert.equal(status.cleanupVerified, true);
+
+  const observe = () => inspectCompletionStatus(s.root, s.branch, { protectedBranch: 'main' }, s.profile,
+    { cleanupReceipt: receipt });
+  g(s.root, 'switch', '-c', 'delivery-evidence');
+  mkdirSync(join(s.root, 'docs/reports'), { recursive: true });
+  writeFileSync(join(s.root, 'docs/reports/release.json'), '{}\n');
+  g(s.root, 'add', '.');
+  g(s.root, 'commit', '-m', 'record delivery evidence');
+  g(s.root, 'switch', 'main');
+  g(s.root, 'merge', '--no-ff', '--quiet', 'delivery-evidence');
+  assert.equal(observe().cleanupVerified, false, 'protected tracking has not advanced');
+  g(s.root, 'update-ref', 'refs/remotes/origin/main', 'HEAD');
+  assert.equal(observe().cleanupVerified, true);
+  assert.equal(observe().closeout.cleanupSatisfied, true);
+
+  writeFileSync(join(s.root, '.agentic-os-delivery-dispositions.json'), '{}\n');
+  g(s.root, 'add', '.');
+  g(s.root, 'commit', '-m', 'record delivery disposition');
+  g(s.root, 'update-ref', 'refs/remotes/origin/main', 'HEAD');
+  assert.equal(observe().cleanupVerified, true, 'multiple evidence commits retain the receipt');
+
+  writeFileSync(join(s.root, 'new-runtime.js'), 'export {};\n');
+  g(s.root, 'add', '.');
+  g(s.root, 'commit', '-m', 'change runtime');
+  g(s.root, 'update-ref', 'refs/remotes/origin/main', 'HEAD');
+  assert.equal(observe().cleanupVerified, false);
+  g(s.root, 'revert', '--no-edit', 'HEAD');
+  g(s.root, 'update-ref', 'refs/remotes/origin/main', 'HEAD');
+  assert.equal(observe().cleanupVerified, false, 'a revert cannot hide a protected runtime change');
 });
 test('ignored local-only bytes are preserved in quarantine under the remove-clean default', t => {
   const s = currentProjectionFixture(t, { ignored: true });
