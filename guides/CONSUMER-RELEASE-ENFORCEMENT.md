@@ -13,13 +13,15 @@ Pin the shared action to its exact reviewed AOS commit. The lifecycle package ma
 1. Check the published PR head against the current protected base. Wait for all required checks and reviews to pass.
    If the base moves and protection requires an update, refresh the same PR and check the new head.
 2. Merge the checked head under its existing grant. Record the merge SHA from the provider.
-3. Sync the canonical checkout and record its protected SHA. From that checkout, refresh the local Dev port with the
-   product's runtime owner. Record the loopback URL and verify the serving revision through its runtime identity,
-   or verify the listener's checkout and a revision-specific served asset. A headless owner records the checkout SHA.
-4. Verify the required jobs in the protected branch's push run for that exact SHA. For GitHub, look up the run with
-   `gh run list --branch "$branch" --event push --commit "$sha" --workflow "$workflow"`.
-   Inspect its jobs and retain the successful run URL with the revision. A missing run or pending job keeps Dev
-   verification pending. Recheck the same revision. On failure, retain the failed job URL and repair through review.
+3. Sync the canonical checkout. For the merged SHA and any newer serving SHA, require the latest
+   protected `main` push run in the repository's CI workflow and successful required jobs in that attempt.
+4. Verify the runtime revision on the canonical local Dev port. Headless owners verify the clean protected
+   checkout. Recheck the protected tip after reading the port. Keep the run URL, attempt and revision in the Dev receipt.
+
+For OS, Graph, Gateway and Design System, default END and explicit merge/sync closeout verify this gate
+before cleanup. A missing or failed check, an offline or stale preview, or revision drift returns exit 2
+with `verify-dev-release`. Refresh the preview when needed and retry the same closeout. Ordinary preview
+startup remains available during development. Production delivery retains its own receipts.
 
 Graph uses its canonical `npm run turn:end -- --json` receipt for port 5173. Gateway and Design System use
 their own `npm run dev` previews on 4178 and 4180 respectively. Use the owner-reported port for a configured override.
