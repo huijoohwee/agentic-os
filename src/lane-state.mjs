@@ -283,6 +283,25 @@ export const TRANSITIONS = Object.freeze([
   { from: 'published', event: 'integrate', to: 'integrated', guards: ['integratedProof'] },
   { from: 'active', event: 'integrate', to: 'integrated', guards: ['integratedProof'] },
 ]);
+/** Ordered read view. Lifecycle transitions and their guards come from the executable table. */
+export function pipelineView(value) {
+  const profile = validateRepositoryProfile(value), policy = providerPolicy(profile);
+  const stages = [];
+  const event = (stage, from, name) => {
+    const row = TRANSITIONS.find(item => item.from === from && item.event === name);
+    stages.push({ stage, from, to: row.to, guards: row.guards });
+  };
+  event('open', 'planned', 'provision');
+  event('author', 'active', 'author');
+  stages.push({ stage: 'check', requiredChecks: profile.requiredChecks });
+  event('publish', 'active', 'publish');
+  if (profile.gates?.includes('approve')) stages.push({ stage: 'approve', for: 'exact-head', actor: 'human' });
+  if (policy.mergeQueueRequired) event('queue', 'published', 'enqueue');
+  event('integrate', policy.mergeQueueRequired ? 'queued' : 'published', 'integrate');
+  stages.push({ stage: 'close', cleanup: profile.cleanup });
+  return { repository: profile.repository, profileDigest: profile.profileDigest, provider: profile.adapters.provider,
+    pullRequestRequired: policy.pullRequestRequired, stages };
+}
 const SUCCESSOR_HANDOFF = 'agentic-os-lane-successor/v1';
 const successorRefusal = (reason, message) => ({ reason, message });
 const releasedReservations = value => Array.isArray(value) && value.length > 0 && value.length <= 1024

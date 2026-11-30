@@ -1,5 +1,8 @@
 /** Sanitized Git execution plus exact tracked-byte observation. */
 import { execFileSync } from 'node:child_process';
+import { AsyncLocalStorage } from 'node:async_hooks';
+const localTransport = new AsyncLocalStorage();
+export const withFileTransport = (callback, binding = {}) => localTransport.run(binding, callback);
 import { boundedGitRead, REMOTE_READ_TIMEOUT_MS } from '../bin/agentic-os-git-read.mjs';
 import { createHash } from 'node:crypto';
 import {
@@ -96,6 +99,16 @@ export function git(args, { cwd = process.cwd(), allowFail = false, input, env,
       stdio: input === undefined ? ['ignore', 'pipe', 'pipe'] : ['pipe', 'pipe', 'pipe'],
       maxBuffer,
     };
+    const local = localTransport.getStore();
+    if (local) {
+      Object.assign(options.env, { GIT_ALLOW_PROTOCOL: 'file', GIT_NO_LAZY_FETCH: '1' });
+      const separator = args.indexOf('--');
+      if (local.url && separator > 0 && args.slice(0, separator).some(arg => ['fetch', 'push', 'ls-remote'].includes(arg))) {
+        if (args[separator + 1] !== local.url) throw new Error('local remote changed during operation');
+        args = [...args];
+        args[separator + 1] = local.directory;
+      }
+    }
     const output = args[0] === 'ls-remote'
       ? boundedGitRead(args, options, remoteReadTimeoutMs)
       : execFileSync('git', args, options);

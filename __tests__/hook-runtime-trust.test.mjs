@@ -15,6 +15,18 @@ import {
 const ROOT = resolve(import.meta.dirname, '..');
 const digest = (bytes) => createHash('sha256').update(bytes).digest('hex');
 
+// Release identities use immutable fixture bytes for modules changed after this baseline.
+function filesAtBaseline(selected) {
+  const fixtures = { 'src/governance.mjs': 'governance', 'src/git-tracked.mjs': 'git-tracked', 'src/guard-main.mjs': 'guard' };
+  return selected.files.map(file => {
+    const fixture = fixtures[file.path];
+    if (!fixture) return file;
+    const encoded = readFileSync(new URL('./fixtures/' + fixture + '-before-adoption.mjs.gz.b64', import.meta.url), 'utf8');
+    const bytes = gunzipSync(Buffer.from(encoded, 'base64'));
+    return { ...file, bytes, sha256: digest(bytes) };
+  });
+}
+
 test('known canonical predecessors are explicitly release-pinned', () => {
   const source = readFileSync(new URL('../bin/agentic-os-hook-runtime.mjs', import.meta.url), 'utf8');
   assert.match(source, /Includes exact 13-file closure from 89acc7a; every prior runtime stays explicitly pinned/u);
@@ -43,7 +55,7 @@ for (const [revision, expectedId] of [
       '!sameNode(lock, observed)',
     );
   }
-  const files = selected.files.map((file) => {
+  const files = filesAtBaseline(selected).map((file) => {
     const restore = rewind[file.path];
     if (!restore) return file;
     const bytes = Buffer.from(restore(file.bytes.toString('utf8')));
@@ -123,7 +135,7 @@ for (const released of [false, 'copy', 'pre-frontmatter', 'pre-diff', 'pre-upstr
     + prePolicySource.slice(admissionEnd);
   const prePolicyRepository = Buffer.from(prePolicySource);
   assert.equal(digest(prePolicyRepository), '0f19dd78cedf92839fe0fdd3df5cb36c65ebe888adfe41df1bb268fe4bbd3206');
-  const predecessor = selected.files.map(file => released === 'pre-core' && file.path === 'src/governance.mjs'
+  const predecessor = filesAtBaseline(selected).map(file => released === 'pre-core' && file.path === 'src/governance.mjs'
     ? { ...file, bytes: readFileSync(new URL('./fixtures/governance-cleanup-predecessor.mjs.txt', import.meta.url)) }
     : released === 'pre-core' && file.path === 'src/git-repository.mjs'
     ? { ...file, bytes: prePolicyRepository } : released === 'pre-core' ? file : released && file.path === 'src/git-repository.mjs'

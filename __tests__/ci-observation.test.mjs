@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { TEST_SUITE_LIMIT } from '../bin/agentic-os-test-impact.mjs';
 import { ciTimingReceipt, ciCheckCoverage, ciValidationProof, ciObservationId } from '../bin/agentic-os-ci-observation.mjs';
 import { validationObservation } from '../bin/agentic-os-validation-observation.mjs';
 import { validationArguments } from '../bin/agentic-os-validation.mjs';
@@ -73,6 +74,10 @@ test('native CI proof binds the run attempt and committed source, and rejects am
   assert.deepEqual(ciValidationProof('timestamp test step ' + line, value), proof);
   for (const log of ['', line + '\n' + line]) assert.throws(() => ciValidationProof(log, value), /ci-observation/);
   assert.throws(() => ciValidationProof(line, { ...value, attempt: 3 }), /ci-observation/);
+  const inventory = Array.from({ length: TEST_SUITE_LIMIT }, (_, i) => `__tests__/suite-${i}.test.mjs`);
+  const encode = suites => 'agentic-os-ci-proof:' + Buffer.from(JSON.stringify({ ...proof, suites })).toString('base64');
+  assert.deepEqual(ciValidationProof(encode(inventory), value).suites, inventory);
+  assert.throws(() => ciValidationProof(encode([...inventory, '__tests__/extra.test.mjs']), value), /ci-observation/);
   proof.source.sourceDigest = 'd'.repeat(64);
   assert.throws(() => ciValidationProof('agentic-os-ci-proof:' + Buffer.from(JSON.stringify(proof)).toString('base64'), value), /ci-observation/);
 });

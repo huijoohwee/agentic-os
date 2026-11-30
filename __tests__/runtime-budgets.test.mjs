@@ -162,10 +162,10 @@ test('ADLC binds lean time-to-production, budgets, and diff-only integration at 
       'START/RELEASE/DEPLOY workflow only',
     ]],
     ['docs/BUDGETS.md', [
-      'Modules in `src/` | 52',
-      'Authored lines in `src/` | 16,700',
-      'CLI modules in `bin/` | 114',
-      'Authored lines in `bin/` | 25,588',
+      'Modules in `src/` | 54',
+      'Authored lines in `src/` | 16,953',
+      'CLI modules in `bin/` | 115',
+      'Authored lines in `bin/` | 25,859',
       'Lines in one module | 450',
       'Universal runtime prompt | 1,000 UTF-8 bytes',
       'states its projected byte delta and fits the configured budget',
@@ -231,7 +231,7 @@ test('required CI continuously evaluates the root-owned ADLC contract', () => {
   assert.equal(packageDocument.scripts.check, 'node bin/agentic-os-tests.mjs affected');
   assert.equal(packageDocument.scripts['check:ci'], 'node bin/agentic-os-test-ci.mjs');
   assert.equal(packageDocument.scripts.evals,
-    'npm run readiness:check && npm run docs:check && npm run modules:check && npm run csp:check');
+    'npm run readiness:check && npm run docs:check && npm run modules:check && npm run csp:check && npm run published-surface');
   const workflow = readFileSync(join(root, '.github/workflows/ci.yml'), 'utf8');
   assert.equal(ciBudgetsJobIsExact(workflow), true);
   assert.deepEqual(workflowMergeGroupChecks(workflow), ['test', 'budgets']);
@@ -320,8 +320,8 @@ test('this repository is inside its own module budget', () => {
   const { found, entries, total, surfaces } = moduleViolations();
   assert.deepEqual(found, [], `module budget violations: ${JSON.stringify(found, null, 2)}`);
   assert.deepEqual(MODULE_BUDGET, {
-    modules: 53, totalLines: 16_780, perModuleLines: 450,
-    binModules: 114, binLines: 25_588, runtimeModules: 97, runtimeLines: 23_023,
+    modules: 54, totalLines: 16_953, perModuleLines: 450,
+    binModules: 115, binLines: 25_859, runtimeModules: 97, runtimeLines: 23_023,
   });
   assert.ok(entries.length >= 51 && entries.length <= MODULE_BUDGET.modules);
   const retirement = entries.find((entry) => entry.path === 'src/branch-retirement.mjs');

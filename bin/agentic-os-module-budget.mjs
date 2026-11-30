@@ -30,8 +30,9 @@ export const BUDGET = Object.freeze({
   // 2026-11-05 CORE-DEFAULT: +64 src/+256 bin ceiling for native END composition, exact-head PR updates, and metadata-only preservation.
   // CLEAN-WORKTREE-REMOVE: one focused adapter (+1 module/+79 src lines) isolates the no-force Git effect and its receipt; no dependencies added.
   // Per-file and always-loaded ceilings stay fixed; all other cleanup policy remains in its existing owners.
-  modules: 53,
-  totalLines: 16780,
+  // ADOPTABLE-PIPELINE-001: one local provider and one lazy CLI owner, zero runtime dependencies.
+  modules: 54,
+  totalLines: 16953,
   perModuleLines: 450,
   // 2026-09-22 user-authorized ADLC-EXEC-001: two lazy native owners; no runtime dependencies.
   // 2026-09-22 user-authorized ADLC-EXEC-002: raise bin cap to 23100 for the
@@ -44,8 +45,8 @@ export const BUDGET = Object.freeze({
   // 2026-10-07 E18: +72 native auto-merge lines in existing completion owner; no module added.
   // 2026-10-07 reservation release: +131 source and +14 CLI lines in existing owners; no module/dependency.
   // 2026-10-07 cleanup batching (+33) and lane recovery (+183 existing-owner lines): exact local refs/dirty bytes, no provider authority, module or dependency increase.
-  binModules: 114,
-  binLines: 25588,
+  binModules: 115,
+  binLines: 25859,
   runtimeModules: 97,
   runtimeLines: 23023,
 });

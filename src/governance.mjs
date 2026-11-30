@@ -37,7 +37,7 @@ const RECEIPT_KEYS = Object.freeze([
   'receiptDigest']);
 const PROFILE_KEYS = Object.freeze([
   'schema', 'repository', 'canonical', 'adapters', 'requiredChecks', 'capabilities', 'authority',
-  'cleanup', 'branchRetirement', 'profileDigest']);
+  'cleanup', 'branchRetirement', 'gates', 'profileDigest']);
 const RESULT_STATE = Object.freeze({ claim: 'current', continue: 'current',
   integrate: 'integrated', retire: 'retired' });
 export const RETAIN_ALL_CLEANUP = Object.freeze(Object.fromEntries(
@@ -402,6 +402,14 @@ function profilePayload(input) {
     authority: { ...CONSUMER_AUTHORITY }, cleanup: cleanupPolicy,
   };
   if (branchRetirementPolicy !== null) payload.branchRetirement = branchRetirementPolicy;
+  if (source.gates !== undefined) {
+    if (!Array.isArray(source.gates) || source.gates.length !== 1 || source.gates[0] !== 'approve')
+      fail('gates must declare the human approve stage');
+    payload.gates = ['approve'];
+  }
+  if (providerAdapter?.id === 'local' && (!payload.gates || providerAdapter.version !== '1'
+    || capabilities.some(capability => PROVIDER_BOUND_CAPABILITIES.has(capability))))
+    fail('local integration requires local/1, the human approve gate and locally observable policy');
   return payload;
 }
 export function createRepositoryProfile(input) {

@@ -4,7 +4,9 @@ import {
   closeSync, constants, fstatSync, lstatSync, mkdirSync, openSync, readSync, readdirSync,
 } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
-import { commonDir, repoRoot } from '../src/git.mjs';
+import { commonDir, headSha, observeGit, observeGitLines, repoRoot } from '../src/git.mjs';
+import { loadRepositoryTrust } from '../src/git-repository.mjs';
+import { verifiedRegistryPin } from './composition-pin.mjs';
 import {
   assertPathIdentity, assertPrivateDirectoryIdentity, pathIdentity, privateDirectoryIdentity,
   writePrivateFileExclusive,
@@ -71,7 +73,7 @@ const FILES = Object.freeze([
   Object.freeze({ path: '.githooks/pre-push', mode: 0o755,
     sha256: '4e0d3796876b900f9d54750e2c537220bf26b15877aaede0096d0dc0838c5af7' }),
   Object.freeze({ path: 'src/guard-main.mjs', mode: 0o755,
-    sha256: '04d85dab69ceba419e4514061449c54af9e3095c41dba436923bbf12507338b5' }),
+    sha256: '13440d9feb921f34d0fa97db4851e818f35404691f6029ed764ec44422304235' }),
   Object.freeze({ path: 'src/git.mjs', mode: 0o644,
     sha256: '055c51e4bb5e030f8a232a3c05c3c0481c04b8e6200e3e3653296cbc46140497' }),
   Object.freeze({ path: 'src/quarantine.mjs', mode: 0o644,
@@ -83,11 +85,11 @@ const FILES = Object.freeze([
   Object.freeze({ path: 'src/file-integrity.mjs', mode: 0o644,
     sha256: 'a91e2a858a2bedb26bd1e0067b83c9b7c8a9fc8debda0813eb6096920ab6d38a' }),
   Object.freeze({ path: 'src/governance.mjs', mode: 0o644,
-    sha256: '05a658a462a6b515e8ac310e1e2d2af0230f6e8aa60d2fe725fb5841b664d1cc' }),
+    sha256: '88157d74b61336d6386e4bd13ecceaa899a055b85092667e67e5908a7e94b9e5' }),
   Object.freeze({ path: 'src/lane-id.mjs', mode: 0o644,
     sha256: '766765984aeb4645f84fa1d2790ed2134ff3f2cb33c2888b80655c86eab6e5d7' }),
   Object.freeze({ path: 'src/git-tracked.mjs', mode: 0o644,
-    sha256: '2239cdba88dc92ba66442bf23d4d5adcf83192c1df82f5102acaa55841e7456d' }),
+    sha256: '0c4c1dbf03b8092cde6f6d902907f6ff01455a7af8a28e744330f96655df2aa3' }),
   Object.freeze({ path: 'bin/agentic-os-filter-compare.mjs', mode: 0o644,
     sha256: 'bdaa8cf30f9a9585662fd0cd4734e275011706f1d3795b69016f691418499f09' }),
 ]);
@@ -154,7 +156,7 @@ function manifestFor(files) {
   return { runtimeId, manifest,
     manifestBytes: Buffer.from(`${JSON.stringify(manifest, null, 2)}\n`) };
 }
-function sourceSnapshot(sourceRoot) {
+export function packagedHookRuntime(sourceRoot) {
   let sourceIdentity;
   try {
     sourceIdentity = pathIdentity(sourceRoot, 'packaged runtime root');
@@ -188,10 +190,10 @@ function sourceSnapshot(sourceRoot) {
 /** Select one content-addressed runtime from the exact invoked package closure. */
 export function describeHookRuntime(cwd, { sourceRoot }) {
   const root = repoRoot(cwd);
-  const snapshot = sourceSnapshot(sourceRoot);
+  const snapshot = packagedHookRuntime(sourceRoot);
   const managedRoot = join(commonDir(root), 'agentic-os', 'hook-runtimes');
   const path = join(managedRoot, snapshot.runtimeId);
-  return { ...snapshot, managedRoot, path, hooksPath: join(path, '.githooks') };
+  return { ...snapshot, managedRoot, path, hooksPath: join(path, '.githooks'), root, sourceRoot };
 }
 
 function directoryHas(path, names) {
@@ -335,12 +337,37 @@ function parseManifest(runtimePath) {
 }
 
 /** Authenticate a previous managed runtime before changing core.hooksPath away from it. */
+function retainedReleaseMatches(prior, selected) {
+  if (!selected.root) return false;
+  const root = selected.root, trust = loadRepositoryTrust(root, { required: false });
+  const tip = trust && headSha(trust.canonical.remoteRef, root);
+  if (!tip || tip !== headSha(trust.canonical.localRef, root)) return false;
+  const self = selected.sourceRoot === root;
+  const path = self ? 'bin/agentic-os-hook-runtime.mjs' : 'package-lock.json';
+  const revisions = observeGitLines(['rev-list', '--first-parent', '--max-count=16', tip, '--', path], { cwd: root });
+  for (const revision of revisions) {
+    if (self) {
+      if (prior.files.length === FILES.length && prior.files.every(file => {
+        const entry = observeGit(['ls-tree', revision, '--', file.path], { cwd: root });
+        if (!entry.startsWith('100' + file.mode.toString(8) + ' blob ')) return false;
+        const bytes = observeGit(['show', revision + ':' + file.path], { cwd: root, binary: true, maxBuffer: MAX_FILE_BYTES });
+        return digest(bytes) === file.sha256;
+      })) return true;
+    } else {
+      const at = name => JSON.parse(observeGit(['show', revision + ':' + name], { cwd: root, maxBuffer: 5_000_000 }));
+      try { if (verifiedRegistryPin(at('package.json'), at('package-lock.json')).hookRuntime === prior.runtimeId) return true; }
+      catch { /* A missing, invalid or uncached release cannot authenticate this runtime. */ }
+    }
+  }
+  return false;
+}
+
 export function assertPriorManagedRuntime(hooksPath, selectedRuntime) {
   if (basename(hooksPath) !== '.githooks' || dirname(dirname(hooksPath)) !== selectedRuntime.managedRoot)
     return false;
   const prior = parseManifest(dirname(hooksPath));
   if (prior.runtimeId !== selectedRuntime.runtimeId
-    && !TRUSTED_PRIOR_RUNTIME_IDS.has(prior.runtimeId)) {
+    && !TRUSTED_PRIOR_RUNTIME_IDS.has(prior.runtimeId) && !retainedReleaseMatches(prior, selectedRuntime)) {
     throw blocked(`prior managed runtime is not release-pinned: ${prior.runtimeId}`);
   }
   assertHookRuntime(prior);

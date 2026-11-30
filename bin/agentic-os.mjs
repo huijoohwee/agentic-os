@@ -6,7 +6,7 @@ import {
   configuredRemote, currentBranch, fetch as gitFetch, git, headSha, repoRoot, worktrees, refExists,
 } from '../src/git.mjs';
 import { assertDevice, deviceSegment, isLaneRef, parseLaneRef } from '../src/lane-id.mjs';
-import { legalEvents, providerPolicy } from '../src/lane-state.mjs';
+import { legalEvents, pipelineView, providerPolicy } from '../src/lane-state.mjs';
 import * as store from '../src/lane-records.mjs';
 import {
   inspectRegistered,
@@ -50,7 +50,7 @@ function requireCanonical(root, policy) {
 }
 async function cmdStart(root, argv, policy, profile) {
   return (await import('./agentic-os-admission.mjs')).cmdStart(root, argv, policy, profile,
-    { out, err, projectCache, effectReceipt, remoteName, requireCanonical, enforceCheckoutName: true });
+    { out, err, projectCache, effectReceipt, remoteName, requireCanonical, enforceCheckoutName: providerKind(profile) !== 'local' });
 }
 function cmdStartHelp() {
   out([
@@ -96,7 +96,8 @@ function cmdReleaseCommonHelp({ advanced = false } = {}) {
   return 0;
 }
 async function cmdLand(cwd, argv, profile, policy) {
-  return (await import('./agentic-os-publication.mjs')).cmdLand(cwd, argv, profile, policy, { out, err, projectCache, effectReceipt, remoteName });
+  const localChecks = providerKind(profile) === 'local' ? (await import('./agentic-os-local.mjs')).checkCandidate : null;
+  return (await import('./agentic-os-publication.mjs')).cmdLand(cwd, argv, profile, policy, { out, err, projectCache, effectReceipt, remoteName, localChecks });
 }
 async function cmdSuccessor(root, argv, policy, profile) {
   const predecessorRef = currentBranch(root);
@@ -331,9 +332,13 @@ async function cmdQueue(root, argv, profile) {
   err(`unknown queue action "${action}". use: show | apply`);
   return 1;
 }
-async function main() {
+export async function main(allowedCommands = null) {
   const supplied = process.argv.slice(2);
   let [command = 'help', ...argv] = supplied;
+  if (allowedCommands) {
+    if (['help', '--help'].includes(command)) { out('airvio ' + allowedCommands.join(' | ')); return 0; }
+    if (!allowedCommands.includes(command)) { err('unsupported pipeline command: ' + command); return 1; }
+  }
   if (isInvocationTuple(supplied)) {
     const resolution = resolveInvocation(supplied);
     const dispatch = dispatchInvocation(resolution);
@@ -384,11 +389,13 @@ async function main() {
   if (command === 'context') return (await import('./agentic-os-context.mjs')).runContext(root, argv, out);
   if (command === 'source-evidence') return (await import('./agentic-os-source-evidence.mjs')).runSourceEvidenceBundle(argv, out);
   const setupCommand = ['setup', 'git-configure', 'guard-install'].includes(command);
+  if (command === 'setup' && flag(argv, 'adopt')) return (await import('./agentic-os-local.mjs')).adopt(root, out);
   const profileSupport = await import('./agentic-os-auxiliary.mjs');
-  const trustedProfile = profileSupport.trustedRepositoryProfile(root, { allowUnanchored: setupCommand });
+  const view = command === 'status' && flag(argv, 'pipeline');
+  const trustedProfile = profileSupport.trustedRepositoryProfile(root, { allowUnanchored: setupCommand || view });
   const { profile } = trustedProfile;
   if (!profile) {
-    err(`blocked-repository-profile-missing: commit ${REPOSITORY_PROFILE_FILENAME} before operation`);
+    err(`blocked-repository-profile-missing: run agentic-os profile init, review and commit ${REPOSITORY_PROFILE_FILENAME} before setup`);
     return 1;
   }
   if (profileSupport.repositoryKind(profile) !== 'git') {
@@ -396,48 +403,59 @@ async function main() {
     return 1;
   }
   const policy = providerPolicy(profile);
-  switch (command) {
-    case 'collaborate': return (await import('./agentic-os-collaboration-store.mjs'))
-      .runCollaboration(root, policy, profile, argv, out);
-    case 'setup':
-    case 'git-configure':
-    case 'guard-install':
-      return (await import('./agentic-os-hooks.mjs')).runHookSetup(root, policy, profile, out, { allowTrustCreation: trustedProfile.trust === null });
-    case 'doctor': return (await import('./agentic-os-auxiliary.mjs')).cmdDoctor(root, profile, policy);
-    case 'branch-retirement': {
-      const protectedRevision = profileSupport.assertProfileCurrent(root, policy, profile);
-      if (headSha(policy.protectedRef, root) !== protectedRevision)
-        throw Object.assign(new Error('protected repository profile ref changed'), {
-          reason: 'blocked-protected-ref-race',
+  if (view) { out(JSON.stringify(pipelineView(profile), null, 2)); return 0; }
+  if (providerKind(profile) === 'local') {
+    const { runLocal } = await import('./agentic-os-local.mjs');
+    return runLocal({ root, command, argv, profile, out, projectCache }, dispatch);
+  }
+  if (['approve', 'integrate'].includes(command) || profile.gates?.length
+    && !['status', 'setup', 'guard-install', 'git-configure', 'doctor'].includes(command))
+    throw new Error('blocked-provider-gate-unsupported: the local approval gate requires the local provider');
+  return dispatch();
+  async function dispatch() {
+    switch (command) {
+      case 'collaborate': return (await import('./agentic-os-collaboration-store.mjs'))
+        .runCollaboration(root, policy, profile, argv, out);
+      case 'setup':
+      case 'git-configure':
+      case 'guard-install':
+        return (await import('./agentic-os-hooks.mjs')).runHookSetup(root, policy, profile, out, { allowTrustCreation: trustedProfile.trust === null });
+      case 'doctor': return (await import('./agentic-os-auxiliary.mjs')).cmdDoctor(root, profile, policy);
+      case 'branch-retirement': {
+        const protectedRevision = profileSupport.assertProfileCurrent(root, policy, profile);
+        if (headSha(policy.protectedRef, root) !== protectedRevision)
+          throw Object.assign(new Error('protected repository profile ref changed'), {
+            reason: 'blocked-protected-ref-race',
+          });
+        return (await import('../src/branch-retirement.mjs'))
+          .runBranchRetirement(root, profile, argv, out);
+      }
+      case 'start': return cmdStart(root, argv, policy, profile);
+      case 'release-common': return cmdReleaseCommon(cwd, root, argv, policy, profile);
+      case 'memory': case 'workspace': return (await import('./agentic-os-workspace-sync.mjs'))
+        .runWorkspaceCommand(root, policy, command, argv, out);
+      case 'land': return cmdLand(cwd, argv, profile, policy);
+      case 'successor': return cmdSuccessor(root, argv, policy, profile);
+      case 'status': return cmdStatus(root, argv, profile, policy);
+      case 'reap': return cmdReap(root, argv, policy, profile);
+      case 'finish': return cmdFinish(root, argv, policy, profile);
+      case 'completion': return (await import('./agentic-os-completion-status.mjs'))
+        .runCompletionStatus(root, option(argv, 'ref'), policy, profile, out, {
+          preservationPath: option(argv, 'preservation'), cleanupReceiptPath: option(argv, 'cleanup-receipt'),
+          integrationReceiptPath: option(argv, 'integration-receipt'), retirementReceiptPath: option(argv, 'retirement-receipt'),
         });
-      return (await import('../src/branch-retirement.mjs'))
-        .runBranchRetirement(root, profile, argv, out);
+      case 'canonical-sync': return (await import('./agentic-os-auxiliary.mjs')).runCanonicalSync(root, argv, policy);
+      case 'reconcile': requireCanonical(root, policy); return (await import('./agentic-os-auxiliary.mjs')).runReconcile(root, argv, policy);
+      case 'queue': return cmdQueue(root, argv, profile);
+      case 'autonomy-class': return (await import('./agentic-os-auxiliary.mjs')).runAutonomyClass(root, argv, policy);
+      case 'flight': return (await import('./agentic-os-auxiliary.mjs')).runFlight(root, argv, profile);
+      case 'workflow': return (await import('./agentic-os-workflow.mjs')).runWorkflow(root, argv, profile, out);
+      case 'observe': return (await import('./agentic-os-auxiliary.mjs')).runObserve(root, argv, profile);
+      default:
+        err(`unknown command "${command}"`);
+        cmdHelp();
+        return 1;
     }
-    case 'start': return cmdStart(root, argv, policy, profile);
-    case 'release-common': return cmdReleaseCommon(cwd, root, argv, policy, profile);
-    case 'memory': case 'workspace': return (await import('./agentic-os-workspace-sync.mjs'))
-      .runWorkspaceCommand(root, policy, command, argv, out);
-    case 'land': return cmdLand(cwd, argv, profile, policy);
-    case 'successor': return cmdSuccessor(root, argv, policy, profile);
-    case 'status': return cmdStatus(root, argv, profile, policy);
-    case 'reap': return cmdReap(root, argv, policy, profile);
-    case 'finish': return cmdFinish(root, argv, policy, profile);
-    case 'completion': return (await import('./agentic-os-completion-status.mjs'))
-      .runCompletionStatus(root, option(argv, 'ref'), policy, profile, out, {
-        preservationPath: option(argv, 'preservation'), cleanupReceiptPath: option(argv, 'cleanup-receipt'),
-        integrationReceiptPath: option(argv, 'integration-receipt'), retirementReceiptPath: option(argv, 'retirement-receipt'),
-      });
-    case 'canonical-sync': return (await import('./agentic-os-auxiliary.mjs')).runCanonicalSync(root, argv, policy);
-    case 'reconcile': requireCanonical(root, policy); return (await import('./agentic-os-auxiliary.mjs')).runReconcile(root, argv, policy);
-    case 'queue': return cmdQueue(root, argv, profile);
-    case 'autonomy-class': return (await import('./agentic-os-auxiliary.mjs')).runAutonomyClass(root, argv, policy);
-    case 'flight': return (await import('./agentic-os-auxiliary.mjs')).runFlight(root, argv, profile);
-    case 'workflow': return (await import('./agentic-os-workflow.mjs')).runWorkflow(root, argv, profile, out);
-    case 'observe': return (await import('./agentic-os-auxiliary.mjs')).runObserve(root, argv, profile);
-    default:
-      err(`unknown command "${command}"`);
-      cmdHelp();
-      return 1;
   }
 }
 if (process.argv[1] && import.meta.url === pathToFileURL(realpathSync(resolve(process.argv[1]))).href) {

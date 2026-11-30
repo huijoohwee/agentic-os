@@ -15,6 +15,7 @@ import {
 import { ensureRepositoryTrust, loadRepositoryTrust } from '../src/git-repository.mjs';
 import * as report from './agentic-os-report.mjs';
 import { bindProfileToRemote } from '../src/github-provider.mjs';
+import { bindLocalRemote } from '../src/local-provider.mjs';
 
 const PACKAGE_ROOT = fileURLToPath(new URL('../', import.meta.url));
 
@@ -85,6 +86,7 @@ function assertCanonicalSetup(installation, policy) {
 }
 
 function assertSetupRemote(root, profile) {
+  if (profile.adapters.provider?.id === 'local') return bindLocalRemote(root, profile);
   if (profile.adapters.provider?.id !== 'github') return;
   try { bindProfileToRemote(profile, root); } catch (cause) {
     const error = new Error('setup remote does not match the committed profile; for a fork, '
