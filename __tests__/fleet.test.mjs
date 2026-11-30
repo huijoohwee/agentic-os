@@ -423,7 +423,7 @@ test('fleet-workflow-contract binds START and ADLC to the registered authority',
     actual.repositories.map(r => r.directory).sort());
   const pilot = actual.responsibilities.filter(role => role.reuse).map(role => role.id);
   assert.deepEqual(pilot.sort(), ['annotation-targets','base-record-engine','chat-prompt-presets','commerce-control-plane','gateway-references','gateway-resolution','geo-longitude-core','graph-runtime',
-    'lifecycle-governance','shared-ui-profile','spatial-shared-core','trading-provider-coverage','trading-skill','workbook-calculation']);
+    'invocation-dictionaries','lifecycle-governance','shared-ui-profile','spatial-shared-core','trading-provider-coverage','trading-skill','workbook-calculation']);
   // An empty check list proves no adoption: each audited product enrolls every owner it pins.
   const enrolled = name => new Set(actual.responsibilities.flatMap(role => [role.reuse ?? []].flat()
     .filter(proof => proof.consumer === 'github.com/huijoohwee/agentic-' + name).map(() => role.owner.split('/').at(-1))));

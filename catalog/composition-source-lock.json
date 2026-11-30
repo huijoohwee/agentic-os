@@ -79,13 +79,13 @@
     },
     "agentic-commerce-os": {
       "repository": "huijoohwee/agentic-commerce-os",
-      "revision": "e3aec513178937669b28f807500095ee1f7c236c",
-      "tree": "2fd9e697bfd76c47f0c866551c72dc88249aa56e"
+      "revision": "fbbb2b31b17d8c9d7d0f2b4d9ab6b0f25128eb99",
+      "tree": "42119d7ddcbd6d7668a8a198bc24059cc16066b5"
     },
     "agentic-graph": {
       "repository": "huijoohwee/agentic-graph",
-      "revision": "eb19100b4604e4d296bf6094f183f255ef0b20a6",
-      "tree": "9197b0a3edd9f313715e7a190312ea8b2398a8f3"
+      "revision": "bcddd6e0b5b762dd08cffd42cbf71106cd532c2e",
+      "tree": "e1e0705a2a8bebe5cf5e7757f853d0400ea74596"
     }
   },
   "repository": "huijoohwee/agentic-os",

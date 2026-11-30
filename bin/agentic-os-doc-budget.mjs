@@ -44,11 +44,11 @@ const EXPECTED_CI_BUDGETS_JOB = Object.freeze([
 
 const RUNTIME_FRONTMATTER_CONTRACT = Object.freeze({
   schema: 'agentic-os/adlc-guidelines/v1',
-  title: 'ADLC Guidelines',
+  title: 'ADLC Runtime Rules',
   doc_type: 'guidelines',
-  version: '1.4.6',
+  version: '1.4.7',
   owner: 'agentic-os',
-  universal_scope: 'true',
+  universal_scope: 'false',
   supersedes: 'agentic-sdlc',
   runtime_contract: 'enforced',
   runtime_evaluator: 'npm run evals',

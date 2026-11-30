@@ -19,7 +19,8 @@ const destination = resolve(args[0]?.slice('--destination='.length) || '.');
 const stage = mkdtempSync(join(tmpdir(), 'pipeline-distribution-'));
 try {
   const exports = { '.': './src/governance.mjs', './records': './src/governance.mjs',
-    './profile': './src/git-repository.mjs', './lane-state': './src/lane-state.mjs' };
+    './profile': './src/git-repository.mjs', './lane-state': './src/lane-state.mjs',
+    './skills/lifecycle/SKILL.md': './skills/lifecycle/SKILL.md' };
   const hook = packagedHookRuntime(resolve(root));
   const pending = [...entries, ...Object.values(exports), ...hook.files.map(file => file.path)];
   const included = new Set();

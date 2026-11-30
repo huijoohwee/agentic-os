@@ -1,10 +1,10 @@
 ---
 schema: agentic-os/adlc-guidelines/v1
-title: ADLC Guidelines
+title: ADLC Runtime Rules
 doc_type: guidelines
-version: 1.4.6
+version: 1.4.7
 owner: agentic-os
-universal_scope: true
+universal_scope: false
 supersedes: agentic-sdlc
 runtime_contract: enforced
 runtime_evaluator: npm run evals
@@ -14,7 +14,7 @@ integration_policy: minimal-diff-protected-merge
 runtime_policy: fail-closed
 lifecycle_status: active
 ---
-# ADLC guidelines
+# ADLC Runtime Rules
 
 - Global repo/worktree: USD 0/effect/budget; FOSS/free; verified license; no paid/add-ons/overages/upgrades.
 - Each effect needs exact current provider proof: hard $0 cap or deny at quota exhaustion.

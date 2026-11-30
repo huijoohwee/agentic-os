@@ -1,9 +1,12 @@
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { observeCompositionRuntime } from '../bin/composition-runtime-check.mjs';
+import { auditPinAge, compositionPins, MAX_RELEASE_BEHIND, requireReleasePins } from '../scripts/fleet-pin-age.mjs';
 
 const ROOT = fileURLToPath(new URL('../', import.meta.url));
 const GUIDE_LINK = 'guides/TECH-STACK.md';
@@ -22,6 +25,54 @@ const WRITE_SCOPE = Object.freeze([
   '__tests__/composition-runtime-check.test.mjs',
 ]);
 function read(file) { return readFileSync(file, 'utf8'); }
+
+test('pin-age covers each composition owner, retaining exact tree and artifact bindings', () => {
+  const pins = compositionPins('github.com/huijoohwee/agentic-os', file => read(path.join(ROOT, file)));
+  const lock = JSON.parse(read(path.join(ROOT, 'catalog/composition-source-lock.json')));
+  assert.deepEqual(pins.map(pin => pin.owner), Object.values(lock.owners).map(row => 'github.com/' + row.repository));
+  for (const pin of pins) {
+    const name = pin.owner.split('/').at(-1);
+    assert.equal(pin.revision, lock.owners[name].revision);
+    assert.equal(pin.tree, lock.owners[name].tree);
+    assert.deepEqual(pin.sources, Object.values(lock.artifacts).filter(row => row.owner === name).map(row => row.path));
+  }
+  assert.deepEqual(compositionPins('github.com/fixture/consumer', () => assert.fail()), []);
+  assert.throws(() => compositionPins('github.com/huijoohwee/agentic-os', () => '{}'), /invalid.*source-lock/u);
+});
+
+test('pin-age lists unrelated commits, refuses changed sources and bounds age only at release', t => {
+  const repo = mkdtempSync(path.join(tmpdir(), 'fleet-pin-age-'));
+  t.after(() => rmSync(repo, {recursive: true, force: true}));
+  const git = (...args) => execFileSync('git', ['-c', 'core.hooksPath=/dev/null', '-c', 'commit.gpgsign=false',
+    '-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid', ...args], {cwd: repo, encoding: 'utf8'}).trim();
+  git('init', '-q');
+  const owner = 'github.com/fixture/owner', rootFor = () => repo;
+  git('remote', 'add', 'origin', 'https://' + owner + '.git');
+  writeFileSync(path.join(repo, 'contract'), 'original\n');
+  git('add', 'contract'); git('commit', '-qm', 'contract');
+  const revision = git('rev-parse', 'HEAD');
+  const pin = {owner, revision, path: 'pin.json', capability: 'fixture', sources: ['contract'],
+    tree: git('rev-parse', 'HEAD^{tree}'), blobs: {contract: git('rev-parse', 'HEAD:contract')}};
+  const protect = () => git('update-ref', 'refs/remotes/origin/main', 'HEAD');
+  protect();
+  assert.deepEqual(auditPinAge([pin], rootFor), []);
+  git('commit', '--allow-empty', '-qm', 'unrelated'); protect();
+  const [behind] = auditPinAge([pin], rootFor);
+  assert.equal(behind.commitsBehind, 1);
+  assert.deepEqual(behind.changedSources, []);
+  assert.doesNotThrow(() => requireReleasePins([{...behind, commitsBehind: MAX_RELEASE_BEHIND}]));
+  assert.throws(() => requireReleasePins([{...behind, commitsBehind: MAX_RELEASE_BEHIND + 1}]), /129 behind/u);
+  writeFileSync(path.join(repo, 'contract'), 'new contract\n');
+  git('commit', '-qam', 'contract changes'); protect();
+  const changed = auditPinAge([pin], rootFor);
+  assert.deepEqual(changed[0].changedSources, ['contract']);
+  assert.equal(changed[0].commitsBehind, 2);
+  assert.throws(() => requireReleasePins(changed), /pin.json.*2 behind.*changed contract/u);
+  assert.throws(() => auditPinAge([{...pin, tree: '0'.repeat(40)}], rootFor), /locked tree mismatch/u);
+  assert.throws(() => auditPinAge([{...pin, owner: owner + '-other'}], rootFor), /owner checkout mismatch/u);
+  git('update-ref', 'refs/remotes/origin/main', revision);
+  assert.throws(() => auditPinAge([{...pin, revision: git('rev-parse', 'HEAD')}], rootFor), /outside protected history/u);
+});
 test('composition architecture is discoverable and every authored artifact is bounded', () => {
   const readme = read(README_PATH), guide = read(GUIDE_PATH);
   assert.match(readme, new RegExp(`\\[tech stack\\]\\(${GUIDE_LINK}\\)`));

@@ -58,7 +58,7 @@ test('this repository is inside its own documentation budget', (t) => {
     alwaysLoadBytes: 40 * 1024,
     maxLineChars: 120,
   });
-  assert.equal(total, 40744, 'update this exact cost to expose every always-load byte delta');
+  assert.equal(total, 40861, 'update this exact cost to expose every always-load byte delta');
   assert.ok(total <= DOC_BUDGET.alwaysLoadBytes);
   assert.equal(alwaysLoadFiles(root).includes(join(root, 'guides/AUTONOMOUS-GOAL-PURSUIT.md')), false);
   const fixture = mkdtempSync(join(tmpdir(), 'agentic-os-lazy-load-'));
@@ -201,7 +201,7 @@ test('shared navigation checks reject a second shell, stylesheet or modified own
   assert.throws(() => checkProjection('toolbar.css', bytes, Buffer.from('fork'), pin));
 });
 
-test('the universal ADLC guideline has exact agent-runtime frontmatter', () => {
+test('rule-identity distinguishes the pinned universal guidelines from the agent runtime rules', () => {
   const root = fileURLToPath(new URL('..', import.meta.url));
   const text = readFileSync(join(root, 'docs/adlc-guidelines.md'), 'utf8');
   const match = text.match(/^---\n([\s\S]+?)\n---\n/u);
@@ -212,15 +212,26 @@ test('the universal ADLC guideline has exact agent-runtime frontmatter', () => {
     return [field[1], field[2]];
   });
   assert.equal(new Set(entries.map(([key]) => key)).size, entries.length);
-  assert.deepEqual(Object.fromEntries(entries), {
-    schema: 'agentic-os/adlc-guidelines/v1', title: 'ADLC Guidelines', doc_type: 'guidelines',
-    version: '1.4.6', owner: 'agentic-os', universal_scope: 'true',
+  const rules = Object.fromEntries(entries);
+  assert.deepEqual(rules, {
+    schema: 'agentic-os/adlc-guidelines/v1', title: 'ADLC Runtime Rules', doc_type: 'guidelines',
+    version: '1.4.7', owner: 'agentic-os', universal_scope: 'false',
     supersedes: 'agentic-sdlc', runtime_contract: 'enforced',
     runtime_evaluator: 'npm run evals', execution_policy: 'lean-time-bound-budget-driven-sprints',
     load_policy: 'lazy-beyond-always-load', integration_policy: 'minimal-diff-protected-merge',
     runtime_policy: 'fail-closed',
     lifecycle_status: 'active',
   });
+  assert.deepEqual([...text.matchAll(/^# (.+)$/gmu)].map(match => match[1]), [rules.title]);
+  const registry = JSON.parse(readFileSync(join(root, 'catalog/owner-reuse.json'), 'utf8'));
+  const upstream = registry.references.find(row => row.id === 'guideline/adlc');
+  const assets = registry.assets.filter(([owner, path]) => owner === upstream.owner && path === upstream.path);
+  // This immutable blob carries the external title, scope and owner used by the offline comparison.
+  assert.deepEqual(assets, [['huijoohwee.github.io', 'guidelines/adlc-guidelines.md', '57b4e015e9891170f9820ce5c259288e85211072']]);
+  const identities = [rules, { title: 'ADLC Guidelines', owner: 'Orchestrator function', universal_scope: 'true' }];
+  assert.equal(new Set(identities.map(rule => rule.title)).size, identities.length);
+  assert.ok(identities.every(rule => rule.owner.trim()));
+  assert.equal(identities.filter(rule => rule.universal_scope === 'true').length, 1);
 });
 
 test('required CI continuously evaluates the root-owned ADLC contract', () => {
@@ -291,6 +302,8 @@ test('root-owned runtime evaluation fails closed on installed prompt or binding 
     '\n<!-- runtime_evaluator: npm run evals -->\n');
   assert.deepEqual(runtimeContractViolations(root), []);
   for (const [active, drift, kind] of [
+    ['title: ADLC Runtime Rules', 'title: ADLC Guidelines', 'runtime-frontmatter-binding'],
+    ['universal_scope: false', 'universal_scope: true', 'runtime-frontmatter-binding'],
     ['runtime_evaluator: npm run evals', 'runtime_evaluator: local-copy',
       'runtime-evaluator-binding'],
     ['execution_policy: lean-time-bound-budget-driven-sprints', 'execution_policy: unbounded',
