@@ -54,6 +54,8 @@ const TRUSTED_PRIOR_RUNTIME_IDS = new Set([
   'v1-40628b45b7fd1f33546dcf6e41bb4869614db132a4a42a4ac85f1625122ba51c','v1-fc400b918a251d063e794f477cc5202e0fbdbb5017969ca904ae9b867ee1c9b8',
   'v1-8a6a780ec45fd2c082bfeb7f9c4d03dd088c03bec29c0989eae4fc2bbc89c7e1', 'v1-5c9e1df231a5133bdcba5cf0af0ffaf24aa51e8f0f5705e496a5c0299959271c', // source 12a7
   'v1-7955e465f8ea0a23e179272df4ddadfd70ccb3baf0e2cd0893678e4943d2d171', // source 1c7c446
+  'v1-5394680b1c7070717e9c79c1aeb59bcb4f2b458a66d71f15c10304d451179f02', // source b2966d8
+  'v1-d5962b7c388091bc7a1bfae3ba66524a193fb5e2b98df230da9c8261de9126c8', // source 6815d87
 ]);
 const LEGACY_HOOK_SETS = Object.freeze([
   Object.freeze({
@@ -100,7 +102,6 @@ export function hasHookRuntimeState(cwd) {
   if (!metadata.isDirectory() || metadata.isSymbolicLink()) return true;
   try { return readdirSync(path).length > 0; } catch { return true; }
 }
-
 const digest = (bytes) => createHash('sha256').update(bytes).digest('hex');
 function blocked(message, cause) {
   return Object.assign(new Error(message, cause ? { cause } : undefined), {
@@ -184,7 +185,6 @@ function sourceSnapshot(sourceRoot) {
   assertPathIdentity(sourceIdentity, 'packaged runtime root');
   return { files, aggregateBytes, ...described };
 }
-
 /** Select one content-addressed runtime from the exact invoked package closure. */
 export function describeHookRuntime(cwd, { sourceRoot }) {
   const root = repoRoot(cwd);
