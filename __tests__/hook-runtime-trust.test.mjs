@@ -23,6 +23,46 @@ test('known canonical predecessors are explicitly release-pinned', () => {
   assert.match(source, /v1-7955e465f8ea0a23e179272df4ddadfd70ccb3baf0e2cd0893678e4943d2d171/u);
 });
 
+test('the protected b2966d8 runtime can migrate to the current hook runtime', (t) => {
+  const root = mkdtempSync(join(tmpdir(), 'agentic-os-b2966d8-hook-migration-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  execFileSync('git', ['init', '--quiet'], { cwd: root });
+  const selected = describeHookRuntime(root, { sourceRoot: ROOT });
+  // The released closure differs in two files. Match its published identity before testing trust.
+  const rewind = {
+    'src/file-integrity.mjs': (source) => source.replace(
+      'lock.dev !== observed.dev || lock.ino !== observed.ino || lock.mode !== observed.mode',
+      '!sameNode(lock, observed)',
+    ),
+    'src/governance.mjs': (source) => source
+      .replace(/^export const DEFAULT_CLEANUP = .*\n/mu, '')
+      .replace('function cleanup(value = DEFAULT_CLEANUP)', 'function cleanup(value = RETAIN_ALL_CLEANUP)'),
+  };
+  const files = selected.files.map((file) => {
+    const restore = rewind[file.path];
+    if (!restore) return file;
+    const bytes = Buffer.from(restore(file.bytes.toString('utf8')));
+    return { ...file, bytes, sha256: digest(bytes) };
+  });
+  const entries = files.map(({ path, mode, sha256 }) => ({ path, mode, sha256 }));
+  const identity = { schema: selected.manifest.schema, files: entries };
+  const runtimeId = 'v1-' + digest(JSON.stringify(identity));
+  assert.equal(runtimeId, 'v1-5394680b1c7070717e9c79c1aeb59bcb4f2b458a66d71f15c10304d451179f02');
+  const manifest = { schema: identity.schema, runtimeId, files: entries };
+  const path = join(selected.managedRoot, runtimeId);
+  const hooksPath = join(path, '.githooks');
+  const manifestBytes = Buffer.from(JSON.stringify(manifest, null, 2) + '\n');
+  assert.equal(installHookRuntime({ ...selected, files, runtimeId, manifest, manifestBytes, path, hooksPath }), true);
+  assert.equal(assertPriorManagedRuntime(hooksPath, selected), true);
+
+  const priorGovernance = join(path, 'src/governance.mjs');
+  writeFileSync(priorGovernance, Buffer.concat([readFileSync(priorGovernance), Buffer.from('\n')]));
+  assert.throws(
+    () => assertPriorManagedRuntime(hooksPath, selected),
+    (error) => error.reason === 'blocked-hook-runtime-integrity',
+  );
+});
+
 for (const released of [false, 'copy', 'pre-frontmatter', 'pre-diff', 'pre-upstream', 'batch32', 'retained-context', 'pre-alignment', 'pre-core']) test(released
   ? 'the exact previously released ' + released + ' runtime authorizes migration'
   : 'a self-consistent but release-unpinned prior runtime cannot authorize migration', (t) => {
