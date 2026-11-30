@@ -95,3 +95,12 @@ The pinned package archive can be supplied offline. These five commands include 
 checks and gates. `approve` without `--integrate` records approval separately. `integrate` requires a matching
 approval. Any process with the operator's filesystem permissions can act as that operator.
 The integration receipt identifies the remote commit. The primary checkout can then fast-forward to that commit.
+
+
+## Upgrade a pinned installation
+
+For a registry installation, retain the exact version in the manifest, the matching lockfile and the
+cached release archives. After installing the reviewed successor lockfile, run
+`./node_modules/.bin/airvio setup` once in the primary checkout. Use `doctor` to verify the repaired
+runtime. The `pin --consumer=<checkout>` command verifies the locked archive from the local npm cache
+or from `--archive=<path>`. Source installations continue to accept a full commit ID.
