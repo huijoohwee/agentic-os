@@ -16,12 +16,18 @@ const ROOT = resolve(import.meta.dirname, '..');
 const digest = (bytes) => createHash('sha256').update(bytes).digest('hex');
 
 // Release identities use immutable fixture bytes for modules changed after this baseline.
-function filesAtBaseline(selected) {
-  const fixtures = { 'src/governance.mjs': 'governance', 'src/git-tracked.mjs': 'git-tracked', 'src/guard-main.mjs': 'guard' };
+function filesAtBaseline(selected, revision = null) {
+  const fixtures = revision === 'ca562fc' ? {
+    'src/governance.mjs': 'hook-runtime-ca562fc-governance.mjs',
+    'src/git-tracked.mjs': 'hook-runtime-ca562fc-git-tracked.mjs',
+    'src/guard-main.mjs': 'hook-runtime-ca562fc-guard-main.mjs',
+  } : { 'src/governance.mjs': 'governance', 'src/git-tracked.mjs': 'git-tracked', 'src/guard-main.mjs': 'guard' };
   return selected.files.map(file => {
     const fixture = fixtures[file.path];
     if (!fixture) return file;
-    const encoded = readFileSync(new URL('./fixtures/' + fixture + '-before-adoption.mjs.gz.b64', import.meta.url), 'utf8');
+    const fixturePath = revision === 'ca562fc'
+      ? './fixtures/' + fixture + '.gz.b64' : './fixtures/' + fixture + '-before-adoption.mjs.gz.b64';
+    const encoded = readFileSync(new URL(fixturePath, import.meta.url), 'utf8');
     const bytes = gunzipSync(Buffer.from(encoded, 'base64'));
     return { ...file, bytes, sha256: digest(bytes) };
   });
@@ -38,13 +44,14 @@ test('known canonical predecessors are explicitly release-pinned', () => {
 for (const [revision, expectedId] of [
   ['b2966d8', 'v1-5394680b1c7070717e9c79c1aeb59bcb4f2b458a66d71f15c10304d451179f02'],
   ['6815d87', 'v1-d5962b7c388091bc7a1bfae3ba66524a193fb5e2b98df230da9c8261de9126c8'],
+  ['ca562fc', 'v1-a7b50a5c2f3357a7d98af03d3fdf59bda5235b2b73aedf8850600367580a2bb5'],
 ]) test(`the protected ${revision} runtime can migrate to the current hook runtime`, (t) => {
   const root = mkdtempSync(join(tmpdir(), `agentic-os-${revision}-hook-migration-`));
   t.after(() => rmSync(root, { recursive: true, force: true }));
   execFileSync('git', ['init', '--quiet'], { cwd: root });
   const selected = describeHookRuntime(root, { sourceRoot: ROOT });
-  // Both releases predate the cleanup default. Only b2966d8 predates the lock identity fix.
-  const rewind = {
+  // These two fixtures predate the cleanup default. Only b2966d8 predates the lock identity fix.
+  const rewind = revision === 'ca562fc' ? {} : {
     'src/governance.mjs': (source) => source
       .replace(/^export const DEFAULT_CLEANUP = .*\n/mu, '')
       .replace('function cleanup(value = DEFAULT_CLEANUP)', 'function cleanup(value = RETAIN_ALL_CLEANUP)'),
@@ -55,7 +62,7 @@ for (const [revision, expectedId] of [
       '!sameNode(lock, observed)',
     );
   }
-  const files = filesAtBaseline(selected).map((file) => {
+  const files = filesAtBaseline(selected, revision).map((file) => {
     const restore = rewind[file.path];
     if (!restore) return file;
     const bytes = Buffer.from(restore(file.bytes.toString('utf8')));
