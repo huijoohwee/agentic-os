@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { chmodSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { load, put, get, putExact } from '../src/lane-records.mjs';
@@ -23,6 +23,11 @@ function write(root, path, value, mode = 0o644) {
   writeFileSync(join(root, path), value); chmodSync(join(root, path), mode);
 }
 const commit = (cwd, message = 'fixture') => { git(cwd, 'add', '--all'); git(cwd, 'commit', '--quiet', '-m', message); return git(cwd, 'rev-parse', 'HEAD'); };
+function submodule(root, path, label, initialize = true) {
+  const directory = join(root, path);
+  if (initialize) { mkdirSync(directory, { recursive: true }); git(directory, 'init', '--quiet', '--initial-branch=main'); git(directory, 'config', 'user.name', 'Fixture'); git(directory, 'config', 'user.email', 'fixture@example.invalid'); git(directory, 'config', 'commit.gpgSign', 'false'); }
+  write(directory, 'state.txt', `${label}\n`); return commit(directory, label);
+}
 function fixture(t, incoming = 'incoming/new module.sh', squash = false) {
   const parent = realpathSync(mkdtempSync(join(tmpdir(), 'lane-alignment-'))), root = join(parent, 'repo'), lane = join(parent, 'lane');
   const priorGlobal = process.env.GIT_CONFIG_GLOBAL, priorSystem = process.env.GIT_CONFIG_NOSYSTEM;
@@ -68,6 +73,65 @@ function unchanged(f, head = f.head) {
   assert.deepEqual(readFileSync(join(f.lane, 'owned/edit.txt')), f.dirtyBytes);
   assert.equal(existsSync(join(f.lane, 'owned/delete.txt')), false);
   assert.equal(git(f.lane, 'diff', '--cached', '--name-only'), '');
+}
+function absorbedFixture(t, { paths = ['overlap.txt'], extras = 0, ordinary = true, conflict = false,
+  different = false, dirtyOverlap = false, modeDrift = false, large = false, binary = false,
+  addAdd = false, deleteLane = false, filter = false, laneModeDrift = false, size = 500_000,
+  ordinaryLarge = 0, symlink = false, gitlink = false } = {}) {
+  const parent = realpathSync(mkdtempSync(join(tmpdir(), 'lane-alignment-absorbed-'))), root = join(parent, 'repo'), lane = join(parent, 'lane');
+  const priorGlobal = process.env.GIT_CONFIG_GLOBAL, priorSystem = process.env.GIT_CONFIG_NOSYSTEM;
+  process.env.GIT_CONFIG_GLOBAL = join(parent, 'global-config'); process.env.GIT_CONFIG_NOSYSTEM = '1';
+  writeFileSync(process.env.GIT_CONFIG_GLOBAL, ''); mkdirSync(root);
+  t.after(() => {
+    if (priorGlobal === undefined) delete process.env.GIT_CONFIG_GLOBAL; else process.env.GIT_CONFIG_GLOBAL = priorGlobal;
+    if (priorSystem === undefined) delete process.env.GIT_CONFIG_NOSYSTEM; else process.env.GIT_CONFIG_NOSYSTEM = priorSystem;
+    rmSync(parent, { recursive: true, force: true });
+  });
+  git(root, 'init', '--quiet', '--initial-branch=main');
+  for (const [key, value] of [['user.name', 'Fixture'], ['user.email', 'fixture@example.invalid'], ['commit.gpgsign', 'false'], ['core.autocrlf', 'false'], ['core.filemode', 'true']]) git(root, 'config', key, value);
+  const content = side => {
+    if (binary) return Buffer.from([0, side === 'base' ? 1 : 8, 2, 3]);
+    const first = side === 'target' || side === 'lane' ? 'target' : side === 'base' || side === 'different' ? 'base' : 'lane';
+    const last = side === 'base' || side === 'target' ? 'end' : 'lane';
+    return large ? `${first}\n${'x'.repeat(size)}\n${last}\n` : `${first}\nshared\n${last}\n`;
+  };
+  if (!addAdd) for (const path of paths) {
+    if (gitlink) submodule(root, path, 'base');
+    else if (symlink) { mkdirSync(dirname(join(root, path)), { recursive: true }); symlinkSync('base-target', join(root, path)); }
+    else write(root, path, content('base'));
+  }
+  write(root, 'incoming/existing.txt', 'base incoming\n'); write(root, 'obsolete.txt', 'base obsolete\n');
+  for (let index = 0; index < ordinaryLarge; index++) write(root, `incoming/large-${index}.txt`, Buffer.alloc(1024 * 1024, 0x61 + index));
+  for (let index = 0; index < extras; index++) write(root, `lane/extra-${index}.txt`, `base ${index}\n`);
+  const base = commit(root), remote = join(parent, 'remote.git'), ref = 'agent/test/absorbed';
+  git(root, 'init', '--quiet', '--bare', remote); git(root, 'remote', 'add', 'origin', remote); git(root, 'push', '--quiet', '-u', 'origin', 'main');
+  git(root, 'worktree', 'add', '--quiet', '-b', ref, lane, base);
+  for (const path of paths) {
+    if (deleteLane) rmSync(join(lane, path));
+    else if (gitlink) submodule(lane, path, 'lane');
+    else if (symlink) { mkdirSync(dirname(join(lane, path)), { recursive: true }); rmSync(join(lane, path)); symlinkSync('lane-target', join(lane, path)); }
+    else {
+      write(lane, path, content(conflict ? 'conflict' : different ? 'different' : 'lane'));
+      if (laneModeDrift) chmodSync(join(lane, path), 0o755);
+    }
+  }
+  for (let index = 0; index < extras; index++) write(lane, `lane/extra-${index}.txt`, `lane ${index}\n`);
+  const head = commit(lane);
+  for (const path of paths) {
+    if (!addAdd && gitlink) submodule(root, path, 'target', false);
+    else if (!addAdd && symlink) { rmSync(join(root, path)); symlinkSync('target-target', join(root, path)); }
+    else if (!addAdd) write(root, path, content('target'));
+    else write(root, path, 'target add\n');
+    if (modeDrift) chmodSync(join(root, path), 0o755);
+  }
+  for (let index = 0; index < ordinaryLarge; index++) write(root, `incoming/large-${index}.txt`, Buffer.alloc(1024 * 1024, 0x7a + index));
+  if (ordinary) {
+    write(root, 'incoming/existing.txt', 'protected incoming\n'); write(root, 'incoming/new.txt', 'protected new\n'); rmSync(join(root, 'obsolete.txt'));
+  }
+  const target = commit(root); git(root, 'push', '--quiet', 'origin', 'main');
+  if (dirtyOverlap) writeFileSync(join(lane, paths[0]), 'dirty overlap\n');
+  if (filter) git(root, 'config', 'core.autocrlf', 'true');
+  return { root, lane, ref, head, target, paths, args: { cwd: lane, ref, expectedHead: head, targetRef: 'refs/remotes/origin/main', expectedTarget: target, stopped: true } };
 }
 
 test('selected-source pending readmit requires the exact successor plan, target, head and path digest', () => {
@@ -188,6 +252,201 @@ test('committed overlap, dirty overlap and file/directory prefixes cannot silent
     refusal('overlap', () => plan(f)); unchanged(f);
     if (incoming === 'owned/collision') assert.equal(readFileSync(join(f.lane, 'owned/collision/child.txt'), 'utf8'), 'untracked child\n');
   });
+});
+
+test('exact absorbed overlap joins forty committed paths while materializing only ordinary incoming paths', t => {
+  const overlapPaths = ['deps/one.lock', 'deps/three.json', 'deps/two.json'], f = absorbedFixture(t, { paths: overlapPaths, extras: 37 });
+  const before = new Map(overlapPaths.map(path => [path, readFileSync(join(f.lane, path))]));
+  const observed = plan(f);
+  assert.equal(observed.authoredPaths.length, 40); assert.deepEqual(observed.dirty, []);
+  assert.deepEqual(observed.absorbedPaths, [...overlapPaths].sort());
+  const prepared = prepareLaneAlignment(observed), receipt = applyLaneAlignment(prepared);
+  assert.deepEqual(receipt.absorbedPaths, observed.absorbedPaths);
+  assert.deepEqual(git(f.lane, 'rev-list', '--parents', '-n', '1', receipt.head).split(' ').slice(1), [f.head, f.target]);
+  for (const path of overlapPaths) {
+    assert.deepEqual(bytes(f.lane, receipt.head, path), bytes(f.lane, f.head, path));
+    assert.deepEqual(readFileSync(join(f.lane, path)), before.get(path));
+  }
+  assert.deepEqual(bytes(f.lane, receipt.head, 'incoming/new.txt'), bytes(f.root, f.target, 'incoming/new.txt'));
+  assert.equal(existsSync(join(f.lane, 'obsolete.txt')), false);
+  const quarantine = readFileSync(receipt.quarantineManifestPath, 'utf8');
+  for (const path of overlapPaths) assert.equal(quarantine.includes(path), false);
+  const replay = applyLaneAlignment(plan(f)); assert.equal(replay.head, receipt.head); assert.equal(replay.resumed, true);
+});
+
+test('all-absorbed large committed files use an ancestry-only CAS without relaxing the dirty-file cap', t => {
+  const f = absorbedFixture(t, { paths: ['generated.lock'], ordinary: false, large: true });
+  assert.equal(lstatSync(join(f.lane, 'generated.lock')).size > 500_000, true);
+  const observed = plan(f), before = readFileSync(join(f.lane, 'generated.lock'));
+  assert.deepEqual(observed.absorbedPaths, ['generated.lock']); assert.deepEqual(observed.dirty, []);
+  const prepared = prepareLaneAlignment(observed), receipt = applyLaneAlignment(prepared);
+  assert.equal(receipt.quarantinePath, undefined);
+  assert.equal(git(f.lane, 'rev-parse', `${receipt.head}^{tree}`), git(f.lane, 'rev-parse', `${f.head}^{tree}`));
+  assert.deepEqual(readFileSync(join(f.lane, 'generated.lock')), before);
+  assert.equal(applyLaneAlignment(plan(f)).resumed, true);
+});
+
+test('absorbed overlap retains an executable lane mode when the protected target adopts it', t => {
+  const f = absorbedFixture(t, { ordinary: false, modeDrift: true, laneModeDrift: true });
+  const observed = plan(f); assert.deepEqual(observed.absorbedPaths, ['overlap.txt']);
+  const receipt = applyLaneAlignment(prepareLaneAlignment(observed));
+  assert.match(git(f.lane, 'ls-tree', receipt.head, '--', 'overlap.txt'), /^100755 /u);
+  assert.equal(lstatSync(join(f.lane, 'overlap.txt')).mode & 0o777, 0o755);
+  assert.equal(receipt.quarantinePath, undefined);
+});
+
+test('absorbed overlap enforces per-entry and aggregate committed proof budgets', async t => {
+  for (const [kind, options] of [
+    ['entry', { paths: ['generated.lock'], ordinary: false, large: true, size: 1_048_577 }],
+    ['aggregate', { paths: ['one.lock', 'two.lock'], ordinary: false, large: true, size: 900_000 }],
+  ]) await t.test(kind, sub => {
+    const f = absorbedFixture(sub, options), head = git(f.lane, 'rev-parse', 'HEAD');
+    const before = new Map(f.paths.map(path => [path, readFileSync(join(f.lane, path))]));
+    refusal('overlap', () => plan(f));
+    assert.equal(git(f.lane, 'rev-parse', 'HEAD'), head);
+    for (const path of f.paths) assert.deepEqual(readFileSync(join(f.lane, path)), before.get(path));
+  });
+});
+
+test('absorbed proof bytes do not consume the independent materialized-incoming budget', async t => {
+  await t.test('separate budgets admit exact limits', sub => {
+    const f = absorbedFixture(sub, { ordinary: false, ordinaryLarge: 2, large: true, size: 600_000 });
+    const observed = plan(f); assert.deepEqual(observed.absorbedPaths, ['overlap.txt']);
+    const receipt = applyLaneAlignment(prepareLaneAlignment(observed));
+    for (const path of ['incoming/large-0.txt', 'incoming/large-1.txt'])
+      assert.deepEqual(bytes(f.lane, receipt.head, path), bytes(f.root, f.target, path));
+  });
+  await t.test('materialized aggregate remains bounded', sub => {
+    const f = absorbedFixture(sub, { ordinary: false, ordinaryLarge: 3, large: true, size: 600_000 }), head = git(f.lane, 'rev-parse', 'HEAD');
+    refusal('path', () => plan(f)); assert.equal(git(f.lane, 'rev-parse', 'HEAD'), head);
+  });
+});
+
+test('absorbed proof uses sanitized Git execution and removes only its exact temporary trees', t => {
+  const f = absorbedFixture(t), trace = join(f.root, '..', 'git-trace.log'), redirect = join(f.root, '..', 'git-stderr.log');
+  const priorTrace = process.env.GIT_TRACE, priorRedirect = process.env.GIT_REDIRECT_STDERR;
+  try {
+    process.env.GIT_TRACE = trace; process.env.GIT_REDIRECT_STDERR = redirect;
+    const prepared = prepareLaneAlignment(plan(f));
+    assert.deepEqual(prepared.absorbedPaths, ['overlap.txt']);
+  } finally {
+    if (priorTrace === undefined) delete process.env.GIT_TRACE; else process.env.GIT_TRACE = priorTrace;
+    if (priorRedirect === undefined) delete process.env.GIT_REDIRECT_STDERR; else process.env.GIT_REDIRECT_STDERR = priorRedirect;
+  }
+  assert.equal(existsSync(trace), false); assert.equal(existsSync(redirect), false);
+  assert.deepEqual(readdirSync(join(f.root, '.git')).filter(name => /^agentic-os-lane-alignment-(?:proof|index)-/u.test(name)), []);
+});
+
+test('absorbed proof refuses missing promisor blobs without invoking transport helpers', t => {
+  const f = absorbedFixture(t), parent = join(f.root, '..'), calls = join(parent, 'uploadpack.calls'), directory = join(parent, 'git-wrapper');
+  const priorPath = process.env.PATH, realGit = execFileSync('/bin/sh', ['-c', 'command -v git'], { encoding: 'utf8' }).trim(), uploadPack = join(git(f.root, '--exec-path'), 'git-upload-pack');
+  const oid = git(f.root, 'rev-parse', `${f.target}:${f.paths[0]}`), object = join(f.root, '.git', 'objects', oid.slice(0, 2), oid.slice(2));
+  write(parent, 'uploadpack', `#!/bin/sh\nprintf 'called\\n' >> ${JSON.stringify(calls)}\nexec ${JSON.stringify(uploadPack)} "$@"\n`, 0o755);
+  write(parent, 'git-wrapper/git', `#!/bin/sh\nif [ "$1" = "cat-file" ] && [ "$3" = ${JSON.stringify(oid)} ]; then\n  rm -f ${JSON.stringify(object)}\nfi\nexec ${JSON.stringify(realGit)} "$@"\n`, 0o755);
+  for (const [key, value] of [['remote.origin.promisor', 'true'], ['remote.origin.partialclonefilter', 'blob:none'], ['extensions.partialClone', 'origin'], ['remote.origin.uploadpack', join(parent, 'uploadpack')]]) git(f.root, 'config', key, value);
+  try {
+    process.env.PATH = `${directory}:${priorPath}`;
+    refusal('overlap', () => plan(f));
+  } finally {
+    if (priorPath === undefined) delete process.env.PATH; else process.env.PATH = priorPath;
+  }
+  assert.equal(existsSync(calls), false);
+});
+
+test('proof cleanup retains replaced files and preserves the primary overlap error', t => {
+  const f = absorbedFixture(t), parent = join(f.root, '..'), directory = join(parent, 'git-wrapper'), trace = join(parent, 'proof-file');
+  const priorPath = process.env.PATH, realGit = execFileSync('/bin/sh', ['-c', 'command -v git'], { encoding: 'utf8' }).trim();
+  write(parent, 'git-wrapper/git', `#!/bin/sh\nif [ "$1" = "merge-file" ]; then\n  printf '%s' "$5" > ${JSON.stringify(trace)}\n  printf 'replacement\\n' > "$5"\nfi\nexec ${JSON.stringify(realGit)} "$@"\n`, 0o755);
+  try {
+    process.env.PATH = `${directory}:${priorPath}`;
+    assert.throws(() => plan(f), error => {
+      assert.equal(error.reason, 'blocked-lane-alignment-overlap');
+      assert.equal(error.cleanupError?.code, 'ERR_EXACT_TREE_DRIFT');
+      return true;
+    });
+  } finally {
+    if (priorPath === undefined) delete process.env.PATH; else process.env.PATH = priorPath;
+  }
+  const replaced = readFileSync(trace, 'utf8');
+  assert.equal(existsSync(replaced), true); assert.equal(readFileSync(replaced, 'utf8'), 'replacement\n');
+});
+
+test('index cleanup retains a failed update replacement and preserves its Git error', t => {
+  const f = absorbedFixture(t), observed = plan(f), parent = join(f.root, '..'), directory = join(parent, 'git-wrapper'), trace = join(parent, 'index-file');
+  const priorPath = process.env.PATH, realGit = execFileSync('/bin/sh', ['-c', 'command -v git'], { encoding: 'utf8' }).trim();
+  write(parent, 'git-wrapper/git', `#!/bin/sh\nif [ "$1" = "update-index" ]; then\n  ${JSON.stringify(realGit)} "$@"\n  status=$?\n  printf '%s' "$GIT_INDEX_FILE" > ${JSON.stringify(trace)}\n  printf 'replacement\\n' > "$GIT_INDEX_FILE"\n  exit "$status"\nfi\nexec ${JSON.stringify(realGit)} "$@"\n`, 0o755);
+  try {
+    process.env.PATH = `${directory}:${priorPath}`;
+    assert.throws(() => prepareLaneAlignment(observed), error => {
+      assert.equal(error.cleanupError?.code, 'ERR_EXACT_TREE_DRIFT');
+      assert.equal(error.retainedOperation, true);
+      return true;
+    });
+  } finally {
+    if (priorPath === undefined) delete process.env.PATH; else process.env.PATH = priorPath;
+  }
+  const replaced = readFileSync(trace, 'utf8');
+  assert.equal(existsSync(replaced), true); assert.equal(readFileSync(replaced, 'utf8'), 'replacement\n');
+});
+
+test('committed exact-overlap symlinks and gitlinks refuse without changing either tree', async t => {
+  for (const kind of ['symlink', 'gitlink']) await t.test(kind, sub => {
+    const f = absorbedFixture(sub, { ordinary: false, [kind]: true }), head = git(f.lane, 'rev-parse', 'HEAD'), target = git(f.root, 'rev-parse', 'HEAD');
+    refusal('overlap', () => plan(f));
+    assert.equal(git(f.lane, 'rev-parse', 'HEAD'), head); assert.equal(git(f.root, 'rev-parse', 'HEAD'), target);
+    if (kind === 'symlink') assert.equal(lstatSync(join(f.lane, f.paths[0])).isSymbolicLink(), true);
+    else assert.match(git(f.lane, 'ls-tree', head, '--', f.paths[0]), /^160000 /u);
+  });
+});
+
+test('a valid absorbed path cannot admit a separate incoming prefix collision', t => {
+  const f = absorbedFixture(t, { extras: 1, ordinary: false }), head = git(f.lane, 'rev-parse', 'HEAD');
+  rmSync(join(f.root, 'lane/extra-0.txt')); write(f.root, 'lane/extra-0.txt/child.txt', 'protected child\n');
+  f.target = commit(f.root, 'protected prefix collision'); git(f.root, 'push', '--quiet', 'origin', 'main'); f.args.expectedTarget = f.target;
+  refusal('overlap', () => plan(f)); assert.equal(git(f.lane, 'rev-parse', 'HEAD'), head);
+  assert.equal(readFileSync(join(f.lane, 'lane/extra-0.txt'), 'utf8'), 'lane 0\n');
+});
+
+test('absorbed overlap refuses conflicts, nonabsorbed clean merges, dirty bytes, modes, binaries, adds, deletes and filters', async t => {
+  for (const [kind, options, reason] of [
+    ['conflict', { conflict: true }, 'overlap'], ['different', { different: true }, 'overlap'],
+    ['dirty', { dirtyOverlap: true }, 'overlap'], ['mode', { modeDrift: true }, 'overlap'],
+    ['binary', { binary: true }, 'overlap'], ['add-add', { addAdd: true }, 'overlap'],
+    ['delete-modify', { deleteLane: true }, 'overlap'], ['filter', { filter: true }, 'filters'],
+  ]) await t.test(kind, sub => {
+    const f = absorbedFixture(sub, options), head = git(f.lane, 'rev-parse', 'HEAD');
+    const path = join(f.lane, f.paths[0]), before = existsSync(path) ? readFileSync(path) : null;
+    refusal(reason, () => plan(f));
+    assert.equal(git(f.lane, 'rev-parse', 'HEAD'), head);
+    if (before) assert.deepEqual(readFileSync(path), before); else assert.equal(existsSync(path), false);
+  });
+});
+
+test('absorbed overlap journals and candidates fail closed under forged declarations', async t => {
+  await t.test('declaration', sub => {
+    const f = absorbedFixture(sub, { paths: ['overlap.txt', 'second.txt'] }), prepared = prepareLaneAlignment(plan(f));
+    const stored = JSON.parse(readFileSync(prepared.journalPath, 'utf8')), body = { ...stored };
+    delete body.digest; body.absorbedPaths = body.absorbedPaths.slice(0, 1); body.digest = hash(JSON.stringify(body));
+    writeFileSync(prepared.journalPath, JSON.stringify(body));
+    refusal('journal', () => plan(f)); assert.equal(git(f.lane, 'rev-parse', 'HEAD'), f.head);
+  });
+  await t.test('candidate', sub => {
+    const f = absorbedFixture(sub), prepared = prepareLaneAlignment(plan(f));
+    const forged = git(f.root, 'commit-tree', `${f.target}^{tree}`, '-p', f.head, '-p', f.target, '-m', 'forged candidate');
+    git(f.root, 'update-ref', prepared.candidateRef, forged);
+    const stored = JSON.parse(readFileSync(prepared.journalPath, 'utf8')), body = { ...stored };
+    delete body.digest; body.candidateHead = forged; body.digest = hash(JSON.stringify(body));
+    writeFileSync(prepared.journalPath, JSON.stringify(body));
+    refusal('postcondition', () => prepareLaneAlignment(plan(f)));
+    assert.equal(git(f.lane, 'rev-parse', 'HEAD'), f.head);
+  });
+});
+
+test('legacy disjoint journals without absorbedPaths remain valid', t => {
+  const f = fixture(t), prepared = prepareLaneAlignment(plan(f)), stored = JSON.parse(readFileSync(prepared.journalPath, 'utf8'));
+  assert.equal(Object.hasOwn(stored, 'absorbedPaths'), false);
+  const recovered = plan(f); assert.equal(recovered.candidateHead, prepared.candidateHead);
+  assert.equal(applyLaneAlignment(recovered).head, prepared.candidateHead);
 });
 
 test('prepared and completed recovery reuse the exact candidate without losing dirty work', t => {
