@@ -475,7 +475,7 @@ All revisions are local protected `main` on 2026-11-30. The version-control tool
 
 | Family | Owner and source | Stage that reads it | Proposed disposition |
 |---|---|---|---|
-| Short rules | `agentic-os` `docs/adlc-guidelines.md` | Open | `keep`; retitled in place with `universal_scope: false` (ADR AS-A6) |
+| Short rules | `agentic-os` `docs/adlc-runtime-rules.md` | Open | `keep`; retitled in place with `universal_scope: false` (ADR AS-A6) |
 | Commands | `agentic-os` `bin/`, `catalog/invocation.json` | Every stage | `keep` |
 | Ownership and reuse registers | `agentic-os` `catalog/fleet-ownership.json`, `owner-reuse.json`, `design-consumer-matrix.json`, `prompt-preset-source.json`, `content-security-policy-consumers.json` | Check | `keep` |
 | Agent instruction files and definitions | `AGENTS.md` per repository; `agentic-os` `runtime/adapters/agent-definitions.js`; `agentic-graph` `data/config/agents/` | Open (instruction file only) | `keep` |

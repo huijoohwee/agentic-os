@@ -53,7 +53,7 @@ Load deployment, rollback, recovery, cleanup, diagnostics, or extra validation o
 reported next action requires them. Each effect retains its owner's authority and receipt.
 
 First-time profile and hook setup is in [START-WORKFLOW](docs/START-WORKFLOW.md). [RELEASE-WORKFLOW](docs/RELEASE-WORKFLOW.md)
-owns source closeout; [ADLC guidelines](docs/adlc-guidelines.md) own lifecycle rules. Diagnostics and specialized
+owns source closeout; [ADLC guidelines](docs/adlc-runtime-rules.md) own lifecycle rules. Diagnostics and specialized
 workflows stay on demand. Use the [deploy workflow](guides/DEPLOY-WORKFLOW.md) only for a delivery-bound lane.
 
 ## Owners
@@ -74,7 +74,7 @@ workflows stay on demand. Use the [deploy workflow](guides/DEPLOY-WORKFLOW.md) o
 | Backend tool and transport contract | [MCP](docs/MCP.md) |
 | Bounded codebase map, search and read | [context](guides/CONTEXT.md) |
 | Cleanup policy and receipts | [cleanup residue default](guides/CLEANUP-RESIDUE-DEFAULT.md), [user cleanup](guides/USER-CLEANUP.md) |
-| Universal lifecycle principles | [ADLC guidelines](docs/adlc-guidelines.md) |
+| Universal lifecycle principles | [ADLC guidelines](docs/adlc-runtime-rules.md) |
 | Always-load agent instructions | [AGENTS](AGENTS.md) |
 | Work allocation across devices | [FLEET](FLEET.md) |
 | Shared check discovery and fixtures | [test/README](test/README.md) |

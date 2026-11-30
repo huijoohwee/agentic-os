@@ -30,7 +30,7 @@ Use the [Gateway reference index][gateway] for pinned planning guidelines, the J
 | CID, RAO, SVO and specification fields | [`guideline/prd-tad-adr-mvp-gtm`][gateway], [shared semantic schema][semantics] |
 | `/`, `#`, `@` dictionary definitions and consumption | [Invocation dictionary owner](guides/INVOCATION-DICTIONARIES.md) |
 | Executable harness invocation grammar | [Invocation contract](docs/INVOCATION.md) |
-| Global development lifecycle | [ADLC runtime profile](docs/adlc-guidelines.md), [`guideline/adlc`][gateway] |
+| Global development lifecycle | [ADLC runtime profile](docs/adlc-runtime-rules.md), [`guideline/adlc`][gateway] |
 | Public-source archive handling | [Private archive policy](guides/PRIVATE-ARCHIVE-POLICY.md) |
 | Start, release, deploy, or cleanup work | [Start](docs/START-WORKFLOW.md), [release](docs/RELEASE-WORKFLOW.md), [deploy](guides/DEPLOY-WORKFLOW.md) — global protocol, repo-local mechanics |
 | Shared workspace startup, source freshness and offline retrieval | [Workspace routine](guides/WORKSPACE.md), [memory format](guides/MEMORY.md) |

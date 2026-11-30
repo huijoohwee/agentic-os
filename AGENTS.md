@@ -1,7 +1,7 @@
 # AOS
 
 Continuously obey the global
-`guides/SYSTEM-PROMPT-RUNTIME.md`; load `docs/adlc-guidelines.md` and one
+`guides/SYSTEM-PROMPT-RUNTIME.md`; load `docs/adlc-runtime-rules.md` and one
 START/RELEASE/DEPLOY workflow only.
 - Keep authored bytes/evidence; checks/projections lack authority.
 - Agentic Design System owns shared UI tokens; pin exact revisions/digests; no forks/overrides/duplicates.
