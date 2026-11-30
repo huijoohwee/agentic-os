@@ -2,6 +2,7 @@
 import { dirname, basename, join, resolve } from 'node:path';
 import { realpathSync } from 'node:fs';
 import { remoteRepositoryIdentity } from '../src/github-provider.mjs';
+import { TEST_SUITE_LIMIT } from './agentic-os-test-impact.mjs';
 import { hash, readGit, readRegular } from './agentic-os-test-inputs.mjs';
 import { resourceObservation, economyFeedback } from './agentic-os-validation-economy.mjs';
 import { STAGES_FILE, STAGES_SCHEMA, validationStageDirectory } from './agentic-os-validation-stages.mjs';
@@ -60,7 +61,7 @@ function resourceTotals(stages, active) {
 
 export function validationObservation(receipt, exportedAt = Date.now(), offset = 0) {
   if (!receipt || receipt.authority !== false || ![STAGES_SCHEMA, 'agentic-os/repository-validation/v1'].includes(receipt.schema)
-    || !Array.isArray(receipt.results) || receipt.results.length > 256 || number(exportedAt) === null) fail();
+    || !Array.isArray(receipt.results) || receipt.results.length > (receipt.executionOrder === 'concurrent' ? TEST_SUITE_LIMIT + 1 : 256) || number(exportedAt) === null) fail();
   const source = receipt.source ?? {};
   if (!/^github\.com\/[a-z0-9._-]+\/[a-z0-9._-]+$/iu.test(source.repository)
     || source.repository.split('/').some(part => ['.', '..'].includes(part))
@@ -116,9 +117,12 @@ function nativeTestReceipt(receipt, root) {
   const identity = receipt.identity;
   if (!identity || identity.root !== realpathSync(root) || !/^[a-f0-9]{40}$/u.test(identity.headRevision)
     || readGit(root, ['rev-parse', `${identity.headRevision}^{tree}`]).trim() !== identity.headTree
-    || !Array.isArray(receipt.results) || receipt.results.length > 256) fail();
+    || !Array.isArray(receipt.results) || receipt.results.length > TEST_SUITE_LIMIT + 1) fail();
   const repository = remoteRepositoryIdentity(readGit(root, ['config', '--get', 'remote.origin.url']).trim())?.repository;
-  const defaults = receipt.resourceDefaults;
+  const defaults = receipt.resourceDefaults, resultDefaults = receipt.resultDefaults;
+  if (resultDefaults !== undefined && (Object.keys(resultDefaults).sort().join(',') !== 'exitCode,reason,reused,stage'
+    || resultDefaults.exitCode !== 0 || resultDefaults.reason !== null || resultDefaults.reused !== false
+    || resultDefaults.stage !== 'behavior')) fail();
   if (defaults !== undefined && (defaults.method !== 'wait4' || defaults.scope !== 'waited-process-tree'
     || defaults.memoryScope !== 'maximum-single-process-rss' || Object.keys(defaults).length !== 3)) fail();
   const external = externalChecks(receipt, identity.headRevision);
@@ -130,7 +134,7 @@ function nativeTestReceipt(receipt, root) {
     results: receipt.results.map(result => {
       if (typeof result.name !== 'string' || !/^(?:evaluators|__tests__\/[a-z0-9.-]+\.test\.mjs)$/u.test(result.name)) fail();
       const label = result.name.replace(/^__tests__\//u, '').replace(/\.test\.mjs$/u, '');
-      return { ...result, ...(defaults && result.resources?.status === 'measured'
+      return { ...resultDefaults, ...result, ...(defaults && result.resources?.status === 'measured'
         ? { resources: { ...defaults, ...result.resources } } : {}), id: `test-${label.slice(0, 60)}-${hash(result.name).slice(0, 8)}` };
     }) };
 }

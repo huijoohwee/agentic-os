@@ -34,7 +34,7 @@ count is secondary, and token estimates are advisory because tokenizers vary by 
 | Modules in `src/` | 54 | `bin/agentic-os-module-budget.mjs` |
 | Authored lines in `src/` | 16,953 | `bin/agentic-os-module-budget.mjs` |
 | CLI modules in `bin/` | 115 | `bin/agentic-os-module-budget.mjs` |
-| Authored lines in `bin/` | 25,854 | `bin/agentic-os-module-budget.mjs` |
+| Authored lines in `bin/` | 25,859 | `bin/agentic-os-module-budget.mjs` |
 | Lines in one module | 450 | `bin/agentic-os-module-budget.mjs` |
 
 A per-scenario quadruple of contract, controller, adapter, and evidence module multiplies to 304 modules

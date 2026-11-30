@@ -1,5 +1,6 @@
 /** Explicit one-shot CI timing observation. No polling, execution or release authority. */
 import { gh, remoteRepositoryIdentity } from '../src/github-provider.mjs';
+import { TEST_SUITE_LIMIT } from './agentic-os-test-impact.mjs';
 import { hash, readGit } from './agentic-os-test-inputs.mjs';
 import { validationObservation } from './agentic-os-validation-observation.mjs';
 import { STAGES_SCHEMA, validationStageDirectory } from './agentic-os-validation-stages.mjs';
@@ -54,7 +55,7 @@ export function ciValidationProof(log, value) {
   if (proof?.schema !== 'agentic-os/ci-check-proof/v1' || proof.runId !== value.databaseId || proof.attempt !== value.attempt
     || !/^[a-f0-9]{40}$/u.test(proof.source?.headRevision ?? '') || !/^[a-f0-9]{40}$/u.test(proof.source?.headTree ?? '')
     || !/^[a-f0-9]{64}$/u.test(proof.source?.sourceDigest ?? '') || proof.source.sourceDigest !== proof.source.committedSourceDigest
-    || !Array.isArray(proof.suites) || proof.suites.length < 1 || proof.suites.length > 258
+    || !Array.isArray(proof.suites) || proof.suites.length < 1 || proof.suites.length > TEST_SUITE_LIMIT
     || new Set(proof.suites).size !== proof.suites.length || proof.suites.some(name => !/^__tests__\/[^/]+\.test\.mjs$/u.test(name))) fail();
   return proof;
 }
