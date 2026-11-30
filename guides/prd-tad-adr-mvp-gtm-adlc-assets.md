@@ -1,18 +1,18 @@
 ---
 title: "Lifecycle assets: keep what the development life cycle reads, give the rest one owner"
 doc_type: "PRD-TAD-ADR-MVP-GTM"
-version: "0.3.0"
-revision: "0.3.0"
+version: "0.4.0"
+revision: "0.4.0"
 date: "2026-11-30"
 lang: "en-US"
 frontmatter_contract: "required"
 owner: "ADLC pipeline architecture"
 continuity_id: "ADLC-ASSET-001"
-prd_revision: "0.3.0"
-tad_revision: "0.3.0"
-adr_revision: "0.3.0"
-mvp_revision: "0.3.0"
-gtm_revision: "0.3.0"
+prd_revision: "0.4.0"
+tad_revision: "0.4.0"
+adr_revision: "0.4.0"
+mvp_revision: "0.4.0"
+gtm_revision: "0.4.0"
 local_rung: "dev-proven"
 delivered_rung: "undocumented"
 lifecycle_status: "proposed"
@@ -29,17 +29,17 @@ source_docs:
   - "https://github.com/huijoohwee/agentic-gateway/blob/c30bef19c05589ebe7b8dd7eb116f6a836db9a2b/references/README.md#guidelineadlc"
   - "huijoohwee.github.io@1325c9635b841be8f63d628ad9fffc1d731cf6cb:schema/agentic-rag/README.md"
   - "huijoohwee.github.io@1325c9635b841be8f63d628ad9fffc1d731cf6cb:scripts/check-prd-tad-adr-mvp-gtm-guideline.mjs"
-  - "agentic-os@78993d7e9b15376e62ecf082a49be0fb72926bae:docs/adlc-guidelines.md"
-  - "agentic-os@78993d7e9b15376e62ecf082a49be0fb72926bae:AGENTS.md"
-  - "agentic-os@78993d7e9b15376e62ecf082a49be0fb72926bae:catalog/fleet-ownership.json"
-  - "agentic-os@78993d7e9b15376e62ecf082a49be0fb72926bae:catalog/invocation.json"
-  - "agentic-os@78993d7e9b15376e62ecf082a49be0fb72926bae:catalog/composition-source-lock.json"
-  - "agentic-os@78993d7e9b15376e62ecf082a49be0fb72926bae:catalog/prompt-preset-source.json"
-  - "agentic-os@78993d7e9b15376e62ecf082a49be0fb72926bae:catalog/dictionaries/DICTIONARY-COMMAND.md"
-  - "agentic-os@78993d7e9b15376e62ecf082a49be0fb72926bae:runtime/agents/docs/SKILLS.md"
-  - "agentic-os@78993d7e9b15376e62ecf082a49be0fb72926bae:scripts/check-fleet-reuse.mjs"
-  - "agentic-os@78993d7e9b15376e62ecf082a49be0fb72926bae:bin/agentic-os-fleet.mjs"
-  - "agentic-os@78993d7e9b15376e62ecf082a49be0fb72926bae:bin/agentic-os-doc-budget.mjs"
+  - "agentic-os@99f7fe39b17915f56e9a191a8edec514a2c8fd5c:docs/adlc-runtime-rules.md"
+  - "agentic-os@99f7fe39b17915f56e9a191a8edec514a2c8fd5c:AGENTS.md"
+  - "agentic-os@99f7fe39b17915f56e9a191a8edec514a2c8fd5c:catalog/fleet-ownership.json"
+  - "agentic-os@99f7fe39b17915f56e9a191a8edec514a2c8fd5c:catalog/invocation.json"
+  - "agentic-os@99f7fe39b17915f56e9a191a8edec514a2c8fd5c:catalog/composition-source-lock.json"
+  - "agentic-os@99f7fe39b17915f56e9a191a8edec514a2c8fd5c:catalog/prompt-preset-source.json"
+  - "agentic-os@99f7fe39b17915f56e9a191a8edec514a2c8fd5c:catalog/dictionaries/DICTIONARY-COMMAND.md"
+  - "agentic-os@99f7fe39b17915f56e9a191a8edec514a2c8fd5c:runtime/agents/docs/SKILLS.md"
+  - "agentic-os@99f7fe39b17915f56e9a191a8edec514a2c8fd5c:scripts/check-fleet-reuse.mjs"
+  - "agentic-os@99f7fe39b17915f56e9a191a8edec514a2c8fd5c:bin/agentic-os-fleet.mjs"
+  - "agentic-os@99f7fe39b17915f56e9a191a8edec514a2c8fd5c:bin/agentic-os-doc-budget.mjs"
   - "agentic-gateway@c30bef19c05589ebe7b8dd7eb116f6a836db9a2b:catalog/PROMPT-PRESETS.md"
   - "PRD-TAD-ADR-ADLC-PIPELINE-001@1.4.54"
   - "fleet-registry@1.0.3"
@@ -49,7 +49,7 @@ source_docs:
 
 A lifecycle harness collects assets around its commands: rules, registers, guidelines, schemas, prompts, dictionaries, agent definitions and skills. An audit on 2026-11-30 sorted these into twelve families. A lifecycle stage reads four of them. A fifth, the planning guideline, is read before a change is opened. The other seven describe products or process, and no lifecycle stage reads them. At the audit baseline, the harness lacked a workflow skill and two different rule documents shared a title. This artifact tracks the changes that give an agent one skill for the workflow, each rule document its own title, and every shared asset its recorded consumers and one owner.
 
-This artifact is one joined record at `ADLC-ASSET-001@0.3.0`. Product, repository, host, registry and tool names appear only in the sections labelled reference implementation.
+This artifact is one joined record at `ADLC-ASSET-001@0.4.0`. Product, repository, host, registry and tool names appear only in the sections labelled reference implementation.
 
 ## Scope and join
 
@@ -160,7 +160,6 @@ Baselines come from [Baseline observations](#baseline-observations--reference-im
 
 | ID | Open question | Decision owner |
 |---|---|---|
-| AS-Q2 | Does each receiving product owner accept the domain skills and the product dictionary rows, and is repointing two dictionary consumers worth the move? | Receiving owners; register owner |
 | AS-Q4 | Does an agent host load the skill from the installed package path, or does setup copy it? | ADLC pipeline architecture |
 | AS-Q5 | Does the planning checker read product artifacts in each repository, and who runs it? | Planning-guideline owner |
 | AS-Q6 | Which schema files form the neutral core, and which belong beside the product that reads them? | Schema owner |
@@ -168,11 +167,12 @@ Baselines come from [Baseline observations](#baseline-observations--reference-im
 
 #### Decisions recorded
 
-The authoring record includes the two original operator decisions and the delegated release-pin policy.
+The authoring record includes the original operator decisions, the delegated migration decision and the release-pin policy.
 
 | ID | Question | Decision | Basis |
 |---|---|---|---|
-| AS-Q1 | Which of the two rule documents keeps the shared title, and which may declare universal scope? | The longer, neutral document keeps the title and the universal claim. The short rules get a new title and declare no universal scope. No path or schema identifier changes. | Retitling the short rules touches three files in one repository; the other choice touches link labels in ten files. Sessions load the short rules by path, so no consumer changes or repins. See AS-B3 and ADR AS-A6. |
+| AS-Q1 | Which of the two rule documents keeps the shared title, and which may declare universal scope? | The longer, neutral document keeps the title and universal claim. The short rules get a new title and declare no universal scope; the `agentic-os/adlc-guidelines/v1` schema stays. The original no-path-change decision was superseded when Agentic OS PR #770 renamed the short file; current bindings use `docs/adlc-runtime-rules.md`. | Retitling and scope binding touched the owner contract; the later path-only migration preserves the schema and moved the file in place. Historical observations retain their predecessor revisions. See AS-B3, AS-E8 and ADR AS-A6. |
+| AS-Q2 | Do receiving owners accept staged moves of domain skills and product dictionary rows? | Yes. Stage each receiver first; accept a move only at the exact owner revision with matching bytes, passing receiver checks, and consumer pins advanced in their own lanes. Keep each unaccepted asset in the harness. | Operator authorized staged migrations on 2026-11-30. The Trading skill receiver and owner pin are integrated at the exact revisions in AS-E6; this does not accept other receivers or rows. |
 | AS-Q7 | May the ownership register gain three fields? | No. Dispositions stay in this artifact. Consumers and completed moves are recorded in the register's existing fields. | The validator refuses unknown fields; the file changes often; a disposition is plan state; freshness already exists as reuse proofs. See AS-B7 and ADR AS-A1. |
 | AS-Q3 | How stale may an asset release pin be? | Permit up to 128 owner commits behind when the registered source bytes and modes match. Refuse any changed source or unknown distance. Retain the composition lock and refresh verified owner inputs together. | The busiest measured owner advanced 116 commits in seven days. The release-only bound allows roughly one such week between reviews. |
 
@@ -214,7 +214,7 @@ Paths and revisions are in [Role bindings](#role-bindings--reference-implementat
 |---|---|---|---|---|---|---|
 | AS-C1 Consumer proofs | Register rows list each consumer of a harness-owned asset with a reuse proof | `reuse`: existing fields and proof kinds; no field, schema version or validator change | Committed data; read by the existing reuse check | AS-V1 | AS-E1 | dev-proven / undocumented |
 | AS-C2 Lifecycle skill | Skill lists stage commands, order and refusals | `extend-owner`: one file in the existing skills folder, in the existing skill shape | Static text; read-only | AS-V2 | AS-E2 | dev-proven / undocumented |
-| AS-C3 Rule identity | The short rules have their own title and no universal claim | `extend-owner`: title and scope key in the document, its frontmatter contract and one fixture; path and schema identifier unchanged | Authoring only | AS-V3 | AS-E3 | dev-proven / undocumented |
+| AS-C3 Rule identity | The short rules have their own title and no universal claim | `extend-owner`: title and scope key in the document, its frontmatter contract and one fixture; schema identifier stays, current path is `docs/adlc-runtime-rules.md` after the owner rename | Authoring only | AS-V3 | AS-E3, AS-E8 | dev-proven / undocumented |
 | AS-C4 Pin distance | Reuse check lists every pin with its distance; release applies a bound | `extend-owner`: add the composition lock to the checked set; add a bound to the existing refusal option | Local check; no network | AS-V4 | AS-E4 | dev-proven / undocumented |
 | AS-C5 Preset projection | Each consumer copy is generated and verified from the owner | `reuse`: the existing projection script and pin record, applied in one more consumer | Build-time check | AS-V5 | None yet | spec-complete / undocumented |
 | AS-C6 Harness surface | Package carries lifecycle dictionaries and skills only | `extend-owner` at the receivers; the harness keeps rows for executed tokens | Package content | AS-V6 | None yet | spec-complete / undocumented |
@@ -327,7 +327,7 @@ flowchart LR
 |---|---|---|
 | AS-G0 Harness | The health check exits 0 in the canonical checkout | passed in canonical at admission |
 | AS-G1 Lane | A lane is admitted with declared write paths and this file as its plan | admitted at the recorded source base |
-| AS-G2 Owner decisions | AS-Q3 before Phase 4; AS-Q2 before Phase 6; AS-Q5 before Phase 7. AS-Q1, AS-Q3 and AS-Q7 are decided. | open |
+| AS-G2 Owner decisions | AS-Q3 before Phase 4; AS-Q2 before Phase 6; AS-Q5 before Phase 7. AS-Q1, AS-Q2, AS-Q3 and AS-Q7 are decided; AS-Q4, AS-Q5, AS-Q6 and AS-Q8 remain open. | open |
 | AS-G3 Consumer pins | Each affected consumer advances its pin in its own lane | closed |
 
 | Boundary | From lane | To lane | Evidence Reference | Operator instruction | Rollback statement | State |
@@ -347,7 +347,7 @@ Human gates are stated: each open question, each receiver's acceptance, lane adm
 **Status**: Implemented in the authoring lane · **Context**: an agent host learns the workflow from prose across several documents, and no host command file is tracked in any repository. · **Decision**: ship one skill in the existing skills folder that lists stage commands, order and refusals, checked against the executable list. · **Alternatives**: a command file per agent host (rejected: one file per host to keep in step); a longer always-load instruction file (rejected: it spends the always-load budget in every session); the tool server alone (rejected: it needs a running server and lists tools without order). · **Rationale**: a skill is loaded on demand and is read by more than one host. · **Reuse compatibility**: the skill adds no route; the Invocation Register is unchanged. · **TCO**: $0; one file and one check. · **Consequences**: the skill must change when a stage command changes; AS-V2 fails until it does. · **Revisit**: if AS-H1 shows agents still read other documents.
 
 ### ADR AS-A3: Product vocabulary and domain skills move to the products that use them
-**Status**: Proposed; needs each receiving owner (AS-Q2) · **Context**: the register names the harness as owner of the shared dictionaries and skills, yet the harness executes few of the listed tokens and none of the domain skills. One consumer reads the dictionaries at runtime through the harness package, and another holds byte-identical projections. · **Decision**: move each domain skill to the product that uses it. Move dictionary rows for product tokens only when the receiving owner accepts and both consumers repoint; until then they stay with the harness, with their consumers recorded under AS-F1. The harness keeps rows for its executed tokens. · **Alternatives**: keep them centralized (rejected: AS-N2; the harness carries what it does not use); delete them (rejected: consumer tests and one consumer build read them); split a second package (rejected: no second concrete consumer for an extraction). · **Rationale**: an owner should be the party that changes the content. · **Reuse compatibility**: consumers keep reading by declared path at an advanced pin; bytes are equal at the move. · **TCO**: $0; one lane per owner. · **Consequences**: the register's owner rows change; one consumer that ships a harness skill by digest must repin; a dictionary move changes a runtime read path in one consumer and a projection source in another. · **Revisit**: if a receiving owner declines.
+**Status**: Staged migrations authorized by operator instruction on 2026-11-30 (AS-Q2); each receiving revision still requires exact byte, check and pin evidence · **Context**: the register names the harness as owner of the shared dictionaries and skills, yet the harness executes few of the listed tokens and none of the domain skills. One consumer reads the dictionaries at runtime through the harness package, and another holds byte-identical projections. · **Decision**: move each domain skill to the product that uses it. Move dictionary rows for product tokens only when the receiving owner accepts and both consumers repoint; until then they stay with the harness, with their consumers recorded under AS-F1. The harness keeps rows for its executed tokens. · **Alternatives**: keep them centralized (rejected: AS-N2; the harness carries what it does not use); delete them (rejected: consumer tests and one consumer build read them); split a second package (rejected: no second concrete consumer for an extraction). · **Rationale**: an owner should be the party that changes the content. · **Reuse compatibility**: consumers keep reading by declared path at an advanced pin; bytes are equal at the move. · **TCO**: $0; one lane per owner. · **Consequences**: the register's owner rows change; one consumer that ships a harness skill by digest must repin; a dictionary move changes a runtime read path in one consumer and a projection source in another. · **Revisit**: if a receiving owner declines.
 
 ### ADR AS-A4: Staleness is listed everywhere and bounded at release, not at the per-change gate
 **Status**: Release bound selected under AS-Q3 and implemented in the authoring lane · **Context**: the upstream rule lists a pin behind its owner and refuses it only when asked. One lock is outside the listing. · **Decision**: keep that rule; add the uncovered lock to the listing; add a distance bound that a release applies. · **Alternatives**: fail every change on any stale pin (rejected: it blocks unrelated work and contradicts the upstream rule); refresh pins automatically (rejected: it changes consumed bytes without review); leave it (rejected: AS-P4). · **Rationale**: a release is the moment a consumer's users receive the pinned bytes. · **Reuse compatibility**: the gate's result for existing pins is unchanged. · **TCO**: $0. · **Consequences**: a release can be refused for a pin nobody touched; the refusal names it. · **Revisit**: if refusals exceed one per release wave.
@@ -360,7 +360,7 @@ Human gates are stated: each open question, each receiver's acceptance, lane adm
 
 ## MVP
 
-**Projects:** PRD `Must` features AS-F2 and AS-F3 · TAD components AS-C2 and AS-C3 · ADR AS-A2 and AS-A6 at `ADLC-ASSET-001@0.3.0`.
+**Projects:** PRD `Must` features AS-F2 and AS-F3 · TAD components AS-C2 and AS-C3 · ADR AS-A2 and AS-A6 at `ADLC-ASSET-001@0.4.0`.
 
 | Feature | VCC | Evidence Reference | Local rung | Delivered rung |
 |---|---|---|---|---|
@@ -381,7 +381,7 @@ Human gates are stated: each open question, each receiver's acceptance, lane adm
 
 ### Roadmap
 
-**Owner and join:** ADLC pipeline architecture · `ADLC-ASSET-001@0.3.0`. These rows sequence this companion's increments; on admission they join the product roadmap owned by the governing artifact. Time figures are unmeasured estimates. Spend cap is 0 and model-token cap is 0 in every phase.
+**Owner and join:** ADLC pipeline architecture · `ADLC-ASSET-001@0.4.0`. These rows sequence this companion's increments; on admission they join the product roadmap owned by the governing artifact. Time figures are unmeasured estimates. Spend cap is 0 and model-token cap is 0 in every phase.
 
 | Phase / outcome | Pain evidence / rank | Reuse / new delta / owner | Prerequisite / exit VCC | Bounds / wait condition | Stop, recovery / next check |
 |---|---|---|---|---|---|
@@ -402,8 +402,8 @@ Human gates are stated: each open question, each receiver's acceptance, lane adm
 
 | PRD-TAD-ADR-MVP-GTM | CID | RAO | Updated Date |
 |---|---|---|---|
-| `ADLC-ASSET-001@0.3.0` | C: no skill describes the workflow · I: an agent can run the stages from one file · D: add the lifecycle skill and its check | R: ADLC pipeline architecture · A: owner adds the skill · O: AS-V2 holds · check: lifecycle-skill | 2026-11-30 |
-| `ADLC-ASSET-001@0.3.0` | C: two rule documents share a title; the dictionary row lists no consumer · I: a session loads the right rules and the reuse check covers real consumers · D: retitle the short rules in place; add consumers and reuse proofs in the existing shape | R: ADLC pipeline architecture · A: owner edits three files and one register row · O: AS-V3 and AS-V1 hold · check: rule-identity | 2026-11-30 |
+| `ADLC-ASSET-001@0.4.0` | C: no skill describes the workflow · I: an agent can run the stages from one file · D: add the lifecycle skill and its check | R: ADLC pipeline architecture · A: owner adds the skill · O: AS-V2 holds · check: lifecycle-skill | 2026-11-30 |
+| `ADLC-ASSET-001@0.4.0` | C: two rule documents share a title; the dictionary row lists no consumer · I: a session loads the right rules and the reuse check covers real consumers · D: retitle the short rules in place; add consumers and reuse proofs in the existing shape | R: ADLC pipeline architecture · A: owner edits three files and one register row · O: AS-V3 and AS-V1 hold · check: rule-identity | 2026-11-30 |
 
 ## GTM
 
@@ -435,7 +435,7 @@ All hypotheses are unvalidated. The only evidenced user is the author. No buyer,
 
 ## Coverage record
 
-**Join**: `ADLC-ASSET-001@0.3.0` · **As of**: 2026-11-30 · **Owner**: ADLC pipeline architecture
+**Join**: `ADLC-ASSET-001@0.4.0` · **As of**: 2026-11-30 · **Owner**: ADLC pipeline architecture
 **0**: twelve audited families; no lifecycle skill; one shared title; outside demand unknown · **1**: `Must` conditions AS-V2 and AS-V3 hold, one slice each
 
 | Domain ID | Decision | Source section@revision | Evidence / gap | Owner | Next check / trigger |
@@ -465,7 +465,7 @@ All revisions are local protected `main` on 2026-11-30. The version-control tool
 
 | Role | Repository | Revision | What this artifact consumes | What it must not do |
 |---|---|---|---|---|
-| Harness; register and skills owner | `agentic-os` | `78993d7` | `catalog/`, `skills/`, `docs/adlc-guidelines.md`, `AGENTS.md`, `scripts/check-fleet-reuse.mjs` | Add a second register or controller |
+| Harness; register and skills owner | `agentic-os` | `99f7fe3` | `catalog/`, `skills/`, `docs/adlc-runtime-rules.md`, `AGENTS.md`, `scripts/check-fleet-reuse.mjs` | Add a second register or controller |
 | Planning-guideline and schema owner | `huijoohwee.github.io` | `1325c96` | `guidelines/`, `schema/agentic-rag/`, `scripts/check-prd-tad-adr-mvp-gtm-guideline.mjs` | — |
 | Prompt-preset owner | `agentic-gateway` | `c30bef1` | `catalog/PROMPT-PRESETS.md`, `catalog/index.json`, `catalog/bodies/` | — |
 | Composition surface owner | `agentic-canvas-os` | `857150d` | `docs/PROMPT-PRESETS.md`, `docs/DICTIONARY-*.md` | — |
@@ -494,7 +494,7 @@ All revisions are local protected `main` on 2026-11-30. The version-control tool
 |---|---|---|
 | AS-C1 | `catalog/fleet-ownership.json`; `validateOwnershipPolicy` in `bin/agentic-os-fleet.mjs` checks exact keys; proof kinds are manifest and package, entry and specifier, pin and projection, snapshot, archive, and document | On the `invocation-dictionaries` row, add `agentic-graph` and `agentic-canvas-os` to `consumers` with one proof each; no new field |
 | AS-C2 | `skills/*/SKILL.md` with `name` and `description`; stage table in `docs/LANE.md`; executable list in `catalog/invocation.json` | New `skills/lifecycle/SKILL.md` |
-| AS-C3 | `docs/adlc-guidelines.md`; the frozen frontmatter contract in `bin/agentic-os-doc-budget.mjs`; the fixture in `__tests__/runtime-budgets.test.mjs` | A new title (proposed: "ADLC Runtime Rules"), `universal_scope: false` and the next version, in all three. The path and `schema: agentic-os/adlc-guidelines/v1` stay. Nothing changes in `huijoohwee.github.io`. |
+| AS-C3 | `docs/adlc-runtime-rules.md`; the frozen frontmatter contract in `bin/agentic-os-doc-budget.mjs`; the fixture in `__tests__/runtime-budgets.test.mjs` | The owner renamed the short file in place under PR #770, with the same bytes and `schema: agentic-os/adlc-guidelines/v1`. Its title is "ADLC Runtime Rules" and `universal_scope: false`; the separate universal guideline at `huijoohwee.github.io` stays unchanged. |
 | AS-C4 | `scripts/check-fleet-reuse.mjs`: `stale` listing and the `--fresh` refusal | Read `catalog/composition-source-lock.json`; report commits behind; a bound for `--fresh` |
 | AS-C5 | `scripts/sync-prompt-presets.mjs`, `catalog/prompt-preset-source.json`, `npm run presets:check` | The same pin and check in `agentic-canvas-os` |
 | AS-C6 | `catalog/dictionaries/`, `skills/`, `package.json` `files` | Rows and skills moved; `runtime/agents/docs/SKILLS.md` no longer states that the dictionaries own invocation tokens |
@@ -526,8 +526,8 @@ Count: 0 present, 6 partial, 5 absent, 1 not exercised of 12.
 | ID | Named check | Recorded result | Revision |
 |---|---|---|---|
 | AS-B1 | `git rev-parse HEAD`; `npm run doctor` (run earlier the same day) | `78993d7`. `doctor` exits 1 from one cause: the configured hook runtime is not the one the current source expects. | `78993d7` |
-| AS-B2 | `wc -l -c AGENTS.md docs/adlc-guidelines.md guides/SYSTEM-PROMPT-RUNTIME.md`; `npm run evals` | 68 lines and 3,894 bytes across the three always-load files. `evals` exits 0. | `78993d7` |
-| AS-B3 | Frontmatter of both rule documents; reference search across 8 repositories | Both titled "ADLC Guidelines" with `universal_scope: true`. Harness: 38 lines, 1.4.6, `active`. Planning-guideline owner: 587 lines, 2.3.2, `proposed`. Content differs. The short file's title, scope and version are pinned by `bin/agentic-os-doc-budget.mjs` and a fixture in `__tests__/runtime-budgets.test.mjs`. At the planning-guideline owner the title appears in 20 files, 11 times as a link label in 10 of them. Sessions load the short file by path (`AGENTS.md` in two repositories), and 35 files in five repositories reference that path. | `78993d7`, `1325c96` |
+| AS-B2 | `wc -l -c AGENTS.md docs/adlc-guidelines.md guides/SYSTEM-PROMPT-RUNTIME.md`; `npm run evals` | Pre-rename baseline: 68 lines and 3,894 bytes across the three always-load files; the short-file path was renamed by #770 (AS-E8). `evals` exits 0. | `78993d7` |
+| AS-B3 | Frontmatter of both rule documents; reference search across 8 repositories | Pre-rename baseline: both titled "ADLC Guidelines" with `universal_scope: true`. Harness: 38 lines, 1.4.6, `active`. Planning-guideline owner: 587 lines, 2.3.2, `proposed`. Content differs. The short file's title, scope and version were pinned by `bin/agentic-os-doc-budget.mjs` and a fixture in `__tests__/runtime-budgets.test.mjs`. At the planning-guideline owner the title appears in 20 files, 11 times as a link label in 10 of them. Sessions loaded the short file by path (`AGENTS.md` in two repositories), and 35 files in five repositories referenced that path. PR #770 later renamed the short file; see AS-E8. | `78993d7`, `1325c96` |
 | AS-B4 | `catalog/invocation.json`; `package.json`; tracked host configuration files | 39 entries: 27 commands, 5 semantics, 7 bindings. 6 binaries, 52 scripts. 8 tool names matched in `src/mcp-server.mjs`; the server was not started. No repository of 7 checked tracks a host command, skill or rule file. `AGENTS.md` is tracked in 3 of 8. | `78993d7` |
 | AS-B5 | `skills/*/SKILL.md`; host skill folders on this machine; consumer references | 4 skills of 62 to 116 lines with valid `name` and `description`. None describes the lane workflow. None is installed in any of four host skill folders. `agentic-trading-platform` ships `skills/trading/SKILL.md` in its build and checks its digest; `agentic-canvas-os` and `agentic-gateway` reference skills in 3 files each. | `78993d7` |
 | AS-B6 | `catalog/dictionaries/*.md` | 224,448 bytes, 1,592 lines. About 539 distinct token rows (240 commands, 162 semantics, 137 bindings); the frontmatter states 436. Status `metadata-only`; source root `agentic-canvas-os/docs`. 7 of the 39 executable tokens appear. In `agentic-graph`, 13 non-test code and configuration files name the dictionary files; it installs the harness at a pinned revision. `agentic-canvas-os` holds byte-identical projections of all three, generated by `scripts/dictionary-projections.mjs` from the package export `agentic-os/dictionaries/`. | `78993d7` |
@@ -560,7 +560,11 @@ Count: 0 present, 6 partial, 5 absent, 1 not exercised of 12.
 | AS-E2 | `node --test __tests__/portable-skills.test.mjs` checks the ordered commands and refusal codes against the catalog, CLI and state machine, rejects a renamed command, and resolves the same 63-line skill from the offline installed package. The published-surface test matches the neutral archive export byte for byte. Host installation remains AS-Q4. |
 | AS-E3 | `node --test __tests__/runtime-budgets.test.mjs` checks the short document’s title, owner, scope and schema against the pinned identity of the universal guidelines. The evaluator rejects the previous title and scope. Direct comparison with the protected predecessor confirms that every directive after the heading is identical. |
 | AS-E4 | `node --test __tests__/composition-architecture.test.mjs` checks commit distance, changed bytes, the 128/129 boundary and unknown or conflicting lineage. The explicit offline audit lists all registered pins behind their cached owner tips. The `--fresh` release option refuses a changed source or excess distance. START, LAND and hosted substitution qualification retain their per-change policy. |
+| AS-E5 | Operator direction: retain the current Gateway preset projection until its owner completes cutover. No preset text is changed; AS-V5 remains gated on that owner revision. |
+| AS-E6 | `agentic-os#772` exact head `ab4df773715446285c14e901d55395fd8d7abd68` merged at `99f7fe39b17915f56e9a191a8edec514a2c8fd5c`; Trading receiver PR #148 exact head `60f2e2052c5425a7f9ac3b2b0f0b76825634a66f` merged at `438b623007716284a164dbc7c8526cf06b7f7d2a`. These prove one staged skill projection; no other receiver is inferred. |
+| AS-E7 | Planning owner website PR #350 exact head `684d22243f348d8a440b89b2a36d02328c1459d2` merged at `45b9384c3b3f8994d0ad4325efc1b9b39ab37c38`. Its opt-in audit found four missing rung values in two documents; the check remains opt-in and AS-V7 is not satisfied. |
+| AS-E8 | Agentic OS PR #770 renamed `docs/adlc-guidelines.md` to `docs/adlc-runtime-rules.md` at `3e53d35faff15a75f78b6ec6713a3e18d98c5f1b`; the current owner source is `99f7fe39b17915f56e9a191a8edec514a2c8fd5c`. The schema identifier and document bytes stayed unchanged. Internal Agentic OS references were updated by the owner; consumer pins and active bindings are tracked in their own successor lanes. External universal-guideline references keep their separate website owner and path. |
 
 The native four-repository composition check reads the lock. At inspection, the Canvas, Commerce and Graph pins trailed their cached protected tips by 68, 210 and 645 commits. All five Commerce inputs and both Graph inputs retained their locked blobs and modes. Those two revisions and trees were refreshed together. The native source-lock inspector matched all owner trees and artifact blobs at lock digest `452a55ea917e7ca567a757e2d3324b6e45ed81d3dcfcc5bd9fbe1ec7e9be7cf0`. Canvas now forwards its admission contract to the Commerce package, while the native verifier requires the original full-file blob. Keep its proven predecessor until the composition owner validates the forwarding path and implementation at their exact pins. The Gateway preset drift also requires owner cutover before a fresh asset release.
 
-Source review, protected integration, Dev readback and consumer delivery retain separate evidence. Subsequent phases need the preset owner's cutover, receiving owners' acceptance, the planning and schema owners' decisions, and registered observation thresholds. Roll back the source change by reviewed revert and recover the previous lock from its parent commit.
+Source review, protected integration, Dev readback and consumer delivery retain separate evidence. Phase 5 waits on Gateway owner cutover. Phase 6 is staged; AS-E6 records one accepted receiver and remaining moves stay behind their exact owner checks. Phase 7 remains opt-in with AS-V7 findings. Phase 8 waits on schema owner AS-Q6. Phase 9 waits on product owner AS-Q8 and an adopter observation. Roll back the source change by reviewed revert and recover the previous lock from its parent commit.
