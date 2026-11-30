@@ -47,7 +47,7 @@ test('adoption-path: exercise the installed package in three unrelated repositor
     if (manifest) {
       writeFileSync(join(root, 'package.json'), JSON.stringify(manifest));
       writeFileSync(join(root, '.gitattributes'), 'check.cjs export-ignore\n');
-      writeFileSync(join(root, 'check.cjs'), "if (!require('fs').readFileSync('README.md', 'utf8').includes('Reviewed')) process.exit(1)\n");
+      writeFileSync(join(root, 'check.cjs'), "if (!require('node:fs').readFileSync('README.md', 'utf8').includes('Reviewed')) process.exit(1)\n");
     }
     git('add', '.');
     git('commit', '--quiet', '--allow-empty', '-m', 'fresh repository');

@@ -24,7 +24,7 @@ agent_id: "codex"
 guideline_revision: "3.5.1"
 load_policy: "on-demand"
 source_docs:
-  - "huijoohwee.github.io@1325c9635b841be8f63d628ad9fffc1d731cf6cb:guidelines/prd-tad-adr-mvp-gtm-guidelines.md"
+  - "https://github.com/huijoohwee/agentic-gateway/blob/c30bef19c05589ebe7b8dd7eb116f6a836db9a2b/references/README.md#guidelineprd-tad-adr-mvp-gtm"
   - "huijoohwee.github.io@1325c9635b841be8f63d628ad9fffc1d731cf6cb:guidelines/prd-tad-adr-mvp-gtm-templates.md"
   - "huijoohwee.github.io@1325c9635b841be8f63d628ad9fffc1d731cf6cb:guidelines/prd-tad-adr-mvp-gtm-verification.md"
   - "huijoohwee.github.io@1325c9635b841be8f63d628ad9fffc1d731cf6cb:guidelines/prd-tad-adr-mvp-gtm-diagram-guidelines.companion.md"
