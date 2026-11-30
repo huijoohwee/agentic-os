@@ -23,21 +23,26 @@ test('known canonical predecessors are explicitly release-pinned', () => {
   assert.match(source, /v1-7955e465f8ea0a23e179272df4ddadfd70ccb3baf0e2cd0893678e4943d2d171/u);
 });
 
-test('the protected b2966d8 runtime can migrate to the current hook runtime', (t) => {
-  const root = mkdtempSync(join(tmpdir(), 'agentic-os-b2966d8-hook-migration-'));
+for (const [revision, expectedId] of [
+  ['b2966d8', 'v1-5394680b1c7070717e9c79c1aeb59bcb4f2b458a66d71f15c10304d451179f02'],
+  ['6815d87', 'v1-d5962b7c388091bc7a1bfae3ba66524a193fb5e2b98df230da9c8261de9126c8'],
+]) test(`the protected ${revision} runtime can migrate to the current hook runtime`, (t) => {
+  const root = mkdtempSync(join(tmpdir(), `agentic-os-${revision}-hook-migration-`));
   t.after(() => rmSync(root, { recursive: true, force: true }));
   execFileSync('git', ['init', '--quiet'], { cwd: root });
   const selected = describeHookRuntime(root, { sourceRoot: ROOT });
-  // The released closure differs in two files. Match its published identity before testing trust.
+  // Both releases predate the cleanup default. Only b2966d8 predates the lock identity fix.
   const rewind = {
-    'src/file-integrity.mjs': (source) => source.replace(
-      'lock.dev !== observed.dev || lock.ino !== observed.ino || lock.mode !== observed.mode',
-      '!sameNode(lock, observed)',
-    ),
     'src/governance.mjs': (source) => source
       .replace(/^export const DEFAULT_CLEANUP = .*\n/mu, '')
       .replace('function cleanup(value = DEFAULT_CLEANUP)', 'function cleanup(value = RETAIN_ALL_CLEANUP)'),
   };
+  if (revision === 'b2966d8') {
+    rewind['src/file-integrity.mjs'] = (source) => source.replace(
+      'lock.dev !== observed.dev || lock.ino !== observed.ino || lock.mode !== observed.mode',
+      '!sameNode(lock, observed)',
+    );
+  }
   const files = selected.files.map((file) => {
     const restore = rewind[file.path];
     if (!restore) return file;
@@ -47,7 +52,7 @@ test('the protected b2966d8 runtime can migrate to the current hook runtime', (t
   const entries = files.map(({ path, mode, sha256 }) => ({ path, mode, sha256 }));
   const identity = { schema: selected.manifest.schema, files: entries };
   const runtimeId = 'v1-' + digest(JSON.stringify(identity));
-  assert.equal(runtimeId, 'v1-5394680b1c7070717e9c79c1aeb59bcb4f2b458a66d71f15c10304d451179f02');
+  assert.equal(runtimeId, expectedId);
   const manifest = { schema: identity.schema, runtimeId, files: entries };
   const path = join(selected.managedRoot, runtimeId);
   const hooksPath = join(path, '.githooks');
