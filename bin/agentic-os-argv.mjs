@@ -96,12 +96,15 @@ export function validateCommandArguments(command, argv) {
       requiredOptions: ['repo', 'run', 'head', 'attempt'] });
     case 'help': return exact(argv, { flags: ['advanced'] });
     case '--help': return exact(argv, {});
-    case 'setup': case 'git-configure': case 'guard-install': case 'doctor':
+    case 'setup': return exact(argv, { flags: ['adopt'] });
+    case 'approve': case 'integrate': return exact(argv, { options: ['ref', 'expected-head'],
+      requiredOptions: ['ref', 'expected-head'], flags: command === 'approve' ? ['integrate'] : [] });
+    case 'git-configure': case 'guard-install': case 'doctor':
       return exact(argv, {});
     case 'profile': return argv[0] === 'init'
-      ? exact(argv, { min: 1, options: ['repository'], requiredOptions: ['repository'] })
-      : 'profile requires init --repository=<host/owner/name>';
-    case 'pin': return exact(argv, { options: ['consumer', 'revision'], requiredOptions: ['consumer'] });
+      ? exact(argv, { min: 1, options: ['repository'] })
+      : 'profile requires init [--repository=<host/owner/name>]';
+    case 'pin': return exact(argv, { options: ['consumer', 'revision', 'archive'], requiredOptions: ['consumer'] });
     case 'workspace': {
       if (argv[0] === 'check') return exact(argv, { min: 1,
         options: ['repository', 'config', 'base', 'head'], requiredOptions: ['repository', 'config', 'base', 'head'] });
@@ -209,7 +212,7 @@ export function validateCommandArguments(command, argv) {
     }
     case 'land': return exact(argv, { options: ['message', 'body-file', 'title'] });
     case 'successor': return exact(argv, { min: 1, max: 1, options: ['expected-head', 'write', 'message'], flags: ['reconcile-committed'] });
-    case 'status': return exact(argv, { options: ['device'] });
+    case 'status': return flag(argv, 'pipeline') ? exact(argv, { flags: ['pipeline'] }) : exact(argv, { options: ['device'] });
     case 'reap': return (option(argv, 'refs')?.length ?? 0) > 65536 ? '--refs exceeds the 64 KiB argument budget' : option(argv, 'ref') !== null && option(argv, 'refs') !== null ? 'use either --ref or --refs' : exact(argv, { options: ['ref', 'refs'], flags: ['apply'] });
     case 'finish': return exact(argv, { options: ['ref'], requiredOptions: ['ref'] });
     case 'completion': return argv[0] === 'status'

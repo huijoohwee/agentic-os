@@ -94,7 +94,7 @@ export function evaluate({ branch, phase, override, protectedBranch, advisory, s
 export function soloUnprotectedPosture(root) {
   try {
     const profile = loadRepositoryProfile({ repository: root });
-    if (profile.capabilities.includes(PROTECTED_INTEGRATION)) return false;
+    if (profile.gates?.includes('approve') || profile.capabilities.includes(PROTECTED_INTEGRATION)) return false;
   } catch {
     return false;
   }

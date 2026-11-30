@@ -57,7 +57,8 @@ export function trustedRepositoryProfile(root, { allowUnanchored = false } = {})
     }
     return { ...observation, trust };
   }
-  if (!allowUnanchored) return loadRepositoryTrust(root);
+  if (!allowUnanchored) throw Object.assign(new Error(
+    'run profile init, review and commit the profile, then run setup'), { reason: 'blocked-repository-trust-missing' });
   const primary = worktrees(root)[0];
   if (!primary?.branch || primary.detached || isLaneRef(primary.branch))
     throw new TypeError('primary canonical worktree identity is unavailable');
@@ -522,8 +523,8 @@ export async function cmdDoctor(root, profile, policy) {
   const { hookDoctorEntries } = await import('./agentic-os-hooks.mjs');
   const configEntries = hookDoctorEntries(root, entries);
   const local = observeLocalHealth(root, policy, profile, entries);
-  const checkout = repositoryCheckoutLocation(root, profile),
-    checkoutOk = checkout.mode === 'canonical';
+  const checkout = repositoryCheckoutLocation(root, profile), localProvider = providerKind(profile) === 'local';
+  const checkoutOk = localProvider ? entries[0]?.path === root && entries[0].branch === policy.protectedBranch : checkout.mode === 'canonical';
   out(report.formatConfig(configEntries)); out('');
   out(report.formatLocal(local));
   out('');
@@ -540,7 +541,7 @@ export async function cmdDoctor(root, profile, policy) {
             ? 'checkout is named ' + checkout.name + '; expected ' + checkout.expectedName
             : 'repository identity does not provide a canonical checkout name';
   out(report.formatFindings('repository checkout naming', [{
-    id: 'checkout-name', ok: checkoutOk, detail: checkoutDetail,
+    id: 'checkout-name', ok: checkoutOk, detail: localProvider ? 'local provider requires the primary canonical checkout' : checkoutDetail,
     remedy: checkoutOk ? null : checkout.mode === 'not-applicable'
       ? 'use a path-qualified repository identity in the committed profile'
       : 'run START from the primary canonical clone for ' + checkout.expectedName,
@@ -559,7 +560,8 @@ export async function cmdDoctor(root, profile, policy) {
     ? providerQueue.observe({ cwd: root, profile }) : null;
   const findings = providerSkipped ? [{ id: 'provider-observation', ok: true, warning: true,
     detail: 'provider observation skipped: gh unavailable; no provider-dependent policy selected' }]
-    : kind === 'github' ? providerQueue.audit(observed, profile) : [{
+    : kind === 'github' ? providerQueue.audit(observed, profile) : kind === 'local'
+      ? [{ id: 'local-provider', ok: true, detail: 'local bare remote identity verified; approval required' }] : [{
     id: 'provider-adapter', ok: kind === 'none' && !providerRequired,
     detail: kind === 'none' ? providerRequired
       ? 'selected capabilities require a provider adapter' : 'no provider selected'

@@ -108,9 +108,10 @@ npm exec -- agentic-os doctor
 npm exec -- agentic-os release-common start <scope> --write=<paths>
 ```
 
-If the target has no reviewed profile, stop and have its owner enroll it before setup; profile values
-must not be guessed. For a fork, use [Fork bootstrap](guides/FORK.md). Do not use a floating package,
-`npx` latest, or an external source path for repository-bound work.
+For a fresh checkout, `profile init` prints a proposal from committed repository facts. Review and
+commit it before setup. The [offline adoption guide](guides/FORK.md#first-change-with-a-local-git-remote)
+walks through installing the packed pipeline and approving a first change in five commands. The same
+guide covers hosted fork bootstrap and source revision pins.
 
 `run` is a separate, optional remote invocation. It requires a consumer-configured authenticated
 `AGENTIC_OS_RUN_ENDPOINT`; local setup does not provide one or a local fallback. Keep RUN disabled
