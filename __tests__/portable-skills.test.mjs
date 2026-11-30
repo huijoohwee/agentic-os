@@ -6,9 +6,62 @@ import { createHash } from 'node:crypto';
 import { tmpdir } from 'node:os';
 import { join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { REFUSALS, TRANSITIONS, transition } from '../src/lane-state.mjs';
+import { loadCatalog } from '../bin/agentic-os-invocation.mjs';
+import { validateCommandArguments } from '../bin/agentic-os-argv.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
-const skills = ['canvas', 'trading'];
+const skills = ['canvas', 'lifecycle', 'trading'];
+
+test('lifecycle-skill follows the executable stages, commands and typed refusals', () => {
+  const skill = readFileSync(join(root, 'skills/lifecycle/SKILL.md'), 'utf8');
+  const commands = new Set(loadCatalog().entries.filter(entry => entry.kind === 'command').map(entry => entry.token));
+  const scripts = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')).scripts;
+  const stages = [...new Set(TRANSITIONS.map(row => row.event))];
+  const ready = { baseFetched: true, laneCommits: 1, pushed: true, predecessorExact: true,
+    descendant: true, destinationAbsent: true, integrationProof: 'ancestor', providerObservationComplete: true,
+    handoffPolicySatisfied: true, queueEnabled: true, queuePolicySatisfied: true, requiredChecksSatisfied: true,
+    mergeGroupSupported: true, laneHeadSha: 'head', providerReceipt: { ok: true, testedProtectedOrdering: true, headSha: 'head' } };
+  const faults = [{ baseFetched: false }, { onCanonicalBranch: true }, { dirtyTracked: true }, { laneCommits: 0 },
+    { pushed: false }, { predecessorExact: false }, { descendant: false }, { destinationAbsent: false },
+    { queueEnabled: false }, { providerReceipt: null }, { integrationProof: null }];
+  const refusals = text => [...new Set(text.match(/\bblocked-[\w-]+/gu) ?? [])].sort();
+  function verify(text) {
+    assert.ok(text.trimEnd().split('\n').length <= 120, 'skill exceeds 120 lines');
+    const named = [...text.matchAll(/`(\/[^\s`]+)`/gu)].map(match => match[1]);
+    for (const token of named) assert.ok(commands.has(token), 'unregistered command ' + token);
+    assert.deepEqual(named, ['/doctor', '/lane', '/status', '/checks', '/land', '/queue.show', '/reap']);
+    const examples = [...text.matchAll(/`npm run ([\w:-]+)(?: -- ([^`]*))?`/gu)];
+    assert.deepEqual(examples.map(([, script]) => script),
+      ['doctor', 'lane', 'check', 'land', 'release:common', 'release:common', 'reap']);
+    for (const [, script, args = ''] of examples) {
+      assert.ok(Object.hasOwn(scripts, script), 'unregistered script ' + script);
+      if (script === 'check') continue; // The repository test runner has its own command grammar.
+      const cli = scripts[script].match(/^node bin\/agentic-os\.mjs ([\w-]+)$/u);
+      assert.ok(cli, 'missing CLI binding for ' + script);
+      const argv = args.replaceAll('<lane>', 'agent/device/sample').replaceAll('<sha>', 'a'.repeat(40));
+      assert.equal(validateCommandArguments(cli[1], argv ? argv.split(' ') : []), null, script + ' ' + args);
+    }
+    const local = [...text.matchAll(/`airvio ([\w-]+) ([^`]+)`/gu)];
+    assert.deepEqual(local.map(([, command]) => command), ['status', 'start', 'land', 'approve', 'integrate', 'finish']);
+    for (const [, command, args] of local) {
+      const argv = args.replaceAll('<lane>', 'agent/device/sample').replaceAll('<sha>', 'a'.repeat(40)).split(' ');
+      assert.equal(validateCommandArguments(command, argv), null, command);
+    }
+    const sections = text.split(/^## /mu).slice(1);
+    assert.deepEqual(sections.map(section => section.match(/^[^\n]*\(`(\w+)`\)$/mu)?.[1]), stages);
+    for (const [index, event] of stages.entries()) {
+      const { from } = TRANSITIONS.find(row => row.event === event);
+      assert.equal(transition(from, event, ready).ok, true);
+      const expected = faults.map(fault => transition(from, event, { ...ready, ...fault }).reason).filter(Boolean);
+      assert.deepEqual(refusals(sections[index]), [...new Set(expected)].sort(), event);
+    }
+    assert.deepEqual(refusals(text), Object.values(REFUSALS).sort());
+  }
+  verify(skill);
+  assert.throws(() => verify(skill.replace('/land', '/publish-typo')), /unregistered command \/publish-typo/u);
+  assert.throws(() => verify(skill.replace('blocked-no-commits', 'blocked-dirty')), /publish/u);
+});
 
 test('the offline package export and standalone skill resolve without repository or SDK dependencies', t => {
   const directory = mkdtempSync(join(tmpdir(), 'agentic-os-skill-consumer-'));

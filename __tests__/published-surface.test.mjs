@@ -16,6 +16,9 @@ test('published-surface: inspect the actual archive and preserve source exports'
   const read = file => readFileSync(join(temp, 'package', file));
   const manifest = JSON.parse(read('package.json'));
   assert.equal(manifest.name, 'airvio');
+  const skill = './skills/lifecycle/SKILL.md';
+  assert.equal(manifest.exports[skill], skill);
+  assert.deepEqual(read(skill), readFileSync(join(root, skill)));
   assert.ok(pack.size < 500_000, 'packed distribution exceeds its 500 kB budget');
   assert.ok(Object.keys(manifest.exports).length <= 12);
   assert.deepEqual(Object.keys(manifest.bin), ['airvio']);

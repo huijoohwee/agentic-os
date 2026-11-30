@@ -434,12 +434,13 @@
       "id": "invocation-dictionaries",
       "owner": "github.com/huijoohwee/agentic-os",
       "source": "catalog/dictionaries/DICTIONARY-COMMAND.md",
-      "consumers": [],
+      "consumers": ["github.com/huijoohwee/agentic-graph", "github.com/huijoohwee/agentic-canvas-os"],
+      "reuse": [
+        {"consumer": "github.com/huijoohwee/agentic-graph", "manifest": "package.json", "package": "agentic-os", "entry": "mcp/agentic-canvas-os-docs-contract.mjs", "specifier": "agentic-os/invocation"},
+        {"consumer": "github.com/huijoohwee/agentic-canvas-os", "manifest": "package.json", "package": "agentic-os", "entry": "scripts/dictionary-projections.mjs", "specifier": "agentic-os/invocation"}
+      ],
       "discovery": {
-        "kinds": [
-          "catalog",
-          "command"
-        ],
+        "kinds": ["catalog", "command"],
         "summary": "Shared slash commands and links to semantic and binding dictionaries.",
         "transport": "source"
       }

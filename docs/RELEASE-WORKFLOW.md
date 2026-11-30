@@ -34,6 +34,8 @@ Batch: `agentic-os complete-adlc --worktrees=<registered-root>`.
 Delivery: [DEPLOY](../guides/DEPLOY-WORKFLOW.md) requires Dev/Prod identity and rollback proofs.
 Source closure never implies product delivery.
 
+For asset releases, verify current local owner refs with `npm run fleet:reuse -- --root=<consumer> --fresh`.
+
 ## Verify Dev
 
 Verify the Dev port and push CI for the [protected SHA](../guides/CONSUMER-RELEASE-ENFORCEMENT.md#default-dev-release).

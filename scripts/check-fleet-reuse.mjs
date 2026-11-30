@@ -462,14 +462,14 @@ function fixtureCommit(fixture, revision, path, mode, after, label) {
   return candidate;
 }
 
-export function qualify({root, repository, revision, ownerRoot, fetchOwners, fresh, policy = readPolicy()}) {
+export function qualify({root, repository, revision, ownerRoot, fetchOwners, fresh, pinAudit, policy = readPolicy()}) {
   const roles = fleetBindings(repository, policy);
   const scratch = mkdtempSync(join(tmpdir(), 'fleet-qualification-'));
   const ownerRoots = new Map();
   try {
     if (fetchOwners) {
       if (ownerRoot) fail('select cached or fetched owner sources');
-      for (const owner of new Set(roles.map(role => role.owner))) {
+      for (const owner of new Set([...roles.map(role => role.owner), ...(pinAudit?.owners ?? [])])) {
         if (!/^github\.com\/[a-z0-9-]+\/[a-z0-9._-]+$/u.test(owner)) fail('unsupported owner origin');
         const checkout = join(scratch, 'owner-' + ownerRoots.size);
         execFileSync('git', ['clone', '--quiet', '--no-checkout', '--single-branch', '--branch', 'main',
@@ -480,8 +480,9 @@ export function qualify({root, repository, revision, ownerRoot, fetchOwners, fre
     } else {
       for (const role of roles) ownerRoots.set(role.owner, ownerRoot ?? siblingOwner(root, role));
     }
-    const options = {root, repository, revision, ownerRoot, ownerRoots, fresh, policy};
+    const options = {root, repository, revision, ownerRoot, ownerRoots, fresh: pinAudit ? false : fresh, policy};
     const accepted = checkFleetReuse(options);
+    if (pinAudit) accepted.stale = pinAudit.run(owner => ownerRoots.get(owner) ?? siblingOwner(root, {owner}));
     const fixture = join(scratch, 'fixture');
     git(scratch, ['init', '--quiet', fixture]);
     const objects = gitText(root, ['rev-parse', '--path-format=absolute', '--git-path', 'objects']);
@@ -522,6 +523,9 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
     const {values} = parseArgs({options:{root:{type:'string'},'owner-root':{type:'string'},
       qualify:{type:'boolean'},'fetch-owners':{type:'boolean'},fresh:{type:'boolean'},'expected-repository':{type:'string'},
       'expected-revision':{type:'string'}}});
+    // Only explicit owner qualification may contact a remote. Partial clones must not hydrate during an audit.
+    process.env.GIT_NO_LAZY_FETCH = '1';
+    if (!values['fetch-owners']) process.env.GIT_ALLOW_PROTOCOL = '';
     const root = resolve(values.root ?? '.');
     const repository = remoteRepositoryIdentity(gitText(root,['remote','get-url','origin']))?.repository.toLowerCase();
     if (!repository) fail('unrecognized repository origin');
@@ -533,7 +537,33 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
     if (options.ownerRoot && new Set(fleetBindings(repository).map(role => role.owner)).size > 1) {
       fail('--owner-root serves one owner; use sibling owner checkouts or --fetch-owners');
     }
-    const result = values.qualify ? qualify({...options, fetchOwners:values['fetch-owners']}) : checkFleetReuse(options);
+    let pinAudit;
+    if (!values.qualify || values.fresh) {
+      const {auditPinAge, compositionPins, requireReleasePins} = await import('./fleet-pin-age.mjs');
+      const files = new Map();
+      const read = path => files.get(path) ?? files.set(path, readCandidate(root, revision, path)).get(path);
+      const bindings = fleetBindings(repository);
+      const packages = bindings.map(role => ({capability: role.id, owner: role.owner,
+        revision: pinnedRevision(role, read), sources: [role.source], path: primary(role.reuse)}));
+      const pins = [...packages, ...compositionPins(repository, read)];
+      pinAudit = {
+        owners: pins.map(pin => pin.owner),
+        run(rootFor) {
+          const stale = auditPinAge(pins, rootFor);
+          if (values.fresh) requireReleasePins(stale);
+          return stale;
+        },
+      };
+    }
+    let result;
+    if (values.qualify) {
+      result = qualify({...options, fetchOwners: values['fetch-owners'], pinAudit});
+    } else {
+      result = checkFleetReuse({...options, fresh: false});
+      const packageOwners = new Set(fleetBindings(repository).map(role => role.owner));
+      result.stale = pinAudit.run(owner => options.ownerRoot && packageOwners.has(owner)
+        ? options.ownerRoot : siblingOwner(root, {owner}));
+    }
     console.log(JSON.stringify(result));
   } catch (error) { console.error(error.message); process.exitCode = 1; }
 }
