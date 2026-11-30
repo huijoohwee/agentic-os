@@ -2,7 +2,7 @@
   "schema": "agentic-os/test-impact-contracts/v1",
   "sentinels": ["lane-state.test.mjs", "governance-contract.test.mjs", "completion.test.mjs", "authority-evidence.test.mjs"],
   "isolated": ["lane-state.test.mjs", "governance-contract.test.mjs", "completion.test.mjs", "authority-evidence.test.mjs", "canonical-sync-delta.test.mjs"],
-  "packaging": ["clonability.test.mjs", "packed-setup.test.mjs", "space-path-entrypoints.test.mjs", "setup-trust-ordering.test.mjs", "public-api.test.mjs"],
+  "packaging": ["clonability.test.mjs", "packed-setup.test.mjs", "space-path-entrypoints.test.mjs", "setup-trust-ordering.test.mjs", "public-api.test.mjs", "adoption-path.test.mjs", "published-surface.test.mjs", "upgrade-path.test.mjs"],
   "broad": [
     "package.json", "package-lock.json", ".npmrc", ".gitignore", ".gitattributes", ".agentic-os.json",
     ".github/", ".githooks/", "test/impact-contracts.json", "docs/adlc-guidelines.md", "bin/agentic-os-test", "bin/agentic-os-tests.mjs",
@@ -10,6 +10,11 @@
     "src/git-repository.mjs", "src/guard-main.mjs", "src/catalog-input.mjs"
   ],
   "rules": [
+    {
+      "id": "pipeline-adoption",
+      "inputs": ["src/local-provider.mjs", "bin/agentic-os-local.mjs", "bin/agentic-os-profile.mjs", "bin/agentic-os-pin.mjs", "bin/composition-pin.mjs", "scripts/pack-pipeline.mjs", "guides/FORK.md"],
+      "tests": ["adoption-path.test.mjs", "published-surface.test.mjs", "upgrade-path.test.mjs"]
+    },
     {
       "id": "runtime-and-document-contracts",
       "inputs": ["AGENTS.md", "README.md", "DOCUMENTS.md", "FLEET.md", "docs/", "guides/", "templates/", "skills/"],

@@ -1,4 +1,35 @@
 /** Exact package/lock pins shared by composition and the read-only drift command. */
+import { createHash } from 'node:crypto';
+import { execFileSync } from 'node:child_process';
+import { homedir } from 'node:os';
+import { join } from 'node:path';
+import { readBoundedFile } from '../src/catalog-input.mjs';
+
+/** Verify an immutable registry tarball from a supplied file or npm's local content-addressed cache. */
+export function verifiedRegistryPin(manifest, lock, file = null) {
+  const sections = ['dependencies', 'devDependencies', 'optionalDependencies'];
+  const spec = value => sections.filter(key => Object.hasOwn(value?.[key] ?? {}, 'airvio'));
+  const [section] = spec(manifest), version = manifest?.[section]?.airvio;
+  const installed = lock?.packages?.['node_modules/airvio'], root = lock?.packages?.[''];
+  const exactVersion = /^(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)(?:-([0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*))?(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$/u;
+  const parsedVersion = typeof version === 'string' && version.length <= 256 && exactVersion.exec(version);
+  if (spec(manifest).length !== 1 || spec(root).length !== 1 || root?.[section]?.airvio !== version
+    || !parsedVersion || parsedVersion[1]?.split('.').some(part => /^0\d+$/u.test(part))
+    || lock.lockfileVersion !== 3 || installed?.version !== version || installed.link
+    || installed.resolved !== `https://registry.npmjs.org/airvio/-/airvio-${version}.tgz`
+    || !/^sha512-[A-Za-z0-9+/]{86}==$/u.test(installed.integrity ?? '')) throw new Error('registry version and integrity must match manifest and lock');
+  const hash = Buffer.from(installed.integrity.slice(7), 'base64').toString('hex');
+  const cache = process.env.npm_config_cache ?? join(homedir(), '.npm');
+  const archive = readBoundedFile(file ?? join(cache, '_cacache/content-v2/sha512', hash.slice(0, 2), hash.slice(2, 4), hash.slice(4)),
+    8_000_000, 'locked registry archive');
+  if ('sha512-' + createHash('sha512').update(archive).digest('base64') !== installed.integrity)
+    throw new Error('registry archive differs from lockfile integrity');
+  const packed = JSON.parse(execFileSync('tar', ['-xzOf', '-', 'package/package.json'],
+    { input: archive, timeout: 5000, maxBuffer: 128_000, encoding: 'utf8' }));
+  if (packed.name !== 'airvio' || packed.version !== version || !/^v1-[a-f0-9]{64}$/u.test(packed.hookRuntime ?? ''))
+    throw new Error('registry archive package identity or hook runtime is invalid');
+  return { format: 'registry', name: packed.name, version, integrity: installed.integrity, hookRuntime: packed.hookRuntime };
+}
 export function harnessPinFormats(repository) {
   return [
     { name: 'github', prefix: `github:${repository}#`, resolved: `git+ssh://git@github.com/${repository}.git#` },

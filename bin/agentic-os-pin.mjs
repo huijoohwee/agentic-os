@@ -4,7 +4,7 @@ import { readBoundedFile } from '../src/catalog-input.mjs';
 import { loadRepositoryProfile, resolveRepositoryRoot } from '../src/git-repository.mjs';
 import { currentBranch, headSha, observeGit } from '../src/git.mjs';
 import { option, validateCommandArguments } from './agentic-os-argv.mjs';
-import { exactAgenticOsPackagePin, parseAgenticOsLockfilePin, harnessPinFormats } from './composition-pin.mjs';
+import { exactAgenticOsPackagePin, parseAgenticOsLockfilePin, harnessPinFormats, verifiedRegistryPin } from './composition-pin.mjs';
 const tree = (revision, root) => revision ? headSha(`${revision}^{tree}`, root) : null, distinct = values => [...new Set(values)].sort(), changed = (args, root) => observeGit(args, { cwd: root, allowFail: true }) === null;
 const nextAction = (findings, pin) => pin.findings.length > 0 ? 'update the consumer manifest and lockfile to the recommended exact upstream pin' : findings.includes('upstream_source_revision_mismatch') ? 'invoke the preflight from the exact expected upstream source revision' : findings.includes('consumer_remote_ref_unavailable') ? 'fetch the consumer canonical ref before building a release candidate' : findings.some(value => value.startsWith('consumer_canonical_local_')) ? 'synchronize the consumer local canonical ref with its remote canonical ref' : findings.includes('consumer_source_revision_drift') ? 'synchronize or check out the consumer canonical source revision' : findings.includes('consumer_dirty_tracked') ? 'commit or restore tracked consumer changes before building a release candidate' : null;
 
@@ -26,6 +26,14 @@ export function inspectSourceControlPreflight({ root, pin }) {
 }
 
 export function runPinCheck(root, argv, out) {
+  const consumer = option(argv, 'consumer'), archive = option(argv, 'archive');
+  const read = name => JSON.parse(readBoundedFile(join(consumer, name), 5_000_000, name));
+  const manifest = read('package.json');
+  if (archive || ['dependencies', 'devDependencies', 'optionalDependencies'].some(key => Object.hasOwn(manifest[key] ?? {}, 'airvio'))) {
+    if (option(argv, 'revision') || argv.includes('--source-control')) throw new Error('source revision requires a source pin');
+    out(JSON.stringify({ ok: true, observationOnly: true, ...verifiedRegistryPin(manifest, read('package-lock.json'), archive) }));
+    return 0;
+  }
   const pin = inspectConsumerPin(root, { consumer: option(argv, 'consumer'), revision: option(argv, 'revision') });
   if (argv.includes('--source-control')) { const report = inspectSourceControlPreflight({ root, pin }); out(JSON.stringify(report, null, 2)); return report.ready ? 0 : 1; }
   out(JSON.stringify(pin, null, 2)); return pin.ok ? 0 : 1;

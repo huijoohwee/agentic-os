@@ -17,7 +17,7 @@ import { assertPublicationPreflight, classifyPromotion, publicationByteRisks, as
   pullRequestText, validateReviewBody, assertProfileCurrent, assertProtectedRefCurrent } from './agentic-os-auxiliary.mjs';
 import { option } from './agentic-os-argv.mjs';
 import { createWorkflowEffectGuard, rebindWorkflowCandidate } from './agentic-os-workflow.mjs';
-export function cmdLand(cwd, argv, profile, policy, { out, err, projectCache, effectReceipt, remoteName }) {
+export function cmdLand(cwd, argv, profile, policy, { out, err, projectCache, effectReceipt, remoteName, localChecks }) {
   const root = repoRoot(cwd);
   const ref = currentBranch(root);
   if (!ref || !isLaneRef(ref)) {
@@ -64,7 +64,7 @@ export function cmdLand(cwd, argv, profile, policy, { out, err, projectCache, ef
       throw Object.assign(new Error('Published source ancestry must be retained'), { reason: 'blocked-published-head-drift' });
     if (kind === 'github' && policy.pullRequestRequired)
       return assertOpenReviewUpdate({ ref, expectedHead: prior, expectedPr: record?.pr, profile, cwd: root });
-    if (providerAdapterRequired(policy)) throw new Error('blocked-publication-update-adapter');
+    if (kind !== 'local' && providerAdapterRequired(policy)) throw new Error('blocked-publication-update-adapter');
   };
   if (message !== null) {
     if (writePaths.length === 0) {
@@ -82,7 +82,7 @@ export function cmdLand(cwd, argv, profile, policy, { out, err, projectCache, ef
         previousRevision: beforeCommit.revision, revision: committed.head });
     }
   }
-  if (providerAdapterRequired(policy) && kind !== 'github') {
+  if (providerAdapterRequired(policy) && kind !== 'github' && kind !== 'local') {
     err(`blocked-provider-adapter-${kind}: no landing adapter matches the selected profile policy`);
     return 1;
   }
@@ -96,6 +96,7 @@ export function cmdLand(cwd, argv, profile, policy, { out, err, projectCache, ef
     err(`blocked-base-not-fetched: ${policy.protectedRef} is unavailable after fetch`);
     return 1;
   }
+  if (kind === 'local') localChecks(root, profile, ref, writePaths, baseSha, laneHeadSha);
   assertWorkflowCurrent();
   checkFleetReuse({root, repository: profile.repository, revision: laneHeadSha, base: baseSha});
   const publishedHead = remoteRefSha(remote, ref, root, capturedRemote.fetchUrl);
@@ -165,6 +166,11 @@ export function cmdLand(cwd, argv, profile, policy, { out, err, projectCache, ef
   }
   effectReceipt('publication-tracking', bindPublishedUpstream(remote, ref, laneHeadSha, root, capturedRemote.fetchUrl, updating ? publishedHead : record?.head));
   projectCache({ ref, state: 'published', head: laneHeadSha }, root);
+  if (kind === 'local') {
+    out(JSON.stringify({ state: 'published', ref, head: laneHeadSha, requiredChecks: profile.requiredChecks,
+      next: `approve --ref=${ref} --expected-head=${laneHeadSha} --integrate` }));
+    return 0;
+  }
   if (kind !== 'github' || !policy.pullRequestRequired) {
     out('published exact lane ref; no pull-request integration capability selected');
     return 0;

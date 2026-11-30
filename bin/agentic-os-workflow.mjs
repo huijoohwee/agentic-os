@@ -1,4 +1,6 @@
 import { traceWorkflow } from './agentic-os-workflow-trace.mjs';
+import { createRequire } from 'node:module';
+const indexBinding = createRequire(import.meta.url)('../package.json').referenceImplementation?.codebaseIndex;
 import { lstatSync, mkdirSync, mkdtempSync, renameSync, writeFileSync } from 'node:fs';
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { commonDir, observeGit, git, worktreeInventory, acquireOperationLock, finishOperationLock, assertDirectoryAncestors } from '../src/git.mjs';
@@ -508,14 +510,14 @@ function collectGroup(root, repository, manifest, inputPath, draftText = null) {
     const locator=relative(paths.workspace,file).split(sep).join('/');
     if(!locator.startsWith('.artifacts/codebase-index/') || !inside(paths.workspace,file))fail('codebase-location');
     const content=read(file,512000),value=JSON.parse(content);
-    if(hash(content)!==indexRef.digest || value.schema!=='agentic-graph-agent-graph-ingest/v1'
+    if(!indexBinding || hash(content)!==indexRef.digest || value.schema!==indexBinding.schema
       || value.ok!==true || value.complete!==true || !/^kg:graph:[a-f0-9]{32}$/u.test(value.graphId??'')
       || !/^[a-f0-9]{64}$/u.test(value.snapshotDigest??''))fail('codebase-binding');
     snapshot={file:locator,digest:indexRef.digest,graphId:value.graphId,snapshotDigest:value.snapshotDigest};
   }
   const stored={schema:WORKFLOW_GROUP,id:manifest.id,source:manifest.source,lifecycle:lifecycleMetadata(),planning,members,
     ...(execution === undefined ? {} : { execution }), ...(allocations === undefined ? {} : { allocations }),
-    codebaseIndex:{owner:'agentic-graph',storage:'browser-workspace',authority:false,
+    codebaseIndex:{owner:indexBinding?.owner ?? null,storage:'browser-workspace',authority:false,
       path:`/.workspace/${encodeURIComponent(manifest.id)}/codebase-index.ref.json`,...(snapshot?{snapshot}:{})},
     releaseTargets:manifest.releaseTargets,releaseEvidence,sequence,...(previous?{previous}:{}),...(boundary?{boundary}:{})};
   workflowGroup(stored,load,{adviceOnly:true});
