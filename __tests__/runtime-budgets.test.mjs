@@ -58,7 +58,7 @@ test('this repository is inside its own documentation budget', (t) => {
     alwaysLoadBytes: 40 * 1024,
     maxLineChars: 120,
   });
-  assert.equal(total, 40861, 'update this exact cost to expose every always-load byte delta');
+  assert.equal(total, 40864, 'update this exact cost to expose every always-load byte delta');
   assert.ok(total <= DOC_BUDGET.alwaysLoadBytes);
   assert.equal(alwaysLoadFiles(root).includes(join(root, 'guides/AUTONOMOUS-GOAL-PURSUIT.md')), false);
   const fixture = mkdtempSync(join(tmpdir(), 'agentic-os-lazy-load-'));
@@ -90,7 +90,7 @@ test('ADLC binds lean time-to-production, budgets, and diff-only integration at 
   const root = fileURLToPath(new URL('..', import.meta.url));
   const compact = (path) => readFileSync(join(root, path), 'utf8').replace(/\s+/gu, ' ').trim();
   const requirements = new Map([
-    ['docs/adlc-guidelines.md', [
+    ['docs/adlc-runtime-rules.md', [
       'USD 0/effect/budget; FOSS/free; verified license; no paid/add-ons/overages/upgrades.',
       'Each effect needs exact current provider proof: hard $0 cap or deny at quota exhaustion.',
       'Free allowances/snapshots/alerts fail; unknown cost/headroom blocks.',
@@ -158,7 +158,7 @@ test('ADLC binds lean time-to-production, budgets, and diff-only integration at 
     ]],
     ['AGENTS.md', [
       'Continuously obey the global `guides/SYSTEM-PROMPT-RUNTIME.md`',
-      'load `docs/adlc-guidelines.md` and one',
+      'load `docs/adlc-runtime-rules.md` and one',
       'START/RELEASE/DEPLOY workflow only',
     ]],
     ['docs/BUDGETS.md', [
@@ -203,7 +203,7 @@ test('shared navigation checks reject a second shell, stylesheet or modified own
 
 test('rule-identity distinguishes the pinned universal guidelines from the agent runtime rules', () => {
   const root = fileURLToPath(new URL('..', import.meta.url));
-  const text = readFileSync(join(root, 'docs/adlc-guidelines.md'), 'utf8');
+  const text = readFileSync(join(root, 'docs/adlc-runtime-rules.md'), 'utf8');
   const match = text.match(/^---\n([\s\S]+?)\n---\n/u);
   assert.ok(match, 'ADLC guideline requires YAML frontmatter');
   const entries = match[1].split('\n').map((line) => {
@@ -284,7 +284,7 @@ test('root-owned runtime evaluation fails closed on installed prompt or binding 
   writeFileSync(promptPath, driftedPrompt);
   assert.ok(runtimeContractViolations(root).some((item) => item.kind === 'runtime-prompt-digest'));
   writeFileSync(promptPath, readFileSync(join(source, 'guides/SYSTEM-PROMPT-RUNTIME.md')));
-  const guidelinePath = join(root, 'docs/adlc-guidelines.md');
+  const guidelinePath = join(root, 'docs/adlc-runtime-rules.md');
   writeFileSync(guidelinePath, readFileSync(guidelinePath, 'utf8')
     .replace('runtime_evaluator: npm run evals', 'runtime_evaluator: local-copy'));
   assert.ok(runtimeContractViolations(root)
@@ -292,7 +292,7 @@ test('root-owned runtime evaluation fails closed on installed prompt or binding 
   rmSync(promptPath);
   assert.deepEqual(runtimeContractViolations(root).map((item) => item.kind),
     ['runtime-prompt-unreadable', 'runtime-evaluator-binding']);
-  writeFileSync(guidelinePath, readFileSync(join(source, 'docs/adlc-guidelines.md')));
+  writeFileSync(guidelinePath, readFileSync(join(source, 'docs/adlc-runtime-rules.md')));
   symlinkSync(join(source, 'guides/SYSTEM-PROMPT-RUNTIME.md'), promptPath);
   assert.ok(runtimeContractViolations(root)
     .some((item) => item.kind === 'runtime-prompt-unreadable'));
@@ -312,14 +312,14 @@ test('root-owned runtime evaluation fails closed on installed prompt or binding 
     ['integration_policy: minimal-diff-protected-merge', 'integration_policy: whole-file-copy',
       'runtime-integration-policy'],
   ]) {
-    writeFileSync(guidelinePath, readFileSync(join(source, 'docs/adlc-guidelines.md'), 'utf8')
+    writeFileSync(guidelinePath, readFileSync(join(source, 'docs/adlc-runtime-rules.md'), 'utf8')
       .replace(active, drift));
     assert.ok(runtimeContractViolations(root).some((item) => item.kind === kind));
   }
-  writeFileSync(guidelinePath, readFileSync(join(source, 'docs/adlc-guidelines.md'), 'utf8')
+  writeFileSync(guidelinePath, readFileSync(join(source, 'docs/adlc-runtime-rules.md'), 'utf8')
     .replace('lifecycle_status: active', 'unknown_policy: true\nlifecycle_status: active'));
   assert.ok(runtimeContractViolations(root).some((item) => item.kind === 'runtime-frontmatter-shape'));
-  writeFileSync(guidelinePath, readFileSync(join(source, 'docs/adlc-guidelines.md')));
+  writeFileSync(guidelinePath, readFileSync(join(source, 'docs/adlc-runtime-rules.md')));
   cpSync(join(source, '.github'), join(root, '.github'), { recursive: true });
   writeFileSync(join(root, '.git'), 'gitdir: fixture\n');
   assert.deepEqual(runtimeContractViolations(root), []);

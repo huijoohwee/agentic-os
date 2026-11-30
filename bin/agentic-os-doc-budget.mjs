@@ -138,9 +138,9 @@ export function runtimeContractViolations(root = ROOT) {
   let guideline = '';
   try {
     guideline = new TextDecoder('utf-8', { fatal: true }).decode(readBoundedFile(
-      join(root, 'docs/adlc-guidelines.md'), BUDGET.perDocBytes, 'ADLC guideline'));
+      join(root, 'docs/adlc-runtime-rules.md'), BUDGET.perDocBytes, 'ADLC guideline'));
   } catch {
-    found.push(contractFailure('runtime-guideline-unreadable', 'docs/adlc-guidelines.md',
+    found.push(contractFailure('runtime-guideline-unreadable', 'docs/adlc-runtime-rules.md',
       'unreadable', 'bounded regular UTF-8 file', 'restore the exact pinned upstream guideline'));
   }
   const frontmatter = guideline.match(/^---\n([\s\S]+?)\n---\n/u)?.[1] ?? '';
@@ -153,7 +153,7 @@ export function runtimeContractViolations(root = ROOT) {
   }
   const bindings = Object.entries(RUNTIME_FRONTMATTER_CONTRACT);
   if (!validFields || fields.size !== bindings.length) found.push(contractFailure(
-    'runtime-frontmatter-shape', 'docs/adlc-guidelines.md', fields.size,
+    'runtime-frontmatter-shape', 'docs/adlc-runtime-rules.md', fields.size,
     `${bindings.length} unique exact fields`, 'remove unknown, duplicate, or malformed frontmatter fields',
   ));
   const bindingKinds = Object.freeze({
@@ -164,14 +164,14 @@ export function runtimeContractViolations(root = ROOT) {
   });
   for (const [field, expected] of bindings) {
     if (fields.get(field) !== expected) found.push(contractFailure(
-      bindingKinds[field] ?? 'runtime-frontmatter-binding', 'docs/adlc-guidelines.md',
+      bindingKinds[field] ?? 'runtime-frontmatter-binding', 'docs/adlc-runtime-rules.md',
       `${field}=${fields.get(field) ?? 'missing'}`, `${field}=${expected}`,
       'bind the real unique YAML field to the reviewed upstream runtime contract',
     ));
   }
   const evalRule = '- Root/upstream `npm run evals` runs continuously in CI; consumers reference, never copy.';
   if (!guideline.split('\n').includes(evalRule)) found.push(contractFailure(
-    'runtime-evaluator-rule', 'docs/adlc-guidelines.md', 'missing active rule', evalRule,
+    'runtime-evaluator-rule', 'docs/adlc-runtime-rules.md', 'missing active rule', evalRule,
     'keep one exact active routing rule outside comments',
   ));
   if (existsSync(join(root, '.git')) || existsSync(join(root, '.github'))) {

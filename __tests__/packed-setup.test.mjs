@@ -275,7 +275,7 @@ test('published files contain public JSON and adapters without deleted deep impo
     '.agentic-os.json', '.githooks/pre-commit', '.githooks/pre-push',
     'src/governance.mjs', 'src/git-repository.mjs', 'src/github-provider.mjs',
     'docs/GOVERNANCE.md',
-    'docs/adlc-guidelines.md',
+    'docs/adlc-runtime-rules.md',
     'guides/AUTONOMOUS-GOAL-PURSUIT.md',
     'guides/SYSTEM-PROMPT-RUNTIME.md',
   ]) assert.equal(files.has(path), true, `${path} must be packed`);

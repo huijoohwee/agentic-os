@@ -437,7 +437,7 @@ test('fleet-workflow-contract binds START and ADLC to the registered authority',
     assert.ok(actual.responsibilities.some(row => row.owner === 'github.com/huijoohwee/agentic-' + name));
   }
   const plan = 'guides/prd-tad-adr-mvp-gtm-fleet-registry.md';
-  for (const path of ['docs/START-WORKFLOW.md','docs/adlc-guidelines.md']) {
+  for (const path of ['docs/START-WORKFLOW.md','docs/adlc-runtime-rules.md']) {
     assert.ok(read(path).includes('(../' + plan + '#operator-rules)'), 'missing fleet workflow binding in ' + path);
   }
   assert.match(read(plan), /^## Operator rules$/mu);

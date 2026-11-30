@@ -24,7 +24,7 @@ test('expanded suite receipts retain all results inside the unchanged byte cap',
 const file = text => ({ text, digest: text, mode: '100644' });
 function fixture() {
   const contracts = { schema: 'agentic-os/test-impact-contracts/v1',
-    sentinels: ['safety.test.mjs'], packaging: ['package.test.mjs'], broad: ['package.json', 'test/impact-contracts.json', 'docs/adlc-guidelines.md'],
+    sentinels: ['safety.test.mjs'], packaging: ['package.test.mjs'], broad: ['package.json', 'test/impact-contracts.json', 'docs/adlc-runtime-rules.md'],
     rules: [{ id: 'documents', inputs: ['docs/'], tests: ['docs.test.mjs'] }], dependencies: {} };
   const entries = {
     'package.json': JSON.stringify({ exports: { './public': './src/a.mjs' } }),
@@ -89,9 +89,9 @@ test('documents use explicit contracts and changed tests run directly', () => {
   assert.deepEqual(paths(plan), ['__tests__/docs.test.mjs', '__tests__/isolated.test.mjs', '__tests__/safety.test.mjs']);
 });
 test('universal ADLC contract changes use the shared-contract gate', () => {
-  const f = fixture(), plan = selectTests({ ...f, changed: ['docs/adlc-guidelines.md'] });
+  const f = fixture(), plan = selectTests({ ...f, changed: ['docs/adlc-runtime-rules.md'] });
   assert.equal(plan.mode, 'broad');
-  assert.ok(plan.reasons.includes('shared-contract:docs/adlc-guidelines.md'));
+  assert.ok(plan.reasons.includes('shared-contract:docs/adlc-runtime-rules.md'));
   assert.equal(plan.suites.length, plan.available);
 });
 test('unmapped paths, shared configuration and opaque affected code broaden with a reason', () => {
@@ -156,7 +156,7 @@ test('actual source covers known budget/packaging regressions and preserves a sm
   assert.ok(paths(independent).includes('__tests__/cache-context.test.mjs'));
   assert.ok(independent.suites.length < independent.available / 3);
   assert.deepEqual(independent.stages[1].tests, []);
-  const docs = select(['docs/adlc-guidelines.md']);
+  const docs = select(['docs/adlc-runtime-rules.md']);
   assert.ok(paths(docs).includes('__tests__/runtime-budgets.test.mjs'));
   assert.ok(paths(docs).includes('__tests__/packed-setup.test.mjs'));
   const hook = select(['.githooks/pre-push']); assert.equal(hook.suites.length, hook.available);

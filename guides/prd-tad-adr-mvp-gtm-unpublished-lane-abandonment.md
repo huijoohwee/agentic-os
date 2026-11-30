@@ -55,6 +55,6 @@ let closeout release the workflow allocation only after it verifies the archive 
 
 ## Repository contracts
 
-Follow [START](../docs/START-WORKFLOW.md), [ADLC](../docs/adlc-guidelines.md),
+Follow [START](../docs/START-WORKFLOW.md), [ADLC](../docs/adlc-runtime-rules.md),
 [RELEASE](../docs/RELEASE-WORKFLOW.md), [DEPLOY](./DEPLOY-WORKFLOW.md), and
 [cleanup ownership](./USER-CLEANUP.md). This source-only disposition does not authorize a deployment or rollback.
