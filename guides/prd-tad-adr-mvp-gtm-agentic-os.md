@@ -1,25 +1,25 @@
 ---
 title: "Adoptable gated pipeline: a deterministic software factory for one developer and several agents"
 doc_type: "PRD-TAD-ADR-MVP-GTM"
-version: "0.2.0"
-revision: "0.2.0"
+version: "0.2.1"
+revision: "0.2.1"
 date: "2026-11-30"
 lang: "en-US"
 frontmatter_contract: "required"
 owner: "ADLC pipeline architecture"
 continuity_id: "ADOPTABLE-PIPELINE-001"
-prd_revision: "0.2.0"
-tad_revision: "0.2.0"
-adr_revision: "0.2.0"
-mvp_revision: "0.2.0"
-gtm_revision: "0.2.0"
+prd_revision: "0.2.1"
+tad_revision: "0.2.1"
+adr_revision: "0.2.1"
+mvp_revision: "0.2.1"
+gtm_revision: "0.2.1"
 local_rung: "dev-proven"
 delivered_rung: "undocumented"
 lifecycle_status: "active"
 demand_status: "unvalidated"
 lane: "authoring"
 universal_scope: false
-worktree_id: "device-0232231d4a19--adoptable-gated-pipeline"
+worktree_id: "device-0232231d4a19--adoptable-pipeline-pilot"
 agent_id: "codex"
 guideline_revision: "3.5.1"
 load_policy: "on-demand"
@@ -44,7 +44,7 @@ source_docs:
 
 A developer who runs several coding agents at once needs every change to pass the same fixed steps: open an isolated workspace, do the work, pass the checks, get a person's approval, merge, clean up. The harness described here already does this for its author's own repositories. At baseline on 2026-11-30, all four documented first commands failed in a new repository. The packed distribution now takes three fresh repository shapes through local integration. This companion records that adoption contract and its evidence.
 
-This artifact is one joined record at `ADOPTABLE-PIPELINE-001@0.2.0`. Product, repository, provider, registry and competitor names appear only in the sections labelled reference implementation.
+This artifact is one joined record at `ADOPTABLE-PIPELINE-001@0.2.1`. Product, repository, provider, registry and competitor names appear only in the sections labelled reference implementation.
 
 ## Scope and join
 
@@ -62,9 +62,9 @@ This artifact is one joined record at `ADOPTABLE-PIPELINE-001@0.2.0`. Product, r
 
 | Rank | Next outcome | Riskiest uncertainty | Cheapest sufficient test | Threshold / window | Stop / revisit | Bounds |
 |---|---|---|---|---|---|---|
-| 1 | Reproduce the original adoption refusals in a named check | The trial may have missed a documented path that works | Script the trial from packed package bytes in a temporary repository | The check reproduces 0 of 4 commands succeeding, with the same refusal codes. One slice. | If a documented path succeeds, correct baseline AP-B3 and re-rank | 60 active minutes; no source change outside tests; $0 |
-| 2 | A repository with no profile receives a valid first profile | Trust rules may forbid generating a profile from nothing | Extend the existing profile generator to accept an absent profile and print to standard output | AP-V1 holds. One slice. | If trust rules forbid it, stop and record an owner decision (AP-Q3) | 90 active minutes; no new dependency |
-| 3 | One change reaches integration with no hosting provider, behind a person's approval | Integration proof and protection may assume one hosting provider throughout | Add a second provider adapter that uses a local remote, and an approval record bound to the lane head | AP-V2, AP-V3 and then AP-V4 hold. Two slices. | If more than three existing modules must change their provider assumption, stop and write an ADR | 90 active minutes per slice |
+| 1 | Make the verified package available | Whether the exact tested bytes reach the registry | Rebuild and verify the retained archive; after AP-G3, publish it and read back the digest | Registry integrity and downloaded bytes match the approved archive | Stop on missing authority or a digest mismatch | 30 active minutes for release preparation; one guide under 600 lines; $0 |
+| 2 | Find one outside adopter who integrates unaided | Whether the five-command path works for someone new | Offer the verified package to three builders who run agents and observe one volunteer | AP-H3 then AP-H1, in one sitting | Zero volunteers: keep it internal. Blocked first run: fix the first observed obstacle and retest | No feature work; $0; wait for authorized outreach and a volunteer |
+| 3 | See the same adopter integrate a second change | Whether first use carries into ordinary work | Read one additional integration receipt with the adopter's consent | AP-H2 within seven days of AP-H1 | No repeat: ask what stopped them. Repeat: interview for AP-H4 | One read at day seven; $0 |
 
 ## PRD
 
@@ -154,7 +154,7 @@ Baselines come from [Baseline observations](#baseline-observations--reference-im
 | AP-Q3 | Accepted observed identity and branch, retain-all cleanup and zero effect grants. A person reviews and commits before setup creates trust. | ADLC pipeline architecture |
 | AP-Q4 | Explicit approval in the canonical checkout records the configured operator identity. Any process sharing that account can attest. | ADLC pipeline architecture |
 | AP-Q5 | Accepted an exact version with a matching lock entry and verification of the actual archive digest. | ADLC pipeline architecture |
-| AP-Q6 | Which pass thresholds are registered for AP-H1 to AP-H3 before the first observation? | Product owner |
+| AP-Q6 | Registered on 2026-11-30 by the product owner's instruction to implement the recommendations. The GTM table pins AP-H1 to AP-H3 before recruitment or observation. | Product owner |
 | AP-Q7 | Accepted a separate append-only record binding the operator, scope, profile, base and published head. | ADLC pipeline architecture |
 
 ## TAD
@@ -335,13 +335,13 @@ flowchart LR
 | AP-G0 Harness | The health check exits 0 in the canonical checkout | passed at admission |
 | AP-G1 Lane | A lane is admitted with declared write paths and this file as its plan | admitted with a scoped write set |
 | AP-G2 Owner decisions | AP-Q3 and AP-Q7 are decided before Phases 2 and 4 | accepted |
-| AP-G3 Name and publication | AP-Q1 and AP-Q2 are decided and an operator instruction names the version to publish | closed |
+| AP-G3 Name and publication | Product owner confirms name clearance, the free public publishing route and publisher, and authorizes the exact version and archive digest | closed; candidate verified locally |
 
 | Boundary | From lane | To lane | Evidence Reference | Operator instruction | Rollback statement | State |
 |---|---|---|---|---|---|---|
 | Draft to tracked source | Authoring (untracked draft) | Authoring (admitted lane) | START receipt at the admitted base | Source implementation requested | Retain the original local draft | admitted |
-| Source to protected branch | Authoring | Mirror | none | none | Revert the change; rerun the bound checks | closed |
-| Protected branch to package registry | Mirror | Delivery | none | none | A published version cannot be reliably withdrawn; deprecate it and publish a corrected successor | closed |
+| Source to protected branch | Authoring | Mirror | [Protected merge and push checks](#release-candidate) | Owner authorized integration of the green candidate | Revert the change; rerun the bound checks | integrated and verified |
+| Protected branch to package registry | Mirror | Delivery | [Local archive and digest](#release-candidate); registry readback pending | AP-G3 pending | Deprecate the exact version and publish a corrected successor if necessary | closed |
 
 Human gates are stated: each approval record, each open question, lane admission and every promotion. No authoring-lane step in this artifact changes a mirror or delivery surface.
 
@@ -372,7 +372,7 @@ Keep admission, publication and completion in their current owners. Bind each op
 
 ## MVP
 
-**Projects:** PRD `Must` features AP-F1 to AP-F4 · TAD components AP-C1 to AP-C4 · ADR AP-A1, AP-A2 and AP-A4 at `ADOPTABLE-PIPELINE-001@0.2.0`.
+**Projects:** PRD `Must` features AP-F1 to AP-F4 · TAD components AP-C1 to AP-C4 · ADR AP-A1, AP-A2 and AP-A4 at `ADOPTABLE-PIPELINE-001@0.2.1`.
 
 | Feature | VCC | Evidence Reference | Local rung | Delivered rung |
 |---|---|---|---|---|
@@ -395,7 +395,7 @@ Keep admission, publication and completion in their current owners. Bind each op
 
 ### Roadmap
 
-**Owner and join:** ADLC pipeline architecture · `ADOPTABLE-PIPELINE-001@0.2.0`. These rows sequence this companion's increments; on admission they join the product roadmap owned by the governing artifact. Time figures are unmeasured estimates. Spend cap is 0 and model-token cap is 0 in every phase.
+**Owner and join:** ADLC pipeline architecture · `ADOPTABLE-PIPELINE-001@0.2.1`. These rows sequence this companion's increments; on admission they join the product roadmap owned by the governing artifact. Time figures are unmeasured estimates. Spend cap is 0 and model-token cap is 0 in every phase.
 
 | Phase / outcome | Pain evidence / rank | Reuse / new delta / owner | Prerequisite / exit VCC | Bounds / wait condition | Stop, recovery / next check |
 |---|---|---|---|---|---|
@@ -405,9 +405,9 @@ Keep admission, publication and completion in their current owners. Bind each op
 | 3 Host-free provider | AP-P2 measured; demand `unvalidated` / third | Existing provider slot / one adapter | Phase 2 / AP-V2 | 90 active minutes | Stop if more than three modules assume one provider; write an ADR |
 | 4 Approval gate and adoption path | AP-P3 `unvalidated` / fourth | Existing request record / approver and head digest | Phase 3; AP-Q7 / AP-V3 then AP-V4 | 90 active minutes / waits on AP-Q7 | Stop if an existing integration test changes; remove the gate field |
 | 5 Pipeline view | AP-P4 `unvalidated` / fifth | State machine and profile / one read | Phase 2 / AP-V5 | 60 active minutes | Stop if the view needs a second configuration file |
-| 6 Publishable surface and name | AP-P6 measured; demand `unvalidated` / sixth | Existing manifest / generated publish manifest and one check | AP-Q1, AP-Q2 / AP-V6 | 90 active minutes / waits on the product owner; publication stays closed | Stop if a consumer import breaks; keep the full surface |
+| 6 Publishable surface and name | AP-P6 measured; demand `unvalidated` | AP-V6 passed; exact archive reproduced from protected source | AP-G3 / registry and downloaded archive agree with the approved digest | Wait for product-owner clearance and authority, then recheck the publication preconditions | Stop on missing authority, consumer breakage, or a digest mismatch |
 | 7 One-step upgrade | AP-P5 measured; demand `unvalidated` / seventh | Existing setup path / derive the runtime from installed bytes | AP-Q5 / AP-V7 | 90 active minutes / waits on AP-Q5 | Stop if trust is weakened; keep the current list |
-| 8 One outside adopter | AP-H1 to AP-H3 / last: needs Phases 4 and 6 | No code / one observed adoption | Phase 6 published; AP-Q6 / thresholds met | One sitting / waits on a volunteer | Below threshold: shorten the path before adding features |
+| 8 One outside adopter | AP-H1 to AP-H3 | No code / one observed adoption and one retention check | Registry readback passes and outreach is authorized; AP-Q6 registered | One sitting, then recheck seven days after AP-H1 | Apply the GTM stop rules before adding features |
 
 **Deferred ideas.** A hosted dashboard; a desktop interface; a second hosting-provider adapter; custom stages; a separate repository for the pipeline. Reason: no evidenced need. Owner: ADLC pipeline architecture. Revisit after Phase 8.
 
@@ -417,6 +417,7 @@ Keep admission, publication and completion in their current owners. Bind each op
 |---|---|---|---|
 | `ADOPTABLE-PIPELINE-001@0.2.0` | C: 0 of 4 documented first commands succeed in a fresh repository · I: adoption is a named, repeatable check · D: add the adoption check and three fixtures; record the expected failures | R: ADLC pipeline architecture · A: owner adds the check · O: the check reproduces AP-B3 · check: adoption-path | 2026-11-30 |
 | `ADOPTABLE-PIPELINE-001@0.2.0` | C: the generator refuses an absent profile and the provider slot has one adapter · I: a stranger lands one change offline behind an approval · D: extend the generator, add the host-free adapter and the approval record | R: ADLC pipeline architecture · A: owner extends existing owners · O: AP-V1 to AP-V4 hold · check: adoption-path | 2026-11-30 |
+| `ADOPTABLE-PIPELINE-001@0.2.1` | C: [Protected merge and archive](#release-candidate) establish technical readiness · I: test outside adoption and repeat use · D: register AP-Q6 before outreach and retain the exact release candidate | R: Product owner · A: clear name and authorize distribution and outreach · O: one outside adopter integrates twice · check: AP-H1 to AP-H3 | 2026-11-30 |
 
 ## GTM
 
@@ -433,12 +434,14 @@ All hypotheses are unvalidated. The only evidenced user is the author. No buyer,
 | An in-house pipeline | Exactly the wanted steps | A solo builder or small team cannot afford to build one |
 | This offer | Fixed order, a local human gate, any agent, no hosting provider needed, $0 | Unproven outside its author; no interface; no support |
 
-| ID | Hypothesis | Cheapest test | Threshold (proposed; AP-Q6 registers) | Window | Stop / revisit |
+| ID | Hypothesis | Cheapest test | Pass threshold | Window | Stop / revisit |
 |---|---|---|---|---|---|
-| AP-H1 | A stranger reaches a first integrated change unaided | Observe one adopter follow the published instructions | At most 5 commands and 10 minutes, no help | After Phase 6 | Missed: shorten the path before adding features |
-| AP-H2 | An adopter lands a second change without being asked | Check the adopter's repository after one week | At least one more integrated lane | 7 days after AP-H1 | None: ask what stopped them; no new feature first |
-| AP-H3 | Someone outside the author wants a fixed, gated pipeline | Offer the published package to three builders who run agents | One named adopter | After Phase 6 | None: the pipeline stays an internal tool |
+| AP-H1 | An outside builder integrates a first change unaided | Observe one volunteer follow the published instructions offline | One integration receipt in at most 5 commands and 10 minutes, with no help | One sitting, after verified publication and opt-in | Missed: fix the first observed obstacle and retest |
+| AP-H2 | The adopter lands a second change without being asked | Check for another receipt with the adopter's consent | One further integrated lane initiated by the same adopter without prompting | Within 7 days of AP-H1 passing; check on day 7 | None: ask what stopped them. Repeat: consider AP-H4 |
+| AP-H3 | Someone outside the author wants a fixed, gated pipeline | Offer the published package to three outside builders who run coding agents | At least one named volunteer opts in with a repository to try | After verified publication and authorized outreach | No volunteers from the three invitations: keep the pipeline internal |
 | AP-H4 | A solo builder or small team would pay for setup, support or a hosted view | Interview adopters; no charge | An explicit signal | After AP-H2 | No signal: monetization stays deferred |
+
+**Pilot protocol.** Before the session, record tool and local remote preparation and archive acquisition time separately. Start the clock when the adopter opens the five-step instructions with the verified archive and a clean primary checkout tracking a local bare remote. Stop at the first integration receipt. Count install and workflow commands, including retries and diagnostics. Time spent reading, editing and navigating counts toward elapsed time. Record the volunteer and their consent privately, archive digest, elapsed times, command count, first obstacle, any help and each integrated head. Recheck existing evidence on day seven without prompting a second change.
 
 **Monetization.** `mechanism-proven`: not applicable, since no payment mechanism exists. `demand-validated`: unvalidated. Monetization is deferred. Ordered by distance to a first dollar, using the owner's existing offer catalog: a bounded repository audit built on the existing health report; paid setup and support for adopters; a hosted multi-repository view. None has a named payer. Recognized revenue and collected cash are $0 and unclaimed.
 
@@ -448,31 +451,31 @@ All hypotheses are unvalidated. The only evidenced user is the author. No buyer,
 
 | As of · stage | Customer / payer · offer / channel | Last outcome · evidence | Delivery owner · next business outcome | Riskiest H-id · threshold / window | Cash / time bound · source | Next decision · trigger |
 |---|---|---|---|---|---|---|
-| 2026-11-30 · discover | Solo builder or small team running agents; no payer · a fixed, gated pipeline adoptable in minutes; channel is a package registry, unopened | Trial: 0 of 4 first commands succeed · AP-B3 | ADLC pipeline architecture · adoption check exists, Phase 1 | AP-H3 · one named adopter, after Phase 6 | $0; 90 active minutes per slice · this artifact | AP-Q1 and AP-Q3 · before Phases 6 and 2 |
+| 2026-11-30 · discover | Solo builder or small team running agents; no payer · fixed, offline gated pipeline · registry unopened | Three packed fixtures reached integration in five commands; [protected merge and verified archive](#release-candidate) | Product owner · observe one outside developer integrate twice | AP-H1/AP-H2 · unaided first integration in five commands and ten minutes; repeat within seven days | $0 · one pilot sitting and one day-seven check | AP-G3 · recheck registry preconditions on owner approval; recruit after verified publication and outreach approval |
 
 ## Coverage record
 
-**Join**: `ADOPTABLE-PIPELINE-001@0.2.0` · **As of**: 2026-11-30 · **Owner**: ADLC pipeline architecture
+**Join**: `ADOPTABLE-PIPELINE-001@0.2.1` · **As of**: 2026-11-30 · **Owner**: ADLC pipeline architecture
 **0**: a working pipeline for one author; a fresh repository cannot start; outside demand unknown · **1**: `Must` conditions AP-V1 to AP-V4 hold, one slice each
 
 | Domain ID | Decision | Source section@revision | Evidence / gap | Owner | Next check / trigger |
 |---|---|---|---|---|---|
-| C01 Purpose, customer, pain | covered | PRD@0.2.0 | Four behaviours measured; pain `unvalidated`; one evidenced user | Product | AP-H3 |
-| C02 Market and timing | deferred | Market observations@0.2.0 | Dated observations of comparable products; no sizing | GTM | After AP-H3 |
-| C03 Offer and alternatives | covered | GTM offer table, ADR AP-A1@0.2.0 | Alternatives recorded; differentiation unproven | Product, ADR | AP-H1 |
-| C04 Product and experience | covered | Stories, metrics, AP-D1@0.2.0 | Five commands in fresh local fixtures; no interface by design | Product | Demo Skeleton run |
-| C05 Architecture and data | covered | TAD@0.2.0 | Contract, components, flows | TAD | Phase 3 |
-| C06 Quality, security, AI | covered | Failure table, independence@0.2.0 | No model call; AP-Q4 limit stated | TAD | AP-V3 |
-| C07 Decisions and tradeoffs | covered | ADR AP-A1 to AP-A5@0.2.0 | Decisions recorded, including the Phase 3 extension | ADR | Owner review |
-| C08 Smallest validated slice | covered | MVP@0.2.0 | Three packed repository fixtures | MVP | Phase 4 exit |
-| C09 Acquisition–retention | deferred | GTM@0.2.0 | Channel unopened; AP-H1 and AP-H2 untested | GTM | Phase 8 |
+| C01 Purpose, customer, pain | covered | PRD@0.2.1 | Four behaviours measured; pain `unvalidated`; one evidenced user | Product | AP-H3 |
+| C02 Market and timing | deferred | Market observations@0.2.1 | Dated observations of comparable products; no sizing | GTM | After AP-H3 |
+| C03 Offer and alternatives | covered | GTM offer table, ADR AP-A1@0.2.1 | Alternatives recorded; differentiation unproven | Product, ADR | AP-H1 |
+| C04 Product and experience | covered | Stories, metrics, AP-D1@0.2.1 | Five commands in fresh local fixtures; no interface by design | Product | Demo Skeleton run |
+| C05 Architecture and data | covered | TAD@0.2.1 | Contract, components, flows | TAD | Phase 3 |
+| C06 Quality, security, AI | covered | Failure table, independence@0.2.1 | No model call; AP-Q4 limit stated | TAD | AP-V3 |
+| C07 Decisions and tradeoffs | covered | ADR AP-A1 to AP-A6@0.2.1 | Decisions recorded, including the Phase 3 extension | ADR | Owner review |
+| C08 Smallest validated slice | covered | MVP@0.2.1 | Three packed repository fixtures | MVP | Phase 4 exit |
+| C09 Acquisition–retention | deferred | GTM@0.2.1 | Channel unopened; AP-H1 and AP-H2 untested | GTM | Phase 8 |
 | C10 Business operations | deferred | — | No support process; none needed before an outside adopter | TAD, GTM | Phase 8 |
-| C11 Organization and obligations | covered | Role bindings@0.2.0 | License stated; name clearance open (AP-Q1) | TAD, ADR | Before Phase 6 |
-| C12 Financial viability | deferred | Economics@0.2.0 | Unknown; $0 scope | GTM | AP-H4 |
+| C11 Organization and obligations | covered | Role bindings@0.2.1 | License stated; name clearance open (AP-Q1) | TAD, ADR | Before Phase 6 |
+| C12 Financial viability | deferred | Economics@0.2.1 | Unknown; $0 scope | GTM | AP-H4 |
 | C13 Capital and milestones | not-applicable | — | $0; no funding sought; reviewer: ADLC pipeline architecture | GTM | If funding is sought |
-| C14 ADLC execution | covered | Gates, handoff@0.2.0 | Health and lane admission passed | ADLC | Phase 0 |
+| C14 ADLC execution | covered | Gates, handoff@0.2.1 | Protected source and archive verified; registry and pilot pending | ADLC | AP-G3 |
 | C15 Audience projections | deferred | — | No deck or model needed for an owner decision | Venture | Audience handoff |
-| C16 Learning and next increment | covered | Decision record, roadmap@0.2.0 | Ranked outcomes with stop conditions | MVP, GTM | Each phase exit |
+| C16 Learning and next increment | covered | Decision record, roadmap@0.2.1 | Ranked outcomes with stop conditions | MVP, GTM | Each phase exit |
 
 **Coverage**: 16/16 dispositioned; 10/15 covered; 5 deferred; 1 not applicable.
 
@@ -520,6 +523,14 @@ All four companion diagrams parsed and rendered to SVG with Mermaid 12.2.0 in a 
 |---|---|
 | `agentic-os` | Taken on npm by another publisher at version 0.0.2. A bare install by this name fetches unrelated code. |
 | `airvio` | Registry returns 404; a scope search for `@airvio` returns no packages; scope ownership not confirmed because npm is not logged in on this machine. The owner selected airvio for the pipeline. The graph product is outside this naming decision. A search found two unrelated trademarks: air-sterilisation equipment in Japan and hospitality in India. |
+
+### Release candidate
+
+[PR #767](https://github.com/huijoohwee/agentic-os/pull/767) integrated the reviewed candidate `5f8a9ef75c0bd96b3c756ae2795b6d5cd10571f5`. Its tree matches protected commit `912a254cedf843a7aaaabcde7e63d3189925a529`. [Protected push CI](https://github.com/huijoohwee/agentic-os/actions/runs/46361162198) passed and canonical doctor passed.
+
+The candidate `airvio@0.1.0` is 284,035 bytes in 74 files, with four exports and zero test files. From a clean checkout of that protected revision, run `npm run --silent pack:pipeline -- --destination=<existing-directory>` (verified with Node 22.22.3 and npm 10.9.8). The rebuilt `airvio-0.1.0.tgz` matched the retained archive byte-for-byte. Pack integrity is `sha512-W/zwB4UR2wBDBQiNmzVX76kZ6cr4a+J9Z+V4A75jk30etFVBqAwNsPbnINxcuZv2huDu7VB2JfjguG6UhpCqvg==`. The [five-step instructions](./FORK.md#first-change-with-a-local-git-remote) start after archive acquisition and environment preparation.
+
+The public npm registry returned HTTP 404 for `airvio` and `npm whoami` returned `ENEEDAUTH` on 2026-11-30. Recheck both after the owner confirms the name and selects and authenticates the publisher. After AP-G3 approval, publish the verified archive to the public npm registry. Compare the registry's `dist.integrity` for `airvio@0.1.0` to this digest, download that exact version with `npm pack airvio@0.1.0 --ignore-scripts --registry=https://registry.npmjs.org/` and verify its bytes before offering it. Stop on a mismatch. Retain the source revision, published version, registry integrity, downloaded archive digest and readback time as the release receipt. [npm publication and integrity](https://docs.npmjs.com/cli/v11/commands/npm-publish/#description)
 
 ## Baseline observations — reference implementation
 
@@ -580,4 +591,4 @@ Read on 2026-11-30 from each publisher's own page or the cited survey. They are 
 | This join goes stale when the governing artifact is revised | medium | broken reference | Refresh the join at the next revision | Product |
 | Readiness is overclaimed | low | unproven-claim | Track local fixture evidence, protected integration, public distribution and outside adoption independently | Product |
 
-**Git handoff.** This companion was admitted from the original local draft at base `e215762`. Canonical doctor passed, START issued the lane receipt, and the packed-package baseline reproduced the four refusals on three repository shapes. Protected integration, registry publication and external adoption each require their own evidence.
+**Git handoff.** The original lane starts at `e215762`. See the [release candidate](#release-candidate) for the protected merge and package evidence. Registry delivery and volunteer observations are pending.
