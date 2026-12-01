@@ -109,10 +109,23 @@ export function checkIndirectConsumption(consumer, entry, label) {
 
 export function checkNoCentralOverrides(consumer, files, centralVars, label) {
   const pattern = /(--[a-z][a-z0-9-]*)\s*:/gu;
+  const centralPanelClass = /\.agentic-(?:base-floating-panel(?:-[\w-]+)?|floating-panel-(?:tabs?|title|body|header|root|dock)|panel-(?:surface|header|title|body|disclosure(?:-[\w-]+)?|main(?:--[\w-]+)?(?:-dock)?|bottom(?:--[\w-]+)?(?:-dock)?|section(?:-[\w-]+)?)|editor-workspace(?:-[\w-]+)?|selection-outline)\b/u;
   for (const file of files) {
-    const text = consumer.text(file);
+    const text = consumer.text(file).replace(/\/\*[\s\S]*?\*\//gu, '');
     for (const match of text.matchAll(pattern)) {
       need(!centralVars.has(match[1]), `${label} redeclares centrally owned ${match[1]} in ${file}`);
+    }
+    let start = 0;
+    for (let index = 0; index < text.length; index += 1) {
+      if (text[index] === '{') {
+        const selector = text.slice(start, index).trim();
+        if (selector && !selector.startsWith('@')) {
+          need(!centralPanelClass.test(selector), `${label} redefines a shared panel selector in ${file}`);
+        }
+        start = index + 1;
+      } else if (text[index] === '}') {
+        start = index + 1;
+      }
     }
   }
 }
