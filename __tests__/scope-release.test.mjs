@@ -9,7 +9,7 @@ import * as laneRecords from '../src/lane-records.mjs';
 import { assertDisjointReservation } from '../src/worktree.mjs';
 
 function fixture(t, { state = 'published', pr = 17, changedReservedPath = false, addedReservedPath = false,
-  unmountedPublished = false, localRefDrift = false } = {}) {
+  unmountedPublished = false, localRefDrift = false, releasedOnlyScope = false } = {}) {
   const parent = mkdtempSync(join(tmpdir(), 'agentic-os-scope-release-'));
   const root = join(parent, 'repo'), lanePath = join(parent, 'lane'), originPath = join(parent, 'origin.git');
   mkdirSync(root);
@@ -33,7 +33,7 @@ function fixture(t, { state = 'published', pr = 17, changedReservedPath = false,
   if (changedReservedPath) writeFileSync(join(lanePath, 'canvas', 'src', 'App.tsx'), 'export const value = 2;\n');
   const addedPath = 'canvas/src/AddedReservation.ts';
   if (addedReservedPath) writeFileSync(join(lanePath, addedPath), 'export const added = true;\n');
-  writeFileSync(join(lanePath, 'docs', 'commerce.md'), 'commerce reservation\n');
+  if (!releasedOnlyScope) writeFileSync(join(lanePath, 'docs', 'commerce.md'), 'commerce reservation\n');
   run(['add', '.'], lanePath);
   run(['commit', '--quiet', '--message', 'published candidate'], lanePath);
   const head = run(['rev-parse', 'HEAD'], lanePath);
@@ -43,7 +43,8 @@ function fixture(t, { state = 'published', pr = 17, changedReservedPath = false,
     state, base: 'refs/remotes/origin/main', baseSha: base,
     worktree: lanePath, pr, createdAt: new Date(0).toISOString(),
     head: state === 'published' ? head : base,
-    writePaths: ['canvas/src/App.tsx', ...(addedReservedPath ? [addedPath] : []), 'docs/commerce.md'] }, lanePath);
+    writePaths: ['canvas/src/App.tsx', ...(addedReservedPath ? [addedPath] : []),
+      ...(!releasedOnlyScope ? ['docs/commerce.md'] : [])] }, lanePath);
   if (localRefDrift) {
     writeFileSync(join(lanePath, 'docs', 'local-successor.md'), 'retained local successor\n');
     run(['add', 'docs/local-successor.md'], lanePath);
@@ -111,6 +112,20 @@ test('release retains an added lane file when the protected tree has no entry', 
     ref: 'agent/device-0232231d4a19/sequence-import-publication-race', writePaths: [s.addedPath],
     protectedRef: 'refs/remotes/origin/main', records: laneRecords.load(s.root).lanes });
   assert.equal(s.run(['show', `${s.ref}:${s.addedPath}`]), 'export const added = true;');
+});
+
+test('a fully released integrated lane no longer blocks its exact path from readmission', (t) => {
+  const s = fixture(t, { changedReservedPath: true, releasedOnlyScope: true });
+  const plan = createReservationScopeReleasePlan(request(s));
+  const receipt = applyReservationScopeRelease({ ...request(s), plan,
+    authorization: `agentic-os:scope-release:${plan.planDigest}`, stopped: true });
+  const record = laneRecords.get(s.ref, s.root);
+  assert.equal(receipt.resultingLaneState, 'integrated');
+  assert.deepEqual(record.writePaths, []);
+  assert.equal(record.handoff.reservationPathReleases[0].path, 'canvas/src/App.tsx');
+  assert.doesNotThrow(() => assertDisjointReservation({ cwd: s.root,
+    ref: 'agent/device-0232231d4a19/sequence-import-publication-race', writePaths: ['canvas/src/App.tsx'],
+    protectedRef: 'refs/remotes/origin/main', records: laneRecords.load(s.root).lanes }));
 });
 
 test('active unpublished lane releases a clean claim without adopting its candidate head', (t) => {
