@@ -130,12 +130,10 @@ export function inspect(ref, cwd = process.cwd(), baseRef, { includeIgnored = tr
 }
 /** Reuse one registration within a read-only observation; never reuse it to authorize an effect. */
 export function inspectRegistered(entry, cwd = process.cwd(), baseRef, { includeIgnored = true } = {}) {
-  if (typeof baseRef !== 'string' || baseRef.length === 0)
-    throw new TypeError('lane inspection requires an explicit canonical base ref');
+  if (typeof baseRef !== 'string' || !baseRef) throw new TypeError('lane inspection requires an explicit canonical base ref');
   if (!entry) return { registered: false, path: null, untracked: [], commits: 0 };
   const path = entry.path;
-  const count = observeGit(['rev-list', '--count', `${baseRef}..${entry.branch}`],
-    { cwd, maxBuffer: 64 });
+  const count = observeGit(['rev-list', '--count', `${baseRef}..${entry.branch}`], { cwd, maxBuffer: 64 });
   if (!/^(0|[1-9][0-9]*)$/u.test(count) || !Number.isSafeInteger(Number(count)))
     throw new Error('invalid lane commit count');
   return { registered: true, path, untracked: untrackedPaths(path, { includeIgnored }),
@@ -179,17 +177,17 @@ function observedLanePaths(entry, record, protectedRef, cwd, writePaths) {
     ...committedLanePaths(`refs/heads/${entry.branch}`, protectedRef, cwd)])]
     .filter(path => !released.has(path)).sort();
 }
-function assertDisjointReservationExcept({
-  cwd, ref, writePaths, protectedRef, records, predecessorRef = null,
-}) {
+function assertDisjointReservationExcept({ cwd, ref, writePaths, protectedRef, records, predecessorRef = null }) {
   const protectedSha = headSha(protectedRef, cwd), excluded = new Set([ref, predecessorRef].filter(Boolean));
   const active = worktrees(cwd).filter((entry) =>
     isLaneRef(entry.branch) && !excluded.has(entry.branch));
   if (active.length > 0 && writePaths.length === 0) throw writeScopeError(
     'blocked-write-scope-missing', 'concurrent admission requires --write=<path[,path...]>');
   for (const entry of active) {
-    const occupied = observedLanePaths(entry, records[entry.branch], protectedSha, cwd, writePaths);
-    if (occupied.length === 0) throw writeScopeError('blocked-unproven-write-scope',
+    const record = records[entry.branch], occupied = observedLanePaths(entry, record, protectedSha, cwd, writePaths);
+    const fullyReleased = record?.state === 'integrated' && record.writePaths?.length === 0
+      && record.handoff?.reservationPathReleases?.length > 0;
+    if (occupied.length === 0 && !fullyReleased) throw writeScopeError('blocked-unproven-write-scope',
       `active lane has no declared or observable write scope: ${entry.branch}`, { ref: entry.branch });
     for (const requested of writePaths) for (const path of occupied) {
       if (pathsOverlap(requested, path)) throw writeScopeError('blocked-write-scope-overlap',
