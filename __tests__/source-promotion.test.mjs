@@ -235,12 +235,15 @@ test('UI review binds the exact clean lane and live browser document', async t =
   const cwd = join(directory, 'canonical');
   const lane = join(directory, 'lane');
   const ref = 'agent/test/review-preview';
-  const repository = 'github.com/huijoohwee/msme-launch';
+  const repository = 'github.com/example/site';
   const git = (cwd, ...args) => execFileSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
   mkdirSync(cwd);
   git(cwd, 'init', '--initial-branch=main');
   git(cwd, 'config', 'user.email', 'review@example.invalid');
   git(cwd, 'config', 'user.name', 'Review test');
+  writeFileSync(join(cwd, '.agentic-os-review-preview.json'), JSON.stringify({
+    portMode: 'env', selector: '#heading', paths: ['web'],
+  }));
   writeFileSync(join(cwd, 'README.md'), 'base');
   git(cwd, 'add', '.');
   git(cwd, 'commit', '-m', 'base');
@@ -303,6 +306,9 @@ test('UI review binds the exact clean lane and live browser document', async t =
   } });
   assert.equal(proof.authority, false);
   assert.deepEqual(await verifyReviewPreview(candidate), proof);
+  const reused = await prepareReviewPreview({ repository, cwd: lane, base, route: '/#board',
+    async browser(_worktree, served) { assert.equal(served, url); } });
+  assert.deepEqual(reused, proof);
   assert.equal(await runSourcePromotion({ ...promotion, argv: [...apply, '--authority-head=' + head] }), 0);
   assert.equal(merges, 1);
   document = '<h1 id="heading">Unexpected content</h1>';

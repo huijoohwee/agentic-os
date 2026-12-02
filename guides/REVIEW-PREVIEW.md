@@ -7,9 +7,11 @@ the comparison base and candidate SHA without copying the patch. It works for lo
 repositories and for documentation, data, configuration, headless, and application changes.
 
 Share the comparison and full candidate SHA before ending the turn. For a runnable Dev
-surface, also share its verified URL. Existing Dev adapters start or reuse `npm run dev`
-on loopback for their supported paths. Any repo can also supply an existing preview using
-`--url=http://127.0.0.1:<port>/<route>`. A managed Dev origin supports `--route=/<route>`.
+surface, also share its verified URL. A repository can supply an existing preview using
+`--url=http://127.0.0.1:<port>/<route>`. To start or reuse `npm run dev` automatically,
+declare `.agentic-os-review-preview.json` with `portMode` (`env` or `vite`),
+a visible CSS `selector`, and `paths` (literal repo-relative files or directories, or
+`[]` for all changes). A managed Dev origin supports `--route=/<route>`.
 The browser verifier checks the served revision and rendered page before and after reload.
 If verification fails, report the blocker and preserve the candidate.
 
