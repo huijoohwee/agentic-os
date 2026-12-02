@@ -211,6 +211,7 @@ export function validateCommandArguments(command, argv) {
       return null;
     }
     case 'land': return exact(argv, { options: ['message', 'body-file', 'title'] });
+    case 'review-preview': return exact(argv, { options: ['url', 'route'] });
     case 'successor': return exact(argv, { min: 1, max: 1, options: ['expected-head', 'write', 'message'], flags: ['reconcile-committed'] });
     case 'status': return flag(argv, 'pipeline') ? exact(argv, { flags: ['pipeline'] }) : exact(argv, { options: ['device'] });
     case 'reap': return (option(argv, 'refs')?.length ?? 0) > 65536 ? '--refs exceeds the 64 KiB argument budget' : option(argv, 'ref') !== null && option(argv, 'refs') !== null ? 'use either --ref or --refs' : exact(argv, { options: ['ref', 'refs'], flags: ['apply'] });

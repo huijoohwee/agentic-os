@@ -21,6 +21,9 @@ import { createWorkflowEffectGuard } from './agentic-os-workflow.mjs';
 import { get } from '../src/lane-records.mjs';
 import { option } from './agentic-os-argv.mjs';
 import { classifyPromotion } from './agentic-os-auxiliary.mjs';
+import { requiresReviewPreview, verifyReviewPreview } from '../lib/review-preview.mjs';
+import { sourcePromotionChecks, sourcePromotionCheckProgress } from '../lib/dev-release.mjs';
+export { sourcePromotionChecks, sourcePromotionCheckProgress };
 
 export const RELEASE_COMMON_COMPLETE_SCHEMA = 'agentic-os/release-common-complete-observation/v1';
 export const SOURCE_PROMOTION_SCHEMA = 'agentic-os/authorized-source-promotion/v1';
@@ -39,48 +42,6 @@ export function validateSourcePromotionPlan(plan, { repository, ref, head, base,
     || supplied !== digest(core))
     promotionFail('plan-binding', 'promotion plan does not match current repository, source, base, or required checks');
   return plan;
-}
-
-export function sourcePromotionChecks(checks, requiredChecks, { allowPending = false } = {}) {
-  if (!Array.isArray(checks)) promotionFail('checks-unavailable', 'required check inventory is unavailable');
-  const selected = [...requiredChecks].sort().map((name) => {
-    const matches = checks.filter((check) => check.name === name && check.app?.slug === 'github-actions'
-      && check.app?.id === 15368);
-    const newest = matches.sort((a, b) => b.id - a.id)[0];
-    if (!Number.isSafeInteger(newest?.id) || newest.id < 1)
-      promotionFail('checks-incomplete', `required check ${name} is missing or has no exact run identity`);
-    const pending = newest.conclusion === null && ['queued', 'in_progress'].includes(newest.status);
-    if (newest.status !== 'completed' || newest.conclusion !== 'success') {
-      if (!allowPending || !pending)
-        promotionFail(pending ? 'checks-pending' : 'checks-failed',
-          `required check ${name} is ${pending ? 'pending' : 'failed or missing'}`);
-    }
-    return { name, id: newest.id, status: newest.status, conclusion: newest.conclusion,
-      startedAt: newest.started_at, completedAt: newest.completed_at ?? null };
-  });
-  return selected;
-}
-
-export function sourcePromotionCheckProgress(planned, observed) {
-  const rank = { queued: 0, in_progress: 1, completed: 2 };
-  if (!Array.isArray(planned) || !Array.isArray(observed) || planned.length !== observed.length)
-    promotionFail('checks-changed', 'required check inventory changed; create a fresh plan');
-  for (let index = 0; index < planned.length; index += 1) {
-    const before = planned[index], after = observed[index];
-    const queuedStart = before.status === 'queued' && before.startedAt === null
-      && ['in_progress', 'completed'].includes(after.status) && Number.isFinite(Date.parse(after.startedAt));
-    if (before.name !== after.name || before.id !== after.id
-      || (before.startedAt !== after.startedAt && !queuedStart)
-      || rank[before.status] === undefined || rank[after.status] === undefined
-      || rank[after.status] < rank[before.status])
-      promotionFail('checks-changed', 'required check run identity or progress changed; create a fresh plan');
-    if (before.status === 'completed' && (before.conclusion !== after.conclusion
-      || before.completedAt !== after.completedAt))
-      promotionFail('checks-changed', 'completed required check evidence changed; create a fresh plan');
-    if (after.status === 'completed' && after.conclusion !== 'success')
-      promotionFail('checks-failed', `required check ${after.name} failed`);
-  }
-  return observed;
 }
 
 export function sourcePromotionOrdering(observation, profile) {
@@ -126,6 +87,9 @@ export async function runSourcePromotion({ root, argv, profile,
     const requiredChecks = [...profile.requiredChecks].sort();
     if (!Number.isSafeInteger(checks?.total_count) || checks.total_count > 100 || !Array.isArray(checks.check_runs)
       || checks.total_count !== checks.check_runs.length) promotionFail('checks-incomplete', 'required check inventory is incomplete');
+    const base = pull.base.sha;
+    if (!/^[0-9a-f]{40}$/u.test(base ?? '')) promotionFail('base-unavailable', 'protected base revision is unavailable');
+    const needsPreview = requiresReviewPreview({ repository, cwd: root, base, head });
     let selected, mode = 'direct', ordering = null;
     try { selected = sourcePromotionChecks(checks.check_runs, requiredChecks, { allowPending: true }); }
     catch (error) {
@@ -134,6 +98,10 @@ export async function runSourcePromotion({ root, argv, profile,
       return 2;
     }
     if (selected.some((check) => check.status !== 'completed')) {
+      if (needsPreview) {
+        out(JSON.stringify({ schema: SOURCE_PROMOTION_SCHEMA, state: 'waiting', reason: 'Wait for required checks before requesting review and merge approval', authority: false }));
+        return 2;
+      }
       try {
         ordering = sourcePromotionOrdering(orderingObserver({ cwd: root, profile }), profile);
         mode = 'auto';
@@ -143,8 +111,6 @@ export async function runSourcePromotion({ root, argv, profile,
         return 2;
       }
     }
-    const base = pull.base.sha;
-    if (!/^[0-9a-f]{40}$/u.test(base ?? '')) promotionFail('base-unavailable', 'protected base revision is unavailable');
     const authorityClass = classifyPromotion(root, base, head).class;
     const core = { schema: SOURCE_PROMOTION_SCHEMA, repository, ref, pr: pull.number, head, base,
       profileDigest: profile.profileDigest, authorityClass, requiredChecks, checks: selected, mode, ordering,
@@ -195,6 +161,12 @@ export async function runSourcePromotion({ root, argv, profile,
   if (promotion.class !== plan.authorityClass) promotionFail('authority-class-changed', 'candidate authority class changed; create a fresh plan');
   if (promotion.escalates === true && option(argv, 'authority-head') !== plan.head)
     promotionFail('authority-head-required', 'authority-controlling source requires --authority-head=<exact head>');
+  if (requiresReviewPreview({ repository, cwd: root, base: plan.base, head: plan.head })) {
+    if (plan.mode !== 'direct' || option(argv, 'authority-head') !== plan.head)
+      promotionFail('preview-approval-required', 'Review the verified preview and obtain explicit merge authorization for --authority-head=<exact head>');
+    try { await verifyReviewPreview({ repository: profile.repository, cwd: root, ref, head: plan.head }); }
+    catch (error) { promotionFail('review-preview-required', error.message); }
+  }
   // Github fences the head, while this immediate base recheck reduces (but cannot CAS-fence) base races.
   const before = api(`repos/${repository}/pulls/${plan.pr}`);
   if (before?.state !== 'open' || before?.head?.sha !== plan.head || before?.head?.repo?.full_name !== repository
