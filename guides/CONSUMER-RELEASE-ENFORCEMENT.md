@@ -6,7 +6,7 @@ For each candidate, the action reads `.agentic-os.json` from the protected base 
 
 The protected base profile prevents a pull request from weakening its own policy in the same change. A profile migration must land separately under the repository's normal protected review. The shared action is source enforcement; Production publication remains a separately authorized effect.
 
-Pin the shared action to its exact reviewed AOS commit. The lifecycle package may remain on a separate exact AOS commit when its lockfile records matching resolution and integrity. The current source contract targets Commerce, Design System, Graph, Sheets, Base, and Geo. Extend enrollment through a reviewed AOS source change before treating another consumer as covered.
+Pin the shared action to its exact reviewed AOS commit. Install the lifecycle runtime from that revision or use the qualified SHA and archive integrity in the [shared checker](../lib/consumer-release-enforcement.mjs). The check runs before installation and uses the same policy for every change type. A consumer adopts the check by upgrading the action in its required job. The local review and explicit merge grant still bind the candidate SHA. [Candidate review](REVIEW-PREVIEW.md)
 
 ## Default Dev release
 
