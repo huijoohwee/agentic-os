@@ -12,7 +12,7 @@ import { runSourcePromotion, sourcePromotionChecks, validateSourcePromotionPlan,
   sourcePromotionCheckProgress, sourcePromotionOrdering, SOURCE_PROMOTION_SCHEMA }
 from '../bin/agentic-os-release-common-complete.mjs';
 import { validateCommandArguments } from '../bin/agentic-os-argv.mjs';
-import { loopbackReviewUrl, prepareReviewPreview, requiresReviewPreview, verifyReviewPreview } from '../lib/review-preview.mjs';
+import { loopbackReviewUrl, prepareReviewPreview, verifyReviewPreview } from '../lib/review-preview.mjs';
 
 
 const sha = (value) => createHash('sha256').update(JSON.stringify(value)).digest('hex');
@@ -90,6 +90,11 @@ test('source promotion applies one exact, protected merge only after current req
   git('add', 'README.md'); git('commit', '-qm', 'docs update');
   const head = git('rev-parse', 'HEAD');
   git('switch', '-q', 'main');
+  const lane = join(parent, 'lane');
+  git('worktree', 'add', lane, ref);
+  const preview = await prepareReviewPreview({ repository: profile.repository, cwd: realpathSync(lane), base });
+  assert.equal(preview.kind, 'source');
+  assert.deepEqual(preview.diff.slice(-2), [base, head]);
   put({ ref, device: 'test-device', scope: 'source-promotion', state: 'published', pr: 41,
     baseSha: base, head, createdAt: new Date(0).toISOString() }, root);
   let merged = false, calls = [];
@@ -112,8 +117,10 @@ test('source promotion applies one exact, protected merge only after current req
   const saved = output[0];
   const planPath = join(parent, 'plan.json');
   writeFileSync(planPath, JSON.stringify(saved));
+  await assert.rejects(runSourcePromotion({ root, profile, provider, now: () => 1001,
+    argv: ['apply', `--plan=${planPath}`, `--authorize=${saved.confirmation}`] }), /explicit merge authorization/u);
   assert.equal(await runSourcePromotion({ root, argv: ['apply', `--plan=${planPath}`,
-    `--authorize=${saved.confirmation}`], profile, provider, out: (line) => output.push(JSON.parse(line)),
+    `--authorize=${saved.confirmation}`, `--authority-head=${head}`], profile, provider, out: (line) => output.push(JSON.parse(line)),
   now: () => 1001 }), 0);
   assert.equal(output.at(-1).state, 'merged');
   assert.equal(calls.filter((args) => args[0] === 'pr' && args[1] === 'merge').length, 1);
@@ -122,7 +129,7 @@ test('source promotion applies one exact, protected merge only after current req
   assert.equal(readFileSync(planPath, 'utf8').includes(head), true);
 });
 
-test('source promotion arms one exact native auto-merge while required checks are pending', async (t) => {
+test('source promotion waits for checks in repositories without a Dev adapter', async (t) => {
   const parent = mkdtempSync(join(tmpdir(), 'aos-source-auto-merge-'));
   t.after(() => rmSync(parent, { recursive: true, force: true }));
   const root = join(parent, 'repo'), ref = 'agent/test-device/authorized-auto-merge';
@@ -159,23 +166,12 @@ test('source promotion arms one exact native auto-merge while required checks ar
     if (args[0] === 'pr' && args[1] === 'merge') { armed = true; return ''; }
     assert.fail(`unexpected provider call: ${args.join(' ')}`);
   };
-  const ordering = { available: true, identityBound: true, repo: profile.repository, observationErrors: [],
-    autoMerge: true, strict: true, requiredChecks: ['budgets', 'test'], queueEnabled: false,
-    queuePolicySatisfied: false, mergeGroupSupported: null };
-  const observe = () => ordering, output = [], planPath = join(parent, 'plan.json');
+  const output = [];
   assert.equal(await runSourcePromotion({ root, argv: ['plan', `--ref=${ref}`], profile, provider,
-    orderingObserver: observe, out: (line) => output.push(JSON.parse(line)), now: () => 1000 }), 0);
-  const saved = output[0];
-  assert.equal(saved.plan.mode, 'auto');
-  writeFileSync(planPath, JSON.stringify(saved));
-  assert.equal(await runSourcePromotion({ root, argv: ['apply', `--plan=${planPath}`,
-    `--authorize=${saved.confirmation}`], profile, provider, orderingObserver: observe,
-    out: (line) => output.push(JSON.parse(line)), now: () => 1001 }), 0);
-  assert.equal(output.at(-1).state, 'auto-merge-armed');
-  assert.deepEqual(calls.find((args) => args[0] === 'pr' && args[1] === 'merge'),
-    ['pr', 'merge', '42', '--repo', 'owner/repo', '--auto', '--squash', '--match-head-commit', head]);
+    out: (line) => output.push(JSON.parse(line)), now: () => 1000 }), 2);
+  assert.equal(output[0].state, 'waiting');
+  assert.equal(armed, false);
 });
-
 
 test('source promotion surfaces a provider rejection after one exact reobservation', async (t) => {
   const parent = mkdtempSync(join(tmpdir(), 'aos-source-promotion-rejection-'));
@@ -197,6 +193,11 @@ test('source promotion surfaces a provider rejection after one exact reobservati
   git('switch', '-qc', ref); writeFileSync(join(root, 'README.md'), 'after\n');
   git('add', 'README.md'); git('commit', '-qm', 'docs update');
   const head = git('rev-parse', 'HEAD'); git('switch', '-q', 'main');
+  const lane = join(parent, 'lane');
+  git('worktree', 'add', lane, ref);
+  const preview = await prepareReviewPreview({ repository: profile.repository, cwd: realpathSync(lane), base });
+  assert.equal(preview.kind, 'source');
+  assert.deepEqual(preview.diff.slice(-2), [base, head]);
   put({ ref, device: 'test-device', scope: 'provider-rejection', state: 'published', pr: 43,
     baseSha: base, head, createdAt: new Date(0).toISOString() }, root);
   const pull = { number: 43, state: 'open', merged: false, head: { sha: head, repo: { full_name: 'owner/repo' } },
@@ -216,7 +217,7 @@ test('source promotion surfaces a provider rejection after one exact reobservati
   const planPath = join(parent, 'plan.json');
   writeFileSync(planPath, JSON.stringify(output[0]));
   await assert.rejects(() => runSourcePromotion({ root, argv: ['apply', `--plan=${planPath}`,
-    `--authorize=${output[0].confirmation}`], profile, provider, now: () => 1001 }), /provider rejected the protected merge/u);
+    `--authorize=${output[0].confirmation}`, `--authority-head=${head}`], profile, provider, now: () => 1001 }), /provider rejected the protected merge/u);
   assert.equal(mergeCalls, 1);
 });
 
@@ -247,14 +248,14 @@ test('UI review binds the exact clean lane and live browser document', async t =
   git(cwd, 'worktree', 'add', '-b', ref, lane);
   writeFileSync(join(lane, 'README.md'), 'docs only');
   git(lane, 'commit', '-am', 'docs');
-  assert.equal(requiresReviewPreview({ repository, cwd: lane, base, head: git(lane, 'rev-parse', 'HEAD') }), false);
+  const source = await prepareReviewPreview({ repository, cwd: lane, base });
+  assert.equal(source.kind, 'source');
   mkdirSync(join(lane, 'web'));
   writeFileSync(join(lane, 'web/index.html'), '<h1 id="heading">Review</h1>');
   git(lane, 'add', '.');
   git(lane, 'commit', '-m', 'UI candidate');
   const head = git(lane, 'rev-parse', 'HEAD');
-  const candidate = { repository, cwd, ref, head };
-  assert.equal(requiresReviewPreview({ repository, cwd: lane, base, head }), true);
+  const candidate = { repository, cwd, ref, head, base };
   await assert.rejects(verifyReviewPreview(candidate), /review-preview for this exact candidate/u);
   const profile = createRepositoryProfile({ repository,
     canonical: { localRef: 'refs/heads/main', remoteRef: 'refs/remotes/origin/main' },

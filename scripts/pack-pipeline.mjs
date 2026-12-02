@@ -9,10 +9,10 @@ import { packagedHookRuntime } from '../bin/agentic-os-hook-runtime.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const source = JSON.parse(readFileSync(join(root, 'package.json')));
-const commands = ['profile', 'setup', 'doctor', 'start', 'land', 'approve', 'integrate', 'status', 'finish', 'pin'];
+const commands = ['profile', 'setup', 'doctor', 'start', 'land', 'review-preview', 'approve', 'integrate', 'status', 'finish', 'pin'];
 const entries = ['bin/agentic-os.mjs', 'bin/agentic-os-profile.mjs', 'bin/agentic-os-auxiliary.mjs',
   'bin/agentic-os-admission.mjs', 'bin/agentic-os-publication.mjs', 'bin/agentic-os-local.mjs', 'bin/agentic-os-hooks.mjs',
-  'bin/agentic-os-flight-checks.mjs', 'bin/agentic-os-pin.mjs', 'scripts/check-fleet-reuse.mjs', 'src/queue.mjs'];
+  'bin/agentic-os-flight-checks.mjs', 'bin/agentic-os-pin.mjs', 'scripts/check-fleet-reuse.mjs', 'src/queue.mjs', 'lib/review-preview.mjs'];
 const args = process.argv.slice(2);
 if (args.length > 1 || args[0] && !args[0].startsWith('--destination=')) throw new Error('expected --destination=<existing directory>');
 const destination = resolve(args[0]?.slice('--destination='.length) || '.');

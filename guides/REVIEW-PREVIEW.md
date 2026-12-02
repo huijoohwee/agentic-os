@@ -1,25 +1,25 @@
-# Review preview
+# Candidate review
 
-For a turn that changes a runnable UI, LAND runs the preview from the clean,
-registered task worktree after committing the candidate. Run `agentic-os review-preview`
-there to retry a blocked preview or review another route. The command starts the repo's
-`npm run dev` on a free loopback port, or reuses a verified server for that worktree.
-Use `--url=http://127.0.0.1:<port>/<route>` for a repo-owned preview already serving
-the candidate, or `--route=/<route>` to review a different surface on the managed origin.
+Every Agentic OS candidate needs exact-head review. LAND prepares the existing Git diff
+from the clean, registered task worktree after committing. Use the PR's Files changed
+view or the Git diff command returned by `agentic-os review-preview`. The command binds
+the comparison base and candidate SHA without copying the patch. It works for local
+repositories and for documentation, data, configuration, headless, and application changes.
 
-The preview checks the startup revision and confirms the page renders before and after a
-browser reload. The JSON result provides the URL and exact Git revision. Hand that URL and
-revision to the user before ending the turn. If verification fails, report the blocker
-and keep the source. Re-run the preview when the revision or relevant route changes.
+Share the comparison and full candidate SHA before ending the turn. For a runnable Dev
+surface, also share its verified URL. Existing Dev adapters start or reuse `npm run dev`
+on loopback for their supported paths. Any repo can also supply an existing preview using
+`--url=http://127.0.0.1:<port>/<route>`. A managed Dev origin supports `--route=/<route>`.
+The browser verifier checks the served revision and rendered page before and after reload.
+If verification fails, report the blocker and preserve the candidate.
 
-For enrolled UI changes, Source Promotion waits for required PR checks. It requires the
-live preview record and an explicit merge grant for the exact head. Once checks pass,
-prompt the user to review the URL and approve that PR head if a grant is missing. A
-preview record carries no merge authority. Reuse an existing exact grant when it covers the
-candidate. Canonical Dev release requires green PR checks, authorized merge, canonical sync,
+GitHub source promotion waits for required checks and requires the current review record
+plus explicit merge authorization for `--authority-head=<full SHA>`. On the local provider,
+the exact-head `approve` command checks the review record and writes the native approval.
+Prompt for approval after checks pass and reuse exact grants that already cover the candidate.
+A review record carries no merge authority. Source, comparison base or preview drift
+requires refreshed evidence. Canonical Dev release also requires canonical sync,
 protected push CI and served SHA readback. Production delivery uses its own receipts.
 
-Initial owners are Graph, Design System and MSME Launch. Their native Dev commands supply
-`X-Agentic-Dev-Revision` and echo `AGENTIC_OS_REVIEW_INSTANCE` as
-`X-Agentic-Review-Instance` on managed startup. UI path enrollment lives with the shared
-verifier. A headless or unrelated change has no preview obligation.
+Managed Dev commands must set `X-Agentic-Dev-Revision` and echo
+`AGENTIC_OS_REVIEW_INSTANCE` as `X-Agentic-Review-Instance` on managed startup.

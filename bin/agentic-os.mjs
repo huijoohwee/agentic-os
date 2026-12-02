@@ -71,9 +71,9 @@ function cmdReleaseCommonHelp({ advanced = false } = {}) {
       '  npm run lane -- <scope> --write=<paths> [--plan=<PRD-path>]',
       '  Work in the printed worktree; npm run land -- --message="feat: ..." commits and publishes; required CI gates integration.',
       '  Correct the same open PR with another npm run land; prior commits remain intact.',
-      '  For UI changes, run agentic-os review-preview from the task worktree before requesting merge approval.',
+      '  Share the exact candidate review before requesting merge approval.',
       '  agentic-os complete-adlc --apply --ref=<lane> --stopped',
-      '  Default binds the published head and selects merge, sync, cleanup; explicit --expected-head/--effects overrides; authority source requires --authority-head.\n  Retry the same END command after a wait; production release remains a separate selection.',
+      '  Default binds the published head and selects merge, sync, cleanup; explicit --expected-head/--effects overrides; merge requires --authority-head.\n  Retry the same END command after a wait; production release remains a separate selection.',
       '',
       'Load workspace context and specialized workflows only when needed.',
       'Read docs/RELEASE-WORKFLOW.md or use `agentic-os release-common help --advanced`.',
@@ -105,7 +105,7 @@ async function cmdLand(cwd, argv, profile, policy) {
     const { prepareReviewPreview } = await import('../lib/review-preview.mjs');
     const proof = await prepareReviewPreview({ repository: profile.repository, cwd: repoRoot(cwd),
       base: headSha(policy.protectedRef, cwd) });
-    if (proof.state === 'ready') out(JSON.stringify(proof));
+    if (proof.state === 'ready') err(JSON.stringify(proof));
   } catch (error) {
     err('blocked-review-preview: ' + error.message);
     return result || 2;
@@ -418,6 +418,11 @@ export async function main(allowedCommands = null) {
   const policy = providerPolicy(profile);
   if (view) { out(JSON.stringify(pipelineView(profile), null, 2)); return 0; }
   if (providerKind(profile) === 'local') {
+    if (command === 'review-preview') return dispatch();
+    if (command === 'approve') {
+      const { verifyReviewPreview } = await import('../lib/review-preview.mjs'), ref = option(argv, 'ref');
+      await verifyReviewPreview({ repository: profile.repository, cwd: root, ref, head: option(argv, 'expected-head'), base: store.get(ref, root)?.baseSha });
+    }
     const { runLocal } = await import('./agentic-os-local.mjs');
     return runLocal({ root, command, argv, profile, out, projectCache }, dispatch);
   }
