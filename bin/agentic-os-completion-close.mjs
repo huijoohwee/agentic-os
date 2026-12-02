@@ -231,11 +231,11 @@ export async function runCoreCloseout({ root, argv, policy, profile, integrate, 
       integrate: async () => { if (await integrate() !== 0) fail('blocked-closeout-integration', 'Native integration classification refused'); },
       cleanup: async () => {
         let receipt;
-        if (!(await observe()).mounted) { const [{ applyUserCleanup }, { releaseCommonLocalCleanupPolicy }] = await Promise.all([import('./agentic-os-cleanup-user.mjs'), import('../src/cleanup.mjs')]);
+        if (!(await observe()).mounted) { const [{ applyUserCleanup }, { resolveCloseoutCleanupPolicy }] = await Promise.all([import('./agentic-os-cleanup-user.mjs'), import('./agentic-os-release-common-complete.mjs')]);
           const plan = journal.read('cleanup-plan'); if (!plan) fail('blocked-closeout-cleanup-receipt', 'No retained native cleanup plan; use recovery');
           if (plan.head !== expectedHead || plan.branch !== ref) fail('blocked-closeout-head-drift', 'Retained cleanup plan differs from selection');
           receipt = applyUserCleanup(plan, { cwd: root, authorization: `agentic-os:user-cleanup:${plan.planDigest}`, stopped: true,
-            resolvePolicy: (cwd, mode) => { const selected = releaseCommonLocalCleanupPolicy(root, profile, { allowUntrackedCanonical: true, noCI: profile.requiredChecks.length === 0 }); if (cwd !== root || mode !== selected.mode) fail('blocked-closeout-policy', 'Cleanup binding changed'); return selected; } });
+            resolvePolicy: (cwd, mode) => { const selected = resolveCloseoutCleanupPolicy(root, profile, { allowUntrackedCanonical: true }); if (cwd !== root || mode !== selected.mode) fail('blocked-closeout-policy', 'Cleanup binding changed'); return selected; } });
           return { code: 0, receipt };
         }
         const complete = await import('./agentic-os-release-common-complete.mjs'), code = await complete.runReleaseCommonLocalCleanup({ root, ref, profile, err, allowUntrackedCanonical: true, out: capture(value => {

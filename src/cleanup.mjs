@@ -9,7 +9,7 @@ import { get } from './lane-records.mjs';
 import { inspectCompletionStatus } from '../bin/agentic-os-completion-status.mjs';
 import { createRetirementOpenReaderProbe } from '../bin/agentic-os-cleanup-user.mjs';
 import { inferMergedReviewWorkflow, observeMergedReview, githubRead } from '../bin/agentic-os-cleanup-review.mjs';
-import { NO_CI_MODE, RECOVERY_MODE, recoveryPolicy } from '../bin/agentic-os-cleanup-recovery.mjs';
+import { RECOVERY_MODE, recoveryPolicy } from '../bin/agentic-os-cleanup-recovery.mjs';
 import { assertPrivateDirectoryIdentity, privateDirectoryIdentity, writePrivateFileExclusive } from './file-integrity.mjs';
 import { createWorkflowEffectGuard } from '../bin/agentic-os-workflow.mjs';
 import { option } from '../bin/agentic-os-argv.mjs';
@@ -312,7 +312,7 @@ export async function executeWorktreeCleanup(input, options) {
   return finishOperationLock(lock, { label: 'worktree-cleanup', result, error, artifacts });
 }
 
-export function releaseCommonLocalCleanupPolicy(root, profile, { allowEmptyChecks = false, allowUntrackedCanonical = false, noCI = false } = {}) {
+export function releaseCommonLocalCleanupPolicy(root, profile, { allowEmptyChecks = false, allowUntrackedCanonical = false } = {}) {
   if (repoRoot(root) !== root || currentBranch(root) !== 'main')
     fail('blocked-release-common-local-cleanup-canonical', 'local cleanup runs from canonical main');
   const remoteUrl = remoteTransport('origin', root).fetchUrl;
@@ -324,12 +324,8 @@ export function releaseCommonLocalCleanupPolicy(root, profile, { allowEmptyCheck
     || observeGit(['rev-parse', '--verify', 'refs/remotes/origin/main'], { cwd: root, maxBuffer: 65536 }) !== canonical
     || observeGit(['status', '--porcelain', `--untracked-files=${allowUntrackedCanonical ? 'no' : 'all'}`], { cwd: root, maxBuffer: 65536 }) !== '')
     fail('blocked-release-common-local-cleanup-canonical', 'canonical main must be current and clean before local cleanup');
-  const cleanupPolicy = recoveryPolicy(root, remote, { requireChecks: !allowEmptyChecks && !noCI });
-  if (noCI && (cleanupPolicy.requiredChecks.length || cleanupPolicy.protectedCleanupPolicy.worktreeProjection !== 'retain'
-    || cleanupPolicy.protectedCleanupPolicy.worktreeRegistration !== 'retain'))
-    fail('blocked-release-common-local-cleanup-policy', 'No-CI closeout requires an empty required-check policy and recoverable retention');
   return { root, repository: remote, remoteUrl, canonical, localRef: 'refs/heads/main',
-    mode: noCI ? NO_CI_MODE : RECOVERY_MODE, enrollment: 'release-common-complete', ...cleanupPolicy,
+    mode: RECOVERY_MODE, enrollment: 'release-common-complete', ...recoveryPolicy(root, remote, { requireChecks: !allowEmptyChecks }),
     selectedEffects: ['quarantine-projection', 'quarantine-registration'] };
 }
 

@@ -7,6 +7,7 @@ import { loadRepositoryProfile } from '../src/git-repository.mjs';
 import { readBoundedStableFile } from '../src/cleanup-manifest.mjs';
 import { gh, observeGitHubReview } from '../src/github-provider.mjs';
 import { inferMergedReviewWorkflow, githubRead } from './agentic-os-cleanup-review.mjs';
+import { NO_CI_MODE } from './agentic-os-cleanup-recovery.mjs';
 import { applyUserCleanup, planUserCleanup } from './agentic-os-cleanup-user.mjs';
 import { inspectCompletionStatus } from './agentic-os-completion-status.mjs';
 import { cleanupWorkflowContext, releaseCommonLocalCleanupPolicy, removeInactiveProgressiveCompletionTarget, runReleaseCommonSuccessorComplete } from '../src/cleanup.mjs';
@@ -368,6 +369,16 @@ export async function runReleaseCommonCleanup({
   out(JSON.stringify(applied));
   return 0;
 }
+export function resolveCloseoutCleanupPolicy(root, profile, { allowUntrackedCanonical = false } = {}) {
+  const noCI = profile.requiredChecks.length === 0;
+  const current = releaseCommonLocalCleanupPolicy(root, profile, { allowUntrackedCanonical, allowEmptyChecks: noCI });
+  if (!noCI) return current;
+  const { worktreeProjection, worktreeRegistration } = current.protectedCleanupPolicy;
+  if (current.requiredChecks.length || worktreeProjection !== 'retain' || worktreeRegistration !== 'retain')
+    fail('blocked-release-common-local-cleanup-policy', 'No-CI closeout requires an empty required-check policy and recoverable retention');
+  return { ...current, mode: NO_CI_MODE };
+}
+
 export async function runReleaseCommonLocalCleanup({
   root,
   ref,
@@ -378,8 +389,8 @@ export async function runReleaseCommonLocalCleanup({
   api = githubRead, allowUntrackedCanonical = false,
 } = {}) {
   try {
-    const noCI = profile.requiredChecks.length === 0;
-    const current = releaseCommonLocalCleanupPolicy(root, profile, { allowUntrackedCanonical, noCI });
+    const current = resolveCloseoutCleanupPolicy(root, profile, { allowUntrackedCanonical });
+    const noCI = current.mode === NO_CI_MODE;
     const status = inspectCompletionStatus(root, ref, { protectedBranch: 'main' }, profile, { allowUntrackedCanonical });
     if (status.findings.some(item => item.code === 'lane-dirty-state-unknown'))
       fail('blocked-release-common-lane-state-unknown', 'recover or disposition missing checkout bytes before closeout');
@@ -402,7 +413,7 @@ export async function runReleaseCommonLocalCleanup({
     const resolvePolicy = (policyRoot, mode) => {
       if (policyRoot !== root || mode !== current.mode)
         fail('blocked-release-common-local-cleanup-policy', 'local cleanup policy drifted');
-      return releaseCommonLocalCleanupPolicy(root, profile, { allowUntrackedCanonical, noCI });
+      return resolveCloseoutCleanupPolicy(root, profile, { allowUntrackedCanonical });
     };
     const cleanupOptions = {
       now,
