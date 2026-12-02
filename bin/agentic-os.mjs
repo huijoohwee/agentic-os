@@ -71,6 +71,7 @@ function cmdReleaseCommonHelp({ advanced = false } = {}) {
       '  npm run lane -- <scope> --write=<paths> [--plan=<PRD-path>]',
       '  Work in the printed worktree; npm run land -- --message="feat: ..." commits and publishes; required CI gates integration.',
       '  Correct the same open PR with another npm run land; prior commits remain intact.',
+      '  For UI changes, run agentic-os review-preview from the task worktree before requesting merge approval.',
       '  agentic-os complete-adlc --apply --ref=<lane> --stopped',
       '  Default binds the published head and selects merge, sync, cleanup; explicit --expected-head/--effects overrides; authority source requires --authority-head.\n  Retry the same END command after a wait; production release remains a separate selection.',
       '',
@@ -97,7 +98,19 @@ function cmdReleaseCommonHelp({ advanced = false } = {}) {
 }
 async function cmdLand(cwd, argv, profile, policy) {
   const localChecks = providerKind(profile) === 'local' ? (await import('./agentic-os-local.mjs')).checkCandidate : null;
-  return (await import('./agentic-os-publication.mjs')).cmdLand(cwd, argv, profile, policy, { out, err, projectCache, effectReceipt, remoteName, localChecks });
+  const before = headSha('HEAD', cwd);
+  const result = await (await import('./agentic-os-publication.mjs')).cmdLand(cwd, argv, profile, policy, { out, err, projectCache, effectReceipt, remoteName, localChecks });
+  if (result !== 0 && headSha('HEAD', cwd) === before) return result;
+  try {
+    const { prepareReviewPreview } = await import('../lib/review-preview.mjs');
+    const proof = await prepareReviewPreview({ repository: profile.repository, cwd: repoRoot(cwd),
+      base: headSha(policy.protectedRef, cwd) });
+    if (proof.state === 'ready') out(JSON.stringify(proof));
+  } catch (error) {
+    err('blocked-review-preview: ' + error.message);
+    return result || 2;
+  }
+  return result;
 }
 async function cmdSuccessor(root, argv, policy, profile) {
   const predecessorRef = currentBranch(root);
@@ -435,6 +448,14 @@ export async function main(allowedCommands = null) {
       case 'memory': case 'workspace': return (await import('./agentic-os-workspace-sync.mjs'))
         .runWorkspaceCommand(root, policy, command, argv, out);
       case 'land': return cmdLand(cwd, argv, profile, policy);
+      case 'review-preview': {
+        const { prepareReviewPreview } = await import('../lib/review-preview.mjs');
+        const proof = await prepareReviewPreview({ repository: profile.repository, cwd: root,
+          base: headSha(policy.protectedRef, root), url: option(argv, 'url') ?? undefined,
+          route: option(argv, 'route') ?? undefined });
+        out(JSON.stringify(proof));
+        return 0;
+      }
       case 'successor': return cmdSuccessor(root, argv, policy, profile);
       case 'status': return cmdStatus(root, argv, profile, policy);
       case 'reap': return cmdReap(root, argv, policy, profile);

@@ -23,6 +23,7 @@ lifecycle_status: active
 - Bind a Mission for material or coordinated work; routine scoped work stays standalone.
 - END uses [RELEASE](RELEASE-WORKFLOW.md). Selected delivery uses [DEPLOY](../guides/DEPLOY-WORKFLOW.md).
 - Dev releases require green PR checks, authorized merge, canonical sync, protected push CI then served SHA readback.
+- UI turns require a [review preview](../guides/REVIEW-PREVIEW.md) and verified Dev URL.
 - Minimize time-to-production: smallest useful diff; fix owners, remove replacements.
 - Reject forks and overrides per [fleet rules](../guides/prd-tad-adr-mvp-gtm-fleet-registry.md#operator-rules).
 - Sprint: TTP ETA+time/byte/module caps; refresh on drift. External: blocker/condition/recheck, no ETA.

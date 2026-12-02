@@ -2,8 +2,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
+import { createServer } from 'node:http';
 import { join } from 'node:path';
 import { put } from '../src/lane-records.mjs';
 import { createRepositoryProfile } from '../src/governance.mjs';
@@ -11,6 +12,8 @@ import { runSourcePromotion, sourcePromotionChecks, validateSourcePromotionPlan,
   sourcePromotionCheckProgress, sourcePromotionOrdering, SOURCE_PROMOTION_SCHEMA }
 from '../bin/agentic-os-release-common-complete.mjs';
 import { validateCommandArguments } from '../bin/agentic-os-argv.mjs';
+import { loopbackReviewUrl, prepareReviewPreview, requiresReviewPreview, verifyReviewPreview } from '../lib/review-preview.mjs';
+
 
 const sha = (value) => createHash('sha256').update(JSON.stringify(value)).digest('hex');
 const required = ['test', 'budgets'];
@@ -215,4 +218,94 @@ test('source promotion surfaces a provider rejection after one exact reobservati
   await assert.rejects(() => runSourcePromotion({ root, argv: ['apply', `--plan=${planPath}`,
     `--authorize=${output[0].confirmation}`], profile, provider, now: () => 1001 }), /provider rejected the protected merge/u);
   assert.equal(mergeCalls, 1);
+});
+
+test('review requires a bounded local origin', () => {
+  assert.equal(loopbackReviewUrl('http://127.0.0.1:4181/#map').port, '4181');
+  for (const url of ['https://127.0.0.1:4181', 'http://127.0.0.1', 'http://localhost:4181',
+    'http://127.0.0.1:4181@remote.invalid/', 'http://token@127.0.0.1:4181/']) {
+    assert.throws(() => loopbackReviewUrl(url), /local HTTP URL/u);
+  }
+});
+
+test('UI review binds the exact clean lane and live browser document', async t => {
+  const directory = realpathSync(mkdtempSync(join(tmpdir(), 'review-preview-')));
+  t.after(() => rmSync(directory, { recursive: true, force: true }));
+  const cwd = join(directory, 'canonical');
+  const lane = join(directory, 'lane');
+  const ref = 'agent/test/review-preview';
+  const repository = 'github.com/huijoohwee/msme-launch';
+  const git = (cwd, ...args) => execFileSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
+  mkdirSync(cwd);
+  git(cwd, 'init', '--initial-branch=main');
+  git(cwd, 'config', 'user.email', 'review@example.invalid');
+  git(cwd, 'config', 'user.name', 'Review test');
+  writeFileSync(join(cwd, 'README.md'), 'base');
+  git(cwd, 'add', '.');
+  git(cwd, 'commit', '-m', 'base');
+  const base = git(cwd, 'rev-parse', 'HEAD');
+  git(cwd, 'worktree', 'add', '-b', ref, lane);
+  writeFileSync(join(lane, 'README.md'), 'docs only');
+  git(lane, 'commit', '-am', 'docs');
+  assert.equal(requiresReviewPreview({ repository, cwd: lane, base, head: git(lane, 'rev-parse', 'HEAD') }), false);
+  mkdirSync(join(lane, 'web'));
+  writeFileSync(join(lane, 'web/index.html'), '<h1 id="heading">Review</h1>');
+  git(lane, 'add', '.');
+  git(lane, 'commit', '-m', 'UI candidate');
+  const head = git(lane, 'rev-parse', 'HEAD');
+  const candidate = { repository, cwd, ref, head };
+  assert.equal(requiresReviewPreview({ repository, cwd: lane, base, head }), true);
+  await assert.rejects(verifyReviewPreview(candidate), /review-preview for this exact candidate/u);
+  const profile = createRepositoryProfile({ repository,
+    canonical: { localRef: 'refs/heads/main', remoteRef: 'refs/remotes/origin/main' },
+    adapters: { repository: { id: 'git', version: '1' }, provider: { id: 'github', version: '1' } },
+    requiredChecks: ['budgets', 'test'], cleanup: { localBranch: 'retain', remoteBranch: 'retain',
+      remoteTrackingRef: 'retain', unreachableObjects: 'retain', worktreeProjection: 'quarantine',
+      worktreeRegistration: 'quarantine' } });
+  put({ ref, device: 'test', scope: 'review-preview', state: 'published', pr: 50, baseSha: base,
+    head, createdAt: new Date(0).toISOString() }, cwd);
+  let merges = 0;
+  const slug = repository.replace('github.com/', '');
+  const provider = args => {
+    if (args[0] === 'pr' && args[1] === 'merge') { merges++; return ''; }
+    if (args[1].includes('/pulls/')) return { number: 50, state: merges ? 'closed' : 'open',
+      merged: Boolean(merges), merge_commit_sha: merges ? head : null, head: { sha: head, repo: { full_name: slug } },
+      base: { sha: base, ref: 'main', repo: { full_name: slug } } };
+    if (args[1].includes('/check-runs')) return { total_count: 2, check_runs: [
+      run('budgets', 1, 'success', '2026-10-05T10:00:00Z'), run('test', 2, 'success', '2026-10-05T10:01:00Z')] };
+    assert.fail('Unexpected provider call');
+  };
+  let plan;
+  const promotion = { root: cwd, profile, provider, now: () => 1000, out: line => { plan = JSON.parse(line); } };
+  await runSourcePromotion({ ...promotion, argv: ['plan', '--ref=' + ref] });
+  const planPath = join(directory, 'plan.json');
+  writeFileSync(planPath, JSON.stringify(plan));
+  const apply = ['apply', '--plan=' + planPath, '--authorize=' + plan.confirmation];
+  await assert.rejects(runSourcePromotion({ ...promotion, argv: apply }), /explicit merge authorization|authority-controlling/u);
+  await assert.rejects(runSourcePromotion({ ...promotion, argv: [...apply, '--authority-head=' + head] }), /review-preview for this exact candidate/u);
+  assert.equal(merges, 0);
+
+  let document = '<h1 id="heading">Review</h1>';
+  let revision = base;
+  const server = createServer((request, response) => {
+    response.writeHead(200, { 'Content-Type': 'text/html', 'X-Agentic-Dev-Revision': revision }).end(document);
+  });
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  t.after(() => { server.closeAllConnections(); return new Promise(resolve => server.close(resolve)); });
+  const url = 'http://127.0.0.1:' + server.address().port + '/#board';
+  const input = { repository, cwd: lane, base, url };
+  await assert.rejects(prepareReviewPreview(input), /different revision/u);
+  revision = head;
+  const proof = await prepareReviewPreview({ ...input, async browser(worktree, served, sha, bytes, selector) {
+    assert.deepEqual([worktree, served, sha, selector], [lane, url, head, '#heading']);
+    assert.match(bytes, /^[a-f0-9]{64}$/u);
+  } });
+  assert.equal(proof.authority, false);
+  assert.deepEqual(await verifyReviewPreview(candidate), proof);
+  assert.equal(await runSourcePromotion({ ...promotion, argv: [...apply, '--authority-head=' + head] }), 0);
+  assert.equal(merges, 1);
+  document = '<h1 id="heading">Unexpected content</h1>';
+  await assert.rejects(verifyReviewPreview(candidate), /page changed/u);
+  writeFileSync(join(lane, 'work-in-progress.txt'), 'pending');
+  await assert.rejects(prepareReviewPreview(input), /clean registered lane/u);
 });
