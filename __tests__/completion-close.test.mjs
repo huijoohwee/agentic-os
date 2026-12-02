@@ -387,7 +387,9 @@ test('native END binds its plan, merges once, syncs, preserves user files and re
   `, { mode: 0o700 });
     process.env.PATH = `${support}:${oldPath}`;
     const privatePath = join(root, 'private.txt'); writeFileSync(privatePath, 'retained user data\n'); const inode = statSync(privatePath).ino, outputs = [];
-    const input = { root, argv: ['--apply', `--ref=${ref}`, `--expected-head=${head}`, '--effects=merge,sync'], policy: { protectedBranch: 'main', protectedRef: 'refs/remotes/origin/main' }, profile,
+    const { prepareReviewPreview } = await import('../lib/review-preview.mjs');
+    await prepareReviewPreview({ repository: profile.repository, cwd: lane, base });
+    const input = { root, argv: ['--apply', `--ref=${ref}`, `--expected-head=${head}`, `--authority-head=${head}`, '--effects=merge,sync'], policy: { protectedBranch: 'main', protectedRef: 'refs/remotes/origin/main' }, profile,
       integrate: () => { assert.ok(integrationProof('refs/remotes/origin/main', head, { cwd: root })); return 0; }, out: line => outputs.push(line), err: line => outputs.push(line) };
     assert.equal(await runCoreCloseout(input), 2); assert.equal(git(root, 'rev-parse', 'HEAD'), head);
     assert.equal(JSON.parse(outputs.at(-1)).nextAction, 'authorize-cleanup'); assert.equal(statSync(privatePath).ino, inode);

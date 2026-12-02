@@ -9,18 +9,19 @@
 3. END from canonical selects only caller-authorized effects:
 
    ```sh
-   agentic-os complete-adlc --apply --ref=<lane> --stopped
+   agentic-os complete-adlc --apply --ref=<lane> --authority-head=<sha> --stopped
    ```
 
    Default binds the published lane head and selects merge, sync, and cleanup; `--stopped` acknowledges cleanup.
    Exact selection remains available:
 
    ```sh
-   agentic-os complete-adlc --apply --ref=<lane> --expected-head=<sha> --effects=merge,sync,cleanup --stopped
+   agentic-os complete-adlc --apply --ref=<lane> --authority-head=<sha> \
+     --expected-head=<sha> --effects=merge,sync,cleanup --stopped
    ```
 
-END needs remote integration and canonical sync; local-only closeout is insufficient. Authority-controlling source
-also needs `--authority-head=<sha>`. Required checks/reviews gate integration.
+END needs remote integration and canonical sync. Merge needs green required checks, the
+[candidate review](../guides/REVIEW-PREVIEW.md), and approval for `--authority-head=<sha>`.
 Reuse covered grants; rerun after interruption. Exit `2` names a wait or
 uncovered effect; receipts grant no authority. Merge, sync, recoverable cleanup
 and allocation release retain separate proof. Refs/objects and unrelated bytes
