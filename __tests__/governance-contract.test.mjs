@@ -401,6 +401,33 @@ jobs:
   assert.match(jobFinding.detail, /do not declare/i);
 });
 
+test('a consistent lock alone cannot qualify an old review runtime', (t) => {
+  const root = consumerFixture(t, {});
+  const profile = createRepositoryProfile({
+    repository: 'github.com/example/docs',
+    canonical: { localRef: 'refs/heads/main', remoteRef: 'refs/remotes/origin/main' },
+    adapters: { repository: { id: 'git', version: '1' }, provider: { id: 'github', version: '1' } },
+  });
+  const action = 'a'.repeat(40);
+  const qualified = '3f0529c0a5a9c4cae69974ba3d9c1e5590767f4c';
+  const integrity = 'sha512-+pwWARrFTFampoAu0ansRgEsYyd2HJsHXNAXYYdBLBCgmLLFWuSV2qp9pZBKE/GQl4eOaeEfnGGL+YYCgvTdMQ==';
+  function check(revision, hash) {
+    const resolved = 'https://codeload.github.com/huijoohwee/agentic-os/tar.gz/' + revision;
+    const devDependencies = { 'agentic-os': resolved };
+    writeFileSync(join(root, 'package.json'), JSON.stringify({ scripts: {}, devDependencies }));
+    writeFileSync(join(root, 'package-lock.json'), JSON.stringify({ packages: {
+      '': { devDependencies }, 'node_modules/agentic-os': { resolved, integrity: hash },
+    } }));
+    return consumerReleaseEnforcementFindings(root, profile, providerPolicy(profile), { expectedAosRevision: action })
+      .find(finding => finding.id === 'consumer-exact-head-review').ok;
+  }
+  assert.equal(check('b'.repeat(40), integrity), false);
+  assert.equal(check(qualified, 'sha512-' + 'A'.repeat(86) + '=='), false);
+  assert.equal(check(qualified, integrity), true);
+  assert.equal(check(action, integrity), true);
+  assert.equal(check(action, ''), false);
+});
+
 test('exact replay rejects structurally valid but request-inapplicable receipts', () => {
   const request = claim(base());
   const receipt = createAuthorityTransitionReceiptEnvelope(request, outcome(request));
