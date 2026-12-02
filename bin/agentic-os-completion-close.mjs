@@ -191,7 +191,7 @@ export async function runCoreCloseout({ root, argv, policy, profile, integrate, 
       if (syncExpected) { const { planCanonicalSync } = await import('../src/canonical-sync.mjs'); const plan = planCanonicalSync({ cwd: root, branch: policy.protectedBranch, targetRef: profile.canonical.remoteRef, preserveUntracked: true, fastForwardClean: true }); if (plan.inventory.length) fail('blocked-closeout-preflight-root', 'Canonical root has local bytes; disposition them before merge or sync'); }
       if (effects.includes('cleanup') && status.lane.mounted && !status.lane.clean) fail('blocked-closeout-preflight-source', 'Exact source worktree has local bytes; preserve or disposition them before END');
       if (observed.review.state === 'MERGED' && !status.integration) fail('blocked-closeout-preflight-upstream', `Exact source is absent from ${profile.canonical.remoteRef}@${status.remoteTrackingRevision}; wait and retry`);
-      if (observed.review.state === 'MERGED' && effects.includes('cleanup') && checkWorkflow === undefined) {
+      if (observed.review.state === 'MERGED' && effects.includes('cleanup') && profile.requiredChecks.length && checkWorkflow === undefined) {
         try { const { inferMergedReviewWorkflow } = await import('./agentic-os-cleanup-review.mjs'); checkWorkflow = inferMergedReviewWorkflow({ repository: profile.repository.replace(/^github\.com\//u, ''), pr: observed.review.number, requiredChecks: [...(profile.requiredChecks ?? [])].sort() }, { cwd: root }); }
         catch (error) { fail('blocked-closeout-preflight-checks', `PR #${observed.review.number} at ${expectedHead}: ${error.reason ?? error.message}; run exact required checks before END`); }
       }
@@ -235,7 +235,7 @@ export async function runCoreCloseout({ root, argv, policy, profile, integrate, 
           const plan = journal.read('cleanup-plan'); if (!plan) fail('blocked-closeout-cleanup-receipt', 'No retained native cleanup plan; use recovery');
           if (plan.head !== expectedHead || plan.branch !== ref) fail('blocked-closeout-head-drift', 'Retained cleanup plan differs from selection');
           receipt = applyUserCleanup(plan, { cwd: root, authorization: `agentic-os:user-cleanup:${plan.planDigest}`, stopped: true,
-            resolvePolicy: (cwd, mode) => { const selected = releaseCommonLocalCleanupPolicy(root, profile, { allowUntrackedCanonical: true }); if (cwd !== root || mode !== selected.mode) fail('blocked-closeout-policy', 'Cleanup binding changed'); return selected; } });
+            resolvePolicy: (cwd, mode) => { const selected = releaseCommonLocalCleanupPolicy(root, profile, { allowUntrackedCanonical: true, noCI: profile.requiredChecks.length === 0 }); if (cwd !== root || mode !== selected.mode) fail('blocked-closeout-policy', 'Cleanup binding changed'); return selected; } });
           return { code: 0, receipt };
         }
         const complete = await import('./agentic-os-release-common-complete.mjs'), code = await complete.runReleaseCommonLocalCleanup({ root, ref, profile, err, allowUntrackedCanonical: true, out: capture(value => {

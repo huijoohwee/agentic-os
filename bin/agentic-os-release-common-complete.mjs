@@ -8,7 +8,6 @@ import { readBoundedStableFile } from '../src/cleanup-manifest.mjs';
 import { gh, observeGitHubReview } from '../src/github-provider.mjs';
 import { inferMergedReviewWorkflow, githubRead } from './agentic-os-cleanup-review.mjs';
 import { applyUserCleanup, planUserCleanup } from './agentic-os-cleanup-user.mjs';
-import { RECOVERY_MODE } from './agentic-os-cleanup-recovery.mjs';
 import { inspectCompletionStatus } from './agentic-os-completion-status.mjs';
 import { cleanupWorkflowContext, releaseCommonLocalCleanupPolicy, removeInactiveProgressiveCompletionTarget, runReleaseCommonSuccessorComplete } from '../src/cleanup.mjs';
 export { runReleaseCommonSuccessorComplete };
@@ -379,7 +378,8 @@ export async function runReleaseCommonLocalCleanup({
   api = githubRead, allowUntrackedCanonical = false,
 } = {}) {
   try {
-    const current = releaseCommonLocalCleanupPolicy(root, profile, { allowUntrackedCanonical });
+    const noCI = profile.requiredChecks.length === 0;
+    const current = releaseCommonLocalCleanupPolicy(root, profile, { allowUntrackedCanonical, noCI });
     const status = inspectCompletionStatus(root, ref, { protectedBranch: 'main' }, profile, { allowUntrackedCanonical });
     if (status.findings.some(item => item.code === 'lane-dirty-state-unknown'))
       fail('blocked-release-common-lane-state-unknown', 'recover or disposition missing checkout bytes before closeout');
@@ -396,19 +396,19 @@ export async function runReleaseCommonLocalCleanup({
       fail('blocked-release-common-local-cleanup-lane', 'local cleanup requires one exact mounted clean lane');
     const assertWorkflowCurrent = createWorkflowEffectGuard(() => cleanupWorkflowContext(root, ref, profile.repository));
     assertWorkflowCurrent();
-    const workflow = inferMergedReviewWorkflow({
+    const workflow = noCI ? null : inferMergedReviewWorkflow({
       repository: current.repository, pr, requiredChecks: [...current.requiredChecks].sort(),
     }, { cwd: root, api });
     const resolvePolicy = (policyRoot, mode) => {
-      if (policyRoot !== root || mode !== RECOVERY_MODE)
+      if (policyRoot !== root || mode !== current.mode)
         fail('blocked-release-common-local-cleanup-policy', 'local cleanup policy drifted');
-      return current;
+      return releaseCommonLocalCleanupPolicy(root, profile, { allowUntrackedCanonical, noCI });
     };
     const cleanupOptions = {
       now,
       api,
       resolvePolicy,
-      observeRemote: () => `${current.canonical}\trefs/heads/main`,
+      ...(!noCI && { observeRemote: () => `${current.canonical}\trefs/heads/main` }),
     };
     const plan = planUserCleanup({
       cwd: root,
@@ -416,11 +416,14 @@ export async function runReleaseCommonLocalCleanup({
       pr,
       requiredChecks: [...current.requiredChecks].sort(),
       workflow,
-      recovery: true,
+      noCI,
+      recovery: !noCI,
     }, {
       ...cleanupOptions,
       maxContentEntries: current.limits.projectionEntryCeiling,
     });
+    if (plan.branch !== ref || plan.head !== status.lane.head)
+      fail('blocked-release-common-local-cleanup-review', 'cleanup review does not match the exact lane');
     out(JSON.stringify(plan));
     assertWorkflowCurrent();
     const receipt = applyUserCleanup(plan, {
