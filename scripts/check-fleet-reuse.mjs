@@ -366,7 +366,10 @@ function checkCoverage(policy, bindings, repository, root, revision, read) {
 // `only` restricts the audit to one binding; `fresh` refuses a pin whose registered source moved on.
 export function checkFleetReuse({root,repository,revision,base,writePaths,ownerRoot,ownerRoots,fresh,only,policy = readPolicy()}) {
   const bindings = fleetBindings(repository, policy);
-  if (base && !writePaths && !only) checkChangedDesignStyles({repository, root, revision, base, git});
+  // The standalone distribution has an empty fleet policy and carries no private matrix.
+  if (base && !writePaths && !only && policy.repositories.length) {
+    checkChangedDesignStyles({repository, root, revision, base, git});
+  }
   const cache = new Map();
   const read = path => cache.get(path) ?? cache.set(path, readCandidate(root, revision, path)).get(path);
   const checked = [], repairs = [], stale = [];
