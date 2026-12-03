@@ -5,6 +5,7 @@ import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { designTokenOverrides } from './check-design-token-overrides.mjs';
 
 const ownerId = 'github.com/huijoohwee/agentic-design-system';
 const oid = /^[0-9a-f]{40}$/u;
@@ -37,19 +38,24 @@ export function validateMatrix(matrix) {
     need(!seen.has(consumer.repository), `duplicate consumer ${consumer.repository}`);
     seen.add(consumer.repository);
     need(consumer.repository.startsWith('github.com/huijoohwee/'), `consumer owner ${consumer.repository}`);
-    if (consumer.kind === 'indirect') {
+    if (consumer.kind === 'headless') {
+      exactKeys(consumer, ['repository', 'kind'], 'headless ' + consumer.repository);
+    } else if (consumer.kind === 'indirect') {
       exactKeys(consumer, ['repository', 'kind', 'via', 'consumptionPath', 'consumptionMarker', 'legacyStylesheet', 'ownedStylesheets'], `indirect ${consumer.repository}`);
       need(consumer.via.startsWith('github.com/huijoohwee/'), 'indirect via owner');
       const legacy = consumer.legacyStylesheet;
       exactKeys(legacy, ['path', 'active', 'reachabilityEvidence'], 'legacy stylesheet');
       need(legacy.active === false && typeof legacy.reachabilityEvidence === 'string' && legacy.reachabilityEvidence.trim(), 'legacy stylesheet must be inactive with reachability evidence');
     } else {
-      exactKeys(consumer, ['repository', 'kind', 'pinPath', 'registryRevision', 'alignment', 'sharedUiProjectionPath', 'ownedStylesheets', ...(consumer.intentPalette ? ['intentPalette'] : [])], `consumer ${consumer.repository}`);
+      exactKeys(consumer, ['repository', 'kind', 'pinPath', 'registryRevision', 'alignment', 'sharedUiProjectionPath', 'ownedStylesheets', ...(consumer.intentPalette ? ['intentPalette'] : []), ...(consumer.deliveredCss ? ['deliveredCss'] : [])], `consumer ${consumer.repository}`);
       need(['installed-package', 'vendored-pin', 'exact-snapshot'].includes(consumer.kind), `consumer kind ${consumer.kind}`);
       need(oid.test(consumer.registryRevision), `consumer registry revision ${consumer.repository}`);
       need(consumer.alignment === 'value-equivalent-skew' || consumer.alignment === 'aligned', `consumer alignment ${consumer.repository}`);
       need(consumer.sharedUiProjectionPath === 'site/vendor/shared-ui-profile.css', `consumer projection path ${consumer.repository}`);
       need(Array.isArray(consumer.ownedStylesheets), `consumer owned stylesheets ${consumer.repository}`);
+      for (const [local, source] of Object.entries(consumer.deliveredCss ?? {})) {
+        need(/^[\w./-]+\.css$/u.test(local) && /^site\/[\w./-]+\.css$/u.test(source), 'delivered CSS paths');
+      }
       if (consumer.intentPalette) {
         exactKeys(consumer.intentPalette, ['ownerPath', 'projectionPath', 'pinPath', 'derivationPath', 'forbiddenLiteral'], 'intent palette');
         need(consumer.intentPalette.ownerPath === 'site/ui-intent-palette.json', 'intent palette owner path');
@@ -66,7 +72,8 @@ function snapshot(path) {
     need(oid.test(revision), `Invalid revision for ${file}`);
     return git('show', `${revision}:${file}`);
   };
-  return { head, blob, text: file => blob(file).toString(), json: file => JSON.parse(blob(file)) };
+  const files = () => git('ls-tree', '-rz', '--name-only', head).toString().split('\0').filter(Boolean);
+  return { head, blob, files, text: file => blob(file).toString(), json: file => JSON.parse(blob(file)) };
 }
 
 // Verify a pin's declared digests against authentic owner bytes at the pinned revisions.
@@ -108,26 +115,63 @@ export function checkIndirectConsumption(consumer, entry, label) {
 }
 
 export function checkNoCentralOverrides(consumer, files, centralVars, label) {
-  const pattern = /(--[a-z][a-z0-9-]*)\s*:/gu;
-  const centralPanelClass = /\.agentic-(?:base-floating-panel(?:-[\w-]+)?|floating-panel-(?:tabs?|title|body|header|root|dock)|panel-(?:surface|header|title|body|disclosure(?:-[\w-]+)?|main(?:--[\w-]+)?(?:-dock)?|bottom(?:--[\w-]+)?(?:-dock)?|section(?:-[\w-]+)?)|editor-workspace(?:-[\w-]+)?|selection-outline)\b/u;
   for (const file of files) {
-    const text = consumer.text(file).replace(/\/\*[\s\S]*?\*\//gu, '');
-    for (const match of text.matchAll(pattern)) {
-      need(!centralVars.has(match[1]), `${label} redeclares centrally owned ${match[1]} in ${file}`);
-    }
-    let start = 0;
-    for (let index = 0; index < text.length; index += 1) {
-      if (text[index] === '{') {
-        const selector = text.slice(start, index).trim();
-        if (selector && !selector.startsWith('@')) {
-          need(!centralPanelClass.test(selector), `${label} redefines a shared panel selector in ${file}`);
-        }
-        start = index + 1;
-      } else if (text[index] === '}') {
-        start = index + 1;
-      }
-    }
+    const findings = designTokenOverrides(consumer.text(file), centralVars);
+    need(!findings.length, `${label} ${findings.join(', ')} in ${file}`);
   }
+}
+
+const sharedAssets = [
+  'site/vendor/shared-ui-profile.css', 'site/vendor/typography.css', 'site/toolbar.css',
+  'site/floating-panel.css', 'site/panels.css', 'site/panel-section.css',
+  'site/collection-layout.css', 'site/popover-surface.css', 'site/calendar.css',
+];
+
+function checkConsumer({consumer, entry, matrix, owner, target, targetAssets, centralVars, label}) {
+  if (entry.kind === 'headless') {
+    need(!consumer.files().some(file => /\.(?:css|scss|sass|less|html|tsx|jsx|vue|svelte)$/iu.test(file)),
+      `${label} has a browser surface and needs a Design System binding`);
+    return;
+  }
+  if (entry.kind === 'indirect') {
+    checkIndirectConsumption(consumer, entry, label);
+    checkNoCentralOverrides(consumer, entry.ownedStylesheets, centralVars, label);
+    return;
+  }
+  let revision, projection;
+  if (entry.kind === 'installed-package') {
+    const manifest = consumer.json(entry.pinPath);
+    const spec = manifest.dependencies?.['agentic-design-system'] ?? manifest.devDependencies?.['agentic-design-system'] ?? '';
+    const repo = matrix.designSystemOwner.replace('github.com/', '');
+    revision = spec.match(/[#/]([a-f0-9]{40})$/u)?.[1];
+    need(spec === `github:${repo}#${revision}` || spec === `https://codeload.github.com/${repo}/tar.gz/${revision}`,
+      `${label} installed package pin is not an exact owner revision`);
+  } else if (entry.kind === 'exact-snapshot') {
+    revision = consumer.json(entry.pinPath)[repoName(matrix.designSystemOwner)];
+  } else {
+    const pin = consumer.json(entry.pinPath).profile;
+    need(pin.owner === ownerId && pin.sourcePath === 'site/tokens/shared-ui-profile.json'
+      && pin.projectionPath === entry.sharedUiProjectionPath, `${label} shared UI pin owner or path drift`);
+    revision = pin.registryRevision;
+    projection = checkOwnerAuthenticity(owner, {
+      sourceRevision: pin.sourceRevision, sourceSha256: pin.sourceSha256, sourcePath: pin.sourcePath,
+      registryRevision: revision, projectionSha256: pin.projectionSha256, projectionPath: pin.projectionPath,
+    }, label);
+  }
+  need(oid.test(revision ?? '') && revision === entry.registryRevision, `${label} Design System pin drift at ${entry.pinPath}: ${revision ?? 'missing'}`);
+  projection ??= owner.blob(entry.sharedUiProjectionPath, revision);
+  checkValueEquivalence(`sha256:${digest(projection)}`, target.sharedUiProjectionSha256, label);
+  if (entry.alignment === 'aligned') {
+    need(revision === target.targetRevision, `${label} must use the aligned Design System revision`);
+  } else {
+    const stale = [...targetAssets].filter(([path, bytes]) => !bytes.equals(owner.blob(path, revision))).map(([path]) => path);
+    need(!stale.length, `${label} has stale shared assets: ${stale.join(', ')}`);
+  }
+  if (entry.intentPalette) checkPaletteDerivation(owner, consumer, entry.intentPalette, target.targetRevision, label);
+  const altered = Object.entries(entry.deliveredCss ?? {}).filter(([local, source]) => !consumer.blob(local).equals(targetAssets.get(source)))
+    .map(([local]) => local);
+  need(!altered.length, `${label} ships stale or altered Design System CSS: ${altered.join(', ')}`);
+  checkNoCentralOverrides(consumer, entry.ownedStylesheets, centralVars, label);
 }
 
 export function checkDesignConformance(workspace, overrides = {}) {
@@ -140,54 +184,22 @@ export function checkDesignConformance(workspace, overrides = {}) {
   const targetProjection = owner.blob('site/vendor/shared-ui-profile.css', target.targetRevision);
   need(`sha256:${digest(targetProjection)}` === target.sharedUiProjectionSha256, 'target shared-ui projection drift');
   const centralVars = new Set(JSON.parse(owner.blob('site/tokens/shared-ui-profile.json', target.targetRevision).toString()).tokens.map(token => token.cssVar));
-  const repos = {};
+  const targetAssets = new Map(sharedAssets.map(path => [path, owner.blob(path, target.targetRevision)]));
   const revisions = { 'agentic-os': os.head, 'agentic-design-system': owner.head };
-  const checked = [];
+  const checked = [], failures = [];
   for (const entry of matrix.consumers) {
     const name = repoName(entry.repository);
-    const consumer = repos[name] ??= snapshot(overrides[name] ?? join(workspace, name));
-    consumer.path = overrides[name] ?? join(workspace, name);
-    revisions[name] = consumer.head;
-    const label = name;
-    if (entry.kind === 'indirect') {
-      checkIndirectConsumption(consumer, entry, label);
-      checked.push({ consumer: name, kind: entry.kind });
-      continue;
+    try {
+      const path = overrides[name] ?? join(workspace, name);
+      const consumer = { ...snapshot(path), path };
+      revisions[name] = consumer.head;
+      checkConsumer({consumer, entry, matrix, owner, target, targetAssets, centralVars, label: name});
+      checked.push({ consumer: name, kind: entry.kind, alignment: entry.alignment });
+    } catch (error) {
+      failures.push({ consumer: name, reason: error.message });
     }
-    let projectionDigest;
-    if (entry.kind === 'installed-package') {
-      const spec = consumer.json(entry.pinPath).devDependencies['agentic-design-system'];
-      const revision = spec.split('#')[1];
-      need(spec === `github:huijoohwee/agentic-design-system#${entry.registryRevision}` && oid.test(revision), `${label} installed package pin drift`);
-      projectionDigest = `sha256:${digest(owner.blob(entry.sharedUiProjectionPath, revision))}`;
-    } else if (entry.kind === 'exact-snapshot') {
-      const revision = consumer.json(entry.pinPath)[repoName(matrix.designSystemOwner)];
-      need(oid.test(revision ?? '') && revision === entry.registryRevision, `${label} exact-snapshot Design System pin drift`);
-      projectionDigest = `sha256:${digest(owner.blob(entry.sharedUiProjectionPath, revision))}`;
-    } else {
-      const pin = consumer.json(entry.pinPath);
-      need(pin.profile.owner === ownerId, `${label} pin owner`);
-      need(pin.profile.registryRevision === entry.registryRevision, `${label} registry revision drift`);
-      const projection = checkOwnerAuthenticity(owner, {
-        sourceRevision: pin.profile.sourceRevision, sourceSha256: pin.profile.sourceSha256, sourcePath: pin.profile.sourcePath,
-        registryRevision: pin.profile.registryRevision, projectionSha256: pin.profile.projectionSha256, projectionPath: pin.profile.projectionPath,
-      }, label);
-      projectionDigest = `sha256:${digest(projection)}`;
-    }
-    if (entry.alignment === 'aligned') {
-      // A consumer may pin the exact target revision or the catalog-release sub-revision within it
-      // (Commerce derives registryRevision from the last catalog.json change); both reference the
-      // same registry release when their catalog.json bytes equal the target's.
-      const sameRelease = entry.registryRevision === target.targetRevision
-        || owner.blob('site/catalog.json', entry.registryRevision).equals(owner.blob('site/catalog.json', target.targetRevision));
-      need(sameRelease, `${label} declared aligned but not on the target registry release`);
-    }
-    checkValueEquivalence(projectionDigest, target.sharedUiProjectionSha256, label);
-    if (entry.intentPalette) checkPaletteDerivation(owner, consumer, entry.intentPalette, target.targetRevision, label);
-    checkNoCentralOverrides(consumer, entry.ownedStylesheets, centralVars, label);
-    checked.push({ consumer: name, kind: entry.kind, alignment: entry.alignment });
   }
-  return { scope: 'committed design-token conformance', revisions, consumers: checked };
+  return { scope: 'committed design-token conformance', revisions, consumers: checked, failures };
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
@@ -204,6 +216,8 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
       need(path && !Object.hasOwn(overrides, key), `Invalid checkout binding: ${key}`);
       overrides[key] = resolve(path);
     }
-    console.log(JSON.stringify(checkDesignConformance(resolve(workspace), overrides), null, 2));
+    const report = checkDesignConformance(resolve(workspace), overrides);
+    console.log(JSON.stringify(report, null, 2));
+    if (report.failures.length) process.exitCode = 1;
   }
 }

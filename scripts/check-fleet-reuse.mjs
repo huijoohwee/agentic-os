@@ -7,6 +7,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { readBoundedFile } from '../src/catalog-input.mjs';
 import { parseArgs } from 'node:util';
 import { remoteRepositoryIdentity } from '../src/github-rest.mjs';
+import { checkChangedDesignStyles } from './check-design-token-overrides.mjs';
 
 const policyFile = new URL('../catalog/fleet-ownership.json', import.meta.url);
 const limits = { milliseconds: 10000, fileBytes: 500000 };
@@ -365,6 +366,7 @@ function checkCoverage(policy, bindings, repository, root, revision, read) {
 // `only` restricts the audit to one binding; `fresh` refuses a pin whose registered source moved on.
 export function checkFleetReuse({root,repository,revision,base,writePaths,ownerRoot,ownerRoots,fresh,only,policy = readPolicy()}) {
   const bindings = fleetBindings(repository, policy);
+  if (base && !writePaths && !only) checkChangedDesignStyles({repository, root, revision, base, git});
   const cache = new Map();
   const read = path => cache.get(path) ?? cache.set(path, readCandidate(root, revision, path)).get(path);
   const checked = [], repairs = [], stale = [];
@@ -462,7 +464,8 @@ function fixtureCommit(fixture, revision, path, mode, after, label) {
   return candidate;
 }
 
-export function qualify({root, repository, revision, ownerRoot, fetchOwners, fresh, pinAudit, policy = readPolicy()}) {
+export function qualify({root, repository, revision, ownerRoot, fetchOwners, fresh, pinAudit, designCi, policy = readPolicy()}) {
+  if (designCi) checkChangedDesignStyles({repository,root,revision,git,ci:true});
   const roles = fleetBindings(repository, policy);
   const scratch = mkdtempSync(join(tmpdir(), 'fleet-qualification-'));
   const ownerRoots = new Map();
@@ -557,7 +560,8 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
     }
     let result;
     if (values.qualify) {
-      result = qualify({...options, fetchOwners: values['fetch-owners'], pinAudit});
+      result = qualify({...options, fetchOwners: values['fetch-owners'], pinAudit,
+        designCi: process.env.GITHUB_ACTIONS === 'true' && Boolean(values['expected-revision'])});
     } else {
       result = checkFleetReuse({...options, fresh: false});
       const packageOwners = new Set(fleetBindings(repository).map(role => role.owner));
