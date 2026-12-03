@@ -22,7 +22,7 @@
     "agentic-design-system": "43a9b1db9f66ddfe97b927558aff3dbe3a538f08",
     "agentic-sheets": "87a0f0f95f1fc08a5db4871e49005da351b96e61",
     "agentic-base": "0157d4c1f34be78096a1588778f23903538dfbe3",
-    "agentic-geo": "7ca1be03b12c80d556fd0dd9eb8ced3c13cddef6"
+    "agentic-geo": "d6a6270277d3c8c57c4db88b177fce60f3f2b1d7"
   },
   "references": [
     {
@@ -291,7 +291,7 @@
     ["agentic-base","src/record-links.mjs","6efd9a86ec9379fc3e6ed837f39c8110dbf200fb","46e11a2fe34d282790117519e9b20444895c1dcc"],
     ["agentic-base","src/record-workspace.mjs","1b01c17f12848b20cef76a6460d85c4adbc1a93a"],
     ["agentic-base","src/schema.mjs","629ac1dfb240b3ca96baae727b47a4684b2104e0","5216483fc8af9ca188027e4a3db8d9136b8637a1"],
-    ["agentic-geo","src/core.mjs","06ba6445b1f17cca94af06c6a1a61e3488627e75"],
+    ["agentic-geo","src/core.mjs","421d84a9dab385011067555ab2c3a071aea23c88","06ba6445b1f17cca94af06c6a1a61e3488627e75"],
     ["huijoohwee.github.io","guidelines/prd-tad-adr-mvp-gtm-guidelines.md","392fcda1917e3df4d04efea7af7fed22a8d5a329"],
     ["huijoohwee.github.io","guidelines/pd-bp-fm-guidelines.md","296eab88784abf7d010730d821d8b6d13beda26e"],
     ["huijoohwee.github.io","guidelines/pitch-deck-guidelines.md","128afc836f6bec747390e50156d066424ca614ca"],
