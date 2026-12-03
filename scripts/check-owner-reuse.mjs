@@ -153,7 +153,13 @@ export function audit(root, repo, baseline, revision, policy = readPolicy()) {
     for (const [path, {owner, source, pin}] of Object.entries(records)) {
       const asset = policy.assets.find(row => row[0] === owner && row[1] === source);
       const file = candidate.get(path);
-      if (!asset || pin !== policy.pins[owner] || !regular(file) || file.hash !== asset[2]) {
+      // An enrolled local source and its projection can advance together in one commit.
+      const local = owner === repo && pin === undefined;
+      const localSource = local ? candidate.get(source) : null;
+      const matchesSource = local
+        ? source !== path && regular(localSource) && file?.hash === localSource.hash
+        : pin === policy.pins[owner] && file?.hash === asset?.[2];
+      if (!asset || !regular(file) || !matchesSource) {
         errors.push(path + ': projection does not match its pinned owner bytes');
       } else enrolled.add(path);
     }
