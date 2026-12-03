@@ -8,6 +8,7 @@ import { CLEANUP_EFFECTS, INTEGRATION_RECORD_EFFECTS, INTEGRATION_RECORD_RETAINE
   RETAINED_EFFECTS, createCleanupEvidenceReceipt, createWorktreeCleanupContinuation, createWorktreeCleanupPlan,
   deriveCleanupOwnerStateDigest, worktreeCleanupPlanByteDigest } from '../src/cleanup.mjs';
 import { createGitHubTransitionInput } from '../src/github-transition-client.mjs';
+import { classifyWriteSet } from '../src/autonomy-class.mjs';
 import { integrationDraft, predecessorIssuance } from './lib/github-transition-fixture.mjs';
 import { validateCompletionCloseArguments, validateCompletionCloseBundle,
   applyCompletionClose, completionCloseBundleDigest,
@@ -347,8 +348,15 @@ test('END CLI requires exact selection and stopped writers; authority override m
   assert.match(validateCommandArguments('release-common', argv.map(value => value === '--effects=merge,sync,cleanup' ? '--effects=merge,merge' : value)), /unique/u);
 });
 
+test('END treats changes to existing consumer tests and lifecycle policy as authority-controlling', () => {
+  for (const path of ['canvas/src/__tests__/selectedRowClassAuthority.test.ts', 'ui/select.spec.tsx',
+    '.agentic-os/autonomous-merge', 'docs/RELEASE-WORKFLOW.md', 'docs/collaboration-runtime-contract.md', 'guides/SYSTEM-PROMPT-RUNTIME.md'])
+    assert.equal(classifyWriteSet([{ path, added: false }]).class, 'authority-controlling', path);
+  assert.equal(classifyWriteSet([{ path: 'ui/select.spec.tsx', added: true }]).class, 'test-only');
+});
+
 // Real Git and native owners; provider and transport are isolated local fixtures.
-test('native END binds its plan, merges once, syncs, preserves user files and resumes', async () => {
+for (const autonomous of [false, true]) test(`native END binds its plan, merges once and resumes with autonomous=${autonomous}`, async () => {
   const { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync, realpathSync, statSync } = await import('node:fs');
   const { tmpdir } = await import('node:os');
   const { join } = await import('node:path');
@@ -367,14 +375,18 @@ test('native END binds its plan, merges once, syncs, preserves user files and re
   const oldPath = process.env.PATH;
   try {
     git(root, 'init', '--quiet', '--initial-branch=main'); git(root, 'config', 'user.name', 'Fixture'); git(root, 'config', 'user.email', 'fixture@example.invalid'); git(root, 'config', 'commit.gpgsign', 'false');
-    writeFileSync(join(root, '.agentic-os.json'), JSON.stringify(profile)); writeFileSync(join(root, 'business.txt'), 'base\n');
+    writeFileSync(join(root, '.agentic-os.json'), JSON.stringify(profile)); writeFileSync(join(root, 'business.md'), 'base\n');
+    if (autonomous) {
+      mkdirSync(join(root, '.agentic-os'));
+      writeFileSync(join(root, '.agentic-os/autonomous-merge'), 'docs-only\n');
+    }
     git(root, 'add', '.'); git(root, 'commit', '--quiet', '-m', 'base');
     const base = git(root, 'rev-parse', 'HEAD');
     git(root, 'init', '--bare', '--quiet', bare); git(root, 'remote', 'add', 'origin', url); git(root, 'push', '--quiet', bare, 'main'); git(root, 'update-ref', 'refs/remotes/origin/main', base);
-    git(root, 'worktree', 'add', '--quiet', '-b', ref, lane); writeFileSync(join(lane, 'business.txt'), 'updated\n'); git(lane, 'commit', '--quiet', '-am', 'change');
+    git(root, 'worktree', 'add', '--quiet', '-b', ref, lane); writeFileSync(join(lane, 'business.md'), 'updated\n'); git(lane, 'commit', '--quiet', '-am', 'change');
     const head = git(lane, 'rev-parse', 'HEAD'); git(root, 'push', '--quiet', bare, ref);
-    store.put({ ...store.newRecord({ ref, device: 'device', scope: 'core-e2e', base: 'refs/remotes/origin/main', baseSha: base, worktree: lane, writePaths: ['business.txt'] }), state: 'published', head, pr: 1 }, root);
-    const statePath = join(parent, 'provider.json'); writeFileSync(statePath, JSON.stringify({ base, head, ref, bare, realGit, merged: false, merges: 0 }));
+    store.put({ ...store.newRecord({ ref, device: 'device', scope: 'core-e2e', base: 'refs/remotes/origin/main', baseSha: base, worktree: lane, writePaths: ['business.md'] }), state: 'published', head, pr: 1 }, root);
+    const statePath = join(parent, 'provider.json'); writeFileSync(statePath, JSON.stringify({ base, head, ref, bare, realGit, merged: false, merges: 0, strict: false }));
     writeFileSync(join(support, 'git'), `#!/usr/bin/env node\nconst {execFileSync}=require('node:child_process');let a=process.argv.slice(2);a=a.map(v=>v===${JSON.stringify(url)}||v==='origin'&&a.some(x=>['fetch','push','ls-remote'].includes(x))?${JSON.stringify(bare)}:v);try{process.stdout.write(execFileSync(${JSON.stringify(realGit)},a,{encoding:'utf8',input:require('node:fs').readFileSync(0)}));}catch(e){process.stderr.write(String(e.stderr||e));process.exit(e.status||1);}\n`, { mode: 0o700 });
     writeFileSync(join(support, 'gh'), `#!/usr/bin/env node
   const fs=require('node:fs'),cp=require('node:child_process'),p=${JSON.stringify(statePath)},s=JSON.parse(fs.readFileSync(p,'utf8')),a=process.argv.slice(2);
@@ -383,14 +395,28 @@ test('native END binds its plan, merges once, syncs, preserves user files and re
   else if(a[0]==='pr'&&a[1]==='merge'){if(a[a.indexOf('--match-head-commit')+1]!==s.head)process.exit(2);s.merged=true;s.merges++;cp.execFileSync(s.realGit,['--git-dir',s.bare,'update-ref','refs/heads/main',s.head]);fs.writeFileSync(p,JSON.stringify(s));process.exit(0);}
   else if(a[0]==='api'&&a[1].endsWith('/pulls/1'))value={number:1,state:s.merged?'closed':'open',merged:s.merged,head:{sha:s.head,repo:{full_name:'example/core'}},base:{sha:s.base,ref:'main',repo:{full_name:'example/core'}},merge_commit_sha:s.merged?s.head:null};
   else if(a[0]==='api'&&a[1].includes('/check-runs'))value={total_count:1,check_runs:[{name:'test',id:9,status:'completed',conclusion:'success',started_at:'2026-11-05T00:00:00Z',completed_at:'2026-11-05T00:01:00Z',app:{slug:'github-actions',id:15368}}]};
+  else if(a[0]==='api'&&a[1].endsWith('/branches/main/protection'))value={enforce_admins:{enabled:true},allow_force_pushes:{enabled:false},required_pull_request_reviews:{},required_status_checks:{strict:s.strict,contexts:['test']}};
   else {console.error('unexpected fixture provider call',a);process.exit(3);}process.stdout.write(JSON.stringify(value));
   `, { mode: 0o700 });
     process.env.PATH = `${support}:${oldPath}`;
     const privatePath = join(root, 'private.txt'); writeFileSync(privatePath, 'retained user data\n'); const inode = statSync(privatePath).ino, outputs = [];
     const { prepareReviewPreview } = await import('../lib/review-preview.mjs');
     await prepareReviewPreview({ repository: profile.repository, cwd: lane, base });
-    const input = { root, argv: ['--apply', `--ref=${ref}`, `--expected-head=${head}`, `--authority-head=${head}`, '--effects=merge,sync'], policy: { protectedBranch: 'main', protectedRef: 'refs/remotes/origin/main' }, profile,
+    const input = { root, argv: ['--apply', `--ref=${ref}`, `--expected-head=${head}`, '--effects=merge,sync'], policy: { protectedBranch: 'main', protectedRef: 'refs/remotes/origin/main' }, profile,
       integrate: () => { assert.ok(integrationProof('refs/remotes/origin/main', head, { cwd: root })); return 0; }, out: line => outputs.push(line), err: line => outputs.push(line) };
+    await assert.rejects(runCoreCloseout(input), { reason: autonomous
+      ? 'blocked-closeout-merge-protection' : 'blocked-source-promotion-preview-approval-required' });
+    const state = JSON.parse(readFileSync(statePath));
+    assert.equal(state.merges, 0);
+    if (autonomous) {
+      writeFileSync(statePath, JSON.stringify({ ...state, strict: true }));
+      const record = store.get(ref, root);
+      store.putExact({ ...record, writePaths: ['other.md'] }, record, root);
+      await assert.rejects(runCoreCloseout(input), { reason: 'blocked-closeout-merge-scope' });
+      assert.equal(JSON.parse(readFileSync(statePath)).merges, 0);
+      store.putExact(record, store.get(ref, root), root);
+    }
+    else input.argv.push(`--authority-head=${head}`);
     assert.equal(await runCoreCloseout(input), 2); assert.equal(git(root, 'rev-parse', 'HEAD'), head);
     assert.equal(JSON.parse(outputs.at(-1)).nextAction, 'authorize-cleanup'); assert.equal(statSync(privatePath).ino, inode);
     assert.equal(await runCoreCloseout(input), 2); assert.equal(JSON.parse(readFileSync(statePath)).merges, 1);

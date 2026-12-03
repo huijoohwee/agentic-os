@@ -15,10 +15,11 @@ a visible CSS `selector`, and `paths` (literal repo-relative files or directorie
 The browser verifier checks the served revision and rendered page before and after reload.
 If verification fails, report the blocker and preserve the candidate.
 
-GitHub source promotion waits for required checks and requires the current review record
-plus explicit merge authorization for `--authority-head=<full SHA>`. On the local provider,
-the exact-head `approve` command checks the review record and writes the native approval.
-Prompt for approval after checks pass and reuse exact grants that already cover the candidate.
+GitHub source promotion waits for required checks and requires the current review record.
+[END](../docs/RELEASE-WORKFLOW.md) reuses a protected repository grant for covered candidates.
+For uncovered candidates, obtain exact-head authorization after checks pass and pass
+`--authority-head=<full SHA>`. On the local provider, the exact-head `approve` command
+checks the review record and writes the native approval.
 A review record carries no merge authority. Source, comparison base or preview drift
 requires refreshed evidence. Canonical Dev release also requires canonical sync,
 protected push CI and served SHA readback. Production delivery uses its own receipts.

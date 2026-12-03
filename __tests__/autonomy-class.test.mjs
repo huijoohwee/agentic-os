@@ -74,6 +74,7 @@ function fixture(t) {
 test('paths derive documentation, test, additive, and behavioral classes', () => {
   assert.equal(classifyPath('docs/guide.md'), CLASS_DOCS_ONLY);
   assert.equal(classifyPath('README.md'), CLASS_DOCS_ONLY);
+  assert.equal(classifyWriteSet(['docs/build.mjs']).class, CLASS_BEHAVIORAL);
   assert.equal(classifyPath('__tests__/feature.test.mjs'), CLASS_TEST_ONLY);
   assert.equal(classifyWriteSet([{ path: 'src/new-feature.mjs', added: true }]).class,
     CLASS_ADDITIVE_CONTRACT);
@@ -241,7 +242,7 @@ test('a moving base does not add unrelated upstream paths to the lane write set'
   git(root, 'add', '.');
   git(root, 'commit', '--quiet', '-m', 'base');
   git(root, 'switch', '--quiet', '-c', 'candidate');
-  put(root, 'docs/lane.md', 'lane change\n');
+  put(root, 'docs/feature-notes.md', 'lane change\n');
   git(root, 'add', '.');
   git(root, 'commit', '--quiet', '-m', 'lane');
   const head = git(root, 'rev-parse', 'HEAD');
@@ -252,7 +253,7 @@ test('a moving base does not add unrelated upstream paths to the lane write set'
   const movingBase = git(root, 'rev-parse', 'HEAD');
 
   const entries = collectWriteSet({ repository: root, base: movingBase, head });
-  assert.deepEqual(entries, [{ path: 'docs/lane.md', status: 'A', added: true }]);
+  assert.deepEqual(entries, [{ path: 'docs/feature-notes.md', status: 'A', added: true }]);
   assert.equal(classifyWriteSet(entries).class, CLASS_DOCS_ONLY);
 });
 

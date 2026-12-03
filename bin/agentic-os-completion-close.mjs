@@ -5,6 +5,7 @@ import { runAuthorizedCloseout, hasDevReleasePolicy, verifyDevRelease } from '..
 export { runAuthorizedCloseout };
 import { canonicalJson, governanceDigest } from '../src/governance.mjs';
 import { repoRoot, currentBranch, headSha, isAncestor, observeGit, decodeNulFields, worktreeInventory, acquireOperationLock, finishOperationLock, commonDir, fetch as gitFetch } from '../src/git.mjs';
+import { collectWriteSet, coversClass } from '../src/autonomy-class.mjs';
 import { readBoundedStableFile } from '../src/cleanup-manifest.mjs';
 import { validateWorktreeCleanupPlan, assessWorktreeCleanupEligibility, executeWorktreeCleanup } from '../src/cleanup.mjs';
 import { createWorktreeCleanupPlan, deriveCleanupOwnerStateDigest, validateCleanupEvidenceReceipt } from '../src/cleanup-records.mjs';
@@ -15,10 +16,9 @@ import { collectRecoveryInventory } from '../src/recovery-inventory.mjs';
 import { classifyExistingWorktreeQuarantine, observeWorktreeCleanupTarget, quarantineWorktreeTarget } from '../src/cleanup-quarantine.mjs';
 import { createGitHubTransitionAuthorityVerifier } from '../src/github-transition-authority.mjs';
 import { deriveCompletionCleanupContinuation } from '../src/completion.mjs';
-import { trustedRepositoryProfile } from './agentic-os-auxiliary.mjs'; import { inspectCompletionStatus } from './agentic-os-completion-status.mjs';
+import { assertProfileCurrent, trustedRepositoryProfile } from './agentic-os-auxiliary.mjs'; import { inspectCompletionStatus } from './agentic-os-completion-status.mjs';
 import { providerPolicy } from '../src/queue.mjs'; import { option, flag } from './agentic-os-argv.mjs';
 import { privateDirectoryIdentity, assertPrivateDirectoryIdentity, readPrivateFile, writePrivateFileExclusive } from '../src/file-integrity.mjs';
-
 const PLAN_SCHEMA = 'agentic-os/completion-close-plan/v1';
 export const EMPTY_ACTIVE_LANE_RETIREMENT_PLAN = 'agentic-os/empty-active-lane-retirement-plan/v1';
 export const EMPTY_ACTIVE_LANE_RETIREMENT_ELIGIBILITY = 'agentic-os/empty-active-lane-retirement-eligibility/v1';
@@ -142,7 +142,6 @@ function applyEmptyActiveLaneRetirement(plan, { root, profile, now = Date.now } 
 }
 function emptyLaneLocked(root, operation) { const lock = acquireOperationLock('agentic-os-empty-active-lane-retirement', root); if (!lock) fail('blocked-empty-active-lane-retirement-busy', 'another empty active lane retirement is in progress'); let result, error; try { result = operation(); } catch (caught) { error = caught; } return finishOperationLock(lock, { label: 'empty active lane retirement', result, error, artifacts: error?.operationArtifacts ?? null }); }
 export function runEmptyActiveLaneRetirement({ root, argv, profile, out = line => process.stdout.write(`${line}\n`), err = line => process.stderr.write(`${line}\n`), now = Date.now } = {}) { try { return emptyLaneLocked(root, () => { const plan = planEmptyActiveLaneRetirement({ root, ref: option(argv, 'ref'), profile, issuedAt: now() }); out(JSON.stringify(plan)); out(JSON.stringify(applyEmptyActiveLaneRetirement(plan, { root, profile, now }))); return 0; }); } catch (error) { err(`${error.reason ?? 'blocked-empty-active-lane-retirement'}: ${error.message}`); return 1; } }
-
 /** Bounded private evidence, never authority. Each retry reobserves native owners. */
 function closeoutEvidence(root, ref, head) {
   const directory = join(commonDir(root), `agentic-os-closeout-${governanceDigest({ ref, head })}`);
@@ -166,7 +165,6 @@ function closeoutEvidence(root, ref, head) {
   };
   return { read, save, directory };
 }
-/** The default END composes existing owners; advanced providers remain lazy. */
 export async function runCoreCloseout({ root, argv, policy, profile, integrate, out = console.log, err = console.error }) {
   const ref = option(argv, 'ref'), expectedHead = option(argv, 'expected-head') ?? get(ref, root)?.head, selectedEffects = option(argv, 'effects') ?? 'end', effects = selectedEffects === 'end' ? ['merge', 'sync', 'cleanup'] : selectedEffects.split(',');
   if (!isLaneRef(ref) || !sha(expectedHead) || currentBranch(root) !== policy.protectedBranch)
@@ -179,7 +177,7 @@ export async function runCoreCloseout({ root, argv, policy, profile, integrate, 
     const remote = profile.canonical.remoteRef.match(/^refs\/remotes\/([^/]+)\//u)?.[1];
     if (!remote) fail('blocked-closeout-remote', 'Canonical remote is missing');
     gitFetch(remote, root);
-    const { observeGitHubReview } = await import('../src/github-provider.mjs'); let checkWorkflow;
+    const { gh, observeGitHubReview } = await import('../src/github-provider.mjs'); let checkWorkflow;
     const observe = async () => {
       const observed = observeGitHubReview({ ref, expectedHead, profile, cwd: root });
       if (!observed.sourceHeadBound) fail('blocked-closeout-preflight-review', `${observed.reason}; bind the exact lane review before END; no effects attempted`);
@@ -213,9 +211,27 @@ export async function runCoreCloseout({ root, argv, policy, profile, integrate, 
         if (code !== 0) return { code };
         if (planned?.head !== expectedHead) fail('blocked-closeout-head-drift', 'Promotion plan head differs');
         journal.save('promotion-plan', planned);
-        // Native promotion reads a plan envelope; retain it separately from the audit envelope.
         const planPath = join(journal.directory, `native-plan-${Date.now()}-${governanceDigest(planned)}.json`);
         writePrivateFileExclusive(planPath, Buffer.from(JSON.stringify(planned)), { maxBytes: 65_536 });
+        const grant = authorityHead === null && policy.protectedBranch === 'main' && profile.requiredChecks.length
+          ? observeGit(['show', `${planned.base}:.agentic-os/autonomous-merge`], { cwd: root, allowFail: true, maxBuffer: 64 }) : null;
+        if (['docs-only', 'behavioral'].includes(grant) && coversClass({ grantCeiling: grant, derivedClass: planned.authorityClass })) {
+          if (assertProfileCurrent(root, policy, profile) !== planned.base || !isAncestor(planned.base, planned.head, root))
+            fail('blocked-closeout-merge-base', 'Refresh the exact PR against the fetched protected base');
+          const reserved = get(ref, root)?.writePaths ?? [];
+          const writes = collectWriteSet({ repository: root, base: planned.base, head: planned.head });
+          if (writes.some(({ path, previousPath }) => [path, previousPath].some((file) => file
+            && !reserved.some((prefix) => file === prefix || file.startsWith(`${prefix}/`)))))
+            fail('blocked-closeout-merge-scope', 'Autonomous merge needs every changed path in the lane reservation');
+          const protection = gh(['api', `repos/${planned.repository}/branches/main/protection`, '--hostname', 'github.com'], { cwd: root });
+          const checks = protection?.required_status_checks;
+          if (protection?.enforce_admins?.enabled !== true || protection?.allow_force_pushes?.enabled !== false
+            || !protection?.required_pull_request_reviews || checks?.strict !== true
+            || !Array.isArray(checks.contexts) || !profile.requiredChecks.every((name) => checks.contexts.includes(name)))
+            fail('blocked-closeout-merge-protection', 'Autonomous merge needs enforced PR protection and fresh-base checks; exact-head approval is available');
+          journal.save('merge-grant', { ceiling: grant, profileDigest: profile.profileDigest, planDigest: planned.digest });
+          authorityHead = planned.head;
+        }
         const applied = await complete.runSourcePromotion({ root, argv: ['apply', `--plan=${planPath}`, `--authorize=sha256:${planned.digest}`,
           ...(authorityHead ? [`--authority-head=${authorityHead}`] : [])], profile, out: capture(value => { receipt = value; }) });
         if (applied === 0) gitFetch(remote, root);
