@@ -40,4 +40,24 @@ test('committed candidates reject direct routes, new copies, projection drift an
   assert.deepEqual(check(commit()), []);
   write('projection.mjs','divergent');
   assert.match(check(commit()).join('\n'),/does not match/);
+
+  const owner = 'agentic-geo', source = 'src/core.mjs', projection = 'dist/core.mjs';
+  git('reset', '--hard', baseline);
+  mkdirSync(join(root, 'src'));
+  mkdirSync(join(root, 'dist'));
+  mkdirSync(join(root, '.agentic-os'));
+  for (const path of [source, projection]) write(path, 'export const version = 1;\n');
+  const initial = commit();
+  const currentPolicy = { ...policy, assets: [[owner, source, git('rev-parse', initial + ':' + source)]] };
+  const inspect = (repo, rev) => audit(root, repo, initial, rev, currentPolicy).errors;
+  write('.agentic-os/owner-projections.json', JSON.stringify({ [projection]: { owner, source } }));
+  for (const path of [source, projection]) write(path, 'export const version = 2;\n');
+  const updated = commit();
+  assert.deepEqual(inspect(owner, updated), []);
+  assert.match(inspect('product', updated).join('\n'), /does not match/);
+  write('.agentic-os/owner-projections.json', JSON.stringify({ [projection]: { owner, source: projection } }));
+  assert.match(inspect(owner, commit()).join('\n'), /does not match/);
+  write('.agentic-os/owner-projections.json', JSON.stringify({ [projection]: { owner, source } }));
+  write(projection, 'export const version = 1;\n');
+  assert.match(inspect(owner, commit()).join('\n'), /does not match/);
 });
