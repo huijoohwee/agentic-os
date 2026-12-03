@@ -17,7 +17,7 @@ const sources = {
   'agentic-design-system': /^(?:site\/(?:[^/]+\.(?:js|mjs|css|json)|(?:tokens|vendor)\/[^/]+\.(?:json|css))|packages\/react-[^/]+\/src\/.+\.tsx?)$/,
   'agentic-sheets': /^sheets\/[^/]+\.(?:mjs|css|json)$/,
   'agentic-base': /^(?:src\/.*\.mjs|packages\/views-react\/src\/.+\.(?:ts|tsx|mjs))$/,
-  'agentic-geo': /^src\/core\.mjs$/,
+  'agentic-geo': /^src\/(?:core|views|directory-view|svg-view)\.mjs$/,
 };
 function tree(cwd, rev) {
   const rows = new Map();
