@@ -5,6 +5,7 @@ import { createHash } from 'node:crypto';
 import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
+import { checkChangedDesignStyles } from '../scripts/check-design-token-overrides.mjs';
 import { createRepositoryProfile } from '../src/governance.mjs';
 import {
   validateMatrix, checkOwnerAuthenticity, checkValueEquivalence,
@@ -246,4 +247,36 @@ test('design central-variable override scan rejects redeclaration in authored st
   checkNoCentralOverrides(clean, ['sheets/styles.css'], centralVars, 'sheets');
   const override = dcRepo(t, { 'sheets/styles.css': ':root{--agentic-row-height:40px}' });
   assert.throws(() => checkNoCentralOverrides(override, ['sheets/styles.css'], centralVars, 'sheets'), /redeclares centrally owned/u);
+});
+
+test('design conformance rejects nested surface overrides and escaped token names', t => {
+  const centralVars = new Set(['--agentic-font-size-body']);
+  const approved = dcRepo(t, { 'ui.css': '/* --agentic-font-size-body: 20px */ .report{font-size:var(--agentic-font-size-body)} .agentic-toolbar{grid-area:tools}' });
+  checkNoCentralOverrides(approved, ['ui.css'], centralVars, 'report');
+  const bad = dcRepo(t, { 'ui.css': '@media screen { .agentic-popover-surface { border-width: 5px } }' });
+  assert.throws(() => checkNoCentralOverrides(bad, ['ui.css'], centralVars, 'report'), /redefines a shared surface/u);
+  const escaped = dcRepo(t, { 'ui.css': String.raw`:root{--agentic-\66 ont-size-body: 20px}` });
+  assert.throws(() => checkNoCentralOverrides(escaped, ['ui.css'], centralVars, 'report'), /redeclares centrally owned --agentic-font-size-body/u);
+});
+
+test('fleet design gate rejects new CSS overrides and accepts a geometry input', t => {
+  const git = (root, args) => execFileSync('git', ['-C', root, ...args]);
+  const repo = dcRepo(t, { 'sheets/styles.css': '.sheet { min-width: 0 }' });
+  const options = { repository: 'github.com/huijoohwee/agentic-sheets', root: repo.path, base: repo.head, git };
+  const commit = (file, content) => {
+    writeFileSync(join(repo.path, file), content);
+    git(repo.path, ['add', file]);
+    git(repo.path, ['commit', '-qm', 'candidate']);
+    return git(repo.path, ['rev-parse', 'HEAD']).toString().trim();
+  };
+  let revision = commit('sheets/styles.css', '.sheet { --agentic-dashboard-top-inset: 0px }');
+  checkChangedDesignStyles({ ...options, revision });
+  revision = commit('extra.css', ':root { --agentic-control-border-width: 5px }');
+  assert.throws(() => checkChangedDesignStyles({ ...options, revision }), /redeclares centrally owned .* in extra\.css/u);
+  const inherited = revision;
+  revision = commit('extra.css', ':root { --agentic-control-border-width: 6px }');
+  const moved = { ...options, base: inherited, revision };
+  const message = /redeclares centrally owned .* in extra\.css/u;
+  // The newly added override remains discoverable even when a later candidate edits it.
+  assert.throws(() => checkChangedDesignStyles({ ...moved, base: options.base }), message);
 });
