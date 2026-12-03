@@ -4,53 +4,132 @@
   "designSystemOwner": "github.com/huijoohwee/agentic-design-system",
   "alignment": {
     "policy": "unified-release-with-bounded-value-equivalent-skew",
-    "targetRevision": "6f79f90d27a6bac8e5ef1c69b9ba624dabd307e5",
-    "sharedUiSourceSha256": "sha256:6bd5664d4a46edeeef95ca8423964a991cc3007ce9acd0cb3779326caefbc04c",
-    "sharedUiProjectionSha256": "sha256:1d9a522cad46ba14490fcd6bd544360f2471a322f7785eb9725e0c899ee16be2",
+    "targetRevision": "43a9b1db9f66ddfe97b927558aff3dbe3a538f08",
+    "sharedUiSourceSha256": "sha256:f1ff7d4e0c012c7f05b152d6507d10b7f6241a9e246ea0c8f66b767dd10df34c",
+    "sharedUiProjectionSha256": "sha256:b65cacafb21d31274e43b9cdf12aa565b075d0286cbd4803964fc57870c75740",
     "convergence": "next-design-system-release",
-    "note": "Design System owns the shared profile and selected-row outline class. Every direct consumer pins the same owner revision and projection bytes; Canvas OS consumes verified Graph output."
+    "note": "Use the protected Design System release or prove identical shared CSS bytes. Canvas OS receives its browser UI through Graph. Geo has no browser surface."
   },
   "consumers": [
     {
       "repository": "github.com/huijoohwee/agentic-base",
       "kind": "installed-package",
       "pinPath": "package.json",
-      "registryRevision": "6f79f90d27a6bac8e5ef1c69b9ba624dabd307e5",
+      "registryRevision": "43a9b1db9f66ddfe97b927558aff3dbe3a538f08",
       "alignment": "aligned",
       "sharedUiProjectionPath": "site/vendor/shared-ui-profile.css",
-      "ownedStylesheets": []
+      "ownedStylesheets": [
+        "demo/styles.css",
+        "packages/views-react/dev/styles.css",
+        "packages/views-react/src/calendar/calendar.css",
+        "packages/views-react/src/dashboard/dashboardWidgetBoard.css",
+        "packages/views-react/src/dashboard/dashboardWidgetCards.css",
+        "packages/views-react/src/dashboard/dashboardWidgetFrame.css",
+        "packages/views-react/src/dashboard/dashboardWidgetSection.css",
+        "packages/views-react/src/settings/fieldWorkbench.css"
+      ],
+      "deliveredCss": {
+        "packages/views-react/src/browser/shared-ui-profile.css": "site/vendor/shared-ui-profile.css",
+        "packages/views-react/src/controls/toolbar.css": "site/toolbar.css",
+        "packages/views-react/src/panels/floatingPanelShell.css": "site/floating-panel.css"
+      }
     },
     {
       "repository": "github.com/huijoohwee/agentic-commerce-os",
       "kind": "vendored-pin",
       "pinPath": "config/shared-ui-profile.pin.json",
-      "registryRevision": "6f79f90d27a6bac8e5ef1c69b9ba624dabd307e5",
+      "registryRevision": "43a9b1db9f66ddfe97b927558aff3dbe3a538f08",
       "alignment": "aligned",
       "sharedUiProjectionPath": "site/vendor/shared-ui-profile.css",
       "ownedStylesheets": [
-        "public/local-first/workspace-shell.css"
-      ]
+        "public/local-first/style.css",
+        "public/local-first/workspace-shell.css",
+        "public/local-first/commerce-shell.css",
+        "public/local-first/sme-business-pack.css",
+        "public/local-first/workspace-pack.css",
+        "public/local-first/housing-comparison.css",
+        "public/local-first/planning-explorer.css"
+      ],
+      "deliveredCss": {
+        "public/local-first/calendar.css": "site/calendar.css",
+        "public/local-first/collection-layout.css": "site/collection-layout.css",
+        "public/local-first/floating-panel.css": "site/floating-panel.css",
+        "public/local-first/panel-section.css": "site/panel-section.css",
+        "public/local-first/popover-surface.css": "site/popover-surface.css",
+        "public/local-first/toolbar.css": "site/toolbar.css",
+        "public/local-first/shared-ui-profile.css": "site/vendor/shared-ui-profile.css"
+      }
     },
     {
       "repository": "github.com/huijoohwee/agentic-sheets",
       "kind": "vendored-pin",
       "pinPath": "design/shared-ui-profile.pin.json",
-      "registryRevision": "6f79f90d27a6bac8e5ef1c69b9ba624dabd307e5",
+      "registryRevision": "43a9b1db9f66ddfe97b927558aff3dbe3a538f08",
       "alignment": "aligned",
       "sharedUiProjectionPath": "site/vendor/shared-ui-profile.css",
       "ownedStylesheets": [
         "sheets/styles.css"
-      ]
+      ],
+      "deliveredCss": {
+        "design/collection-layout.css": "site/collection-layout.css",
+        "design/floating-panel.css": "site/floating-panel.css",
+        "design/panels.css": "site/panels.css",
+        "design/panel-section.css": "site/panel-section.css",
+        "design/toolbar.css": "site/toolbar.css",
+        "design/shared-ui-profile.css": "site/vendor/shared-ui-profile.css"
+      }
     },
     {
       "repository": "github.com/huijoohwee/agentic-graph",
       "kind": "vendored-pin",
       "pinPath": "canvas/src/styles/shared-ui-profile.pin.json",
-      "registryRevision": "6f79f90d27a6bac8e5ef1c69b9ba624dabd307e5",
+      "registryRevision": "43a9b1db9f66ddfe97b927558aff3dbe3a538f08",
       "alignment": "aligned",
       "sharedUiProjectionPath": "site/vendor/shared-ui-profile.css",
       "ownedStylesheets": [
-        "canvas/src/index.css"
+        "canvas/src/components/AnimaticCanvas.css",
+        "canvas/src/components/DashboardCanvas/dashboardWidgetFlip.css",
+        "canvas/src/components/StoryboardWidget/widgetSelectionChrome.css",
+        "canvas/src/components/timeline/TimelinePlayhead.css",
+        "canvas/src/components/timeline/TimelineTransportControls.css",
+        "canvas/src/components/timeline/TimelineTransportControlsMermaidGantt.css",
+        "canvas/src/components/timeline/TimelineTransportLane.css",
+        "canvas/src/components/timeline/TimelineTransportPlayer.css",
+        "canvas/src/components/timeline/VideoSequenceTimelineClipMeta.css",
+        "canvas/src/components/timeline/VideoSequenceTimelineDenseFbf.css",
+        "canvas/src/components/timeline/VideoSequenceTimelineRuler.css",
+        "canvas/src/components/timeline/VideoSequenceTimelineRulerTimeAxis.css",
+        "canvas/src/components/timeline/VideoSequenceTimelineScope.css",
+        "canvas/src/features/block-editor/blockShapes.css",
+        "canvas/src/features/gitgraph/GanttTimelineTransportClipContext.css",
+        "canvas/src/features/markdown/ui/markdownDataViewCalendar.css",
+        "canvas/src/features/panels/views/graph-fields/graphFieldLayout.css",
+        "canvas/src/features/python-learning/learningSpatialView.css",
+        "canvas/src/features/python-learning/pythonLearning.css",
+        "canvas/src/features/sequence/SequenceFlow.css",
+        "canvas/src/features/supply-chain/supplyChainOverview.css",
+        "canvas/src/features/three/CameraMotionMarkRetime.css",
+        "canvas/src/features/workspace-project/workspaceProject.css",
+        "canvas/src/index.css",
+        "canvas/src/lib/cards/CardMediaAlbum.css",
+        "canvas/src/styles/aie-book-demo-responsive.css",
+        "canvas/src/styles/application-typography.css",
+        "canvas/src/styles/design-dom-inspect-responsive.css",
+        "canvas/src/styles/design-system-responsive.css",
+        "canvas/src/styles/grabmaps-discovery-responsive.css",
+        "canvas/src/styles/markdown-codeblock-responsive.css",
+        "canvas/src/styles/markdown-gallery-responsive.css",
+        "canvas/src/styles/markdown-kanban-actions.css",
+        "canvas/src/styles/markdown-media-responsive.css",
+        "canvas/src/styles/markdown-presentation-responsive.css",
+        "canvas/src/styles/page-responsive.css",
+        "canvas/src/styles/preview-panel-responsive.css",
+        "canvas/src/styles/responsive-canvas-toolbar.css",
+        "canvas/src/styles/responsive-toolbar.css",
+        "canvas/src/styles/shared-borders.css",
+        "canvas/src/styles/storyboard-widget-manager-responsive.css",
+        "canvas/src/styles/tailwind-theme.css",
+        "canvas/src/styles/toast-responsive.css"
       ],
       "intentPalette": {
         "ownerPath": "site/ui-intent-palette.json",
@@ -58,13 +137,17 @@
         "pinPath": "grph-shared/src/ui/ui-intent-palette.pin.json",
         "derivationPath": "grph-shared/src/ui/intentTokens.ts",
         "forbiddenLiteral": "text-blue-600"
+      },
+      "deliveredCss": {
+        "canvas/src/styles/shared-ui-profile.css": "site/vendor/shared-ui-profile.css",
+        "canvas/public/typography.css": "site/vendor/typography.css"
       }
     },
     {
       "repository": "github.com/huijoohwee/agentic-trading-platform",
       "kind": "exact-snapshot",
       "pinPath": "scripts/owner-revisions.json",
-      "registryRevision": "6f79f90d27a6bac8e5ef1c69b9ba624dabd307e5",
+      "registryRevision": "43a9b1db9f66ddfe97b927558aff3dbe3a538f08",
       "alignment": "aligned",
       "sharedUiProjectionPath": "site/vendor/shared-ui-profile.css",
       "ownedStylesheets": [
@@ -85,6 +168,32 @@
         "reachabilityEvidence": "No committed web HTML, module, or build script references web/styles.css; the active builder consumes verified native Graph output (web/build.mjs). Disposal requires separate cleanup authorization."
       },
       "ownedStylesheets": []
+    },
+    {
+      "repository": "github.com/huijoohwee/agentic-gateway",
+      "kind": "installed-package",
+      "pinPath": "package.json",
+      "registryRevision": "43a9b1db9f66ddfe97b927558aff3dbe3a538f08",
+      "alignment": "aligned",
+      "sharedUiProjectionPath": "site/vendor/shared-ui-profile.css",
+      "ownedStylesheets": [
+        "tools/reference-view.css"
+      ]
+    },
+    {
+      "repository": "github.com/huijoohwee/msme-launch",
+      "kind": "exact-snapshot",
+      "pinPath": "owners.json",
+      "registryRevision": "43a9b1db9f66ddfe97b927558aff3dbe3a538f08",
+      "alignment": "aligned",
+      "sharedUiProjectionPath": "site/vendor/shared-ui-profile.css",
+      "ownedStylesheets": [
+        "web/style.css"
+      ]
+    },
+    {
+      "repository": "github.com/huijoohwee/agentic-geo",
+      "kind": "headless"
     }
   ]
 }
