@@ -273,4 +273,10 @@ test('fleet design gate rejects new CSS overrides and accepts a geometry input',
   checkChangedDesignStyles({ ...options, revision });
   revision = commit('extra.css', ':root { --agentic-control-border-width: 5px }');
   assert.throws(() => checkChangedDesignStyles({ ...options, revision }), /redeclares centrally owned .* in extra\.css/u);
+  const inherited = revision;
+  revision = commit('extra.css', ':root { --agentic-control-border-width: 6px }');
+  const moved = { ...options, base: inherited, revision };
+  const message = /redeclares centrally owned .* in extra\.css/u;
+  // The newly added override remains discoverable even when a later candidate edits it.
+  assert.throws(() => checkChangedDesignStyles({ ...moved, base: options.base }), message);
 });

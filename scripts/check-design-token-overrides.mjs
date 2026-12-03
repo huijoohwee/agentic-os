@@ -17,18 +17,22 @@ function cssCode(text) {
     });
 }
 
-export function designTokenOverrides(text, centralVariables) {
+const normalize = value => value.trim().replace(/\s+/gu, ' ');
+
+export function designTokenOverrides(text, centralVariables, compareValues = false) {
   const css = cssCode(text);
   const findings = [];
-  for (const match of css.matchAll(/(--[\w-]+)\s*:/gu)) {
+  for (const match of css.matchAll(/(--[\w-]+)\s*:([^;{}]*)/gu)) {
     const name = match[1];
-    if ((centralVariables?.has(name) ?? false) || (sharedVariable.test(name) && !placementInputs.has(name))) findings.push('redeclares centrally owned ' + name);
+    if ((centralVariables?.has(name) ?? false) || (sharedVariable.test(name) && !placementInputs.has(name))) {
+      findings.push('redeclares centrally owned ' + name + (compareValues ? ': ' + normalize(match[2]) : ''));
+    }
   }
   for (const match of css.matchAll(/(?<=^|[{}])\s*([^{}]+)\{(?=([^{}]*))/gu)) {
     const selector = match[1].trim();
     const subjects = selector.replace(/:not\((?:[^()]|\([^()]*\))*\)/gu, '');
     if (!selector.startsWith('@') && sharedClass.test(subjects) && presentation.test(match[2])) {
-      findings.push('redefines a shared surface in ' + selector.replace(/\s+/gu, ' '));
+      findings.push('redefines a shared surface in ' + normalize(selector) + (compareValues ? ': ' + normalize(match[2]) : ''));
     }
   }
   return findings;
@@ -51,8 +55,8 @@ export function checkChangedDesignStyles({ repository, root, revision, base, git
   const added = selected('A', ['*.css']).filter(path => !Object.hasOwn(entry.deliveredCss ?? {}, path));
   const changed = authored.size ? selected('MT', [...authored]) : [];
   for (const path of new Set([...added, ...changed])) {
-    const current = designTokenOverrides(text(git(root, ['show', `${revision}:${path}`])));
-    const inherited = added.includes(path) ? [] : designTokenOverrides(text(git(root, ['show', `${base}:${path}`])));
+    const current = designTokenOverrides(text(git(root, ['show', `${revision}:${path}`])), undefined, true);
+    const inherited = added.includes(path) ? [] : designTokenOverrides(text(git(root, ['show', `${base}:${path}`])), undefined, true);
     for (const finding of current) {
       const index = inherited.indexOf(finding);
       if (index === -1) throw new Error(`fleet-reuse: ${repository} ${finding} in ${path}`);
