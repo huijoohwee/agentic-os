@@ -5,35 +5,30 @@
    commits/publishes. Clean worktrees can contain unpublished commits.
    Parking/abandonment requires an explicit owner decision.
    Corrections fast-forward the same open, unqueued PR; preserve history and refresh checks.
-   Use successors after publish. Preflight base, active PRs and workflow SHA before CI; cleanup inventory follows merge.
+   Use successors after publish. Preflight base, active PRs and workflow SHA before CI.
 3. END from canonical selects only caller-authorized effects:
 
    ```sh
-   agentic-os complete-adlc --apply --ref=<lane> --authority-head=<sha> --stopped
+   agentic-os complete-adlc --apply --ref=<lane> --stopped
    ```
 
    Default binds the published lane head and selects merge, sync, and cleanup; `--stopped` acknowledges cleanup.
-   Exact selection remains available:
+   To pin the selection, use `--expected-head=<sha> --effects=merge,sync,cleanup --stopped`.
 
-   ```sh
-   agentic-os complete-adlc --apply --ref=<lane> --authority-head=<sha> \
-     --expected-head=<sha> --effects=merge,sync,cleanup --stopped
-   ```
+Merge requires green checks, [candidate review](../guides/REVIEW-PREVIEW.md) and verified zero-cost
+provider effects. Owners enable autonomous END merges with `docs-only` or `behavioral` in
+`.agentic-os/autonomous-merge` on protected `main`. END verifies the profile, exact PR head, reserved
+paths, fetched base and live PR protection with fresh-base checks enforced for admins. GitHub enforces
+required reviews. Use `--authority-head=<sha>` for changes outside the grant.
 
-END needs remote integration and canonical sync. Merge needs green required checks, the
-[candidate review](../guides/REVIEW-PREVIEW.md), and approval for `--authority-head=<sha>`.
 Reuse covered grants; rerun after interruption. Exit `2` names a wait or
 uncovered effect; receipts grant no authority. Merge, sync, recoverable cleanup
 and allocation release retain separate proof. Refs/objects and unrelated bytes
 stay. For clean lanes merged into current main, use `cleanup auto --target=<worktree>`.
-It uses ordinary no-force `git worktree remove`; Git refs and objects remain. Provider
-authority stays separate. See [cleanup policy](../guides/CLEANUP-RESIDUE-DEFAULT.md).
-`merge` proves remote inclusion; `sync` aligns canonical for
-`npm run dev`. Tracked edits, collisions or identity drift require recovery. See
-[recovery](../guides/USER-CLEANUP.md).
+See [cleanup policy](../guides/CLEANUP-RESIDUE-DEFAULT.md) and [recovery](../guides/USER-CLEANUP.md).
+Tracked edits, collisions or identity drift require recovery.
 Batch: `agentic-os complete-adlc --worktrees=<registered-root>`.
-Delivery: [DEPLOY](../guides/DEPLOY-WORKFLOW.md) requires Dev/Prod identity and rollback proofs.
-Source closure never implies product delivery.
+Source closure never implies product delivery. See [DEPLOY](../guides/DEPLOY-WORKFLOW.md).
 
 For asset releases, verify current local owner refs with `npm run fleet:reuse -- --root=<consumer> --fresh`.
 

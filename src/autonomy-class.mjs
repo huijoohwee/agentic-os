@@ -25,7 +25,6 @@ export const CLASS_ORDER = Object.freeze([
 ]);
 
 export const ESCALATING_CLASSES = Object.freeze([CLASS_AUTHORITY_CONTROLLING]);
-
 /** Executable agentic-os surfaces that can widen who may write, land, or retire. */
 export const AGENTIC_OS_AUTHORITY_PATHS = Object.freeze([
   '.agentic-os.json',
@@ -39,6 +38,7 @@ export const AGENTIC_OS_AUTHORITY_PATHS = Object.freeze([
   'bin/agentic-os-transition.mjs',
   'bin/agentic-os-argv.mjs',
   'bin/agentic-os-config.mjs',
+  'bin/agentic-os-completion-close.mjs',
   'bin/agentic-os-doc-budget.mjs',
   'bin/agentic-os-filter-compare.mjs',
   'bin/agentic-os-filter-materialize.mjs',
@@ -96,20 +96,22 @@ export const AGENTIC_OS_AUTHORITY_PATHS = Object.freeze([
 
 /** Common authority surfaces; embeddings may add code-owned patterns. */
 export const AUTHORITY_PATTERNS = Object.freeze([
+  /^docs\/(?:adlc-runtime-rules|budgets|collaboration-runtime-contract|conflict-resolution|deploy|governance|lane|lifecycle-completion|merge-queue|production-core-runtime-release|release-workflow|rollback|start-workflow)\.md$/iu,
+  /^guides\/(?:AUTONOMOUS-GOAL-PURSUIT|CONSUMER-RELEASE-ENFORCEMENT|DEPLOY-WORKFLOW|REVIEW-PREVIEW|SYSTEM-PROMPT-RUNTIME)\.md$/u,
   /^\.githooks\//u,
   /^\.github\/(?:actions|workflows)\//u,
   /^\.circleci\//u,
   /^\.buildkite\//u,
   /^\.gitlab-ci\.ya?ml$/u,
   /^azure-pipelines\.ya?ml$/u,
-  /^(?:\.github\/)?CODEOWNERS$/u,
+  /^(?:(?:\.github\/)?CODEOWNERS|(?:.*\/)?AGENTS\.md|\.agentic-os\/autonomous-merge)$/u,
   /^(?:package-lock\.json|npm-shrinkwrap\.json|pnpm-lock\.yaml|yarn\.lock)$/u,
   /^(?:bin|lib|scripts|src|tools)\/.*(?:guard|authority|authorization|lease|admission|queue|release|publish|deploy|policy).*$/u,
   /(?:^|\/)(?:credentials|secrets)(?:\.|\/|$)/u,
 ]);
 
-const DOCS_PATTERNS = Object.freeze([/^docs\//u, /\.md$/u, /^llms\.txt$/u]);
-const TEST_PATTERNS = Object.freeze([/^__tests__\//u, /\.test\.mjs$/u, /^fixtures\//u]);
+const DOCS_PATTERNS = Object.freeze([/\.md$/u, /^llms\.txt$/u]);
+const TEST_PATTERNS = Object.freeze([/(?:^|\/)__tests__\//u, /\.(?:test|spec)\.[cm]?[jt]sx?$/u, /^fixtures\//u]);
 const STATUS_PATTERN = /^(?:[AMDTUXB]|[RC](?:100|0[0-9]{2}))$/u;
 
 function normalizePath(value) {
