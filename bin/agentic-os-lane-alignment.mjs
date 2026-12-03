@@ -37,7 +37,7 @@ function cleanIndex(cwd, revision) {
 function identity({ cwd, ref, expectedHead, targetRef, expectedTarget, stopped }, acceptedHead = expectedHead) {
   if (stopped !== true) fail('stopped');
   if (!SHA.test(expectedHead ?? '') || !SHA.test(expectedTarget ?? '') || !isLaneRef(ref) || !/^refs\/remotes\/[^/]+\/.+/u.test(targetRef ?? '')) fail('input');
-  if (!isAbsolute(cwd) || realpathSync(cwd) !== cwd || realpathSync(repoRoot(cwd)) !== cwd || gitDir(cwd) === commonDir(cwd) || currentBranch(cwd) !== ref || !worktrees(cwd).some(row => realpathSync(row.path) === cwd && row.branch === ref)) fail('path');
+  if (!isAbsolute(cwd) || realpathSync(cwd) !== cwd || realpathSync(repoRoot(cwd)) !== cwd || gitDir(cwd) === commonDir(cwd) || currentBranch(cwd) !== ref || !worktrees(cwd).some(row => row.branch === ref && realpathSync(row.path) === cwd)) fail('path');
   const live = headSha('HEAD', cwd); if (live !== acceptedHead) fail('head'); if (headSha(targetRef, cwd) !== expectedTarget) fail('target');
   const remote = configuredRemote(targetRef.split('/')[2], cwd), transport = remoteTransport(remote, cwd);
   if (remoteRefSha(remote, ref, cwd, transport.fetchUrl) !== null) fail('published'); return cwd; }
