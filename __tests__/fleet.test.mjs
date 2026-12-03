@@ -1,5 +1,6 @@
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
+import '../scripts/check-owner-reuse.test.mjs';
 import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync, symlinkSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -416,6 +417,11 @@ test('the existing package export matches the gateway pin and fleet discovery na
 test('fleet-workflow-contract binds START and ADLC to the registered authority', async () => {
   const read = path => readFileSync(new URL('../' + path, import.meta.url), 'utf8');
   const actual = validateOwnershipPolicy(JSON.parse(read('catalog/fleet-ownership.json')));
+  const assets = JSON.parse(read('catalog/owner-reuse.json')).assets;
+  const geo = new Set(assets.filter(([owner]) => owner === 'agentic-geo').map(([, path]) => path));
+  for (const name of ['core', 'views', 'directory-view', 'svg-view']) {
+    assert.ok(geo.has('src/' + name + '.mjs'), 'Missing shared Geo source: ' + name);
+  }
   assert.equal(actual.repositories.length, 15);
   const { devReleaseRepositories } = await import('../lib/dev-release.mjs');
   assert.deepEqual(devReleaseRepositories().sort(), actual.repositories.map(r => r.id).sort());
