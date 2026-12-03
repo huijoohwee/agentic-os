@@ -38,8 +38,8 @@
       "repository": "github.com/huijoohwee/agentic-commerce-os",
       "kind": "vendored-pin",
       "pinPath": "config/shared-ui-profile.pin.json",
-      "registryRevision": "e37e76f469147daa27822850c2babb06dc2640bd",
-      "alignment": "value-equivalent-skew",
+      "registryRevision": "43a9b1db9f66ddfe97b927558aff3dbe3a538f08",
+      "alignment": "aligned",
       "sharedUiProjectionPath": "site/vendor/shared-ui-profile.css",
       "ownedStylesheets": [
         "public/local-first/style.css",

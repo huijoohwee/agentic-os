@@ -73,7 +73,8 @@ function snapshot(path) {
     return git('show', `${revision}:${file}`);
   };
   const files = () => git('ls-tree', '-rz', '--name-only', head).toString().split('\0').filter(Boolean);
-  return { head, blob, files, text: file => blob(file).toString(), json: file => JSON.parse(blob(file)) };
+  const protectedHead = () => git('rev-parse', '--verify', 'refs/remotes/origin/main^{commit}').toString().trim();
+  return { head, blob, files, protectedHead, text: file => blob(file).toString(), json: file => JSON.parse(blob(file)) };
 }
 
 // Verify a pin's declared digests against authentic owner bytes at the pinned revisions.
@@ -185,8 +186,11 @@ export function checkDesignConformance(workspace, overrides = {}) {
   need(`sha256:${digest(targetProjection)}` === target.sharedUiProjectionSha256, 'target shared-ui projection drift');
   const centralVars = new Set(JSON.parse(owner.blob('site/tokens/shared-ui-profile.json', target.targetRevision).toString()).tokens.map(token => token.cssVar));
   const targetAssets = new Map(sharedAssets.map(path => [path, owner.blob(path, target.targetRevision)]));
-  const revisions = { 'agentic-os': os.head, 'agentic-design-system': owner.head };
+  const currentOwner = owner.protectedHead();
+  const moved = [...targetAssets].filter(([file, bytes]) => !bytes.equals(owner.blob(file, currentOwner))).map(([file]) => file);
+  const revisions = { 'agentic-os': os.head, 'agentic-design-system': currentOwner };
   const checked = [], failures = [];
+  if (moved.length) failures.push({ consumer: 'agentic-design-system', reason: 'Alignment target has stale shared CSS: ' + moved.join(', ') });
   for (const entry of matrix.consumers) {
     const name = repoName(entry.repository);
     try {
