@@ -22,7 +22,7 @@
     "agentic-design-system": "43a9b1db9f66ddfe97b927558aff3dbe3a538f08",
     "agentic-sheets": "87a0f0f95f1fc08a5db4871e49005da351b96e61",
     "agentic-base": "0157d4c1f34be78096a1588778f23903538dfbe3",
-    "agentic-geo": "7ca1be03b12c80d556fd0dd9eb8ced3c13cddef6"
+    "agentic-geo": "d6a6270277d3c8c57c4db88b177fce60f3f2b1d7"
   },
   "references": [
     {
@@ -291,7 +291,7 @@
     ["agentic-base","src/record-links.mjs","6efd9a86ec9379fc3e6ed837f39c8110dbf200fb","46e11a2fe34d282790117519e9b20444895c1dcc"],
     ["agentic-base","src/record-workspace.mjs","1b01c17f12848b20cef76a6460d85c4adbc1a93a"],
     ["agentic-base","src/schema.mjs","629ac1dfb240b3ca96baae727b47a4684b2104e0","5216483fc8af9ca188027e4a3db8d9136b8637a1"],
-    ["agentic-geo","src/core.mjs","06ba6445b1f17cca94af06c6a1a61e3488627e75"],
+    ["agentic-geo","src/core.mjs","421d84a9dab385011067555ab2c3a071aea23c88","06ba6445b1f17cca94af06c6a1a61e3488627e75"],
     ["huijoohwee.github.io","guidelines/prd-tad-adr-mvp-gtm-guidelines.md","392fcda1917e3df4d04efea7af7fed22a8d5a329"],
     ["huijoohwee.github.io","guidelines/pd-bp-fm-guidelines.md","296eab88784abf7d010730d821d8b6d13beda26e"],
     ["huijoohwee.github.io","guidelines/pitch-deck-guidelines.md","128afc836f6bec747390e50156d066424ca614ca"],
@@ -300,9 +300,9 @@
     ["huijoohwee.github.io","guidelines/adlc-guidelines.md","57b4e015e9891170f9820ce5c259288e85211072"],
     ["huijoohwee.github.io","guidelines/lean-startup-guidelines.md","4b11464d61e0654b817db81850fdc92076824c16"],
     ["huijoohwee.github.io","schema/agentic-rag/v1/context.jsonld","a6c66ec8a3edd5c83c8b4d35d7b7f5f25f54e7af"],
-    ["agentic-os","catalog/dictionaries/DICTIONARY-COMMAND.md","9a901b2ebc4c1367e1b2b0da7d6c0188f64a1973"],
-    ["agentic-os","catalog/dictionaries/DICTIONARY-SEMANTIC.md","b074e00d4fdefe20f35bb62464977c5b2a91813a"],
-    ["agentic-os","catalog/dictionaries/DICTIONARY-BINDING.md","dbd45923286129523888e266dcd8497624fb37cb"],
+    ["agentic-os","catalog/dictionaries/DICTIONARY-COMMAND.md","1fcba7d0d6751907f0508c620648bb1d3ae25bd8","9a901b2ebc4c1367e1b2b0da7d6c0188f64a1973"],
+    ["agentic-os","catalog/dictionaries/DICTIONARY-SEMANTIC.md","bb4d70c6eeeeb9d8fc63e5743685698554a5b78c","b074e00d4fdefe20f35bb62464977c5b2a91813a"],
+    ["agentic-os","catalog/dictionaries/DICTIONARY-BINDING.md","1b19850a9828ff4a2d2eef8e1447c2b26adf5672","dbd45923286129523888e266dcd8497624fb37cb"],
     ["agentic-os","catalog/invocation.json","a7cce9a338f1b74cbdf226d0deb4508426835a0c"],
     ["agentic-os","skills/canvas/SKILL.md","7af6a41a0f547c1a126d64dd95e61500e6f63495"],
     ["agentic-os","skills/esp-idf/SKILL.md","a12a7f38cf58bfba64f45414e0c2ce717b2f54fe"],
