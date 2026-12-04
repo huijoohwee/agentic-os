@@ -101,9 +101,9 @@ function mergedState(plan, options, observed = undefined) {
   validateCleanupReview(plan, options, observed);
   if (plan.mode === RECOVERY_MODE) {
     if (!same(recoveryIntegration(plan, read), plan.integration)) refuse('integration-drift');
-  } else if (plan.changeClass?.fastPath !== true
-    && read(plan.root, ['rev-parse', '--verify', `${plan.head}^{tree}`])
-    !== read(plan.root, ['rev-parse', '--verify', `${plan.merge}^{tree}`])) refuse('merge-tree-drift');
+  } else if (plan.changeClass?.fastPath !== true && read(plan.root, ['rev-parse', '--verify', `${plan.head}^{tree}`])
+    !== read(plan.root, ['rev-parse', '--verify', `${plan.merge}^{tree}`])
+    && !(plan.mode === NO_CI_MODE && recoveryIntegration(plan, read))) refuse('merge-tree-drift');
   if (read(plan.root, ['merge-base', '--is-ancestor', plan.merge, plan.canonical], { allowFail: true }) === null)
     refuse('merge-not-canonical');
   const advertisement = options.observeRemote ? options.observeRemote(plan)

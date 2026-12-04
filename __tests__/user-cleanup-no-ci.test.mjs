@@ -12,7 +12,7 @@ import { parseNoCiArguments } from '../bin/agentic-os-cleanup-no-ci.mjs';
 const NOW = Date.parse('2026-09-14T02:00:00Z');
 const git = (cwd, ...args) => execFileSync('git', args,
   { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
-function fixture(t, { profiled = false, requiredChecks = null, changePath = 'file.txt' } = {}) {
+function fixture(t, { profiled = false, requiredChecks = null, changePath = 'file.txt', advanceBase = false, omitCandidate = false } = {}) {
   const parent = realpathSync(mkdtempSync(join(tmpdir(), 'agentic-os-no-ci-')));
   t.after(() => rmSync(parent, { recursive: true, force: true }));
   const root = join(parent, 'repo'), target = join(parent, 'lane'); mkdirSync(root);
@@ -31,7 +31,15 @@ function fixture(t, { profiled = false, requiredChecks = null, changePath = 'fil
   const branch = 'agent/device/task'; git(root, 'worktree', 'add', '--quiet', '-b', branch, target);
   writeFileSync(join(target, changePath), 'done\n'); git(target, 'add', '.'); git(target, 'commit', '--quiet', '-m', 'candidate');
   const head = git(target, 'rev-parse', 'HEAD');
-  git(root, 'merge', '--squash', '--quiet', branch); git(root, 'commit', '--quiet', '-m', 'merge');
+  if (advanceBase) {
+    writeFileSync(join(root, 'unrelated.txt'), 'independent base change\n');
+    git(root, 'add', 'unrelated.txt');
+    git(root, 'commit', '--quiet', '-m', 'advance base');
+  }
+  if (!omitCandidate) {
+    git(root, 'merge', '--squash', '--quiet', branch);
+    git(root, 'commit', '--quiet', '-m', 'merge');
+  }
   const merge = git(root, 'rev-parse', 'HEAD'); git(root, 'update-ref', 'refs/remotes/origin/main', merge);
   git(root, 'remote', 'add', 'origin', 'https://github.com/example/private.git');
   if (profile) ensureRepositoryTrust(root, profile, { allowCreate: true });
@@ -122,4 +130,20 @@ test('profiled no-CI cleanup requires a trusted profile that declares zero check
   const checked = fixture(t, { requiredChecks: ['test'] });
   assert.throws(checked.plan, /profile-checks-required/u);
   assert.equal(existsSync(checked.target), true);
+});
+
+test('profiled no-CI cleanup accepts the exact merged projection after a disjoint base advance', t => {
+  const s = fixture(t, { requiredChecks: [], advanceBase: true });
+  assert.notEqual(git(s.root, 'rev-parse', s.values.pull.head.sha + '^{tree}'),
+    git(s.root, 'rev-parse', s.values.pull.merge_commit_sha + '^{tree}'));
+  const receipt = s.apply(s.plan());
+  assert.equal(receipt.result, 'quarantined');
+  assert.equal(receipt.review.merge, s.values.pull.merge_commit_sha);
+  assert.equal(receipt.branchRefsMutated, false);
+});
+
+test('profiled no-CI cleanup refuses a merge that omits the reviewed changes', t => {
+  const s = fixture(t, { requiredChecks: [], advanceBase: true, omitCandidate: true });
+  assert.throws(s.plan, /source-not-integrated/u);
+  assert.equal(existsSync(s.target), true);
 });
