@@ -97,6 +97,8 @@ export function validateCommandArguments(command, argv) {
     case 'help': return exact(argv, { flags: ['advanced'] });
     case '--help': return exact(argv, {});
     case 'setup': return exact(argv, { flags: ['adopt'] });
+    case 'local-readmit': return exact(argv, { options: ['ref', 'expected-head', 'expected-base'],
+      requiredOptions: ['ref', 'expected-head', 'expected-base'], flags: ['stopped'], requiredFlags: ['stopped'] });
     case 'approve': case 'integrate': return exact(argv, { options: ['ref', 'expected-head'],
       requiredOptions: ['ref', 'expected-head'], flags: command === 'approve' ? ['integrate'] : [] });
     case 'git-configure': case 'guard-install': case 'doctor':
