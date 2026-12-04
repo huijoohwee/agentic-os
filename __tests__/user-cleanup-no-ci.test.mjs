@@ -5,16 +5,25 @@ import { mkdtempSync, mkdirSync, writeFileSync, existsSync, rmSync, realpathSync
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { planUserCleanup, applyUserCleanup } from '../bin/agentic-os-cleanup-user.mjs';
+import { createRepositoryProfile, RETAIN_ALL_CLEANUP } from '../src/governance.mjs';
+import { ensureRepositoryTrust } from '../src/git-repository.mjs';
 import { parseNoCiArguments } from '../bin/agentic-os-cleanup-no-ci.mjs';
 
 const NOW = Date.parse('2026-09-14T02:00:00Z');
 const git = (cwd, ...args) => execFileSync('git', args,
   { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
-function fixture(t, { profiled = false, changePath = 'file.txt' } = {}) {
+function fixture(t, { profiled = false, requiredChecks = null, changePath = 'file.txt' } = {}) {
   const parent = realpathSync(mkdtempSync(join(tmpdir(), 'agentic-os-no-ci-')));
   t.after(() => rmSync(parent, { recursive: true, force: true }));
   const root = join(parent, 'repo'), target = join(parent, 'lane'); mkdirSync(root);
   git(root, 'init', '--quiet', '--initial-branch=main');
+  const profile = requiredChecks && createRepositoryProfile({
+    repository: 'github.com/example/private',
+    canonical: { localRef: 'refs/heads/main', remoteRef: 'refs/remotes/origin/main' },
+    adapters: { repository: { id: 'git', version: '1' }, provider: { id: 'github', version: '1' } },
+    requiredChecks, cleanup: RETAIN_ALL_CLEANUP,
+  });
+  if (profile) writeFileSync(join(root, '.agentic-os.json'), JSON.stringify(profile));
   if (profiled) writeFileSync(join(root, '.agentic-os.json'), '{}\n');
   mkdirSync(join(root, changePath, '..'), { recursive: true });
   git(root, 'config', 'user.name', 'Fixture'); git(root, 'config', 'user.email', 'fixture@example.invalid');
@@ -25,6 +34,7 @@ function fixture(t, { profiled = false, changePath = 'file.txt' } = {}) {
   git(root, 'merge', '--squash', '--quiet', branch); git(root, 'commit', '--quiet', '-m', 'merge');
   const merge = git(root, 'rev-parse', 'HEAD'); git(root, 'update-ref', 'refs/remotes/origin/main', merge);
   git(root, 'remote', 'add', 'origin', 'https://github.com/example/private.git');
+  if (profile) ensureRepositoryTrust(root, profile, { allowCreate: true });
   git(root, 'config', '--local', 'agentic-os.userCleanup', 'quarantine-no-ci');
   const repository = 'example/private', pr = 7;
   const values = {
@@ -101,4 +111,15 @@ test('standalone no-CI grammar rejects implicit mode and extra options', () => {
   assert.throws(() => parseNoCiArguments(['plan', '--target=/tmp/lane']), /usage/u);
   assert.throws(() => parseNoCiArguments(['apply', '--plan=x', '--authorize=y']), /usage/u);
   assert.throws(() => parseNoCiArguments(['apply', '--plan=x', '--authorize=y', '--stopped', '--force']), /usage/u);
+});
+
+test('profiled no-CI cleanup requires a trusted profile that declares zero checks', t => {
+  const zero = fixture(t, { requiredChecks: [] });
+  const plan = zero.plan();
+  const receipt = zero.apply(plan);
+  assert.equal(receipt.result, 'quarantined');
+  assert.equal(receipt.providerAuthority, false);
+  const checked = fixture(t, { requiredChecks: ['test'] });
+  assert.throws(checked.plan, /profile-checks-required/u);
+  assert.equal(existsSync(checked.target), true);
 });

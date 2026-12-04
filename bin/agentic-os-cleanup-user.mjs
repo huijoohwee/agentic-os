@@ -50,10 +50,12 @@ function policy(root, mode = MODE, { changeClass = undefined } = {}) {
   if (![MODE, NO_CI_MODE, RECOVERY_MODE].includes(mode)
     || read(root, ['config', '--local', '--get-all', KEY], { allowFail: true }) !== enrollment)
     refuse('local-enrollment-required');
-  if (mode !== RECOVERY_MODE && changeClass !== 'docs-only'
-    && (lstatSync(join(root, '.agentic-os.json'), { throwIfNoEntry: false })
+  const governed = lstatSync(join(root, '.agentic-os.json'), { throwIfNoEntry: false })
     || read(root, ['ls-tree', 'refs/heads/main', '--', '.agentic-os.json'])
-    || loadRepositoryTrust(root, { required: false }))) refuse('profile-governed-repository');
+    || loadRepositoryTrust(root, { required: false });
+  const profiledNoCI = mode === NO_CI_MODE && governed && loadRepositoryTrust(root, { required: false });
+  if (mode !== RECOVERY_MODE && changeClass !== 'docs-only' && governed && !profiledNoCI)
+    refuse('profile-governed-repository');
   const remoteUrl = remoteTransport('origin', root).fetchUrl;
   const match = remoteUrl.match(/^(?:https:\/\/github\.com\/|git@github\.com:)([A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+?)(?:\.git)?$/u);
   if (!match || match[1].split('/').some(s => s === '.' || s === '..')) refuse('remote-identity');
@@ -61,9 +63,11 @@ function policy(root, mode = MODE, { changeClass = undefined } = {}) {
   if (read(root, ['rev-parse', '--verify', 'HEAD']) !== canonical
     || read(root, ['rev-parse', '--verify', 'refs/remotes/origin/main']) !== canonical
     || read(root, ['status', '--porcelain', '--untracked-files=all'])) refuse('canonical-not-clean');
+  const noCIProfile = profiledNoCI ? recoveryPolicy(root, match[1], { requireChecks: false }) : null;
+  if (noCIProfile?.requiredChecks.length) refuse('profile-checks-required');
   return { root, repository: match[1], remoteUrl, canonical, localRef: 'refs/heads/main',
     mode, enrollment: mode === MODE ? KEY : `${KEY}=${enrollment}`,
-    ...(mode === RECOVERY_MODE ? recoveryPolicy(root, match[1]) : {}),
+    ...(mode === RECOVERY_MODE ? recoveryPolicy(root, match[1]) : noCIProfile ?? {}),
     selectedEffects: ['remove-clean-projection', 'remove-clean-registration'] };
 }
 function resolvePolicy(root, mode, resolver = null, options = {}) {
