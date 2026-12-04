@@ -5,9 +5,9 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { createInterface } from 'node:readline/promises';
 import { decodeNulFields, withFileTransport } from '../src/git-tracked.mjs';
-import { currentBranch, fetch as gitFetch, git, headSha, observeGit, publishExactRef, worktrees } from '../src/git.mjs';
+import { currentBranch, fetch as gitFetch, git, headSha, isAncestor, observeGit, publishExactRef, worktrees } from '../src/git.mjs';
 import { committedLanePaths } from '../src/worktree.mjs';
-import { get as getLane } from '../src/lane-records.mjs';
+import { get as getLane, putExact } from '../src/lane-records.mjs';
 import { loadRepositoryTrust, REPOSITORY_PROFILE_FILENAME } from '../src/git-repository.mjs';
 import { approveOrIntegrate, bindLocalRemote, candidateBinding, recordChecks } from '../src/local-provider.mjs';
 import { providerPolicy } from '../src/lane-state.mjs';
@@ -110,9 +110,47 @@ export function checkCandidate(root, profile, ref, paths, base, head) {
   recordChecks(directory, profile, binding);
 }
 
+/** Rebind an unpublished, stopped lane whose exact commit already contains current protected source. */
+export function readmitLocalLane({ root, directory, profile, ref, head, base }) {
+  const sha = value => /^[0-9a-f]{40}$/.test(value ?? '')
+  if (!sha(head) || !sha(base) || !/^agent\/[a-zA-Z0-9._/-]+$/.test(ref ?? '') || observeGit(['check-ref-format', 'refs/heads/' + ref], { cwd: root, allowFail: true }) === null)
+    fail('readmit-identity', 'exact lane, head and base required')
+  const old = getLane(ref, root)
+  const branch = profile.canonical.localRef
+  const remoteRef = profile.canonical.remoteRef
+  const worktree = worktrees(root).find(row => row.branch === ref)
+  const remoteHead = () => headSha('refs/heads/' + ref, directory)
+  const canonicalExact = () => branch === 'refs/heads/' + currentBranch(root)
+    && [headSha(branch, root), headSha(remoteRef, root), headSha(branch, directory)].every(value => value === base)
+  if (!canonicalExact() || !old || old.state !== 'active' || old.pr !== null || (old.head != null && old.head !== old.baseSha)
+    || old.base !== remoteRef || !sha(old.baseSha) || !old.writePaths?.length || old.handoff
+    || !worktree || worktree.path !== old.worktree || worktree.locked || worktree.prunable
+    || currentBranch(worktree.path) !== ref || headSha('HEAD', worktree.path) !== head || remoteHead()
+    || observeGit(['status', '--porcelain', '--untracked-files=all'], { cwd: worktree.path }) !== '')
+    fail('readmit-state', 'canonical or stopped unpublished lane identity differs')
+  if (base === old.baseSha || !isAncestor(old.baseSha, base, root) || !isAncestor(base, head, root))
+    fail('readmit-ancestry', 'candidate must retain both the prior and current protected base')
+  const covered = path => old.writePaths.some(scope => path === scope || path.startsWith(scope + '/'))
+  const candidatePaths = committedLanePaths(head, base, root)
+  if (!candidatePaths.length || candidatePaths.some(path => !covered(path))
+    || committedLanePaths(base, old.baseSha, root).some(path => covered(path)
+      || old.writePaths.some(scope => scope.startsWith(path + '/'))))
+    fail('readmit-scope', 'candidate paths must stay reserved and disjoint from the protected advance')
+  if (!canonicalExact() || headSha('HEAD', worktree.path) !== head || remoteHead())
+    fail('readmit-drift', 'source changed before readmission')
+  putExact({ ...old, baseSha: base, ...(old.head == null ? {} : { head: base }) }, old, root)
+  return { state: 'readmitted', ref, priorBase: old.baseSha, base, head, paths: candidatePaths, authority: false }
+}
+
 export function runLocal({ root, command, argv, profile, out, projectCache }, dispatch) {
   const { directory, transport } = bindLocalRemote(root, profile);
   return withFileTransport(async () => {
+    if (command === 'local-readmit') {
+      if (!flag(argv, 'stopped')) fail('readmit-stop', 'stop writers before readmission')
+      out(JSON.stringify(readmitLocalLane({ root, directory, profile, ref: option(argv, 'ref'),
+        head: option(argv, 'expected-head'), base: option(argv, 'expected-base') })))
+      return 0
+    }
     const complete = command === 'release-common' && argv[0] === 'complete' && argv.length === 2;
     if (['approve', 'integrate'].includes(command) || complete) {
       const ref = option(argv, 'ref'), lane = getLane(ref, root), head = complete ? lane?.head : option(argv, 'expected-head');
