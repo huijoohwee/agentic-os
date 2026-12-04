@@ -337,8 +337,8 @@ test('this repository is inside its own module budget', () => {
   const { found, entries, total, surfaces } = moduleViolations();
   assert.deepEqual(found, [], `module budget violations: ${JSON.stringify(found, null, 2)}`);
   assert.deepEqual(MODULE_BUDGET, {
-    modules: 54, totalLines: 16_953, perModuleLines: 450,
-    binModules: 115, binLines: 25_903, runtimeModules: 97, runtimeLines: 23_023,
+    modules: 54, totalLines: 16_971, perModuleLines: 450,
+    binModules: 115, binLines: 25_908, runtimeModules: 97, runtimeLines: 23_023,
   });
   assert.ok(entries.length >= 51 && entries.length <= MODULE_BUDGET.modules);
   const retirement = entries.find((entry) => entry.path === 'src/branch-retirement.mjs');

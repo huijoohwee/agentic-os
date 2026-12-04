@@ -8,6 +8,7 @@ import { acquireOperationLock, commonDir, currentBranch, finishOperationLock, he
 import { collectRecoveryInventory } from '../src/recovery-inventory.mjs';
 import { classifyExistingWorktreeQuarantine, observeWorktreeCleanupTarget, quarantineWorktreeTarget } from '../src/cleanup-quarantine.mjs';
 import { get } from '../src/lane-records.mjs';
+import { observeLocalIntegration } from '../src/local-provider.mjs';
 import { isLaneRef } from '../src/lane-id.mjs';
 export const refuse = reason => { throw Object.assign(new Error(`blocked-user-cleanup-${reason}`), { reason }); };
 export const RECOVERY_MODE = 'explicit-local-user-consent-recovery';
@@ -143,9 +144,12 @@ export function prepareCurrentIntegrationReview({ root, targetPath, canonical, r
 }
 const snapshotRead = (cwd, args, options = {}) => observeGit(args, { cwd, maxBuffer: 65536, ...options });
 const SNAPSHOT_TTL = 900_000;
-function localOriginProof(root, transport, ref, head, targetPath, profile) {
+function localOriginProof(root, transport, ref, head, canonical, targetPath, profile) {
   const origin = transport.fetchUrl;
-  if (profile.adapters.provider !== null || profile.requiredChecks.length || !profile.capabilities.includes('retain-all-cleanup')
+  const localProvider = profile.adapters.provider?.id === 'local';
+  if (!localProvider && head !== canonical) refuse('snapshot-controller-drift');
+  if ((!localProvider && (profile.adapters.provider !== null || profile.requiredChecks.length))
+    || !profile.capabilities.includes('retain-all-cleanup')
     || !isAbsolute(origin) || realpathSync(origin) !== origin
     || snapshotRead(root, [`--git-dir=${origin}`, 'rev-parse', '--is-bare-repository']) !== 'true'
     || snapshotRead(root, [`--git-dir=${origin}`, 'rev-parse', '--absolute-git-dir']) !== origin) refuse('integrated-local-origin');
@@ -154,16 +158,17 @@ function localOriginProof(root, transport, ref, head, targetPath, profile) {
     || record.base !== 'refs/remotes/origin/main' || !['published', 'integrated'].includes(record.state)
     || record.recovery?.dirtyState === 'unobservable-at-missing-path'
     || !isAncestor(record.baseSha, head, root)) refuse('integrated-lane-binding');
-  for (const refname of ['refs/heads/main', `refs/heads/${ref}`])
-    if (headSha(refname, origin) !== head) refuse('integrated-origin-ref-drift');
+  if (headSha('refs/heads/main', origin) !== canonical || headSha(`refs/heads/${ref}`, origin) !== head)
+    refuse('integrated-origin-ref-drift');
   for (const refname of [`refs/heads/${ref}`, `refs/remotes/origin/${ref}`])
     if (headSha(refname, root) !== head) refuse('integrated-lane-ref-drift');
-  return { ref, targetPath, state: record.state, baseSha: record.baseSha, origin, head };
+  const proof = localProvider ? observeLocalIntegration(root, profile, record, canonical, origin) : null;
+  return { ref, targetPath, state: record.state, baseSha: record.baseSha, origin, head, ...(proof && { proof }) };
 }
 function snapshotPolicy(root, expectedHead, options = {}, ref = null, targetPath = null) {
   if (realpathSync(repoRoot(root)) !== root || currentBranch(root) !== 'main') refuse('snapshot-controller');
   const canonical = snapshotRead(root, ['rev-parse', '--verify', 'refs/heads/main^{commit}']);
-  if (canonical !== expectedHead || snapshotRead(root, ['rev-parse', '--verify', 'HEAD']) !== canonical
+  if ((!ref && canonical !== expectedHead) || snapshotRead(root, ['rev-parse', '--verify', 'HEAD']) !== canonical
     || snapshotRead(root, ['rev-parse', '--verify', 'refs/remotes/origin/main']) !== canonical
     || snapshotRead(root, ['status', '--porcelain', '--untracked-files=all'])) refuse('snapshot-controller-drift');
   const transport = remoteTransport('origin', root), trust = loadRepositoryTrust(root), observed = observeRepositoryProfileAtRef({ repository: root, ref: 'refs/heads/main' }), profile = observed.profile;
@@ -171,7 +176,7 @@ function snapshotPolicy(root, expectedHead, options = {}, ref = null, targetPath
     || profile.canonical.localRef !== 'refs/heads/main' || profile.canonical.remoteRef !== 'refs/remotes/origin/main'
     || profile.adapters.repository?.id !== 'git' || profile.adapters.repository.version !== '1') refuse('snapshot-profile-binding');
   const repository = profile.repository;
-  const integration = ref === null ? null : localOriginProof(root, transport, ref, canonical, targetPath, profile);
+  const integration = ref === null ? null : localOriginProof(root, transport, ref, expectedHead, canonical, targetPath, profile);
   const remoteMain = integration ? `${canonical}\trefs/heads/main` : options.observeRemote ? options.observeRemote({ root, canonical, remoteUrl: transport.fetchUrl })
     : snapshotRead(root, ['ls-remote', '--refs', '--', transport.fetchUrl, 'refs/heads/main']);
   if (remoteMain !== `${canonical}\trefs/heads/main`) refuse('snapshot-remote-main-drift');
@@ -195,7 +200,7 @@ function snapshotMechanics(plan) {
 }
 function snapshotObserver(plan, options = {}) {
   return (mechanics, root) => {
-    const current = snapshotPolicy(realpathSync(repoRoot(root)), plan.canonical, options, plan.ref ?? null, plan.targetPath);
+    const current = snapshotPolicy(realpathSync(repoRoot(root)), plan.snapshotHead, options, plan.ref ?? null, plan.targetPath);
     if (!samePlanValue(current, plan.policy) || current.root !== plan.root) refuse('snapshot-policy-drift');
     return { root, canonicalRevision: current.canonical,
       profile: { profileDigest: governanceDigest(current), canonical: { localRef: 'refs/heads/main' } } };
@@ -237,7 +242,7 @@ export function planLocalWorktreeCleanup({ cwd = process.cwd(), target, expected
     if (snapshotRead(targetPath, ['status', '--porcelain', '--untracked-files=all'])) refuse('snapshot-target-dirty');
     const inventory = collectRecoveryInventory({ cwd: targetPath, canonicalRef: 'refs/heads/main', allowDetached: !integrated,
       maxContentEntries: RECOVERY_LIMITS.projectionEntryCeiling });
-    if (inventory.headRevision !== expectedHead || inventory.canonicalRevision !== expectedHead || inventory.branch !== ref
+    if (inventory.headRevision !== expectedHead || inventory.canonicalRevision !== policy.canonical || inventory.branch !== ref
       || inventory.inventoryEntries.hidden || inventory.inventoryEntries.visibleUntracked) refuse('snapshot-inventory');
     const issuedAt = now(); if (!Number.isSafeInteger(issuedAt)) refuse('snapshot-clock');
     const plan = { schema: integrated ? INTEGRATED_CLEANUP_SCHEMA : SNAPSHOT_CLEANUP_SCHEMA, mode, ...(integrated ? { ref } : {}), authority: 'explicit-local-user-consent',
@@ -264,9 +269,9 @@ export function applyLocalWorktreeCleanup(plan, { cwd = process.cwd(), authoriza
     || !/^[a-f0-9]{64}$/u.test(planDigest ?? '') || governanceDigest(body) !== planDigest || body.root !== root
     || authorization !== `agentic-os:${body.mode}-cleanup:${planDigest}` || stopped !== true
     || !Number.isSafeInteger(body.issuedAt) || !Number.isSafeInteger(body.expiresAt) || body.expiresAt - body.issuedAt !== SNAPSHOT_TTL
-    || typeof body.repository !== 'string' || typeof body.targetPath !== 'string' || !/^[a-f0-9]{40}(?:[a-f0-9]{24})?$/u.test(body.snapshotHead ?? '') || body.snapshotHead !== body.canonical) refuse('snapshot-authorization');
+    || typeof body.repository !== 'string' || typeof body.targetPath !== 'string' || !/^[a-f0-9]{40}(?:[a-f0-9]{24})?$/u.test(body.snapshotHead ?? '') || (!integrated && body.snapshotHead !== body.canonical)) refuse('snapshot-authorization');
   return withCleanupLock(root, () => {
-    const policy = snapshotPolicy(root, body.canonical, options, body.ref ?? null, body.targetPath);
+    const policy = snapshotPolicy(root, body.snapshotHead, options, body.ref ?? null, body.targetPath);
     if (!samePlanValue(policy, body.policy) || body.repository !== policy.repository) refuse('snapshot-policy-drift');
     const mechanics = snapshotMechanics(plan), eligible = cleanupEligibility(plan, governanceDigest(plan.policy)), observePolicy = snapshotObserver(plan, options);
     let applied = classifyExistingWorktreeQuarantine(mechanics, eligible, { cwd: root, observePolicy });

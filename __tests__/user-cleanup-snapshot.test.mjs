@@ -4,9 +4,11 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { approveOrIntegrate, candidateBinding, recordChecks } from '../src/local-provider.mjs';
 import { createRepositoryProfile } from '../src/governance.mjs';
 import { ensureRepositoryTrust } from '../src/git-repository.mjs';
-import { newRecord, put } from '../src/lane-records.mjs';
+import { get, newRecord, put } from '../src/lane-records.mjs';
 import { observeRetainedWorktreeQuarantine } from '../src/cleanup-quarantine.mjs';
 import { validateCommandArguments } from '../bin/agentic-os-argv.mjs';
 import { SNAPSHOT_CLEANUP_SCHEMA, applyDetachedMainSnapshotCleanup, planDetachedMainSnapshotCleanup, planLocalWorktreeCleanup, applyLocalWorktreeCleanup } from '../bin/agentic-os-cleanup-recovery.mjs';
@@ -14,7 +16,7 @@ import { planAutoUserCleanup } from '../bin/agentic-os-cleanup-user.mjs';
 
 const NOW = Date.parse('2026-10-31T00:00:00Z');
 const git = (cwd, ...args) => execFileSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
-function fixture(t, { local = false, detached = false } = {}) {
+function fixture(t, { local = false, detached = false, checked = false } = {}) {
   const parent = realpathSync(mkdtempSync(join(tmpdir(), 'agentic-os-snapshot-cleanup-'))), root = join(parent, 'root'), target = join(parent, 'snapshot');
   mkdirSync(root);
   git(root, 'init', '--quiet', '--initial-branch=main'); git(root, 'config', 'user.name', 'Fixture');
@@ -24,10 +26,10 @@ function fixture(t, { local = false, detached = false } = {}) {
     git(parent, 'init', '--quiet', '--bare', '--initial-branch=main', origin);
     git(root, 'remote', 'set-url', 'origin', origin);
   }
-  const profile = createRepositoryProfile({ repository: 'github.com/example/private',
+  const profile = createRepositoryProfile({ repository: checked ? pathToFileURL(origin).href : 'github.com/example/private',
     canonical: { localRef: 'refs/heads/main', remoteRef: 'refs/remotes/origin/main' },
-    adapters: { repository: { id: 'git', version: '1' }, provider: local ? null : { id: 'github', version: '1' } },
-    requiredChecks: [], capabilities: local ? ['retain-all-cleanup'] : [], cleanup: { localBranch: 'retain', remoteBranch: 'retain',
+    adapters: { repository: { id: 'git', version: '1' }, provider: checked ? { id: 'local', version: '1' } : local ? null : { id: 'github', version: '1' } },
+    requiredChecks: checked ? ['check'] : [], ...(checked ? { gates: ['approve'] } : {}), capabilities: local ? ['retain-all-cleanup'] : [], cleanup: { localBranch: 'retain', remoteBranch: 'retain',
       remoteTrackingRef: 'retain', unreachableObjects: 'retain', worktreeProjection: local ? 'retain' : 'quarantine', worktreeRegistration: local ? 'retain' : 'quarantine' } });
   writeFileSync(join(root, '.agentic-os.json'), `${JSON.stringify(profile)}\n`);
   writeFileSync(join(root, '.gitignore'), '.runtime/\n'); writeFileSync(join(root, 'product.txt'), 'canonical\n');
@@ -43,7 +45,7 @@ function fixture(t, { local = false, detached = false } = {}) {
   mkdirSync(join(target, '.runtime')); writeFileSync(join(target, '.runtime/ignored.txt'), 'retained local bytes\n');
   const options = { now: () => NOW, observeRemote: ({ canonical }) => `${canonical}\trefs/heads/main` };
   t.after(() => rmSync(parent, { recursive: true, force: true }));
-  return { parent, root, target, head, options, origin, ref,
+  return { parent, root, target, head, options, origin, ref, profile,
     plan: (overrides = {}) => planDetachedMainSnapshotCleanup({ cwd: root, target, expectedHead: head, now: () => NOW, ...overrides }, options),
     apply: (plan, overrides = {}, runtimeOptions = options) => applyDetachedMainSnapshotCleanup(plan, { cwd: root,
       authorization: `agentic-os:local-snapshot-cleanup:${plan.planDigest}`, stopped: true, now: () => NOW, ...overrides }, runtimeOptions) };
@@ -181,4 +183,38 @@ test('Git-only cleanup requires all three target selectors on the unified comman
   for (const missing of selectors)
     assert.ok(validateCommandArguments('cleanup', [...command, ...selectors.filter(flag => flag !== missing)]));
   assert.ok(validateCommandArguments('cleanup-user', [...command, ...selectors]));
+});
+
+
+test('checked local provider quarantines an approved ancestor and refuses missing approval', async t => {
+  const s = fixture(t, { local: true, checked: true });
+  writeFileSync(join(s.target, 'product.txt'), 'approved change\n');
+  git(s.target, 'commit', '-am', 'checked lane');
+  const head = git(s.target, 'rev-parse', 'HEAD');
+  git(s.target, 'push', 'origin', s.ref);
+  const lane = { ...get(s.ref, s.root), head, writePaths: ['product.txt'] };
+  put(lane, s.root);
+  const binding = candidateBinding(s.profile, s.ref, s.head, head, lane.writePaths);
+  recordChecks(s.origin, s.profile, binding);
+  const approved = await approveOrIntegrate({ root: s.root, profile: s.profile, ref: s.ref,
+    head, lane, approval: true, integrate: true });
+  git(s.root, 'fetch', 'origin', 'main'); git(s.root, 'merge', '--ff-only', 'origin/main');
+  writeFileSync(join(s.root, 'later.txt'), 'new protected work\n');
+  git(s.root, 'add', 'later.txt'); git(s.root, 'commit', '-m', 'advance main'); git(s.root, 'push', 'origin', 'main');
+  const canonical = git(s.root, 'rev-parse', 'HEAD');
+  const plan = () => planLocalWorktreeCleanup({ cwd: s.root, mode: 'local-integrated',
+    ref: s.ref, target: s.target, expectedHead: head, now: () => NOW });
+  const planned = plan();
+  assert.equal(planned.canonical, canonical);
+  assert.equal(planned.snapshotHead, head);
+  assert.deepEqual(planned.policy.integration.proof, { approval: approved.approval, checks: approved.checks });
+  const approvalRef = git(s.origin, 'for-each-ref', '--format=%(refname)', 'refs/agentic-os/local/approval');
+  git(s.origin, 'update-ref', '-d', approvalRef, approved.approval);
+  assert.throws(plan, /approve the published head/u);
+  git(s.origin, 'update-ref', approvalRef, approved.approval);
+  const receipt = applyLocalWorktreeCleanup(planned, { cwd: s.root, stopped: true, now: () => NOW,
+    authorization: `agentic-os:local-integrated-cleanup:${planned.planDigest}` }, { createReaderProbe: () => () => {} });
+  assert.equal(receipt.snapshotHead, head);
+  assert.equal(receipt.canonicalRevision, canonical);
+  assert.equal(receipt.bytesDeleted, false);
 });

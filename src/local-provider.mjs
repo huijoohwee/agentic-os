@@ -93,6 +93,28 @@ async function withPublishedHead(root, branch, head, advance) {
   if (!prepared) fail('head', 'local lane moved or is locked');
 }
 
+function readApproval(directory, binding, approvalOid, checkOid) {
+  const { head } = binding;
+  if (!approvalOid) fail('approval-required', 'approve the published head ' + head);
+  const record = JSON.parse(observeGit(['cat-file', 'blob', approvalOid], { cwd: directory, maxBuffer: 64_000 }));
+  if (typeof record.actor !== 'string' || !record.actor.trim() || blob(directory,
+    { schema: 'agentic-os/local-approval/v1', ...binding, actor: record.actor, checks: checkOid }) !== approvalOid)
+    fail('approval-invalid', 'approval record differs from ' + head);
+  return record;
+}
+
+export function observeLocalIntegration(root, profile, lane, canonical, origin) {
+  const { directory } = bindLocalRemote(root, profile);
+  const binding = candidateBinding(profile, lane.ref, lane.baseSha, lane.head, lane.writePaths);
+  if (directory !== origin || headSha(profile.canonical.localRef, directory) !== canonical
+    || !isAncestor(binding.head, canonical, directory)) fail('integration-proof', 'retained canonical ancestry is missing');
+  const check = headSha(recordRef('checks', binding), directory);
+  if (!check || check !== blob(directory, checkRecord(profile, binding))) fail('checks', 'retained exact checks are missing');
+  const approval = headSha(recordRef('approval', binding), directory);
+  readApproval(directory, binding, approval, check);
+  return { approval, checks: check };
+}
+
 export async function approveOrIntegrate({ root, profile, ref, head, lane, approval, integrate }) {
   const primary = worktrees(root)[0];
   if (primary?.path !== root || primary.branch !== profile.canonical.localRef.slice(11))
@@ -116,11 +138,7 @@ export async function approveOrIntegrate({ root, profile, ref, head, lane, appro
     const actor = observeGit(['var', 'GIT_COMMITTER_IDENT'], { cwd: root }).replace(/ [0-9]+ [+-]\d{4}$/u, '');
     approvalOid = append(directory, approvalRef, { schema: 'agentic-os/local-approval/v1', ...binding, actor, checks: checkOid });
   }
-  if (!approvalOid) fail('approval-required', 'approve the published head ' + head);
-  const record = JSON.parse(observeGit(['cat-file', 'blob', approvalOid], { cwd: directory, maxBuffer: 64_000 }));
-  if (typeof record.actor !== 'string' || !record.actor.trim() || blob(directory,
-    { schema: 'agentic-os/local-approval/v1', ...binding, actor: record.actor, checks: checkOid }) !== approvalOid)
-    fail('approval-invalid', 'approval record differs from ' + head);
+  const record = readApproval(directory, binding, approvalOid, checkOid);
   if (integrate && base !== head) {
     await withPublishedHead(root, branch, head, () =>
       atomicAdvanceRef(canonical, head, binding.base, [[branch, head], [check, checkOid], [approvalRef, approvalOid]], directory));
