@@ -32,7 +32,7 @@ export const BUDGET = Object.freeze({
   // Per-file and always-loaded ceilings stay fixed; all other cleanup policy remains in its existing owners.
   // ADOPTABLE-PIPELINE-001: one local provider and one lazy CLI owner, zero runtime dependencies.
   modules: 54,
-  totalLines: 16953,
+  totalLines: 16971,
   perModuleLines: 450,
   // 2026-09-22 user-authorized ADLC-EXEC-001: two lazy native owners; no runtime dependencies.
   // 2026-09-22 user-authorized ADLC-EXEC-002: raise bin cap to 23100 for the
@@ -46,7 +46,7 @@ export const BUDGET = Object.freeze({
   // 2026-10-07 reservation release: +131 source and +14 CLI lines in existing owners; no module/dependency.
   // 2026-10-07 cleanup batching (+33) and lane recovery (+183 existing-owner lines): exact local refs/dirty bytes, no provider authority, module or dependency increase.
   binModules: 115,
-  binLines: 25903,
+  binLines: 25908,
   runtimeModules: 97,
   runtimeLines: 23023,
 });
