@@ -368,6 +368,24 @@ test('retire-empty-active accepts only unchanged, exact handoff releases and rec
   assert.equal(receipt.reservationReleaseDigest, governanceDigest([evidence]));
 });
 
+for (const changed of [false, true]) test(`retire-empty-active checks released bytes after a protected advance (changed=${changed})`, t => {
+  const subject = emptyActiveFixture(t);
+  const file = changed ? 'base.txt' : 'different.txt';
+  writeFileSync(join(subject.root, file), 'advance\n');
+  git(['add', file], { cwd: subject.root });
+  git(['commit', '--quiet', '-m', 'Advance protected source'], { cwd: subject.root });
+  const protectedHead = git(['rev-parse', 'HEAD'], { cwd: subject.root });
+  git(['update-ref', 'refs/remotes/origin/main', protectedHead], { cwd: subject.root });
+  const evidence = exactReservationRelease(subject, { protectedHead });
+  put({ ref: subject.ref, device: 'test-device', scope: 'empty-active', state: 'active',
+    base: 'refs/remotes/origin/main', baseSha: subject.base, worktree: subject.lane, pr: null,
+    createdAt: new Date(0).toISOString(), writePaths: [], handoff: { reservationPathReleases: [evidence] } }, subject.root);
+  const result = retireEmptyActive(subject);
+  assert.equal(result.status, changed ? 1 : 0, result.stderr);
+  if (changed) assert.match(result.stderr, /blocked-empty-active-lane-retirement-handoff/u);
+  assert.equal(existsSync(subject.lane), changed);
+});
+
 for (const invalid of [{ bytesDiffer: true }, { path: '../base.txt' }]) test(`retire-empty-active rejects invalid release evidence ${JSON.stringify(invalid)}`, t => {
   const subject = emptyActiveFixture(t), evidence = exactReservationRelease(subject, invalid);
   put({ ref: subject.ref, device: 'test-device', scope: 'empty-active', state: 'active', base: 'refs/remotes/origin/main',
