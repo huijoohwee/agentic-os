@@ -178,12 +178,6 @@ export function collectOwnerPinMap(root, revision, files = tree(root, revision),
       for (const m of text.matchAll(/(?:DOC_SYNC_OS_REVISION\s*:\s*|--aos-revision(?:=|\s+))['"]?([a-f\d]{40})['"]?/gu)) {
         recordPin(byOwner, 'agentic-os', m[1], path, repo);
       }
-    } else if (path === '.agentic-os/owner-projections.json') {
-      let records;
-      try { records = JSON.parse(read(root, revision, path)); } catch { continue; }
-      for (const [target, info] of Object.entries(records ?? {})) {
-        if (info && typeof info === 'object') recordPin(byOwner, info.owner, info.pin, `${path}#${target}`, repo);
-      }
     } else if (path === 'scripts/owner-revisions.json' || path === '.agentic-os/owner-revisions.json') {
       try { extractRevisionJsonPins(JSON.parse(read(root, revision, path)), byOwner, path, repo); } catch { /* malformed json caught elsewhere */ }
     } else if (path === 'docs/runtime-readiness-contract.md') {
@@ -208,6 +202,31 @@ export function checkOwnerPinCoherence(root, revision, files = tree(root, revisi
     errors.push(`owner-pin-coherence: ${owner} has split intra-repo pins: ${detail}`);
   }
   return { byOwner, discrepancies, errors };
+}
+function hasCommit(root, sha) {
+  if (!oid.test(sha ?? '') || /^0+$/.test(sha)) return false;
+  return spawnSync('git', ['--no-replace-objects', 'cat-file', '-e', `${sha}^{commit}`], { cwd: root, timeout: 10000 }).status === 0;
+}
+function githubEventProtectedBase(root, env = process.env) {
+  if (!env?.GITHUB_EVENT_PATH) return null;
+  try {
+    const event = JSON.parse(readFileSync(env.GITHUB_EVENT_PATH, 'utf8'));
+    const raw = env.GITHUB_EVENT_NAME === 'pull_request' ? event.pull_request?.base?.sha
+      : env.GITHUB_EVENT_NAME === 'merge_group' ? event.merge_group?.base_sha
+        : env.GITHUB_EVENT_NAME === 'push' ? event.before : env.GITHUB_SHA;
+    const candidate = oid.test(raw ?? '') && !/^0+$/.test(raw) ? raw : env.GITHUB_SHA;
+    return hasCommit(root, candidate) ? candidate : null;
+  } catch { return null; }
+}
+function remoteOriginMain(root) {
+  const res = spawnSync('git', ['--no-replace-objects', 'rev-parse', '--verify', '--quiet', 'refs/remotes/origin/main^{commit}'],
+    { cwd: root, encoding: 'utf8', timeout: 10000 });
+  const sha = res.status === 0 ? res.stdout.trim() : '';
+  return oid.test(sha) ? sha : null;
+}
+function resolveCoherenceBase(root, baseline, options = {}) {
+  if (options.coherenceBase && hasCommit(root, options.coherenceBase)) return options.coherenceBase;
+  return githubEventProtectedBase(root, options.env) ?? remoteOriginMain(root) ?? baseline;
 }
 export function audit(root, repo, baseline, revision, policy = readPolicy(), options = {}) {
   if (![baseline, revision].every(value => oid.test(value))) throw Error('Expected full Git commit IDs');
@@ -256,8 +275,10 @@ export function audit(root, repo, baseline, revision, policy = readPolicy(), opt
   const current = baseline === revision ? existing : directReferences(root, revision, repo, policy, changed);
   for (const [key, count] of current) if (count > (existing.get(key) ?? 0)) errors.push(key.replace('\0', ': ') + ' must resolve through Gateway references');
   checkPackages(root, revision, candidate, errors);
-  const beforeCoherence = checkOwnerPinCoherence(root, baseline, previous, repo);
-  const afterCoherence = baseline === revision ? beforeCoherence : checkOwnerPinCoherence(root, revision, candidate, repo);
+  const coherenceBase = resolveCoherenceBase(root, baseline, options);
+  const coherenceFiles = coherenceBase === baseline ? previous : (coherenceBase === revision ? candidate : tree(root, coherenceBase));
+  const beforeCoherence = checkOwnerPinCoherence(root, coherenceBase, coherenceFiles, repo);
+  const afterCoherence = coherenceBase === revision ? beforeCoherence : checkOwnerPinCoherence(root, revision, candidate, repo);
   for (let i = 0; i < afterCoherence.discrepancies.length; i += 1) {
     const { owner, shas } = afterCoherence.discrepancies[i];
     const priorShas = new Set(beforeCoherence.byOwner.get(owner)?.keys() ?? []);

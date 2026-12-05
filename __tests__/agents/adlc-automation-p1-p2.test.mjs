@@ -164,14 +164,30 @@ test('2b: check-owner-reuse detects intra-repo single-owner SHA splits while avo
   const partialBump = commit('partial-bump');
   assert.match(auditOwnerReuse(dir, 'consumer-app', splitCandidate, partialBump, policy).errors.join('\n'), /owner-pin-coherence/);
 
-  // Full unification to shaC across all surfaces -> accepted with 0 discrepancies
+  // Full unification to shaC across all surfaces -> accepted with 0 discrepancies even when owner-projections.json pins policy.pins[owner]
   write('.github/workflows/ci.yml', `uses: huijoohwee/agentic-os/.github/workflows/reusable.yml@${shaC}\n`);
   write('scripts/owner-revisions.json', JSON.stringify({ 'agentic-os': shaC }));
   write('docs/runtime-readiness-contract.md', `repository: "https://github.com/huijoohwee/agentic-os"\n  ref: "${shaC}"\n`);
+  write('projected.txt', 'projected\n');
+  const healedPre = commit('healed-pre');
+  const projHash = runGit('rev-parse', `${healedPre}:projected.txt`);
+  write('.agentic-os/owner-projections.json', JSON.stringify({ 'projected.txt': { owner: 'agentic-os', source: 'DOCUMENTS.md', pin: shaA } }));
   const healed = commit('healed');
-  const healedAudit = auditOwnerReuse(dir, 'consumer-app', splitCandidate, healed, policy);
+  const projPolicy = { pins: { 'agentic-os': shaA }, references: [], assets: [['agentic-os', 'DOCUMENTS.md', projHash]] };
+  const healedAudit = auditOwnerReuse(dir, 'consumer-app', splitCandidate, healed, projPolicy);
   assert.deepEqual(healedAudit.errors, []);
   assert.deepEqual(healedAudit.pinDiscrepancies, []);
+
+  // Ancient AUDITED_BASE (unifiedBase) + refs/remotes/origin/main (splitCandidate) -> 0 false positives on unrelated PR, blocks partial bump
+  runGit('update-ref', 'refs/remotes/origin/main', splitCandidate);
+  assert.deepEqual(auditOwnerReuse(dir, 'consumer-app', unifiedBase, unrelatedOnSplit, policy).errors, []);
+  assert.match(auditOwnerReuse(dir, 'consumer-app', unifiedBase, partialBump, policy).errors.join('\n'), /owner-pin-coherence/);
+  const eventPath = join(dir, 'gh-event.json');
+  writeFileSync(eventPath, JSON.stringify({ pull_request: { base: { sha: splitCandidate } } }));
+  runGit('update-ref', '-d', 'refs/remotes/origin/main');
+  assert.deepEqual(auditOwnerReuse(dir, 'consumer-app', unifiedBase, unrelatedOnSplit, policy, { env: { GITHUB_EVENT_NAME: 'pull_request', GITHUB_EVENT_PATH: eventPath } }).errors, []);
+  assert.match(auditOwnerReuse(dir, 'consumer-app', unifiedBase, partialBump, policy, { env: { GITHUB_EVENT_NAME: 'pull_request', GITHUB_EVENT_PATH: eventPath } }).errors.join('\n'), /owner-pin-coherence/);
+  rmSync(eventPath, { force: true });
 });
 
 test('2c: deterministic-eval scores trajectories and verbatim grounding at USD 0 and plugs into agent-toolkit', async () => {
