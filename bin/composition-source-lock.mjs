@@ -40,7 +40,7 @@ const ARTIFACTS = Object.freeze({
 const ARTIFACT_KEYS = Object.freeze(Object.keys(ARTIFACTS));
 const CRITICAL_ARTIFACT_BLOBS = Object.freeze({
   admissionConsumerContract: 'a72a94de974bf838bb80e30de6054ac083ace928',
-  admissionProviderContract: '4eea00aa24d94a9f7b8f12c11570b2fbd9f99d5e',
+  admissionProviderContract: '5f10382fecb9901ede3e0f9f080294ae6ffff84a',
   marketplaceConsumerAuthoringHeaders: 'd20e82752cd51964c4e84581133c8d1290341057',
   marketplaceConsumerContract: 'ec5ab0be2614ccc2d31c3f6c3df0980d7e3136e5',
   marketplaceConsumerResponse: '7f7f47f98f78da691c0ae3c18fda9c6e7c178d98',
