@@ -28,6 +28,7 @@ test('the documented proof kinds and freshness bound are executable policy', () 
   assert.ok(pkg.files.includes('docs'));
   assert.ok(pkg.files.includes('__tests__'));
   assert.ok(pkg.files.includes('skills'));
+  assert.equal(pkg.exports['./skills/web-app/SKILL.md'], './skills/web-app/SKILL.md');
 });
 
 test('web-app portable skill satisfies strict byte, line, frontmatter, neutrality and proof budgets', () => {
@@ -103,6 +104,12 @@ test('web-app skill copies standalone cleanly and resolves via fleet discovery i
   const transferHit = discoverCapabilities(policy, { query: 'browser transfer launchqueue', kind: 'contract' });
   assert.deepEqual(transferHit.entries.map(entry => entry.id), ['gateway-browser-transfer']);
   assert.equal(transferHit.entries[0]?.path, 'transfer/browser-files.mjs');
+
+  const gatewayWebApp = discoverCapabilities(policy, { query: 'web app manifest multi-input', kind: 'contract' });
+  assert.deepEqual(gatewayWebApp.entries.map(entry => entry.id), ['gateway-web-app']);
+  assert.equal(gatewayWebApp.entries[0]?.path, 'connectors/web-app-manifest.mjs');
+  assert.equal(realpathSync(fileURLToPath(import.meta.resolve('agentic-os/skills/web-app/SKILL.md'))),
+    realpathSync(join(root, skillRelPath)));
 
   const logs = [];
   const code = runCapabilityCli(['--query=web-app', '--kind=skill'], {
