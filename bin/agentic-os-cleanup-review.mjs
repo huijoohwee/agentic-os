@@ -1,18 +1,9 @@
 /** Bounded read-only GitHub merge/check evidence, never protected-integration authority. */
-import { spawnSync } from 'node:child_process';
+import { readGithubApiWithFallback } from '../lib/github-http-transport.mjs';
 import { RECOVERY_MODE, recoveryChecks, reviewedCheckRun, refuse } from './agentic-os-cleanup-recovery.mjs';
 export { refuse } from './agentic-os-cleanup-recovery.mjs';
 export function githubRead(path, { cwd, timeoutMs = 15000 } = {}) {
-  const result = spawnSync('gh', ['api', '--hostname', 'github.com', '-H', 'Accept: application/vnd.github+json',
-    '-H', 'X-GitHub-Api-Version: 2022-11-28', path], { cwd, encoding: 'utf8', maxBuffer: 499000,
-    timeout: timeoutMs, killSignal: 'SIGKILL', detached: process.platform !== 'win32',
-    env: { ...process.env, GH_PROMPT_DISABLED: '1', GH_PAGER: 'cat' }, stdio: ['ignore', 'pipe', 'pipe'] });
-  try {
-    if (result.pid && process.platform !== 'win32') process.kill(-result.pid, 'SIGKILL');
-    else if (result.pid) spawnSync('taskkill', ['/PID', String(result.pid), '/T', '/F'], { timeout: 1000, stdio: 'ignore' });
-  } catch (error) { if (error.code !== 'ESRCH') throw error; }
-  if (result.error || result.status !== 0) refuse('provider-read');
-  try { return JSON.parse(result.stdout); } catch { return refuse('provider-json'); }
+  return readGithubApiWithFallback(path, { cwd, timeoutMs, maxBytes: 499000, refuse });
 }
 export function reviewOptions(value) {
   const noCI = value.mode === 'explicit-local-user-consent-no-ci';
