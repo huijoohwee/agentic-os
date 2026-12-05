@@ -41,11 +41,12 @@ function exact(argv, {
 }
 function progressiveArguments(argv, directoryRequired = false) {
   if (flag(argv, 'apply')) {
-    const error = exact(argv, { min: 1, max: 1, options: ['ref', 'expected-head', 'effects', 'authority-head'],
+    const error = exact(argv, { min: 1, max: 1, options: ['ref', 'expected-head', 'effects', 'authority-head', 'timeout-ms'],
       flags: ['apply', 'stopped'], requiredOptions: ['ref'] });
     if (error) return error;
-    const selectedEffects = option(argv, 'effects') ?? 'end', effects = selectedEffects === 'end' ? ['merge', 'sync', 'cleanup'] : selectedEffects.split(','), expectedHead = option(argv, 'expected-head');
+    const selectedEffects = option(argv, 'effects') ?? 'end', effects = selectedEffects === 'end' ? ['merge', 'sync', 'cleanup'] : selectedEffects.split(','), expectedHead = option(argv, 'expected-head'), timeout = option(argv, 'timeout-ms');
     if (!isLaneRef(option(argv, 'ref')) || expectedHead !== null && !/^[a-f0-9]{40}$/u.test(expectedHead)
+      || timeout !== null && (!/^(0|[1-9][0-9]*)$/u.test(timeout) || Number(timeout) > 600_000)
       || new Set(effects).size !== effects.length || effects.some(value => !['merge', 'sync', 'cleanup'].includes(value)))
       return 'apply requires one exact lane and unique merge,sync,cleanup effects (or effects=end)';
     if (option(argv, 'authority-head') !== null && expectedHead !== null && option(argv, 'authority-head') !== expectedHead) return 'authority-head must match expected-head';
