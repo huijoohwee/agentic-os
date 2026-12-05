@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 
 import { createToolSearchRuntime, TOOL_SEARCH_DEFAULTS } from "../runtime/adapters/tool-search.js";
+import "./agents/adlc-automation-p1-p2.test.mjs";
 
 const CLIENT_CAPABILITIES = Object.freeze({
   toolSearch: true,
