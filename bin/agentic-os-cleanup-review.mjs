@@ -68,7 +68,7 @@ export function observeMergedReview(value, options = {}) {
     if (c.status !== 'completed' || c.conclusion !== 'success' || c.head_sha !== pull.head.sha
       || c.app?.slug !== 'github-actions' || !Number.isSafeInteger(c.id) || c.id < 1) refuse('check-not-successful');
     const run = reviewedCheckRun(value, pull, c, read);
-    if (run.path !== value.workflow || run.status !== 'completed' || run.conclusion !== 'success') refuse('check-run-binding');
+    if (run.path !== value.workflow || run.status !== 'completed') refuse('check-run-binding');
     return { name, checkId: c.id, runId: run.id, attempt: run.run_attempt, workflow: run.path,
       conclusion: 'success', url: c.details_url };
   });

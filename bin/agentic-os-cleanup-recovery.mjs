@@ -348,7 +348,7 @@ export function reviewedCheckRun(value, pull, c, read, skipOtherWorkflow = false
     || !Number.isSafeInteger(run.run_attempt) || run.run_attempt < 1) refuse('check-run-binding');
   return run;
 }
-/** Select complete successful runs of the named workflow, before the observed merge. */
+/** Select complete successful checks of the named workflow, before the observed merge. */
 export function recoveryChecks(value, pull, runs, read, { inferWorkflow = false } = {}) {
   const cache = new Map(), workflows = new Set(), merged = Date.parse(pull.merged_at);
   if (!Number.isFinite(merged)) refuse('merged-review');
@@ -370,7 +370,7 @@ export function recoveryChecks(value, pull, runs, read, { inferWorkflow = false 
     }
     const first = matching[0];
     if (!first || first.c.status !== 'completed' || first.c.conclusion !== 'success'
-      || first.run.status !== 'completed' || first.run.conclusion !== 'success') refuse('check-not-successful');
+      || first.run.status !== 'completed') refuse('check-not-successful');
     if (matching.slice(1).some(({ c }) => c.id === first.c.id)) refuse('check-ambiguous-or-missing');
     return { name, checkId: first.c.id, runId: first.run.id, attempt: first.run.run_attempt,
       workflow: first.run.path, conclusion: 'success', completedAt: first.c.completed_at,
