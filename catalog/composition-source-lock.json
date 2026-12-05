@@ -13,7 +13,7 @@
       "path": "src/core/acos-admission.ts"
     },
     "admissionProviderContract": {
-      "blob": "4eea00aa24d94a9f7b8f12c11570b2fbd9f99d5e",
+      "blob": "5f10382fecb9901ede3e0f9f080294ae6ffff84a",
       "owner": "agentic-canvas-os",
       "path": "agent-api/src/commerce-admission-contract.js"
     },
@@ -74,18 +74,18 @@
   "owners": {
     "agentic-canvas-os": {
       "repository": "huijoohwee/agentic-canvas-os",
-      "revision": "954de91689abc1ab99a783e54f5ca7ac61387449",
-      "tree": "de7dd8e65c208f1d3376f1d924658f2e134ff017"
+      "revision": "f721ba33a60d82d00a6cb3967f3421b685a4952b",
+      "tree": "24ff2bbc23f0c8c116acc3b5e1fd21b354d3dbe6"
     },
     "agentic-commerce-os": {
       "repository": "huijoohwee/agentic-commerce-os",
-      "revision": "fbbb2b31b17d8c9d7d0f2b4d9ab6b0f25128eb99",
-      "tree": "42119d7ddcbd6d7668a8a198bc24059cc16066b5"
+      "revision": "1818934e9e9fdbd62b8cad845953cb0c4c63927c",
+      "tree": "8c34d485d59a79851942c787a9086069d8acaf2e"
     },
     "agentic-graph": {
       "repository": "huijoohwee/agentic-graph",
-      "revision": "bcddd6e0b5b762dd08cffd42cbf71106cd532c2e",
-      "tree": "e1e0705a2a8bebe5cf5e7757f853d0400ea74596"
+      "revision": "88893773bdc772ba1d58d6153f493c6282c4c429",
+      "tree": "f7e0777290fb0aa6edd13b401f3ad147898f4f14"
     }
   },
   "repository": "huijoohwee/agentic-os",

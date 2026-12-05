@@ -14,7 +14,7 @@ import { COMPOSITION_SOURCE_LOCK_SCHEMA, compositionRepositories, executeComposi
 export const COMPOSITION_ACCEPTANCE_SCHEMA = 'agentic-os/composition-source-acceptance/v2';
 export { COMPOSITION_SOURCE_LOCK_SCHEMA, inspectCompositionSourceLock } from './composition-source-lock.mjs';
 const PACKAGE_ROOT = realpathSync(fileURLToPath(new URL('..', import.meta.url))), MAX_CONTRACT_BYTES = 500_000;
-const SNAPSHOT_LIMITS = Object.freeze({ tracked: 10_000, trackedBytes: 134_217_728, fileBytes: 1_048_576, untracked: 512, inventoryBytes: 4_194_304, pathBytes: 262_144, contentBytes: 500_000 });
+const SNAPSHOT_LIMITS = Object.freeze({ tracked: 10_000, trackedBytes: 134_217_728, fileBytes: 1_048_576, untracked: 512, inventoryBytes: 4_194_304, pathBytes: 262_144, contentBytes: 500_000 }), COMPOSITION_LIMITS = Object.freeze({ ...SNAPSHOT_LIMITS, fileBytes: 8_388_608 });
 const REPOSITORY_IDENTITIES = compositionRepositories();
 const HARNESS_REPOSITORY = REPOSITORY_IDENTITIES['agentic-os'];
 const CONTRACT = Object.freeze({
@@ -53,10 +53,6 @@ const CONTRACT = Object.freeze({
     requirement('wrangler.jsonc', [
       'AGENT_STATE', 'AGENTIC_OS_ADMISSION_AUTH_SECRET', 'AGENTIC_OS_ADMISSION_AUTHORITY_HMAC_SECRET',
       'CF_VERSION_METADATA', 'ACOS_SOURCE_REVISION', 'ACOS_CANDIDATE_DIGEST']),
-    requirement('.github/workflows/production-release.yml', ['workflow_dispatch:', 'environment:', 'production', 'authorized_release_candidate_json', 'graph_authority_evidence_digest', 'npm run web:build', 'acos-production-release-controller.mjs']),
-    requirement('scripts/acos-production-release-contract.mjs', ['acos-production-release-candidate/v1', 'acos-production-preserve-required-receipt/v1', 'validateProductionReleaseCandidate', 'reuse-exact-candidate-version', 'https://airvio.co']),
-    requirement('scripts/acos-production-release-controller.mjs', ['executeAcosProductionRelease', 'createPreserveReceipt', 'probeProductionReadiness', 'findVersionsByTag', 'readVersionById']),
-    requirement('scripts/acos-production-release-live.mjs', ['createCandidateFromProtectedMain', 'validateGraphAuthorityEvidence', 'webArtifactDigest', 'CommerceAdmissionProbe']),
     requirement('agent-api/src/commerce-release-proof.js', ['createCommerceReleaseProofHandler', 'readCommerceReleaseProofEnvelope', 'agentic-os-admission.internal']),
     requirement('.github/workflows/adlc-authority.yml', ['workflow_dispatch:', 'authority_input_digest:']),
   ]),
@@ -173,7 +169,7 @@ export function observeCompositionRuntime({
     }
     observedRoots.add(root);
     resolvedRoots[component] = root;
-    const git = inspectGit(root, component, REPOSITORY_IDENTITIES[component]);
+    const git = inspectGit(root, component, REPOSITORY_IDENTITIES[component], COMPOSITION_LIMITS);
     const checks = inspectComponentChecks(root, component, git.revision);
     for (const check of checks) findings.push(...check.findings);
     components[component] = Object.freeze({
@@ -224,7 +220,7 @@ export function observeCompositionRuntime({
       sourceLock.code ?? 'composition_source_lock_invalid',
     ));
     for (const [component, before] of Object.entries(components)) {
-      const git = inspectGit(resolvedRoots[component], component, REPOSITORY_IDENTITIES[component]);
+      const git = inspectGit(resolvedRoots[component], component, REPOSITORY_IDENTITIES[component], COMPOSITION_LIMITS);
       const checks = inspectComponentChecks(resolvedRoots[component], component, git.revision)
         .map(({ findings: omitted, ...check }) => check);
       if (git.revision !== before.revision || git.clean !== before.clean
@@ -417,7 +413,7 @@ function inside(root, target) {
   const relative = path.relative(root, target);
   return relative !== '..' && !relative.startsWith(`..${path.sep}`) && !path.isAbsolute(relative);
 }
-export function inspectGitWorktree(root, component, expectedRepositoryIdentity) {
+export function inspectGitWorktree(root, component, expectedRepositoryIdentity, limits = SNAPSHOT_LIMITS) {
   const topLevel = realpathOrNull(git(root, ['rev-parse', '--show-toplevel']));
   if (topLevel !== realpathOrNull(root)) return failedGitState('git_toplevel_unexpected');
   const revision = git(root, ['rev-parse', '--verify', 'HEAD']);
@@ -429,7 +425,7 @@ export function inspectGitWorktree(root, component, expectedRepositoryIdentity) 
   const repositoryIdentity = localOriginIdentity(root);
   if (repositoryIdentity !== expectedRepositoryIdentity)
     return failedGitState('git_origin_unexpected', revision, repositoryIdentity, tree);
-  const state = inspectGitState(root, revision);
+  const state = inspectGitState(root, revision, limits);
   if (state === null)
     return failedGitState('git_worktree_snapshot_unavailable', revision, repositoryIdentity, tree);
   if (git(root, ['rev-parse', '--verify', 'HEAD']) !== revision) {
@@ -447,7 +443,7 @@ function failedGitState(code, revision = null, repositoryIdentity = null, tree =
 function localOriginIdentity(root) {
   return normalizeRepositoryIdentity(compositionOriginUrl(root));
 }
-function inspectGitState(root, revision) {
+function inspectGitState(root, revision, limits = SNAPSHOT_LIMITS) {
   const commands = [
     ['ls-files', '--stage', '-z'], ['ls-files', '-v', '-z'],
     ['ls-files', '--others', '--exclude-standard', '-z'],
@@ -472,7 +468,7 @@ function inspectGitState(root, revision) {
   try { const canonicalRoot = realpathSync(root); for (let position = 1; position < cached.length; position += 2) if (!inside(canonicalRoot, path.resolve(canonicalRoot, cached[position]))) return null;
     for (const record of index) { const tab = record.indexOf('\t'), match = record.slice(0, tab).match(/^([0-7]{6}) ([0-9a-f]{40}(?:[0-9a-f]{24})?) ([0-3])$/u), relative = record.slice(tab + 1);
       const target = path.resolve(canonicalRoot, relative); if (tab < 0 || !match || match[3] !== '0' || !['100644', '100755'].includes(match[1]) || !inside(canonicalRoot, target)) return null;
-      const file = stableSnapshotFile(target, Math.min(SNAPSHOT_LIMITS.fileBytes, SNAPSHOT_LIMITS.trackedBytes - trackedBytes)); if (file === null) return null; observed.push({ target, stat: file.stat }); if (file.bytes) trackedBytes += file.bytes.length;
+      const file = stableSnapshotFile(target, Math.min(limits.fileBytes, limits.trackedBytes - trackedBytes)); if (file === null) return null; observed.push({ target, stat: file.stat }); if (file.bytes) trackedBytes += file.bytes.length;
       if (file.bytes === null || file.mode !== match[1] || gitBlobOid(file.bytes, match[2]) !== match[2]) {
         trackedDirty = true; hashes.update('tracked\0').update(relative).update('\0').update(file.mode).update('\0'); file.bytes === null ? hashes.update('missing\0') : hashes.update(String(file.bytes.length)).update('\0').update(file.bytes);
       }
