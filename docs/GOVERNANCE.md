@@ -45,17 +45,7 @@ revisions, and opaque inventory digests without local paths or authored bytes.
 `collectRecoveryInventory({ cwd, canonicalRef })` computes those digests from raw-byte Git paths and
 bounded index/content/category records, then compares read-only collections plus HEAD, canonical ref,
 branch, porcelain-v2, and hidden state so ignored-byte or Git-state drift fails closed.
-`agentic-os/adapters/github-authority` binds issuance to committed owner namespace, canonical input/policy
-bytes, workflow run start/completion, active workflow, and equal protected-ref/workflow revisions.
-Claims require the authenticated owner and one digest-bound plan; claim ID, lease epoch, and root operation
-form its create-only CAS key. The bundle has no transition receipt. The issuer rechecks exact repository,
-branch, revision, PR, owner, status context, Actions integration, merge method, run completion,
-canonical/evidence refs, target state, stored bytes, and protection. Evidence publication requires one
-active zero-bypass ruleset with exact update/deletion/non-fast-forward immutability; creation restrictions,
-extra rules/rulesets, and bypass actors fail closed. Absent-ref publication uses CAS. Consumers obtain the
-owner-local issuance for the successful read-only run, call `verifyGitHubAuthorityIssuanceLive` with a
-trusted clock while `issuedAt <= now < expiresAt`, and resolve the digest-bound plan to exact bytes.
-Neither envelope nor live verification authorizes effects.
+GitHub authority issuance and transition mechanics live in [reference adapter](../guides/GITHUB-AUTHORITY-ADAPTER.md).
 
 Validators reject unknown, missing, noncanonical, accessor-backed, aliased, cyclic, oversized, or
 wrong-schema data. Set-like arrays are sorted and duplicate-free. Receipt replay is request-digest,
@@ -111,6 +101,50 @@ raw tracked-byte hashing and `--provider` adds a provider projection. `agentic-o
 Neither command acquires authority or performs cleanup. Provider observation dispatches only the
 profile's exact adapter ID and version; unsupported adapters fail before provider access.
 
+### Autonomous fleet pin, staged reuse, and capability-grant rules
+
+Path-only write-set classification keeps `package.json` and lockfiles `authority-controlling` by default.
+In enrolled consumer repositories only, `verifyEnrolledFleetPinDiff` demotes `package.json` and
+`package-lock.json` to `behavioral` only when every non-dependency manifest field is byte-identical,
+no third-party package or override is added or altered, lockfile deltas touch only the enrolled package's
+verified `sha512` archive entry, and the new 40-hex pin is a strict fast-forward descendant on the owner's
+protected `origin/main`. Self-modifications in `agentic-os` stay `authority-controlling`.
+
+`catalog/fleet-ownership.json` package reuse proofs support `stage: "declared" | "enforced"` bound to an
+explicit `continuityId` so consumers can land static imports without cross-repository deadlocks while
+release pin checks block unpromoted `"declared"` rows. Multi-repo schedulers scope write sets as
+`repo:<host/owner/name>:<relpath>` and never mix them with unqualified `path:` scopes.
+
+Caller session tokens never authorize outbound spend or mutating capability effects; the default capability
+budget is `0n` (`deny`). Purpose-separated owner capability grants (`lib/capability-grants.mjs`) verify
+WebCrypto `Ed25519` or `ECDSA P-256` owner signatures for direct callers only: Tier 1 executes within
+allowlisted scope, freshness, per-call cap, and atomic window reservation; Tier 2 pauses via
+`guardrails-human-review` above per-call thresholds or confirmation flags; sandboxed callers are denied.
+
+### Capability-grant, pin-proof, and diagnostic schemas
+
+`agentic-os/capability-grant/v1` binds these canonical fields under the detached owner signature:
+
+```text
+schema grantId ownerId agentId issuerKeyId algorithm issuedAt expiresAt
+allowedCapabilities allowedCounterparties currency maxPerCallMinor maxWindowMinor
+windowSeconds tier2ReviewThresholdMinor requireConfirmationAboveMinor
+```
+
+`evaluateApprovalPolicy` emits `agentic-os/capability-policy-decision/v1` with `tier` (`0 | 1 | 2`),
+`action` (`deny | allow | pause-for-review`), `reason`, `grantDigest`, and `remainingWindowMinor`.
+`executeWithCapabilityPolicy` binds Tier 1 and approved Tier 2 invocations to idempotent execution
+receipts (`runtime/adapters/function-execution-receipts.js`), rolls back window reservations on
+execution failure, and consumes each human-review resolution token at most once.
+
+`verifyEnrolledFleetPinDiff` and `evaluateConsumerFleetPinProof` emit `agentic-os/fleet-pin-proof/v1`
+binding `consumerRepository`, `baseSha`, `candidateSha`, `eligible`, `reason`, and verified `bumps`.
+`fleet --plan-pins` emits `agentic-os/fleet-pin-plan/v1` grouping topological pin-bump waves by dirty
+vs clean consumer state without mutating any checkout. `doctor --json` emits `agentic-os/doctor-report/v1`
+with `mode` (`local | full`), `ok`, `localOk`, `providerObserved`, and `findings`.
+`scripts/suggest-write-scope.mjs` emits advisory `agentic-os/write-scope-suggestion/v1` waves
+and overlap diagnostics without claiming reservation or merge status.
+
 ### Compatibility imports
 
 The only declared migration imports are `agentic-os/compat/git`, `lane-id`, `lane-records`, and
@@ -120,23 +154,10 @@ new consumers use the root records API or named adapters.
 ## Reference adapters
 
 The Git adapter is read-only and binds every present registered worktree to the observed clone using
-direct-directory, realpath, inode, repository-root, and common-directory checks. It validates configured
-fully qualified refs before passing them to Git. Default `shallow` observation retains its v1 raw
-tracked-content contract and reports visible untracked ownership. `deep` additionally records exact
-drift paths and ignored ownership. Doctor uses separate `structural` health: it checks raw HEAD-to-index
-state (including intent-to-add), structural deletion or mode/type changes, and hidden index flags
-without reading tracked content or executing checkout filters. Same-type content, symlink targets, and
-nested submodule state are deferred, so `operationallyClean` is `null` unless structural evidence makes
-it `false`. Owned paths carry an explicit `ownedPathScope` and never make it false. Lane publication
-rejects visible untracked paths but skips ignored-only ownership such as dependency trees and caches.
-
-The GitHub adapter derives the remote name from the profile's canonical remote ref. It binds the
+direct-directory, realpath, inode, repository-root, and common-directory checks. `doctor --local` verifies
+local hook-runtime, checkout, worktree, and canonical-ref health offline without weakening `land` or `END`,
+while default `doctor` collapses offline provider checks under one root `provider-observation` failure.
+The GitHub adapter derives the remote name from the profile's canonical remote ref and binds the
 host-qualified repository to one unambiguous fetch URL and one equal push URL before provider access.
-Review identity also binds exact source revision, source branch, and profile-derived canonical base
-branch; unsafe source-ref argv fails before access. Review mutation rechecks the exact remote source
-immediately before each provider write. The branch-named provider API cannot make that check and write
-atomic; a raced write is returned as a `written-but-identity-failed` review artifact with its URL when
-observable. The compatibility `enqueue` export may create or refresh that exact review and recognize an
-externally created queue entry; it never arms auto-merge or grants protected-integration authority.
 Neither adapter owns runtime or release authority or performs cleanup. Transport or HTTP success, a
 green check, or a merged review is only a projection until the consumer records its authenticated authority transition.

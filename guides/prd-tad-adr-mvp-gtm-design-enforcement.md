@@ -40,7 +40,7 @@ Legacy v1 bundles remain valid without reuse evidence; the same domain result re
 
 ## TAD
 
-`src/design.mjs` owns the portable validator and JSON contract. `bin/agentic-os-design.mjs`
+`src/design.mjs` owns the portable validator and JSON contract. `bin/agentic-os-workspace-check.mjs`
 reads one bounded local file; CLI and MCP reuse it. `/design.check #read-only @input:record.json`
 uses existing semantic and binding owners. MCP `design.check` accepts `{input: "record.json"}`.
 The browser adapter imports `agentic-os/design` and supplies a bundle; no local path access in a browser.

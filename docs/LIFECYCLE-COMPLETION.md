@@ -4,7 +4,8 @@ Completion separates observation, authority, integration, retirement, and cleanu
 Under canonical-dev, a lane is not finished until content is proven on the canonical remote ref and the
 local canonical checkout is synced to that fetched revision.
 `agentic-os completion status --ref=<lane>` is read-only and grants no new receipts.
-Guides: [authority](../guides/CLEANUP-AUTHORITY.md), [local](../guides/USER-CLEANUP.md).
+Guides: [authority](../guides/CLEANUP-AUTHORITY.md), [local](../guides/USER-CLEANUP.md),
+[GitHub adapter](../guides/GITHUB-AUTHORITY-ADAPTER.md).
 
 ## Stable package surfaces
 
@@ -16,44 +17,20 @@ Effect plans bind target, candidate, snapshot, predecessor, authority, closed ef
 Requests cite `effect-plan:sha256:<planByteDigest>` once. Only live adapters authenticate GitHub with bound policy.
 
 Effect plan v4 requires current provider-verified cost evidence; details: [COSTS](../guides/COSTS.md).
+Infrastructure and provider effect caps stay strictly USD `0`; application-plane capability grants carry no
+infrastructure spend authority and remain isolated behind owner-signed budgets and human-review escalation.
 
-## Read-only authority dispatch
+## Authority dispatch and create-only winner verification
 
-ACOS Actions validate authority inputs only. They have no publication token or result authority.
-A transition takes exactly two required string inputs:
-
-- `operation_payload`: exact canonical UTF-8 transition input bytes;
-- `operation_input_digest`: lowercase SHA-256 of those exact bytes.
-
-Payload: `{schema,request,plan,planByteDigest,predecessorIssuance}`; no results.
-Integrate may add `integrationMode` (`retrospective-recovery` or `retrospective-content-inclusion`);
-retire uses `null` or fresh `predecessorAuthority` bound to the integration receipt; record-only excludes cleanup.
-GitHub limit: 65,535 chars.
-
-The run name:
-
-```yaml
-run-name: ADLC transition ${{ inputs.operation_input_digest }} @ ${{ github.workflow_sha }}
-```
-
-`agentic-os-transition validate-event` reads only the bounded event file and the committed policy.
-It requires `workflow_dispatch`, attempt 1, identical `GITHUB_SHA` and `GITHUB_WORKFLOW_SHA`, and exact
-repository, canonical ref, and workflow path. Authority validation is also silent, tokenless, and exact;
-prefix or payload-selected authority is invalid.
-
-Dispatch with GitHub API version `2026-03-10`, `return_run_details:true`, retain the returned run ID and URLs,
-never discover authority by listing runs, and wait for that exact run to complete successfully.
-
-## Local create-only authority
+ACOS Actions validate canonical `operation_payload` and `operation_input_digest` inputs only; they hold no
+publication token or result authority. `agentic-os-transition validate-event` enforces `workflow_dispatch`,
+attempt `1`, equal `GITHUB_SHA` and `GITHUB_WORKFLOW_SHA`, and exact repository, canonical ref, and workflow
+path; dispatch and run-name wiring live in [GitHub adapter](../guides/GITHUB-AUTHORITY-ADAPTER.md).
 
 After exact-run success, local `gh` credentials call `agentic-os-authority issue-github` with exact event,
-policy, `--repository`, and dispatch-returned `--run-id`; listing is forbidden. Before create-only publication
-it binds active workflow ID/path, equal ref/SHA, completion time, and bearer `/user`. Workflow tokens never
-publish. First publication requires canonical ref equals workflow SHA; replay permits later advancement.
-
-The coordinate is keyed only by evidence repository, target repository, source claim, epoch, and fence.
-It excludes operation, plan, request, and run, so one source has one successor. Exact-input replay returns
-the winner; different bytes conflict. Lost and non-201 create-ref responses trigger an immediate exact read.
+policy, `--repository`, and dispatch-returned `--run-id`; listing runs is forbidden and workflow tokens never
+publish. The CAS coordinate is keyed only by evidence repository, target repository, source claim, epoch, and
+fence, so one source has at most one successor. Exact-input replay returns the winner; different bytes conflict.
 
 Winner binds run, policy, proof, and publication. Integrate rechecks issuance, head, ancestry, rules/checks,
 suite, and merge. Canonical-dev completion then requires separate `sync` so the canonical checkout matches the

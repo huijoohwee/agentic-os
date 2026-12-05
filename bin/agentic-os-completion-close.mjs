@@ -16,7 +16,7 @@ import { collectRecoveryInventory } from '../src/recovery-inventory.mjs';
 import { classifyExistingWorktreeQuarantine, observeWorktreeCleanupTarget, quarantineWorktreeTarget } from '../src/cleanup-quarantine.mjs';
 import { createGitHubTransitionAuthorityVerifier } from '../src/github-transition-authority.mjs';
 import { deriveCompletionCleanupContinuation } from '../src/completion.mjs';
-import { assertProfileCurrent, trustedRepositoryProfile } from './agentic-os-auxiliary.mjs'; import { inspectCompletionStatus } from './agentic-os-completion-status.mjs';
+import { assertProfileCurrent, evaluateConsumerFleetPinProof, trustedRepositoryProfile } from './agentic-os-auxiliary.mjs'; import { inspectCompletionStatus } from './agentic-os-completion-status.mjs';
 import { providerPolicy } from '../src/queue.mjs'; import { option, flag } from './agentic-os-argv.mjs';
 import { privateDirectoryIdentity, assertPrivateDirectoryIdentity, readPrivateFile, writePrivateFileExclusive } from '../src/file-integrity.mjs';
 const PLAN_SCHEMA = 'agentic-os/completion-close-plan/v1';
@@ -215,11 +215,14 @@ export async function runCoreCloseout({ root, argv, policy, profile, integrate, 
         writePrivateFileExclusive(planPath, Buffer.from(JSON.stringify(planned)), { maxBytes: 65_536 });
         const grant = authorityHead === null && policy.protectedBranch === 'main' && profile.requiredChecks.length
           ? observeGit(['show', `${planned.base}:.agentic-os/autonomous-merge`], { cwd: root, allowFail: true, maxBuffer: 64 }) : null;
-        if (['docs-only', 'behavioral'].includes(grant) && coversClass({ grantCeiling: grant, derivedClass: planned.authorityClass })) {
+        const writes = collectWriteSet({ repository: root, base: planned.base, head: planned.head });
+        const effectiveClass = planned.authorityClass === 'authority-controlling'
+          ? evaluateConsumerFleetPinProof(root, profile, planned.base, planned.head, writes).class
+          : planned.authorityClass;
+        if (['docs-only', 'behavioral'].includes(grant) && coversClass({ grantCeiling: grant, derivedClass: effectiveClass })) {
           if (assertProfileCurrent(root, policy, profile) !== planned.base || !isAncestor(planned.base, planned.head, root))
             fail('blocked-closeout-merge-base', 'Refresh the exact PR against the fetched protected base');
           const reserved = get(ref, root)?.writePaths ?? [];
-          const writes = collectWriteSet({ repository: root, base: planned.base, head: planned.head });
           if (writes.some(({ path, previousPath }) => [path, previousPath].some((file) => file
             && !reserved.some((prefix) => file === prefix || file.startsWith(`${prefix}/`)))))
             fail('blocked-closeout-merge-scope', 'Autonomous merge needs every changed path in the lane reservation');

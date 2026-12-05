@@ -102,12 +102,12 @@ export function validateCommandArguments(command, argv) {
       requiredOptions: ['ref', 'expected-head', 'expected-base'], flags: ['stopped'], requiredFlags: ['stopped'] });
     case 'approve': case 'integrate': return exact(argv, { options: ['ref', 'expected-head'],
       requiredOptions: ['ref', 'expected-head'], flags: command === 'approve' ? ['integrate'] : [] });
-    case 'git-configure': case 'guard-install': case 'doctor':
-      return exact(argv, {});
+    case 'git-configure': case 'guard-install': return exact(argv, {});
+    case 'doctor': return exact(argv, { flags: ['local', 'json'] });
     case 'profile': return argv[0] === 'init'
       ? exact(argv, { min: 1, options: ['repository'] })
       : 'profile requires init [--repository=<host/owner/name>]';
-    case 'pin': return exact(argv, { options: ['consumer', 'revision', 'archive'], requiredOptions: ['consumer'] });
+    case 'pin': return exact(argv, { options: ['consumer', 'revision', 'archive'], flags: ['source-control'], requiredOptions: ['consumer'] });
     case 'workspace': {
       if (argv[0] === 'check') return exact(argv, { min: 1,
         options: ['repository', 'config', 'base', 'head'], requiredOptions: ['repository', 'config', 'base', 'head'] });

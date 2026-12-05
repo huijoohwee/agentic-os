@@ -1,25 +1,14 @@
 export { validateReviewBody, pullRequestText } from './agentic-os-review-body.mjs';
 /** Bounded evidence, request-construction, and protected-maintenance CLI commands. */
-import { isAbsolute, relative, resolve } from 'node:path';
-import { existsSync, lstatSync, realpathSync } from 'node:fs';
+import { dirname, isAbsolute, join, relative, resolve } from 'node:path';
+import { existsSync, lstatSync, readFileSync, realpathSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { TextDecoder } from 'node:util';
-import { classifyWriteSet, collectWriteSet } from '../src/autonomy-class.mjs';
-import {
-  applyCanonicalSync, CANONICAL_SYNC_LIMITS, planCanonicalSync,
-} from '../src/canonical-sync.mjs';
+import { classifyCandidateWriteSet, classifyWriteSet, collectWriteSet, verifyEnrolledFleetPinDiff } from '../src/autonomy-class.mjs';
+import { applyCanonicalSync, CANONICAL_SYNC_LIMITS, planCanonicalSync } from '../src/canonical-sync.mjs';
 import { readBoundedFile } from '../src/catalog-input.mjs';
-import {
-  configuredRemote, fetch as gitFetch, gitLines, headSha, observeGit,
-  worktreeCleanupRisks, worktrees,
-} from '../src/git.mjs';
-import {
-  observeRepository,
-  repositoryCheckoutLocation,
-  observeRepositoryProfileAtRef,
-  loadRepositoryTrust,
-  REPOSITORY_PROFILE_FILENAME,
-} from '../src/git-repository.mjs';
+import { configuredRemote, fetch as gitFetch, gitLines, headSha, isAncestor, observeGit, worktreeCleanupRisks, worktrees } from '../src/git.mjs';
+import { observeRepository, repositoryCheckoutLocation, observeRepositoryProfileAtRef, loadRepositoryTrust, REPOSITORY_PROFILE_FILENAME } from '../src/git-repository.mjs';
 import { canonicalJson, governance, OPERATIONS } from '../src/governance.mjs';
 import { isLaneRef, parseLaneRef } from '../src/lane-id.mjs';
 import { integrationProof } from '../src/patch-identity.mjs';
@@ -106,27 +95,20 @@ export function observeLocalHealth(root, policy, profile, entries = worktrees(ro
         : ahead === 0 && behind > 0 ? 'behind' : 'diverged';
   const exact = projection ? null : worktreeCleanupRisks(canonical);
   const tracked = projection ? [...new Set([
-    ...projection.headToIndex.map((entry) => entry.path),
-    ...projection.indexToWorkingTree.map((entry) => entry.path),
-    ...(projection.hiddenPaths ?? []),
-    ...(projection.trackedByteDriftPaths ?? []),
+    ...projection.headToIndex.map((e) => e.path), ...projection.indexToWorkingTree.map((e) => e.path),
+    ...(projection.hiddenPaths ?? []), ...(projection.trackedByteDriftPaths ?? []),
   ])] : exact.tracked;
   const branches = laneBranchSummary(root);
-  const canonicalDirty = projection ? projection.dirtyTracked
-      || projection.hiddenPaths.length > 0
+  const canonicalDirty = projection ? projection.dirtyTracked || projection.hiddenPaths.length > 0
     : exact.dirtyTracked || exact.hidden.length > 0 || exact.tracked.length > 0;
   return {
-    canonicalDirty,
-    canonicalCleanlinessDeferred: projection?.operationallyClean === null,
-    hiddenPaths: projection?.hiddenPaths ?? exact.hidden,
-    trackedRiskPaths: tracked,
-    ownedPaths: projection?.ownedPaths ?? exact.owned,
-    ownedPathCount: projection?.ownedPathCount ?? exact.owned.length,
+    canonicalDirty, canonicalCleanlinessDeferred: projection?.operationallyClean === null,
+    hiddenPaths: projection?.hiddenPaths ?? exact.hidden, trackedRiskPaths: tracked,
+    ownedPaths: projection?.ownedPaths ?? exact.owned, ownedPathCount: projection?.ownedPathCount ?? exact.owned.length,
     protectedBranch: policy.protectedBranch, protectedRef: policy.protectedRef,
     localSha, remoteTrackingSha, relation, ahead, behind,
     staleWorktrees: staleWorktrees(root, entries).map((entry) => entry.path),
-    worktreeCount: entries.length, laneBranches: branches.count,
-    laneBranchesTruncated: branches.truncated,
+    worktreeCount: entries.length, laneBranches: branches.count, laneBranchesTruncated: branches.truncated,
   };
 }
 
@@ -224,13 +206,45 @@ export async function runReconcile(root, argv, policy) {
   return 2;
 }
 
-export function runAutonomyClass(root, argv, policy) {
+export function evaluateConsumerFleetPinProof(root, profile, base, head, entries = collectWriteSet({ repository: root, base, head })) {
+  const repoId = profile?.repository;
+  if (!repoId || !entries.some(e => e.path === 'package.json' || e.path === 'package-lock.json')) return classifyWriteSet(entries);
+  try {
+    const readAt = (rev, file) => JSON.parse(observeGit(['show', `${rev}:${file}`], { cwd: root, maxBuffer: 4 * 1024 * 1024 }));
+    const ownership = JSON.parse(readFileSync(new URL('../catalog/fleet-ownership.json', import.meta.url), 'utf8'));
+    const selfRepo = ownership.repositories.find(r => r.directory === 'agentic-os')?.id ?? null;
+    if (selfRepo && repoId === selfRepo) return classifyWriteSet(entries);
+    const dirByOwner = new Map(ownership.repositories.map(r => [r.id, join(dirname(realpathSync(root)), r.directory)]));
+    const enrolledPackages = new Map(selfRepo ? [['agentic-os', selfRepo]] : []);
+    for (const item of ownership.responsibilities) {
+      for (const proof of [item.reuse ?? []].flat()) {
+        if (proof?.consumer === repoId && proof.package) enrolledPackages.set(proof.package, item.owner);
+      }
+    }
+    const fleetPinProof = verifyEnrolledFleetPinDiff({
+      repository: repoId, selfRepository: selfRepo,
+      baseManifest: readAt(base, 'package.json'), headManifest: readAt(head, 'package.json'),
+      baseLock: readAt(base, 'package-lock.json'), headLock: readAt(head, 'package-lock.json'),
+      enrolledPackages,
+      isProtectedMainFastForward: ({ owner, oldPin, newPin }) => {
+        const ownerDir = dirByOwner.get(owner);
+        if (!ownerDir || !existsSync(ownerDir)) return false;
+        const mainSha = headSha('refs/remotes/origin/main', ownerDir);
+        return Boolean(mainSha && isAncestor(oldPin, newPin, ownerDir) && isAncestor(newPin, mainSha, ownerDir));
+      },
+    });
+    return classifyCandidateWriteSet(entries, { fleetPinProof });
+  } catch { return classifyWriteSet(entries); }
+}
+
+export function runAutonomyClass(root, argv, policy, profile = null) {
   const base = option(argv, 'base', policy.protectedRef);
   const head = option(argv, 'head', 'HEAD');
-  const result = classifyWriteSet(collectWriteSet({ repository: root, base, head }));
+  const result = evaluateConsumerFleetPinProof(root, profile, base, head);
   if (flag(argv, 'json')) out(JSON.stringify({
     schema: result.schema, base, head, class: result.class, escalates: result.escalates,
     pathCount: result.paths.length, escalatingPaths: result.escalatingPaths,
+    ...(result.verifiedFleetPins ? { verifiedFleetPins: result.verifiedFleetPins } : {}),
   }, null, 2));
   else {
     out(`autonomy class: ${result.class} (${result.paths.length} paths, ${base}...${head})`);
@@ -243,55 +257,33 @@ export function runAutonomyClass(root, argv, policy) {
 }
 
 export async function runObserve(root, argv, profile) {
-  if (!profile) {
-    err(`blocked-repository-profile-missing: add ${REPOSITORY_PROFILE_FILENAME}`);
-    return 1;
-  }
+  if (!profile) { err(`blocked-repository-profile-missing: add ${REPOSITORY_PROFILE_FILENAME}`); return 1; }
   if (flag(argv, 'checks')) {
     return import('./agentic-os-checks.mjs').then(module => module.runChecksProcess(option(argv, 'input')))
       .then(result => { process.stdout.write(result.stdout); process.stderr.write(result.stderr); return result.exitCode; });
   }
-  const providerRequested = flag(argv, 'provider');
-  const selectedProvider = profile.adapters.provider;
+  const providerRequested = flag(argv, 'provider'), selectedProvider = profile.adapters.provider;
   if (providerRequested && selectedProvider === null) {
-    err('blocked-provider-adapter-unselected: --provider requires an explicit adapter');
-    return 1;
+    err('blocked-provider-adapter-unselected: --provider requires an explicit adapter'); return 1;
   }
   if (providerRequested && (selectedProvider.id !== 'github' || selectedProvider.version !== '1')) {
-    err('blocked-provider-adapter-unsupported: no observation adapter matches the profile');
-    return 1;
+    err('blocked-provider-adapter-unsupported: no observation adapter matches the profile'); return 1;
   }
-  const repository = observeRepository({
-    repository: root, profile, mode: flag(argv, 'deep') ? 'deep' : 'shallow',
-  });
+  const repository = observeRepository({ repository: root, profile, mode: flag(argv, 'deep') ? 'deep' : 'shallow' });
   const providerQueue = providerRequested ? await import('../src/queue.mjs') : null;
   const provider = providerQueue?.observe({ cwd: root, profile }) ?? null;
-  out(JSON.stringify({
-    schema: 'agentic-os/operational-observation/v1',
-    profileDigest: profile.profileDigest,
-    repository,
-    provider,
-  }, null, 2));
-  return provider && providerQueue.providerBlockingReasons(provider, providerQueue.providerPolicy(profile)).length > 0
-    ? 1 : 0;
+  out(JSON.stringify({ schema: 'agentic-os/operational-observation/v1', profileDigest: profile.profileDigest, repository, provider }, null, 2));
+  return provider && providerQueue.providerBlockingReasons(provider, providerQueue.providerPolicy(profile)).length > 0 ? 1 : 0;
 }
 
 export function runRequest(argv) {
-  const [operation] = positional(argv);
-  const inputPath = option(argv, 'input');
+  const [operation] = positional(argv), inputPath = option(argv, 'input');
   if (!OPERATIONS.includes(operation) || !inputPath) {
-    err('usage: agentic-os request <claim|continue|integrate|retire> --input=<json>');
-    return 1;
+    err('usage: agentic-os request <claim|continue|integrate|retire> --input=<json>'); return 1;
   }
-  const input = readBoundedFile(
-    resolve(inputPath), MAX_REQUEST_INPUT_BYTES, 'request input',
-  );
-  let text;
-  try { text = UTF8.decode(input); } catch {
-    throw new TypeError('request input must be UTF-8');
-  }
-  const request = governance[operation](JSON.parse(text));
-  out(JSON.stringify(request, null, 2));
+  const input = readBoundedFile(resolve(inputPath), MAX_REQUEST_INPUT_BYTES, 'request input');
+  let text; try { text = UTF8.decode(input); } catch { throw new TypeError('request input must be UTF-8'); }
+  out(JSON.stringify(governance[operation](JSON.parse(text)), null, 2));
   return 0;
 }
 
@@ -513,7 +505,9 @@ export function runFlight(root, argv, profile) {
   }
 }
 
-export async function cmdDoctor(root, profile, policy) {
+export async function cmdDoctor(root, profile, policy, argv = []) {
+  const localOnly = flag(argv, 'local'), jsonOut = flag(argv, 'json');
+  const emit = jsonOut ? () => {} : out;
   let prerequisiteFailures = 0;
   try { assertFlightRequirements(root, 'pre'); } catch (error) {
     prerequisiteFailures = 1;
@@ -525,58 +519,51 @@ export async function cmdDoctor(root, profile, policy) {
   const local = observeLocalHealth(root, policy, profile, entries);
   const checkout = repositoryCheckoutLocation(root, profile), localProvider = providerKind(profile) === 'local';
   const checkoutOk = localProvider ? entries[0]?.path === root && entries[0].branch === policy.protectedBranch : checkout.mode === 'canonical';
-  out(report.formatConfig(configEntries)); out('');
-  out(report.formatLocal(local));
-  out('');
-  const checkoutDetail = checkout.mode === 'canonical'
-    ? 'canonical checkout name matches repository slug ' + checkout.expectedName
-    : checkout.mode === 'scratch' ? 'independent scratch clone for ' + checkout.expectedName + '; START requires the primary canonical checkout'
-    : checkout.mode === 'archive'
-      ? 'archive checkout name matches ' + checkout.expectedName + '; START is disabled'
-      : checkout.mode === 'auxiliary'
-        ? 'auxiliary checkout ' + checkout.name + ' has role ' + checkout.role + '; START is disabled'
-        : checkout.mode === 'worktree'
-          ? 'registered Git worktree ' + checkout.name + '; lane names are exempt'
-          : checkout.mode === 'mismatch'
-            ? 'checkout is named ' + checkout.name + '; expected ' + checkout.expectedName
-            : 'repository identity does not provide a canonical checkout name';
-  out(report.formatFindings('repository checkout naming', [{
+  emit(report.formatConfig(configEntries)); emit('');
+  emit(report.formatLocal(local)); emit('');
+  const checkoutDetail = checkout.mode === 'canonical' ? `canonical checkout name matches repository slug ${checkout.expectedName}`
+    : checkout.mode === 'scratch' ? `independent scratch clone for ${checkout.expectedName}; START requires the primary canonical checkout`
+    : checkout.mode === 'archive' ? `archive checkout name matches ${checkout.expectedName}; START is disabled`
+    : checkout.mode === 'auxiliary' ? `auxiliary checkout ${checkout.name} has role ${checkout.role}; START is disabled`
+    : checkout.mode === 'worktree' ? `registered Git worktree ${checkout.name}; lane names are exempt`
+    : checkout.mode === 'mismatch' ? `checkout is named ${checkout.name}; expected ${checkout.expectedName}`
+    : 'repository identity does not provide a canonical checkout name';
+  emit(report.formatFindings('repository checkout naming', [{
     id: 'checkout-name', ok: checkoutOk, detail: localProvider ? 'local provider requires the primary canonical checkout' : checkoutDetail,
-    remedy: checkoutOk ? null : checkout.mode === 'not-applicable'
-      ? 'use a path-qualified repository identity in the committed profile'
-      : 'run START from the primary canonical clone for ' + checkout.expectedName,
-  }]));
-  out('');
+    remedy: checkoutOk ? null : checkout.mode === 'not-applicable' ? 'use a path-qualified repository identity in the committed profile'
+      : `run START from the primary canonical clone for ${checkout.expectedName}`,
+  }])); emit('');
   const consumerFindings = consumerReleaseEnforcementFindings(root, profile, policy);
-  out(report.formatFindings('consumer release enforcement', consumerFindings));
-  out('');
-  const kind = providerKind(profile);
-  const providerRequired = providerAdapterRequired(policy);
-  const providerSkipped = kind === 'github' && !providerRequired
-    && !(await import('../src/github-provider.mjs')).ghAvailable();
-  const providerQueue = kind === 'github' && !providerSkipped
-    ? await import('../src/queue.mjs') : null;
-  const observed = kind === 'github' && !providerSkipped
-    ? providerQueue.observe({ cwd: root, profile }) : null;
-  const findings = providerSkipped ? [{ id: 'provider-observation', ok: true, warning: true,
-    detail: 'provider observation skipped: gh unavailable; no provider-dependent policy selected' }]
-    : kind === 'github' ? providerQueue.audit(observed, profile) : kind === 'local'
-      ? [{ id: 'local-provider', ok: true, detail: 'local bare remote identity verified; approval required' }] : [{
-    id: 'provider-adapter', ok: kind === 'none' && !providerRequired,
-    detail: kind === 'none' ? providerRequired
-      ? 'selected capabilities require a provider adapter' : 'no provider selected'
-      : 'selected provider adapter is unsupported',
-    remedy: kind === 'none' && !providerRequired ? null : 'select a supported provider adapter',
-  }];
-  out(report.formatFindings('remote configuration', findings));
-  const failures =
-    prerequisiteFailures + configEntries.filter((entry) => !entry.ok).length +
-    consumerFindings.filter((finding) => !finding.ok).length +
-    findings.filter((finding) => !finding.ok).length +
-    (checkoutOk ? 0 : 1) +
-    (local.canonicalDirty ? 1 : 0) +
-    (local.relation === 'equal' ? 0 : 1) +
-    (local.staleWorktrees.length > 0 ? 1 : 0);
-  out(''); out(report.formatDoctorConclusion(failures, local.canonicalCleanlinessDeferred));
+  emit(report.formatFindings('consumer release enforcement', consumerFindings)); emit('');
+  const kind = providerKind(profile), providerRequired = providerAdapterRequired(policy);
+  const providerSkipped = localOnly || (kind === 'github' && !providerRequired && !(await import('../src/github-provider.mjs')).ghAvailable());
+  const providerQueue = kind === 'github' && !providerSkipped ? await import('../src/queue.mjs') : null;
+  const observed = kind === 'github' && !providerSkipped ? providerQueue.observe({ cwd: root, profile }) : null;
+  const rawFindings = localOnly ? [{ id: 'provider-observation', ok: true, warning: true,
+    detail: 'provider observation skipped (--local; required before land/END)' }]
+    : providerSkipped ? [{ id: 'provider-observation', ok: true, warning: true,
+      detail: 'provider observation skipped: gh unavailable; no provider-dependent policy selected' }]
+    : kind === 'github' ? providerQueue.audit(observed, profile)
+    : kind === 'local' ? [{ id: 'local-provider', ok: true, detail: 'local bare remote identity verified; approval required' }]
+    : [{ id: 'provider-adapter', ok: kind === 'none' && !providerRequired,
+      detail: kind === 'none' ? (providerRequired ? 'selected capabilities require a provider adapter' : 'no provider selected') : 'selected provider adapter is unsupported',
+      remedy: kind === 'none' && !providerRequired ? null : 'select a supported provider adapter' }];
+  const observationBlocked = !localOnly && rawFindings.some((f) => f.id === 'provider-observation' && !f.ok);
+  const findings = observationBlocked ? rawFindings.map((f) => f.id === 'provider-observation' || f.ok ? f
+    : { ...f, ok: true, warning: true, unknown: true, detail: `UNKNOWN (blocked by provider-observation: ${f.id})` }) : rawFindings;
+  emit(report.formatFindings('remote configuration', findings));
+  const localFailures = prerequisiteFailures + configEntries.filter((e) => !e.ok).length
+    + consumerFindings.filter((f) => !f.ok).length + (checkoutOk ? 0 : 1) + (local.canonicalDirty ? 1 : 0)
+    + (local.relation === 'equal' ? 0 : 1) + (local.staleWorktrees.length > 0 ? 1 : 0);
+  const providerFailures = findings.filter((f) => !f.ok).length;
+  const failures = localFailures + providerFailures;
+  emit(''); emit(report.formatDoctorConclusion(failures, local.canonicalCleanlinessDeferred));
+  if (jsonOut) out(JSON.stringify({
+    schema: 'agentic-os/doctor-report/v1', mode: localOnly ? 'local' : 'full',
+    ok: failures === 0, localOk: localFailures === 0,
+    providerObserved: !localOnly && !providerSkipped && observed?.available !== false,
+    providerOk: localOnly || providerSkipped ? null : providerFailures === 0,
+    failures, localFailures, providerFailures, findings,
+  }, null, 2));
   return failures === 0 ? 0 : 1;
 }

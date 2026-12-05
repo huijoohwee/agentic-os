@@ -7,7 +7,7 @@ import { currentBranch, observeGit, repoRoot, remoteTransport, observeGitLines, 
 import { loadRepositoryTrust } from '../src/git-repository.mjs';
 import { collectRecoveryInventory } from '../src/recovery-inventory.mjs';
 import { observeWorktreeCleanupTarget, classifyExistingWorktreeQuarantine, quarantineWorktreeTarget, observeRetainedQuarantineEvidence, observeDiscardedQuarantineEvidence, observeQuarantineManifest, retirementEligibility } from '../src/cleanup-quarantine.mjs';
-import { readBoundedStableFile } from '../src/cleanup-manifest.mjs'; import { removeCleanWorktreeTarget } from '../src/cleanup-remove-clean.mjs';
+import { readBoundedStableFile, removeCleanWorktreeTarget } from '../src/cleanup-manifest.mjs';
 import { privateDirectoryIdentity, legacyPrivateDirectoryIdentity, assertPrivateDirectoryIdentity, writePrivateFileExclusive,
   readPrivateFile, captureExactTree, pathIdentity, removeExactTree, unlinkExactPath,
   tightenLegacyPrivateDirectory } from '../src/file-integrity.mjs';

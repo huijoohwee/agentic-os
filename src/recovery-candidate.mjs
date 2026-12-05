@@ -13,43 +13,17 @@ export const RECOVERY_CANDIDATE_SCHEMA = 'agentic-os/recovery-candidate/v1';
 export const RECOVERY_WORKING_STATE_SCHEMA = 'agentic-os/recovery-working-state/v1';
 export const RECOVERY_CANDIDATE_INVENTORY_ALGORITHM = RECOVERY_INVENTORY_ALGORITHM;
 
-const DIGEST = /^[0-9a-f]{64}$/u;
-const REVISION = /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/u;
-const INVENTORY_ENTRY_KEYS = Object.freeze([
-  'index',
-  'tracked',
-  'visibleUntracked',
-  'hidden',
-  'ignoredRuntime',
-  'content',
-]);
+const DIGEST = /^[0-9a-f]{64}$/u, REVISION = /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/u;
+const INVENTORY_ENTRY_KEYS = Object.freeze(['index', 'tracked', 'visibleUntracked', 'hidden', 'ignoredRuntime', 'content']);
 const RECORD_KEYS = Object.freeze([
-  'schema',
-  'targetRepository',
-  'branch',
-  'canonicalBranch',
-  'headRevision',
-  'canonicalRevision',
-  'reviewLocator',
-  'predecessorEvidenceDigest',
-  'inventoryAlgorithm',
-  'inventoryEntries',
-  'indexInventoryDigest',
-  'trackedInventoryDigest',
-  'visibleUntrackedInventoryDigest',
-  'hiddenInventoryDigest',
-  'ignoredRuntimeInventoryDigest',
-  'contentInventoryDigest',
-  'workingStateDigest',
-  'observedAt',
-  'expiresAt',
-  'candidateDigest',
+  'schema', 'targetRepository', 'branch', 'canonicalBranch', 'headRevision', 'canonicalRevision',
+  'reviewLocator', 'predecessorEvidenceDigest', 'inventoryAlgorithm', 'inventoryEntries',
+  'indexInventoryDigest', 'trackedInventoryDigest', 'visibleUntrackedInventoryDigest',
+  'hiddenInventoryDigest', 'ignoredRuntimeInventoryDigest', 'contentInventoryDigest',
+  'workingStateDigest', 'observedAt', 'expiresAt', 'candidateDigest',
 ]);
-const OBSERVATION_KEYS = Object.freeze(RECORD_KEYS.filter((key) => ![
-  'schema', 'workingStateDigest', 'candidateDigest',
-].includes(key)));
-const ABSOLUTE_PATH = /^(?:\/|\\|[A-Za-z]:[\\/])/u;
-const FORBIDDEN_REF = /[\u0000-\u0020\u007f~^:?*[\\]/u;
+const OBSERVATION_KEYS = Object.freeze(RECORD_KEYS.filter((k) => !['schema', 'workingStateDigest', 'candidateDigest'].includes(k)));
+const ABSOLUTE_PATH = /^(?:\/|\\|[A-Za-z]:[\\/])/u, FORBIDDEN_REF = /[\u0000-\u0020\u007f~^:?*[\\]/u;
 
 function fail(message) { throw new TypeError(message); }
 

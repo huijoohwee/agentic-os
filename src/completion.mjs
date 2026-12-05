@@ -7,12 +7,12 @@ import { cleanupRecordExact as exact, cleanupRecordDigest as digest, cleanupReco
   createWorktreeCleanupContinuation, deriveCleanupOwnerStateDigest,
   validateWorktreeCleanupContinuation, validateWorktreeCleanupPlan, validateRetentionDispositionReceipt,
   worktreeCleanupPlanByteDigest } from './cleanup-records.mjs';
-import { EFFECT_COST_POLICY, effectCostScopeDigest, normalizeEffectCostEvidence,
-  validateEffectCostEvidenceVerification, validateStoredEffectCostEvidence,
-  verifyEffectCostEvidence } from './effect-cost.mjs';
-export { EFFECT_COST_POLICY, effectCostScopeDigest, validateEffectCostEvidenceVerification, verifyEffectCostEvidence } from './effect-cost.mjs';
+import { EFFECT_COST_POLICY, VERIFIED_EFFECT_COST_EVIDENCE_SCHEMA, effectCostScopeDigest,
+  normalizeEffectCostEvidence, validateEffectCostEvidenceVerification, validateStoredEffectCostEvidence,
+  verifyEffectCostEvidence } from './authority-record.mjs';
+export { EFFECT_COST_POLICY, VERIFIED_EFFECT_COST_EVIDENCE_SCHEMA, effectCostScopeDigest,
+  validateEffectCostEvidenceVerification, verifyEffectCostEvidence } from './authority-record.mjs';
 export const EFFECT_PLAN_SCHEMA = 'agentic-os/effect-plan/v4';
-export { VERIFIED_EFFECT_COST_EVIDENCE_SCHEMA } from './effect-cost.mjs';
 export const AUTHENTICATED_TRANSITION_SCHEMA =
   'agentic-os/authenticated-transition-operation-receipt/v2';
 const EFFECT = /^[a-z][a-z0-9-]{0,127}$/u;

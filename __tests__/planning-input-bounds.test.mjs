@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { canonicalJson } from '../runtime/planning/product-contract-primitives.mjs';
+import { canonicalJson } from '../runtime/planning/coordination-scheduler-contract.mjs';
 test('planning digests reject cyclic and accessor-shaped input without executing accessors', () => {
   const cycle=[];cycle.push(cycle);assert.throws(()=>canonicalJson(cycle),/cycles/);
   let reads=0;const value=Object.defineProperty({},'secret',{enumerable:true,get(){reads++;return 1;}});
@@ -23,4 +23,11 @@ test('both planning CLIs refuse oversized and malformed UTF-8 input', t => {
       assert.match(result.stdout+result.stderr,name==='large'?/byte budget exceeded/:/encoded data was not valid/);
     }
   }
+});
+test('consolidated migration manifests and planning runtime docs exclude retired helper paths', () => {
+  const repoRoot=fileURLToPath(new URL('..',import.meta.url));
+  const auditMigration=fs.readFileSync(path.join(repoRoot,'bin',`${'alignment-audit'}-migration.json`),'utf8');
+  assert.doesNotMatch(auditMigration,/invocation-surface\.mjs/u);
+  const goalDoc=fs.readFileSync(path.join(repoRoot,'runtime','planning',`${'GOAL-COMPLETION'}-RUNTIME.md`),'utf8');
+  assert.doesNotMatch(goalDoc,/product-contract-primitives\.mjs/u);
 });

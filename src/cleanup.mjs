@@ -30,7 +30,7 @@ import {
 import {
   classifyExistingWorktreeQuarantine, observeWorktreeCleanupTarget, quarantineWorktreeTarget,
 } from './cleanup-quarantine.mjs';
-import { removeCleanWorktreeTarget } from './cleanup-remove-clean.mjs';
+import { removeCleanWorktreeTarget } from './cleanup-manifest.mjs';
 
 export * from './cleanup-records.mjs';
 export { observeQuarantineManifest } from './cleanup-quarantine.mjs';

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { validationProgress } from '../bin/agentic-os-validation-progress.mjs';
+import { validationProgress } from '../bin/agentic-os-validation.mjs';
 
 const source = { repository: 'github.com/example/repo', revision: 'a'.repeat(40), tree: 'b'.repeat(40), dirty: false };
 const observation = () => ({ schema: 'agentic-os/validation-observation/v1', authority: false, source,

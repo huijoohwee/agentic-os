@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { performance } from 'node:perf_hooks';
 import { reportStorage, REPORT_LIMITS } from '../bin/agentic-os-storage-report.mjs';
 import { runStorage } from '../bin/agentic-os-storage.mjs';
-import { workspaceLaneCache } from '../src/lane-cache-legacy.mjs';
+import { workspaceLaneCache } from '../src/start-lock-recovery.mjs';
 
 const CLI = fileURLToPath(new URL('../bin/agentic-os-storage.mjs', import.meta.url));
 const git = (cwd, ...args) => execFileSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();

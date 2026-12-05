@@ -40,7 +40,7 @@ This file adds a composition layer. It owns no capability another document alrea
 | Unit state classification and canonical frontier order | `INTEGRATION-ORDER.md` | Consumes the same unit vocabulary |
 | Concurrent execution of ready work | `AGENT-SWARM.md` | Emits the ready set; dispatches nothing |
 | Waiting for a condition to become true | Pinned `agentic-os` runtime prompt | Emits `stalled`; owns no timer, sleep, retry, or lifecycle authority |
-| Digests, canonical JSON, write-set normalization | `runtime/planning/product-contract-primitives.mjs` | Imports them; computes no digest of its own design |
+| Digests, canonical JSON, write-set normalization | `runtime/planning/coordination-scheduler-contract.mjs` | Imports them; computes no digest of its own design |
 | Claims, integration, release | pinned `agentic-os` ADLC guideline/start/release owners | Reads nothing and grants nothing |
 
 ## Contract
