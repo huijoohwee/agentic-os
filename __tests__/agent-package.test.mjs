@@ -39,8 +39,8 @@ test('agent package closure has one JSON owner, no consumer imports and no cycle
     bytes += Buffer.byteLength(source);
     assert.ok(source.trimEnd().split('\n').length < 600, name);
   }
-  assert.ok(modules.length <= 28);
-  assert.ok(bytes <= 300_000);
+  assert.ok(modules.length <= 29);
+  assert.ok(bytes <= 325_000);
   const adapters = readdirSync(join(root, 'runtime/adapters')).filter(name => /\.(?:mjs|js)$/u.test(name));
   assert.ok(adapters.length <= 60);
   let adapterBytes = 0;

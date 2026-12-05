@@ -63,3 +63,28 @@ test('updates reject remote drift and history rewrites before push', t => {
   assert.equal(receipt.priorOid, f.head);
   assert.equal(f.run('--git-dir', f.bare, 'rev-parse', `refs/heads/${f.ref}`), next);
 });
+
+test('git mutations preserve TLS CA bundle paths while stripping GIT_SSL_NO_VERIFY', t => {
+  const f = fixture(t);
+  const saved = {
+    GIT_SSL_CAINFO: process.env.GIT_SSL_CAINFO,
+    GIT_SSL_CAPATH: process.env.GIT_SSL_CAPATH,
+    GIT_SSL_NO_VERIFY: process.env.GIT_SSL_NO_VERIFY,
+  };
+  t.after(() => {
+    for (const [key, value] of Object.entries(saved)) {
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
+  });
+  process.env.GIT_SSL_CAINFO = '/tmp/proxy-ca-bundle.pem';
+  process.env.GIT_SSL_CAPATH = '/tmp/proxy-ca-dir';
+  process.env.GIT_SSL_NO_VERIFY = 'true';
+  const probe = `!${JSON.stringify(process.execPath)} -e "process.stdout.write(JSON.stringify({caInfo:process.env.GIT_SSL_CAINFO??null,caPath:process.env.GIT_SSL_CAPATH??null,noVerify:process.env.GIT_SSL_NO_VERIFY??null}))"`;
+  const observed = JSON.parse(git(['-c', `alias.probe=${probe}`, 'probe'], { cwd: f.root }));
+  assert.deepEqual(observed, {
+    caInfo: '/tmp/proxy-ca-bundle.pem',
+    caPath: '/tmp/proxy-ca-dir',
+    noVerify: null,
+  });
+});

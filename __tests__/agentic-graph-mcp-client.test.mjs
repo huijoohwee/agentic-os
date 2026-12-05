@@ -7,6 +7,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 
 import {
+  SUPPORTED_MCP_PROTOCOL_VERSIONS,
   createAgenticGraphMcpClient,
   parseMcpReply,
   extractToolResult,
@@ -534,4 +535,58 @@ test("fail-closed on a JSON-RPC error frame", async () => {
 
 test("fail-closed on an unparseable body", () => {
   assert.throws(() => parseMcpReply("<<not json>>", "application/json"), AgenticGraphMcpError);
+});
+
+test("negotiates MCP 2026-07-28 first and accepts server-selected 2025-11-25", async () => {
+  assert.deepEqual(SUPPORTED_MCP_PROTOCOL_VERSIONS, ["2026-07-28", "2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"]);
+  const seen = [];
+  for (const serverReplyVersion of ["2026-07-28", "2025-11-25"]) {
+    const client = createTestClient({ endpoint: ENDPOINT, fetchImpl: async (req) => {
+      if (req.body?.method === "initialize") {
+        seen.push(req.body.params.protocolVersion);
+        return { status: 200, headers: { get: (n) => (n.toLowerCase() === "mcp-session-id" ? `sess-${serverReplyVersion}` : "application/json") },
+          text: async () => JSON.stringify({ jsonrpc: "2.0", id: req.body.id, result: { protocolVersion: serverReplyVersion } }) };
+      }
+      return jsonResponse(200, rpcOk(req.body.id, { ok: true }));
+    } });
+    await client.callTool("agentic-graph.record.read", {});
+    assert.equal(client.protocolVersion, serverReplyVersion);
+  }
+  assert.deepEqual(seen, ["2026-07-28", "2026-07-28"]);
+});
+
+test("falls back cleanly from 2026-07-28 through 2025-11-25 to 2024-11-05 and rejects unknown versions", async () => {
+  const attempts = [];
+  const fallbackClient = createTestClient({
+    endpoint: ENDPOINT,
+    fetchImpl: async (req) => {
+      if (req.body?.method === "initialize") {
+        const v = req.body.params.protocolVersion;
+        attempts.push(v);
+        if (v !== "2024-11-05") {
+          return jsonResponse(200, { jsonrpc: "2.0", id: req.body.id, error: { code: -32602, message: `Unsupported protocolVersion ${v}` } });
+        }
+        return {
+          status: 200,
+          headers: { get: (n) => (n.toLowerCase() === "mcp-session-id" ? "legacy-session" : "application/json") },
+          text: async () => JSON.stringify({ jsonrpc: "2.0", id: req.body.id, result: { protocolVersion: "2024-11-05" } }),
+        };
+      }
+      return jsonResponse(200, rpcOk(req.body.id, { ok: true }));
+    },
+  });
+  await fallbackClient.callTool("agentic-graph.record.read", {});
+  assert.deepEqual(attempts, ["2026-07-28", "2025-11-25", "2024-11-05"]);
+  assert.equal(fallbackClient.protocolVersion, "2024-11-05");
+
+  const badClient = createTestClient({
+    endpoint: ENDPOINT,
+    fetchImpl: async (req) => ({
+      status: 200,
+      headers: { get: (n) => (n.toLowerCase() === "mcp-session-id" ? "bad-session" : "application/json") },
+      text: async () => JSON.stringify({ jsonrpc: "2.0", id: req.body.id, result: { protocolVersion: "2099-01-01" } }),
+    }),
+  });
+  await assert.rejects(() => badClient.callTool("agentic-graph.record.read", {}),
+    (err) => err.code === "mcp_protocol_version_unsupported");
 });
