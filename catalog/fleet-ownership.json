@@ -164,6 +164,17 @@
       }
     },
     {
+      "id": "gateway-web-app",
+      "owner": "github.com/huijoohwee/agentic-gateway",
+      "source": "connectors/web-app-manifest.mjs",
+      "consumers": [],
+      "discovery": {
+        "kinds": ["contract"],
+        "summary": "Universal W3C Web App Manifest validator and connectors/web-app-capabilities.mjs host-fact, launchQueue, Web Share Target, managed policy and O(1) multi-input contracts.",
+        "transport": "module"
+      }
+    },
+    {
       "id": "annotation-targets",
       "owner": "github.com/huijoohwee/agentic-design-system",
       "source": "site/annotation-targets.js",

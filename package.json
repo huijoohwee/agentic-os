@@ -28,6 +28,7 @@
     "./skills/orchestration/SKILL.md": "./skills/orchestration/SKILL.md",
     "./skills/software-forensics/SKILL.md": "./skills/software-forensics/SKILL.md",
     "./skills/trading/SKILL.md": "./skills/trading/SKILL.md",
+    "./skills/web-app/SKILL.md": "./skills/web-app/SKILL.md",
     "./integration-policy": "./src/lane-state.mjs",
     "./records": "./src/governance.mjs",
     "./records/authority-evidence": "./src/authority-record.mjs",
