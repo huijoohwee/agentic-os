@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -39,4 +39,39 @@ test('published-surface: inspect the actual archive and preserve source exports'
     const bytes = (path + '\n' + read(path)).toLowerCase();
     for (const term of forbidden) assert.equal(bytes.includes(term.toLowerCase()), false, path + ': ' + term);
   }
+});
+
+test('published-surface: npm pack tarball ships all relative imports and runs capabilities CLI and MCP', async t => {
+  const root = resolve(import.meta.dirname, '..'), temp = mkdtempSync(join(tmpdir(), 'os-pack-'));
+  t.after(() => rmSync(temp, { recursive: true, force: true }));
+  const [pack] = JSON.parse(execFileSync('npm', ['pack', '--json', '--pack-destination', temp], { cwd: root, timeout: 60_000 }));
+  execFileSync('tar', ['-xzf', join(temp, pack.filename), '-C', temp]);
+  const pkgRoot = join(temp, 'package');
+  const cliDiscovery = JSON.parse(execFileSync(process.execPath, [
+    join(pkgRoot, 'bin/agentic-os.mjs'), 'capabilities', '--query=google maps',
+  ], { cwd: temp, encoding: 'utf8', timeout: 15_000 }));
+  assert.equal(cliDiscovery.schema, 'agentic-os/capability-discovery/v1');
+  assert.equal(cliDiscovery.authority, false);
+  assert.equal(cliDiscovery.executable, false);
+  assert.ok(cliDiscovery.entries.some(entry => entry.id === 'google-maps-mcp-connector'));
+  assert.ok(cliDiscovery.entries.some(entry => entry.id === 'geo-maps-mcp'));
+  const mcpReply = await new Promise((resolveReply, rejectReply) => {
+    const child = spawn(process.execPath, [join(pkgRoot, 'bin/agentic-os-mcp.mjs')], { cwd: temp, stdio: ['pipe', 'pipe', 'pipe'] });
+    let buf = '';
+    child.stdout.on('data', chunk => {
+      buf += chunk.toString('utf8');
+      if (buf.includes('\n')) { child.stdin.end(); resolveReply(JSON.parse(buf.trim())); }
+    });
+    child.on('error', rejectReply);
+    child.stdin.write(JSON.stringify({
+      jsonrpc: '2.0', id: 1, method: 'tools/call',
+      params: {
+        _meta: { 'io.modelcontextprotocol/protocolVersion': '2026-07-28', 'io.modelcontextprotocol/clientCapabilities': {} },
+        name: 'capabilities',
+        arguments: { query: 'google maps', limit: 10 },
+      },
+    }) + '\n');
+  });
+  assert.equal(mcpReply.result.isError, false);
+  assert.equal(JSON.parse(mcpReply.result.structuredContent.stdout).schema, 'agentic-os/capability-discovery/v1');
 });

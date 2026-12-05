@@ -1,38 +1,53 @@
 # Diagnose the observed failure
 
-Preserve the failing command, input identity, exit code and useful log excerpt before
-editing. Use the smallest next observation; avoid a full clean or SDK replacement
-unless the evidence points to stale configuration or an incompatible installation.
+Preserve the failing command argv, input/build identity, exit code, and a bounded diagnostic slice
+before editing source. Prefer the smallest next observation; avoid `idf.py fullclean` or SDK
+reinstallation unless evidence proves stale CMake cache paths or an incompatible toolchain.
 
-| Symptom | Next observation / recovery |
+## Bounded failure-log slicing
+
+Never dump multi-megabyte Ninja build logs or raw serial streams into context, and never rerun an
+identical failing build or flash command without a new observation:
+
+- **Compile, link, or size failures**: capture the nonzero exit code and slice only the first
+  relevant compiler/linker error block (`<= 80` lines: file, line, missing header, undefined symbol,
+  or IRAM/DRAM/flash section overflow table from `idf.py size`).
+- **Boot loops, panics, or watchdog resets**: capture a bounded serial window (`<= 80` lines) around
+  the reset reason, `Guru Meditation Error`, register dump, and `Backtrace:` addresses, then decode
+  offline against the exact matching `.elf` (verified by SHA-256) using the pinned SDK's `addr2line`
+  or panic/coredump decoder.
+- **Retain raw logs on disk**: keep full build and serial logs at a local scratch path with byte
+  count and digest so later turns can slice a different section without recompiling or reflashing.
+
+## Symptom and recovery matrix
+
+| Symptom | Next bounded observation and recovery |
 |---|---|
-| Tool missing | Check active SDK export environment and target tool installation; do not silently install a different release. |
-| Compile/link failure | Read the first relevant compiler/linker diagnostic, component dependencies and selected configuration; rebuild the affected project. |
-| Port missing | Verify the selected device, data cable, USB interface and actual port name. Do not switch to a different connected board automatically. |
-| Port busy | Identify the owning monitor/debug session; release it through its owner. Bounded wait ends as busy. |
-| Flash timeout/disconnect | Preserve the uncertain result; reconnect and inspect chip/boot state before retry. Never use erase-all as default repair. |
-| Panic/reset | Preserve the matching ELF/map and boot log; decode with the pinned SDK's IDF Monitor/core-dump tools. Check watchdog, stack and heap evidence as relevant. |
-| Indexer error, build succeeds | Refresh compiler database and target language-server configuration; preserve actual build flags. |
+| Tool missing | Check SDK export script and target compiler path; never silently install another release. |
+| Build/link error | Slice first error block, check `REQUIRES`/`PRIV_REQUIRES` and Kconfig, then rebuild. |
+| Port missing | Check power, data cable, USB bridge, and exact port path; never auto-switch boards. |
+| Port busy | Identify owning monitor/debug PID and release through its owner; end wait as `busy`. |
+| Flash timeout | Retain uncertain state; check power/boot pins before retry; never default to `erase-flash`. |
+| Panic or reset | Match `.elf`/`.map` digest to flashed binary, decode `Backtrace:`, check stack/heap/WDT. |
+| Indexer mismatch | Run `idf.py reconfigure` for `compile_commands.json` and align indexer; keep build flags. |
 
 ## Hardware debugger
 
-Confirm whether the exact board exposes built-in USB JTAG or requires an external
-probe and wiring. A USB serial connector alone does not establish JTAG capability.
-Use Espressif OpenOCD, the target's GDB, board/probe configuration and matching ELF.
-Pin tool paths through the selected SDK rather than tutorial-specific version strings.
-Terminate only owned debugger/server processes and release device ownership at exit.
-Do not assume persistent sessions are reliable on an untested board.
+Confirm whether the exact board exposes built-in USB Serial/JTAG or requires an external JTAG probe
+and pin strapping; a USB serial port alone does not prove JTAG routing. Use Espressif OpenOCD, the
+target's pinned GDB binary, matching board/probe configuration, and the exact build `.elf`. Run
+automated GDB checks in batch/non-interactive mode (`--batch` with explicit commands) rather than an
+interactive prompt, terminate only owned OpenOCD/GDB processes, and release device locks on exit.
 
-Prove the recipe by hitting a known breakpoint, inspecting a value, resuming and
-releasing the connection. For crash localization, inject a controlled development
-fault and match the decoded source location. A log-only diagnostic check does not
-count as a hardware debugger test. Inspect native `idf.py size` output before setting
-a meaningful board/application memory budget; do not invent a universal threshold.
+Prove a debug configuration by hitting a known breakpoint in batch/scripted mode, reading one
+symbol, resuming, and detaching cleanly. For crash localization, trigger a controlled development
+fault and verify decoded `file:line` parity. Serial log inspection alone is not hardware-debugger
+evidence. Check `idf.py size` before proposing memory budgets rather than inventing fixed cutoffs.
 
 ## Hardware-independent checks
 
-Build-only CI validates compilation/configuration and artifact sizes. Native unit
-tests or [Espressif QEMU](https://docs.espressif.com/projects/esp-idf/en/stable/esp32/api-guides/tools/qemu.html)
-can exercise supported software behavior. Match target/peripheral support first.
-Neither substitutes for selected-device boot, radio behavior, timing, power, wiring,
-or ten observed physical stimulus/response cycles. Record unavailable checks as such.
+Build-only CI verifies compilation, Kconfig consistency, and binary section sizes. Host unit tests or
+[Espressif QEMU](https://docs.espressif.com/projects/esp-idf/en/stable/esp32/api-guides/tools/qemu.html)
+can exercise supported non-radio software paths when target and peripheral emulation match. Neither
+substitutes for selected-device boot, RF behavior, electrical timing, power draw, pin wiring, or
+repeated physical stimulus/response verification; label unexercised hardware checks explicitly.

@@ -57,7 +57,7 @@ const TRUSTED_PRIOR_RUNTIME_IDS = new Set([
   'v1-8a6a780ec45fd2c082bfeb7f9c4d03dd088c03bec29c0989eae4fc2bbc89c7e1', 'v1-5c9e1df231a5133bdcba5cf0af0ffaf24aa51e8f0f5705e496a5c0299959271c', // source 12a7
   'v1-7955e465f8ea0a23e179272df4ddadfd70ccb3baf0e2cd0893678e4943d2d171', // source 1c7c446
   'v1-5394680b1c7070717e9c79c1aeb59bcb4f2b458a66d71f15c10304d451179f02', // source b2966d8
-  'v1-d5962b7c388091bc7a1bfae3ba66524a193fb5e2b98df230da9c8261de9126c8', 'v1-a7b50a5c2f3357a7d98af03d3fdf59bda5235b2b73aedf8850600367580a2bb5', // sources 6815d87 and ca562fc
+  'v1-d5962b7c388091bc7a1bfae3ba66524a193fb5e2b98df230da9c8261de9126c8', 'v1-a7b50a5c2f3357a7d98af03d3fdf59bda5235b2b73aedf8850600367580a2bb5', 'v1-90024bdd810bf9dd31c7e6d0b0c35a09fde934786caf5c8c18193a4defac9e51', // sources 6815d87, ca562fc, c6d73af
 ]);
 const LEGACY_HOOK_SETS = Object.freeze([
   Object.freeze({
@@ -89,7 +89,7 @@ const FILES = Object.freeze([
   Object.freeze({ path: 'src/lane-id.mjs', mode: 0o644,
     sha256: '766765984aeb4645f84fa1d2790ed2134ff3f2cb33c2888b80655c86eab6e5d7' }),
   Object.freeze({ path: 'src/git-tracked.mjs', mode: 0o644,
-    sha256: '0c4c1dbf03b8092cde6f6d902907f6ff01455a7af8a28e744330f96655df2aa3' }),
+    sha256: 'b040452b826ae0f6bf3f7fdce9c05d6844d0c32240000d68c901370ea51010d6' }),
   Object.freeze({ path: 'bin/agentic-os-filter-compare.mjs', mode: 0o644,
     sha256: 'bdaa8cf30f9a9585662fd0cd4734e275011706f1d3795b69016f691418499f09' }),
 ]);

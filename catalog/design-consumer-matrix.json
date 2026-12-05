@@ -32,6 +32,9 @@
         "packages/views-react/src/browser/shared-ui-profile.css": "site/vendor/shared-ui-profile.css",
         "packages/views-react/src/controls/toolbar.css": "site/toolbar.css",
         "packages/views-react/src/panels/floatingPanelShell.css": "site/floating-panel.css"
+      },
+      "projectedCss": {
+        "sheets/dist/browser-data-view.css": "packages/views-react/dist/browser-data-view.css"
       }
     },
     {

@@ -112,9 +112,9 @@ test('no changes still runs safety sentinels, while all selects every suite', ()
   const all = selectTests({ ...f, changed: [], forceAll: true });
   assert.equal(all.suites.length, all.available); assert.deepEqual(all.reasons, ['explicit-all']);
 });
-test('suite inventory admits 261 suites and blocks the next one', () => {
+test('suite inventory admits 262 suites and blocks the next one', () => {
   const f = fixture(), suites = [...f.after.keys()].filter(path => /^__tests__\/[^/]+\.test\.mjs$/u.test(path));
-  assert.equal(TEST_SUITE_LIMIT, 261);
+  assert.equal(TEST_SUITE_LIMIT, 262);
   for (let index = suites.length; index < TEST_SUITE_LIMIT; index++)
     f.after.set(`__tests__/budget-${index}.test.mjs`, file(''));
   const accepted = selectTests({ ...f, changed: ['unmapped'] });

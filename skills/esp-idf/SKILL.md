@@ -1,64 +1,79 @@
 ---
 name: esp-idf
-description: Develop and diagnose ESP32-family firmware with the native ESP-IDF toolchain, including project setup, build, selected-device flash, serial evidence, and optional editor/debugger configuration.
+description: Build, flash, slice logs, and calibrate ESP32 ESP-IDF firmware; never claim unverified hardware.
 ---
 
 # ESP-IDF firmware development
 
-Use the user's firmware project and pinned SDK as build authority. This skill is an
-on-demand instruction asset; it requires neither the Agentic OS runtime nor an IDE.
-The host supplies file and process tools. Discover their actual interface instead of
-inventing a firmware MCP endpoint. Use existing authorized scope for local work.
+Use the user's firmware project and pinned SDK as build authority. This skill is an on-demand
+instruction asset (`authority: false`); it requires neither a harness runtime nor an IDE. The host
+supplies file and process tools; discover their documented interface instead of inventing a firmware
+MCP server, and operate strictly within the authorized workspace scope.
 
 ## Establish the project and board contract
 
-Read the project's instructions, CMake/component manifests, SDK pin, configuration
-defaults, partition settings and existing tests. Distinguish chip target from board:
-record the board revision, flash size, USB interface, pinout and intended behavior.
-If hardware is unidentified, continue build-only work with a labelled compile target;
-do not guess an LED GPIO, select an arbitrary serial device, or claim physical proof.
+Read the project's instructions, CMake/component manifests, SDK pin, `sdkconfig.defaults`, partition
+table, and existing tests. Distinguish chip target from physical board: record board revision, flash
+size, USB bridge/interface, pinout, and intended peripheral behavior. When hardware is unidentified
+or absent, continue build-only work with a labelled compile target; never guess an LED GPIO, pick an
+arbitrary serial port, or claim physical device verification.
 
-Inspect `IDF_PATH`, `idf.py`, Python environment, CMake, Ninja and target compiler.
-Missing PATH entries can mean an inactive installation. Activate the selected SDK
-with its documented export script; report missing prerequisites before installing.
-Use the official example/BSP matching the identified hardware. Pin SDK/component
-versions and retain the native component lock; never copy a whole legacy IDE plugin.
+Inspect `IDF_PATH`, `idf.py`, the Python environment, CMake, Ninja, and the target compiler. Missing
+`PATH` entries often indicate an inactive SDK environment. Activate the pinned SDK through its
+documented export script and report missing prerequisites before installing anything. Reuse official
+examples or board support packages matching the identified hardware, pin SDK/component revisions,
+and retain the native component lock without copying legacy IDE plugins.
 
-## Run the smallest native loop
+## Run the smallest non-interactive native loop
 
-Use explicit project and build paths, one target/configuration per build directory,
-and argument arrays through the host's process tool. Reuse incremental builds.
-Typical native actions are `idf.py build`, `menuconfig`, `size`, `flash`, and `monitor`.
-Do not run `set-target` on every edit: it can invalidate configuration/build state.
-Read the pinned SDK's documentation for release-specific arguments.
+Use explicit project (`-C`) and build (`-B`) paths, one target/configuration per build directory,
+and argument arrays through the host's process runner. Reuse incremental builds (`idf.py build`,
+`size`, `reconfigure`) and avoid running `set-target` on routine edits because it resets build and
+configuration state. Consult the pinned SDK's release docs for version-specific flags.
 
-Before flash, match the intended device and target to the exact successful build.
-Retain source/working-diff identity, SDK version, configuration and dependency-lock
-hashes, and binary/ELF/map hashes. Capture tool exit codes and actual boot output.
-If the project already provides a checked runner, reuse it rather than introducing
-another wrapper or persistent service. Plain native CLI operation remains available.
+Enforce a **strict non-interactive CLI boundary** in automated or agent-driven runs:
 
-Serialize flash, monitor and debug access to each device. Release owned processes
-and ports on completion/cancellation; do not kill another owner's monitor. Separate
-Monitor from Flash so observing logs does not silently change firmware. Use bounded
-automated operations: initial ceilings are 10 minutes build, 120 seconds flash,
-60 seconds capture and 30 seconds contention wait, adjusted from actual board needs.
-After a timeout/disconnect during flash, inspect the board before deciding to retry.
-Stop after three repair attempts, or two identical failures without new evidence.
+- Never invoke interactive TUI, REPL, or unbounded streaming commands (`idf.py menuconfig`,
+  unbounded `idf.py monitor`, interactive `gdb`, or prompt-blocking erase commands) that hang
+  headless execution.
+- Express Kconfig changes declaratively in `sdkconfig.defaults` (or profile-specific defaults) and
+  apply them with `idf.py reconfigure`; run serial capture with explicit time/line ceilings and
+  deterministic port release.
 
-Check a boot identity/marker and the specified physical response separately. Mocks,
-emulator output and serial heartbeat logs are not physical peripheral evidence.
-Keep bounded logs local; review application data before sharing them. Do not erase
-the whole device, change security eFuses, or enable fleet OTA as routine recovery.
+Before flashing, verify the exact target and board match the latest successful build. Record source
+and working-diff identity, SDK version, configuration/lock digests, and binary/ELF/map SHA-256
+hashes alongside command exit codes and bounded boot logs. Reuse existing project check scripts
+rather than adding wrappers or background daemons.
+
+Serialize flash, monitor, and debug access per physical device. Release owned child processes and
+serial ports on completion or cancellation, and never kill another owner's monitor session. Keep
+Monitor separate from Flash so reading serial output never silently mutates firmware. Use bounded
+ceilings (`10 min` build, `120 s` flash, `60 s` capture, `30 s` port-contention wait), inspect board
+boot state before retrying a timeout/disconnect, and stop after three repair attempts or two
+identical failures without new evidence.
+
+Verify boot markers and physical peripheral responses separately; mocks, QEMU, and heartbeat logs
+do not prove physical wiring or radio behavior. Keep bounded logs local, redact secrets before
+sharing, and never run whole-flash erase, eFuse writes, or fleet OTA as routine recovery.
+
+## Calibrate least-privilege unattended runs
+
+Before activating scheduled builds, CI jobs, or unattended hardware-in-the-loop (HIL) runs, execute
+one foreground dry-run to calibrate exact least-privilege grants empirically:
+
+- Pin the resolved `IDF_PATH`, Python environment, explicit build directory, exact `idf.py`
+  subcommand argv allowlist, and (when physical HIL is authorized) the exact verified serial device
+  path and board identity.
+- Forbid `*` command/path wildcards, `/dev/cu.*` or `/dev/ttyUSB*` port globs, automatic switching
+  to another attached board, and `flash`/`erase-flash` grants in build-only or monitor-only jobs.
+- Write scheduled configurations disabled by default so an operator reviews and enables them.
 
 ## Load details only when needed
 
-- [Editors and navigation](references/editors.md): an existing editor, compiler
-  database, or parity issue; keep native compilation authoritative.
-- [Debugging and failures](references/debugging.md): build/port failures, crashes,
-  source symbolization or an explicitly supported hardware debugger.
+- [Editors and navigation](references/editors.md): optional IDE setup and `compile_commands.json`
+  parity while keeping native CLI compilation authoritative.
+- [Debugging and failures](references/debugging.md): bounded failure-log slicing, port/flash
+  recovery, ELF crash symbolization, QEMU, and hardware JTAG debugging.
 
-Report the changed source, exact successful checks, failed checks and missing board
-evidence. A successful compile is build proof; a reusable procedure becomes proven
-only after real device use and repeat-checkout evidence. This skill supplies no
-external publication, purchasing or hardware-provisioning authority.
+Report changed files, exact passed/failed checks, and any unexercised hardware evidence. A green
+compile is build proof only; this skill grants no publication, purchasing, or provisioning rights.

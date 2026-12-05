@@ -30,6 +30,6 @@ is collected revenue less that order's attributable payment, inference, fulfillm
 costs. Separate fixed operating cost, development effort, margin and cash flow. Mark assumptions
 and sensitivity ranges; do not turn a free-tier assumption into a measured $0 operating bill.
 
-An artifact may explain an incomplete loop. It may claim production readiness or first revenue
+An artifact may explain an incomplete loop. It may claim live operational status or first revenue
 only when the actual deployed owner versions, authenticated readback, provider transaction and
 replay evidence support that claim. Missing evidence names the affected step, not a fabricated pass.

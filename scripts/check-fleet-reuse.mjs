@@ -7,7 +7,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { readBoundedFile } from '../src/catalog-input.mjs';
 import { parseArgs } from 'node:util';
 import { remoteRepositoryIdentity } from '../src/github-rest.mjs';
-import { checkChangedDesignStyles } from './check-design-token-overrides.mjs';
+import { checkChangedDesignStyles } from '../lib/design-token-overrides.mjs';
 
 const policyFile = new URL('../catalog/fleet-ownership.json', import.meta.url);
 const limits = { milliseconds: 10000, fileBytes: 500000 };
