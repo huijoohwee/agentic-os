@@ -47,7 +47,7 @@ export function validateMatrix(matrix) {
       exactKeys(legacy, ['path', 'active', 'reachabilityEvidence'], 'legacy stylesheet');
       need(legacy.active === false && typeof legacy.reachabilityEvidence === 'string' && legacy.reachabilityEvidence.trim(), 'legacy stylesheet must be inactive with reachability evidence');
     } else {
-      exactKeys(consumer, ['repository', 'kind', 'pinPath', 'registryRevision', 'alignment', 'sharedUiProjectionPath', 'ownedStylesheets', ...(consumer.intentPalette ? ['intentPalette'] : []), ...(consumer.deliveredCss ? ['deliveredCss'] : [])], `consumer ${consumer.repository}`);
+      exactKeys(consumer, ['repository', 'kind', 'pinPath', 'registryRevision', 'alignment', 'sharedUiProjectionPath', 'ownedStylesheets', ...(consumer.intentPalette ? ['intentPalette'] : []), ...(consumer.deliveredCss ? ['deliveredCss'] : []), ...(consumer.projectedCss ? ['projectedCss'] : [])], `consumer ${consumer.repository}`);
       need(['installed-package', 'vendored-pin', 'exact-snapshot'].includes(consumer.kind), `consumer kind ${consumer.kind}`);
       need(oid.test(consumer.registryRevision), `consumer registry revision ${consumer.repository}`);
       need(consumer.alignment === 'value-equivalent-skew' || consumer.alignment === 'aligned', `consumer alignment ${consumer.repository}`);
@@ -55,6 +55,9 @@ export function validateMatrix(matrix) {
       need(Array.isArray(consumer.ownedStylesheets), `consumer owned stylesheets ${consumer.repository}`);
       for (const [local, source] of Object.entries(consumer.deliveredCss ?? {})) {
         need(/^[\w./-]+\.css$/u.test(local) && /^site\/[\w./-]+\.css$/u.test(source), 'delivered CSS paths');
+      }
+      for (const [local, source] of Object.entries(consumer.projectedCss ?? {})) {
+        need(/^[\w./-]+\.css$/u.test(local) && /^[\w./-]+\.css$/u.test(source) && local !== source, 'projected CSS paths');
       }
       if (consumer.intentPalette) {
         exactKeys(consumer.intentPalette, ['ownerPath', 'projectionPath', 'pinPath', 'derivationPath', 'forbiddenLiteral'], 'intent palette');
@@ -172,6 +175,13 @@ function checkConsumer({consumer, entry, matrix, owner, target, targetAssets, ce
   const altered = Object.entries(entry.deliveredCss ?? {}).filter(([local, source]) => !consumer.blob(local).equals(targetAssets.get(source)))
     .map(([local]) => local);
   need(!altered.length, `${label} ships stale or altered Design System CSS: ${altered.join(', ')}`);
+  if (entry.projectedCss) {
+    const present = new Set(consumer.files());
+    const drifted = Object.entries(entry.projectedCss)
+      .filter(([local, source]) => present.has(local) && (!present.has(source) || !consumer.blob(local).equals(consumer.blob(source))))
+      .map(([local]) => local);
+    need(!drifted.length, `${label} ships drifted projected CSS: ${drifted.join(', ')}`);
+  }
   checkNoCentralOverrides(consumer, entry.ownedStylesheets, centralVars, label);
 }
 
