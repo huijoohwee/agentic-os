@@ -1,7 +1,7 @@
 ---
 title: "Agentic OS"
 doc_type: "Index"
-version: "1.0.3"
+version: "1.0.4"
 date: "2026-12-06"
 lang: "en-US"
 owner: "agentic-os"
@@ -11,11 +11,14 @@ load_policy: "on-demand"
 
 # agentic-os
 
-The Agent Development Lifecycle (ADLC) harness: a clonable workspace for multi-worktree, multi-agent
-development that lands work on a canonical branch. Node.js 20.11+, Git, npm; zero runtime dependencies.
+The Agent Development Lifecycle (ADLC) harness: a provider-neutral, project-agnostic workspace for
+multi-worktree, multi-agent development that lands minimal reviewed diffs on a canonical branch.
+Node.js 20.11+, Git, npm; zero runtime dependencies; FOSS and hard USD 0 cap by default.
 
-This page is the repository entry point and routes to owners. It defines no requirement, design, or
-decision of its own — each one lives with the owner named below.
+Core operating invariants (owned below): `evaluator != implementer` (no self-graded verdict), bounded
+always-load byte (`40 KB`) and module caps, disjoint worktree write scopes, actual/null cost fields per
+effect, and separate receipts per proof, retirement, cleanup, sync, deploy, and rollback. This page is
+the repository entry point and routes to owners without duplicating their contracts.
 
 ## Install and verify
 
@@ -53,8 +56,10 @@ Load deployment, rollback, recovery, cleanup, diagnostics, or extra validation o
 reported next action requires them. Each effect retains its owner's authority and receipt.
 
 First-time profile and hook setup is in [START-WORKFLOW](docs/START-WORKFLOW.md). [RELEASE-WORKFLOW](docs/RELEASE-WORKFLOW.md)
-owns source closeout; [ADLC runtime rules](docs/adlc-runtime-rules.md) own local runtime rules. Diagnostics and specialized
-workflows stay on demand. Use the [deploy workflow](guides/DEPLOY-WORKFLOW.md) only for a delivery-bound lane.
+owns source closeout; [ADLC runtime rules](docs/adlc-runtime-rules.md) own local runtime rules, and
+[DOCUMENTS](DOCUMENTS.md) routes to universal authoring/execution guidelines and semantic schemas. Diagnostics
+and specialized workflows stay on demand. Use the [deploy workflow](guides/DEPLOY-WORKFLOW.md) only for a
+delivery-bound lane.
 
 ## Owners
 
@@ -106,9 +111,9 @@ for setup, doctor, START, and release commands.
 
 ```sh
 npm install --save-dev --save-exact agentic-os@github:huijoohwee/agentic-os#<full-40-hex-sha>
-npm exec -- agentic-os setup
-npm exec -- agentic-os doctor
-npm exec -- agentic-os release-common start <scope> --write=<paths>
+./node_modules/.bin/agentic-os setup
+./node_modules/.bin/agentic-os doctor
+./node_modules/.bin/agentic-os release-common start <scope> --write=<paths>
 ```
 
 For a fresh checkout, `profile init` prints a proposal from committed repository facts. Review and
