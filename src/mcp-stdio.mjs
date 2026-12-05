@@ -4,7 +4,7 @@ import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { fileURLToPath } from 'node:url';
 import {
-  errorResponse, handleRequest, hasModernMetadata, hasValidModernMetadata,
+  errorResponse, handleRequest, hasModernMetadata, hasValidModernMetadata, normalizeMcpProfile,
 } from './mcp-server.mjs';
 
 export const MAX_LINE_BYTES = 256 * 1024;
@@ -136,6 +136,7 @@ export function createLineFramer({ onLine, onOversize, maxBytes = MAX_LINE_BYTES
 
 /** One stdio-process connection. Modern is stateless; initialize pins legacy semantics. */
 export function createConnection(options = {}) {
+  const profile = normalizeMcpProfile(options.profile);
   const write = options.write ?? (() => {});
   const active = new Map();
   const pending = new Set();
@@ -212,6 +213,7 @@ export function createConnection(options = {}) {
       era: selectedEra,
       allowInitialize: reservesInitialize,
       legacyReady: legacyPhase === 'ready',
+      profile,
       runCli: options.runCli ?? runCli,
       cwd: options.cwd,
       signal: controller.signal,

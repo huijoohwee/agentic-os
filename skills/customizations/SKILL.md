@@ -1,6 +1,6 @@
 ---
 name: customizations
-description: Author, bundle, migrate, and govern portable agent rules, skills, hooks, and MCP configs; not app code.
+description: Author, bundle, migrate, and govern portable rules, skills, hooks, MCP servers, and plugins; not app code.
 ---
 
 # Agent customizations and governance
@@ -18,8 +18,10 @@ When persistent agent customization or governance is requested, load only the ne
 
 - [Authoring and packaging](references/authoring-and-packaging.md): choose among the five
   customization primitives, structure progressive-disclosure skills and single-purpose bundles,
-  define lifecycle hook I/O gates, configure `stdio` and Streamable HTTP MCP transports, and
-  enforce discovery precedence, deduplication, and inline byte caps.
+  define lifecycle hook I/O gates, and enforce discovery precedence, deduplication, and byte caps.
+- [MCP servers and plugin manifests](references/mcp-plugins.md): declare explicit MCP
+  `ToolAnnotations`, bound tool token overhead with `--profile` subsetting, keep `stdio` and
+  stateless Streamable HTTP `/mcp` in parity, and ship multi-host `server.json` + plugin manifests.
 - [Migration and governance](references/migration-and-governance.md): run non-destructive
   four-step cross-host and legacy-workflow migrations, maintain three-plane session records
   and compact-first JSONL transcript reads, and enforce resource-scoped repository permissions.
@@ -32,7 +34,7 @@ Choose the narrowest primitive that solves the problem:
 | Skills | On-demand progressive | Teach repeatable procedures with lazy reference files |
 | Bundles | Toggleable domain unit | Ship cohesive rules, skills, hooks, and MCP entries |
 | Hooks | Lifecycle event | Gate tool calls, redact outputs, or guard loop exits |
-| MCP servers | `stdio` or `/mcp` | Expose typed external tools and resources |
+| MCP servers | `stdio` or `/mcp` | Expose typed tools, annotations, and `--profile` subsets |
 
 ## Enforce context, retrieval, and state economy
 
@@ -43,6 +45,9 @@ economy across every customization surface:
 - **Metadata-first discovery:** Expose only `name` and `description` during indexing. Load
   `SKILL.md` only when activated, and load `references/*.md` (`< 8 KB` each, one hop from
   `SKILL.md`, zero `..` escapes) only when the current step requires them.
+- **Server-side MCP `--profile` subsetting:** Filter `tools/list` and `tools/call` on the server
+  (e.g., `readOnly`, `lifecycle`, `workflow`, `all`) and stamp explicit `ToolAnnotations` so
+  focused sessions avoid paying prompt-token overhead or false confirmation prompts.
 - **Projected preflight inventories:** Filter installed-bundle and server inventories to compact
   metadata (`name`, install directory, enabled state, component identifiers) before reading;
   never dump unfiltered responses that inline full skill or rule bodies into context.
