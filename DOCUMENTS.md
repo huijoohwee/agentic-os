@@ -38,6 +38,7 @@ Use the [Gateway reference index][gateway] for pinned planning guidelines, the J
 | Divide work across devices and check write boundaries | [Fleet allocation](FLEET.md) |
 | Central planning records and current task state | [Workspace TODO contract][todo], [Workspace Kanban][kanban] |
 | Visual and lifecycle skills | [Canvas skill](skills/canvas/SKILL.md), [Lifecycle](skills/lifecycle/SKILL.md) |
+| Universal Web App and PWA skill | [Web App skill](skills/web-app/SKILL.md) |
 | Orchestration, workflow and schedule skill | [Orchestration skill](skills/orchestration/SKILL.md) |
 | Customization, bundle and migration skill | [Customizations skill](skills/customizations/SKILL.md) |
 | Forensic dossier skill | [Software Forensics](skills/software-forensics/SKILL.md) |

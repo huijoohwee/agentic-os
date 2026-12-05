@@ -95,10 +95,10 @@ Use the selected task worktree when checking an unpublished candidate. Do not cr
 
 | Discoverable concern | Authored owner |
 |---|---|
-| Command dictionaries, ADLC prompt and portable skills (canvas, orchestration, customizations) | Agentic OS |
+| Command dictionaries, ADLC prompt and portable skills (canvas, web-app, orchestration, customizations) | Agentic OS |
 | Domain and forensic skills (software-forensics, trading, ESP-IDF) | Agentic OS |
 | Chat prompt presets, skills catalog and provider-neutral agent facade | Agentic OS |
-| Hosted MCP provider profiles, Google Maps Experience MCP connector, GitHub MCP stdio connector and references | Gateway |
+| Hosted MCP provider profiles, Google Maps and GitHub MCP connectors, browser transfer and references | Gateway |
 | Portable longitude core, route polylines and Google Maps Experience MCP projections | Geo |
 | Graph operations, Launch Copilot product plan and native Chat runbook | Graph |
 | Commerce coordination, planning guidelines and GameXR frontend | Their existing Commerce, website and GameXR owners |
