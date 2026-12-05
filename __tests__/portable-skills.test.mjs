@@ -7,11 +7,12 @@ import { tmpdir } from 'node:os';
 import { join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { REFUSALS, TRANSITIONS, transition } from '../src/lane-state.mjs';
+import { readinessClaims } from '../src/readiness-proof.mjs';
 import { loadCatalog } from '../bin/agentic-os-invocation.mjs';
 import { validateCommandArguments } from '../bin/agentic-os-argv.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
-const skills = ['canvas', 'lifecycle', 'trading'];
+const skills = ['canvas', 'lifecycle', 'software-forensics', 'trading'];
 
 test('lifecycle-skill follows the executable stages, commands and typed refusals', () => {
   const skill = readFileSync(join(root, 'skills/lifecycle/SKILL.md'), 'utf8');
@@ -61,6 +62,55 @@ test('lifecycle-skill follows the executable stages, commands and typed refusals
   verify(skill);
   assert.throws(() => verify(skill.replace('/land', '/publish-typo')), /unregistered command \/publish-typo/u);
   assert.throws(() => verify(skill.replace('blocked-no-commits', 'blocked-dirty')), /publish/u);
+});
+
+test('software-forensics-skill covers interactive verification, shared-owner reuse, and neutral budgets', () => {
+  const skill = readFileSync(join(root, 'skills/software-forensics/SKILL.md'), 'utf8');
+  const fleet = JSON.parse(readFileSync(join(root, 'catalog/fleet-ownership.json'), 'utf8'));
+  const siblingNames = fleet.repositories.map(({ id }) => id.split('/').at(-1)).filter(name => name !== 'agentic-os');
+  function verify(text) {
+    assert.ok(Buffer.byteLength(text, 'utf8') < 8_192, 'skill exceeds 8,192-byte budget');
+    const lines = text.trimEnd().split('\n');
+    assert.ok(lines.length < 160, 'skill must stay strictly below 160 lines');
+    for (const line of lines) assert.ok([...line].length <= 120, 'oversized skill line');
+    const frontmatter = text.match(/^---\nname: software-forensics\ndescription: >-\n((?:  .+\n)+)---\n/u);
+    assert.ok(frontmatter, 'missing software-forensics frontmatter');
+    const description = frontmatter[1].trim().replace(/\s+/gu, ' ');
+    assert.ok(description.length > 0 && description.length <= 1024);
+    assert.deepEqual(readinessClaims(text), []);
+    for (const name of siblingNames) assert.equal(text.toLowerCase().includes(name.toLowerCase()), false, name);
+    assert.doesNotMatch(text, new RegExp(['https?:', '//'].join('') + '|' + ['', 'Users', ''].join('/') + '|\\b' + ['TO', 'DO'].join('') + '\\b|\\b' + ['np', 'x'].join('') + '\\b', 'iu'));
+    assert.deepEqual([...text.matchAll(/^## (.+)$/gmu)].map(match => match[1]), [
+      'Establish scope and evidence identity',
+      'Observe application behavior',
+      'External-reference mode',
+      'Trace repository structure',
+      'Map shared-owner reuse',
+      'Inspect native binaries as data',
+      'Write the dossier',
+      'Publish reviewed static source evidence',
+    ]);
+    for (const phrase of [
+      'viewport breakpoints', 'pointer', 'drag', '`Tab`', '`Escape`', 'arrow keys',
+      'theme', 'offline', 'degraded-renderer', 'spec-versus-runtime drift', '`REF-A`',
+      'shared-owner', 'duplicate, conflicting, or overriding',
+    ]) assert.ok(text.includes(phrase), phrase);
+    assert.deepEqual([...text.matchAll(/^- `([\w-]+)`:/gmu)].map(match => match[1]),
+      ['reuse', 'extend-owner', 'consumer-only', 'defer']);
+    const bundle = text.match(/`agentic-os source-evidence ([^`]+)`/u)?.[1]?.replace(/\s+/gu, ' ');
+    assert.ok(bundle, 'missing source-evidence bundle command');
+    const bundleArgs = bundle.replaceAll('<relative-scope>', 'src').replaceAll('<stable-id>', 'sample')
+      .replaceAll('<label>', 'Sample').replaceAll('<empty-directory>', 'out').split(' ');
+    assert.equal(validateCommandArguments('source-evidence', bundleArgs), null);
+    for (const argv of [
+      ['map', '--path=.'],
+      ['search', '--path=.', '--query=owner'],
+      ['read', '--path=SKILL.md', `--sha256=${'a'.repeat(64)}`],
+    ]) assert.equal(validateCommandArguments('context', argv), null);
+  }
+  verify(skill);
+  assert.throws(() => verify(skill.replace('`extend-owner`:', '`fork-owner`:')), /extend-owner/u);
+  assert.throws(() => verify(skill.replace('--output=<empty-directory>', '--unknown=<dir>')), /AssertionError/u);
 });
 
 test('the offline package export and standalone skill resolve without repository or SDK dependencies', t => {
