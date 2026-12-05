@@ -153,6 +153,17 @@
       ]
     },
     {
+      "id": "gateway-browser-transfer",
+      "owner": "github.com/huijoohwee/agentic-gateway",
+      "source": "transfer/browser-files.mjs",
+      "consumers": [],
+      "discovery": {
+        "kinds": ["contract"],
+        "summary": "Zero-dependency browser file, copied-page, record-export, launchQueue and Web Share transfer primitives.",
+        "transport": "module"
+      }
+    },
+    {
       "id": "annotation-targets",
       "owner": "github.com/huijoohwee/agentic-design-system",
       "source": "site/annotation-targets.js",
@@ -612,6 +623,17 @@
       "discovery": {
         "kinds": ["skill"],
         "summary": "Portable rules, skills, hooks and MCP bundles, migration, transcript index and VCS gates.",
+        "transport": "source"
+      }
+    },
+    {
+      "id": "web-app-skill",
+      "owner": "github.com/huijoohwee/agentic-os",
+      "source": "skills/web-app/SKILL.md",
+      "consumers": [],
+      "discovery": {
+        "kinds": ["skill"],
+        "summary": "Portable universal Web App and PWA contract for installable manifests, offline Service Workers, launchQueue file handling, Web Share, multi-input windowing, Design System tokens and CSP.",
         "transport": "source"
       }
     },
