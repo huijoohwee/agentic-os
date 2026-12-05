@@ -95,7 +95,8 @@ Use the selected task worktree when checking an unpublished candidate. Do not cr
 
 | Discoverable concern | Authored owner |
 |---|---|
-| Shared command dictionaries, ADLC prompt and canvas skill | Agentic OS |
+| Command dictionaries, ADLC prompt and portable skills (canvas, orchestration, customizations) | Agentic OS |
+| Domain and forensic skills (software-forensics, trading, ESP-IDF) | Agentic OS |
 | Chat prompt presets, skills catalog and provider-neutral agent facade | Agentic OS |
 | Hosted MCP provider profiles, Google Maps Experience MCP connector, GitHub MCP stdio connector and references | Gateway |
 | Portable longitude core, route polylines and Google Maps Experience MCP projections | Geo |
@@ -158,6 +159,13 @@ If shared claim verification is unavailable, one dispatcher must serialize assig
 all write scopes across participating devices. Checking open PRs alone leaves a pre-publication race.
 Offline workers preserve already authorized local work; reconnect and verify current authority before
 publishing or transferring. Unknown ownership blocks affected writes, not independent read-only review.
+
+For cooperative multi-agent execution across clones or peer sessions, pair this disjoint write-set check
+with [shared board collaboration](guides/COLLABORATION.md) and the on-demand
+[orchestration skill](skills/orchestration/SKILL.md): coordinators stay read-only, workers sleep on
+their last-read sequence cursor instead of polling, read-only verifiers report without editing author
+paths, and live progress projects deterministically at $0 from the static plan and append-only board
+rather than running a separate narrative model turn.
 
 ## Allocation input and command
 

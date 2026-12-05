@@ -583,6 +583,39 @@
       }
     },
     {
+      "id": "software-forensics-skill",
+      "owner": "github.com/huijoohwee/agentic-os",
+      "source": "skills/software-forensics/SKILL.md",
+      "consumers": [],
+      "discovery": {
+        "kinds": ["skill"],
+        "summary": "Source-bound application behavior, codebase structure and binary-metadata dossier workflow.",
+        "transport": "source"
+      }
+    },
+    {
+      "id": "orchestration-skill",
+      "owner": "github.com/huijoohwee/agentic-os",
+      "source": "skills/orchestration/SKILL.md",
+      "consumers": [],
+      "discovery": {
+        "kinds": ["skill"],
+        "summary": "Host-agnostic peer board coordination, deterministic workflows and guarded scheduled runs.",
+        "transport": "source"
+      }
+    },
+    {
+      "id": "customizations-skill",
+      "owner": "github.com/huijoohwee/agentic-os",
+      "source": "skills/customizations/SKILL.md",
+      "consumers": [],
+      "discovery": {
+        "kinds": ["skill"],
+        "summary": "Portable rules, skills, hooks and MCP bundles, migration, transcript index and VCS gates.",
+        "transport": "source"
+      }
+    },
+    {
       "id": "trading-provider-coverage",
       "reuse": [{ "consumer": "github.com/huijoohwee/agentic-graph", "manifest": "canvas/package.json", "package": "agentic-trading-platform" }],
       "owner": "github.com/huijoohwee/agentic-trading-platform",
