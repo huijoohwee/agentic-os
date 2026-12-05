@@ -1,7 +1,7 @@
 /** Conservative source impact with exact reviewed lazy-route contracts. No execution. */
 import { posix } from 'node:path';
 
-export const IMPACT_VERSION = 'agentic-os/test-impact/v2', CONTRACT_PATH = 'test/impact-contracts.json', TEST_SUITE_LIMIT = 261;
+export const IMPACT_VERSION = 'agentic-os/test-impact/v2', CONTRACT_PATH = 'test/impact-contracts.json', TEST_SUITE_LIMIT = 262;
 const testPath = name => `__tests__/${name}`, isTest = path => /^__tests__\/[^/]+\.test\.mjs$/u.test(path);
 const matches = (path, input) => input.endsWith('/') ? path.startsWith(input)
   : input === 'bin/agentic-os-test' ? path.startsWith(input) : path === input;

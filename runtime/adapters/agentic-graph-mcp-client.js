@@ -21,6 +21,44 @@ export {
   validateAgenticGraphRequest,
 } from "./agentic-graph-mcp-contract.js";
 
+export const SUPPORTED_MCP_PROTOCOL_VERSIONS = Object.freeze([
+  "2026-07-28",
+  "2025-11-25",
+  "2025-06-18",
+  "2025-03-26",
+  "2024-11-05",
+]);
+const MCP_PROTOCOL_FALLBACK_ORDER = Object.freeze(["2026-07-28", "2025-11-25", "2024-11-05"]);
+
+function isProtocolVersionMismatch(status, rpc, bodyText) {
+  if (isPlainObject(rpc?.error)) {
+    const code = rpc.error.code;
+    const message = String(rpc.error.message ?? "");
+    const data = isPlainObject(rpc.error.data) ? rpc.error.data : null;
+    if (code === -32022) return true;
+    if (/protocol\s*version|unsupported.*version|version.*not\s*supported/iu.test(message)) return true;
+    if ((code === -32602 || code === -32600) && data
+      && (typeof data.protocolVersion === "string" || Array.isArray(data.supported) || Array.isArray(data.supportedVersions))) {
+      return true;
+    }
+  }
+  return status === 400 && /protocol\s*version|unsupported.*version/iu.test(String(bodyText ?? ""));
+}
+
+function selectPreferredSupportedVersion(rpc, triedVersions) {
+  const data = isPlainObject(rpc?.error?.data) ? rpc.error.data : null;
+  if (!data) return null;
+  const advertised = [
+    ...(Array.isArray(data.supported) ? data.supported : []),
+    ...(Array.isArray(data.supportedVersions) ? data.supportedVersions : []),
+    ...(typeof data.protocolVersion === "string" ? [data.protocolVersion] : []),
+  ];
+  for (const candidate of SUPPORTED_MCP_PROTOCOL_VERSIONS) {
+    if (!triedVersions.has(candidate) && advertised.includes(candidate)) return candidate;
+  }
+  return null;
+}
+
 // Every MCP request requires fresh provider-owned zero-cost evidence.
 
 function isPlainObject(value) {
@@ -149,6 +187,7 @@ export function createAgenticGraphMcpClient({ endpoint, fetchImpl, authToken, ve
 
   let nextId = 1;
   let mcpSessionId = null;
+  let negotiatedProtocolVersion = null;
 
   const resource = new URL(url).origin;
   const fetchWithCostEvidence = (request) => verifyProviderCostBeforeCall({ provider: "remote-mcp",
@@ -163,45 +202,77 @@ export function createAgenticGraphMcpClient({ endpoint, fetchImpl, authToken, ve
     };
     const token = bearer || authToken;
     if (token) headers.authorization = `Bearer ${token}`;
-    const rpcRequest = {
-      jsonrpc: "2.0",
-      id: nextId++,
-      method: "initialize",
-      params: {
-        protocolVersion: "2024-11-05",
-        capabilities: {},
-        clientInfo: { name: "agentic-canvas-os", version: "0.1.0" },
-      },
-    };
-    const response = await fetchWithCostEvidence({
-      url,
-      method: "POST",
-      headers,
-      body: rpcRequest,
-    });
-    const status = typeof response.status === "number" ? response.status : 0;
-    if (status < 200 || status >= 300) {
-      throw new AgenticGraphMcpError(
-        `agentic-graph MCP init responded ${status}`,
-        { code: "mcp_http_error", status },
-      );
-    }
-    const getHeader = (name) => {
-      const lower = name.toLowerCase();
-      if (response.headers && typeof response.headers.get === "function") {
-        return response.headers.get(lower) || response.headers.get(name);
+    const queue = [...MCP_PROTOCOL_FALLBACK_ORDER];
+    const tried = new Set();
+    let lastError = null;
+    while (queue.length > 0) {
+      const candidateVersion = queue.shift();
+      if (tried.has(candidateVersion)) continue;
+      tried.add(candidateVersion);
+      const rpcRequest = {
+        jsonrpc: "2.0",
+        id: nextId++,
+        method: "initialize",
+        params: {
+          protocolVersion: candidateVersion,
+          capabilities: {},
+          clientInfo: { name: "agentic-canvas-os", version: "0.1.0" },
+        },
+      };
+      const response = await fetchWithCostEvidence({ url, method: "POST", headers, body: rpcRequest });
+      const status = typeof response.status === "number" ? response.status : 0;
+      const getHeader = (name) => {
+        const lower = name.toLowerCase();
+        if (response.headers && typeof response.headers.get === "function") {
+          return response.headers.get(lower) || response.headers.get(name);
+        }
+        return (response.headers && (response.headers[lower] || response.headers[name])) || "";
+      };
+      const bodyText = typeof response.text === "function"
+        ? await response.text()
+        : typeof response.body === "string" ? response.body : "";
+      let rpc = null;
+      if (bodyText && bodyText.trim()) {
+        try { rpc = parseMcpReply(bodyText, getHeader("content-type")); } catch { rpc = null; }
       }
-      return (response.headers && (response.headers[lower] || response.headers[name])) || "";
-    };
-    mcpSessionId = getHeader("mcp-session-id");
-    if (!mcpSessionId) {
-      throw new AgenticGraphMcpError(
-        "agentic-graph MCP init missing mcp-session-id",
-        { code: "mcp_protocol_error" },
-      );
+      if ((status < 200 || status >= 300) || isPlainObject(rpc?.error)) {
+        if (isProtocolVersionMismatch(status, rpc, bodyText)) {
+          const hinted = selectPreferredSupportedVersion(rpc, tried);
+          if (hinted && !queue.includes(hinted)) queue.unshift(hinted);
+          lastError = new AgenticGraphMcpError(
+            rpc?.error?.message || `MCP server rejected protocolVersion ${candidateVersion}`,
+            { code: "mcp_protocol_version_unsupported", ...(status ? { status } : {}), data: rpc?.error?.data },
+          );
+          continue;
+        }
+        if (status < 200 || status >= 300) {
+          throw new AgenticGraphMcpError(`agentic-graph MCP init responded ${status}`, { code: "mcp_http_error", status });
+        }
+        throw new AgenticGraphMcpError(rpc.error.message || "agentic-graph MCP init returned an error", {
+          code: "mcp_rpc_error",
+          data: rpc.error.data,
+        });
+      }
+      const serverVersion = isPlainObject(rpc?.result) && typeof rpc.result.protocolVersion === "string"
+        ? rpc.result.protocolVersion.trim()
+        : candidateVersion;
+      if (!SUPPORTED_MCP_PROTOCOL_VERSIONS.includes(serverVersion)) {
+        throw new AgenticGraphMcpError(`unsupported MCP protocol version: ${serverVersion}`, {
+          code: "mcp_protocol_version_unsupported",
+          data: { protocolVersion: serverVersion, supported: SUPPORTED_MCP_PROTOCOL_VERSIONS },
+        });
+      }
+      const sessionId = getHeader("mcp-session-id");
+      if (!sessionId) {
+        throw new AgenticGraphMcpError("agentic-graph MCP init missing mcp-session-id", { code: "mcp_protocol_error" });
+      }
+      mcpSessionId = sessionId;
+      negotiatedProtocolVersion = serverVersion;
+      return mcpSessionId;
     }
-    if (typeof response.text === "function") await response.text();
-    return mcpSessionId;
+    throw lastError || new AgenticGraphMcpError("no mutually supported MCP protocol version", {
+      code: "mcp_protocol_version_unsupported",
+    });
   }
 
   async function callTool(toolName, args = {}, { bearer, execution } = {}) {
@@ -278,6 +349,7 @@ export function createAgenticGraphMcpClient({ endpoint, fetchImpl, authToken, ve
   });
   return {
     endpoint: url,
+    get protocolVersion() { return negotiatedProtocolVersion; },
     callTool,
     runVideoRemix(input, opts) {
       return callTool("agentic-graph.video_remix.run", input, opts);

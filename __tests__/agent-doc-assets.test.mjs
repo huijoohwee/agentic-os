@@ -11,6 +11,10 @@ import { readinessClaims } from '../src/readiness-proof.mjs';
 const root = resolve(import.meta.dirname, '..');
 const read = path => readFileSync(join(root, path), 'utf8');
 const manifest = JSON.parse(read('runtime/agents/MIGRATION-DOCS.json'));
+const nativeDocs = Object.freeze([
+  { destination: 'runtime/agents/docs/AGENT-WORKFLOW-GRAPH.md', export: './agent-docs/AGENT-WORKFLOW-GRAPH.md' },
+]);
+const allDocs = Object.freeze([...manifest.files, ...nativeDocs]);
 const pkg = JSON.parse(read('package.json'));
 const digest = bytes => createHash('sha256').update(bytes).digest('hex');
 
@@ -25,18 +29,23 @@ test('native documentation has bounded explicit assets, current links and separa
   assert.equal(new Set(manifest.files.map(entry => entry.source)).size, 20);
   assert.equal(new Set(manifest.files.map(entry => entry.destination)).size, 20);
   assert.deepEqual(readdirSync(join(root, 'runtime/agents/docs')).sort(),
-    manifest.files.map(entry => entry.destination.split('/').at(-1)).sort());
+    allDocs.map(entry => entry.destination.split('/').at(-1)).sort());
   let total = 0;
-  for (const entry of manifest.files) {
+  for (const entry of allDocs) {
+    const migrated = Object.hasOwn(entry, 'sha256');
     const path = join(root, entry.destination), bytes = readFileSync(path), text = bytes.toString('utf8');
     assert.ok(lstatSync(path).isFile() && !lstatSync(path).isSymbolicLink());
-    assert.match(entry.sourceSha256, /^[0-9a-f]{64}$/);
-    assert.equal(digest(bytes), entry.sha256, entry.destination);
+    if (migrated) {
+      assert.match(entry.sourceSha256, /^[0-9a-f]{64}$/);
+      assert.equal(digest(bytes), entry.sha256, entry.destination);
+    }
     assert.equal(pkg.exports[entry.export], './' + entry.destination);
     assert.equal(fileURLToPath(import.meta.resolve('agentic-os/' + entry.export.slice(2))), path);
     assert.match(text, /^owner: "agentic-os"$/m);
     assert.match(text, /^load_policy: "on-demand"$/m);
-    assert.match(text, /^status: "source-migrated-consumer-cutover-pending"$/m);
+    assert.match(text, migrated
+      ? /^status: "source-migrated-consumer-cutover-pending"$/m
+      : /^status: "source-authored-local-contract"$/m);
     assert.deepEqual(readinessClaims(text), [], entry.destination);
     assert.ok(text.trimEnd().split('\n').length < 600, entry.destination);
     total += bytes.length;
@@ -59,11 +68,11 @@ test('packed documents retain exact asset bytes without executable entrypoints',
   const pack = JSON.parse(execFileSync('npm', ['pack', '--json', '--ignore-scripts', '--pack-destination', temp],
     { cwd: root, encoding: 'utf8', timeout: 30_000 }))[0];
   const inventory = new Set(pack.files.map(file => file.path));
-  for (const entry of manifest.files) {
+  for (const entry of allDocs) {
     assert.ok(inventory.has(entry.destination), entry.destination);
     const bytes = execFileSync('tar', ['-xOf', join(temp, pack.filename), 'package/' + entry.destination],
       { timeout: 10_000 });
-    assert.equal(digest(bytes), entry.sha256);
+    assert.equal(digest(bytes), entry.sha256 ?? digest(readFileSync(join(root, entry.destination))));
     assert.match(entry.export, /^\.\/agent-docs\/[A-Z-]+\.md$/);
   }
 });
