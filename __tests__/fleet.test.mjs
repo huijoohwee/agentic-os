@@ -349,6 +349,9 @@ test('discovery returns bounded references from one ownership policy without ass
   assert.equal(memory.entries[0].path, 'guides/MEMORY.md');
   assert.equal('content' in memory.entries[0], false);
   assert.equal(discoverCapabilities(actual, { query: '81rv10' }).entries.some(e => e.owner.endsWith('/agentic-graph')), true);
+  const mapsMcp = discoverCapabilities(actual, { query: 'google maps experience agent tools mcp', limit: 10 });
+  assert.deepEqual(mapsMcp.entries.map(e => e.id), ['geo-maps-mcp', 'google-maps-mcp-connector', 'hosted-mcp-profiles']);
+  assert.equal(discoverCapabilities(actual, { query: 'mapstools.googleapis.com/mcp' }).entries[0]?.id, 'hosted-mcp-profiles');
 });
 
 test('explicit source resolution binds committed bytes and rejects wrong owners, moving refs and unsafe blobs', t => {
@@ -428,24 +431,18 @@ test('fleet-workflow-contract binds START and ADLC to the registered authority',
   assert.deepEqual(Object.keys(JSON.parse(read('catalog/owner-reuse.json')).baselines).sort(),
     actual.repositories.map(r => r.directory).sort());
   const pilot = actual.responsibilities.filter(role => role.reuse).map(role => role.id);
-  assert.deepEqual(pilot.sort(), ['annotation-targets','base-record-engine','chat-prompt-presets','commerce-control-plane','gateway-references','gateway-resolution','geo-longitude-core','graph-runtime',
-    'invocation-dictionaries','lifecycle-governance','shared-ui-profile','spatial-shared-core','trading-provider-coverage','trading-skill','workbook-calculation']);
+  assert.deepEqual(pilot.sort(), ['annotation-targets','base-record-engine','chat-prompt-presets','commerce-control-plane','gateway-references','gateway-resolution','geo-longitude-core','geo-route-polylines','graph-runtime',
+    'hosted-mcp-profiles','invocation-dictionaries','lifecycle-governance','shared-ui-profile','spatial-shared-core','trading-provider-coverage','trading-skill','workbook-calculation']);
   // An empty check list proves no adoption: each audited product enrolls every owner it pins.
   const enrolled = name => new Set(actual.responsibilities.flatMap(role => [role.reuse ?? []].flat()
     .filter(proof => proof.consumer === 'github.com/huijoohwee/agentic-' + name).map(() => role.owner.split('/').at(-1))));
   assert.deepEqual([...enrolled('gateway')].sort(), ['agentic-base','agentic-design-system','agentic-os']);
   assert.deepEqual([...enrolled('commerce-os')].sort(), ['agentic-base','agentic-design-system','agentic-gateway','agentic-geo','agentic-os']);
-  assert.deepEqual([...enrolled('trading-platform')].sort(),
-    ['agentic-base','agentic-design-system','agentic-gateway','agentic-os','agentic-sheets']);
-  assert.deepEqual([...enrolled('graph')].sort(), ['agentic-base','agentic-design-system','agentic-gateway',
-    'agentic-geo','agentic-os','agentic-trading-platform']);
-  for (const name of ['gateway','design-system','sheets','base','geo']) {
-    assert.ok(actual.responsibilities.some(row => row.owner === 'github.com/huijoohwee/agentic-' + name));
-  }
+  assert.deepEqual([...enrolled('trading-platform')].sort(), ['agentic-base','agentic-design-system','agentic-gateway','agentic-os','agentic-sheets']);
+  assert.deepEqual([...enrolled('graph')].sort(), ['agentic-base','agentic-design-system','agentic-gateway','agentic-geo','agentic-os','agentic-trading-platform']);
+  for (const name of ['gateway','design-system','sheets','base','geo']) assert.ok(actual.responsibilities.some(row => row.owner === 'github.com/huijoohwee/agentic-' + name));
   const plan = 'guides/prd-tad-adr-mvp-gtm-fleet-registry.md';
-  for (const path of ['docs/START-WORKFLOW.md','docs/adlc-runtime-rules.md']) {
-    assert.ok(read(path).includes('(../' + plan + '#operator-rules)'), 'missing fleet workflow binding in ' + path);
-  }
+  for (const path of ['docs/START-WORKFLOW.md','docs/adlc-runtime-rules.md']) assert.ok(read(path).includes('(../' + plan + '#operator-rules)'), 'missing fleet workflow binding in ' + path);
   assert.match(read(plan), /^## Operator rules$/mu);
 });
 
