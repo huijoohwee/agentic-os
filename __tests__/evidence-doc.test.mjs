@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
-import { cpSync, mkdtempSync, readFileSync, realpathSync, rmSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -27,6 +27,7 @@ test('the documented proof kinds and freshness bound are executable policy', () 
   const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url)));
   assert.ok(pkg.files.includes('docs'));
   assert.ok(pkg.files.includes('__tests__'));
+  assert.ok(pkg.files.includes('skills'));
 });
 
 test('web-app portable skill satisfies strict byte, line, frontmatter, neutrality and proof budgets', () => {
@@ -80,18 +81,9 @@ test('web-app portable skill satisfies strict byte, line, frontmatter, neutralit
   }
 });
 
-test('web-app skill ships in npm pack, copies standalone cleanly and resolves via fleet discovery', t => {
+test('web-app skill copies standalone cleanly and resolves via fleet discovery in git-free runtimes', t => {
   const directory = mkdtempSync(join(tmpdir(), 'agentic-os-web-app-skill-'));
   t.after(() => rmSync(directory, { recursive: true, force: true }));
-
-  const packed = JSON.parse(execFileSync('npm', ['pack', '--json', '--dry-run', '--ignore-scripts'], {
-    cwd: root,
-    encoding: 'utf8',
-    timeout: 60_000,
-    maxBuffer: 500_000,
-    env: { ...process.env, npm_config_audit: 'false', npm_config_fund: 'false' },
-  }))[0];
-  assert.ok(packed.files.some(entry => entry.path === skillRelPath), 'missing skills/web-app/SKILL.md in tarball');
 
   const standalone = join(realpathSync(directory), 'standalone-web-app');
   cpSync(join(root, 'skills/web-app'), standalone, { recursive: true });
@@ -120,20 +112,33 @@ test('web-app skill ships in npm pack, copies standalone cleanly and resolves vi
   assert.equal(code, 0);
   assert.ok(JSON.parse(logs[0]).entries.some(entry => entry.id === 'web-app-skill'));
 
-  const head = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8' }).trim();
-  const committedHasSkill = execFileSync('git', ['ls-tree', head, '--', skillRelPath], {
-    cwd: root,
-    encoding: 'utf8',
-  }).trim();
-  if (committedHasSkill) {
-    const resolved = resolveCapability(policy, {
-      capabilityId: 'web-app-skill',
-      root,
-      revision: head,
-      includeContent: true,
+  const fixture = join(realpathSync(directory), 'owner-fixture');
+  mkdirSync(join(fixture, 'skills/web-app'), { recursive: true });
+  writeFileSync(join(fixture, skillRelPath), text);
+  const git = (...args) => {
+    const result = spawnSync('git', args, {
+      cwd: fixture,
+      encoding: 'utf8',
+      env: { ...process.env, GIT_CONFIG_NOSYSTEM: '1' },
     });
-    assert.equal(resolved.authority, false);
-    assert.equal(resolved.executable, false);
-    assert.equal(resolved.content, text);
-  }
+    assert.equal(result.status, 0, result.stderr);
+    return result.stdout.trim();
+  };
+  git('init', '-q');
+  git('config', 'user.name', 'Skill Fixture');
+  git('config', 'user.email', 'fixture@example.invalid');
+  git('config', 'core.hooksPath', '/dev/null');
+  git('config', 'commit.gpgsign', 'false');
+  git('remote', 'add', 'origin', 'https://github.com/huijoohwee/agentic-os.git');
+  git('add', skillRelPath);
+  git('commit', '-qm', 'skill');
+  const resolved = resolveCapability(policy, {
+    capabilityId: 'web-app-skill',
+    root: fixture,
+    revision: git('rev-parse', 'HEAD'),
+    includeContent: true,
+  });
+  assert.equal(resolved.authority, false);
+  assert.equal(resolved.executable, false);
+  assert.equal(resolved.content, text);
 });
