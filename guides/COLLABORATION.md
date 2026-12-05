@@ -132,6 +132,34 @@ acquire the shared claim and an existing disjoint native lane, verify its source
 the stop deadline. Read-only workers inspect immutable commits, not peers' dirty files. Stop first, report
 once, independently review, and use [memory capture](MEMORY.md) for a separately reviewed durable decision.
 
+### Sequence-numbered peer board, overview projection and stall recovery
+
+For portable host-agnostic multi-agent execution, load the on-demand
+[`orchestration` skill](../skills/orchestration/SKILL.md); fall back to single-agent serial execution
+whenever peer messaging or isolated checkouts are unavailable. Keep `authority: false` on all board posts.
+
+- **Coordinator and verifier separation:** The coordinator routes, reviews, and resolves blockers without
+  editing source or running overlapping builds. Pair two to four parallel authors with one read-only
+  verifier (`1:2-4` ratio): the verifier reports exact file/line findings and the owning author applies
+  fixes so two agents never write the same path.
+- **Cursor-fenced event sleep and targeted wakeups:** Append-only boards assign monotonic sequence numbers
+  (`seq`). Idle peers park at zero token cost from `since: last_read_seq` (never current board `head`) so
+  messages posted during an active turn wake the recipient immediately instead of being slept through.
+  Treat direct recipient tags as wakeup doorbells on peer handoffs rather than CC lists; reserve broadcast
+  wakeups for shared contract changes, prefix final deliverables with `[done]`, and cite prior records by
+  `#seq` instead of re-quoting bodies.
+- **Deterministic $0 overview projection:** Write one static `plan` record (`goal`, per-worker `tasks`,
+  outcome-grouped `threads` with zero mutable status fields) and project live `{done, total}` progress and
+  ranked attention (`decision > failure > review > stuck > quota > error > fyi`) deterministically from the
+  append-only board and worker states. Every status claim cites an exact `#seq` record; never run an
+  always-on narrative model turn to summarize status.
+- **Four-mode stall diagnosis and dormancy:** Evaluate stalls only when zero workers are active and the
+  goal remains incomplete across four modes: (1) unaddressed worker output past the coordinator's read
+  cursor, (2) unanswered wakeup mention (`last_post_seq < mention_seq`), (3) cyclic wait chains (wake the
+  root blocker), and (4) idle unallocated rosters. Apply a three-tick backoff before repeating an unchanged
+  alert (maximum three alerts per stall) and enter auto-dormancy once `[done]` settles, zero workers remain,
+  or five consecutive idle ticks pass unchanged.
+
 ## ADR, trust and validation
 
 Reuse Git and a neutral CLI/MCP contract instead of adding a daemon, live SQLite sync, session importer,

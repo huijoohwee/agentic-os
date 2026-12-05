@@ -1,5 +1,8 @@
 /** Exact GitHub review projection and merge-queue handoff. */
-import { execFileSync } from 'node:child_process';
+import {
+  isGithubProviderAvailable,
+  runGithubCliWithFallback,
+} from '../lib/github-http-transport.mjs';
 import { loadRepositoryProfile, resolveRepositoryRoot } from './git-repository.mjs';
 import { remoteTransport } from './git.mjs';
 import { canonicalJson, governanceDigest, validateRepositoryProfile } from './governance.mjs';
@@ -50,18 +53,8 @@ function branchName(value) {
     && !value.split('/').some((part) => part.startsWith('.') || part.endsWith('.lock')) ? value : null;
 }
 
-function commandTimeout(value) {
-  if (!Number.isSafeInteger(value) || value < 1 || value > 15_000)
-    throw new RangeError('GitHub CLI timeoutMs must be an integer from 1 to 15000');
-  return value;
-}
 export function ghAvailable({ timeoutMs = 2_000 } = {}) {
-  try {
-    execFileSync('gh', ['--version'], {
-      stdio: 'ignore', timeout: commandTimeout(timeoutMs), killSignal: 'SIGKILL',
-    });
-    return true;
-  } catch { return false; }
+  return isGithubProviderAvailable({ timeoutMs });
 }
 
 export let lastError = null, lastHttpStatus = null;
@@ -96,23 +89,14 @@ export function providerMessage(error) {
 }
 
 export function gh(args, { cwd = process.cwd(), json = true, input, timeoutMs = 15_000 } = {}) {
-  try {
-    const out = execFileSync('gh', args, {
-      cwd, input,
-      encoding: 'utf8',
-      stdio: [input === undefined ? 'ignore' : 'pipe', 'pipe', 'pipe'],
-      maxBuffer: 16 * 1024 * 1024,
-      timeout: commandTimeout(timeoutMs), killSignal: 'SIGKILL',
-    });
-    lastError = null;
-    lastHttpStatus = null;
-    return json ? JSON.parse(out || 'null') : out.trim();
-  } catch (error) {
-    lastError = error.code === 'ETIMEDOUT' ? `GitHub CLI timed out after ${timeoutMs}ms`
-      : providerMessage(error);
-    lastHttpStatus = error.code === 'ETIMEDOUT' ? null : providerHttpStatus(error);
-    return null;
-  }
+  const result = runGithubCliWithFallback(args, {
+    cwd, json, input, timeoutMs,
+    formatMessage: providerMessage,
+    formatStatus: providerHttpStatus,
+  });
+  lastError = result.ok ? null : result.error;
+  lastHttpStatus = result.ok ? null : result.httpStatus;
+  return result.ok ? result.value : null;
 }
 
 function identityExact(review, {
