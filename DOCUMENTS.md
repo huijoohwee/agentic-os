@@ -37,7 +37,11 @@ Use the [Gateway reference index][gateway] for pinned planning guidelines, the J
 | Cache lifecycle, reuse, retention and measured cost | [Shared cache policy](guides/CACHE.md) |
 | Divide work across devices and check write boundaries | [Fleet allocation](FLEET.md) |
 | Central planning records and current task state | [Workspace TODO contract][todo], [Workspace Kanban][kanban] |
-| Portable, capability-routed skills | [Canvas skill](skills/canvas/SKILL.md) |
+| Visual and lifecycle skills | [Canvas skill](skills/canvas/SKILL.md), [Lifecycle](skills/lifecycle/SKILL.md) |
+| Orchestration, workflow and schedule skill | [Orchestration skill](skills/orchestration/SKILL.md) |
+| Customization, bundle and migration skill | [Customizations skill](skills/customizations/SKILL.md) |
+| Forensic dossier skill | [Software Forensics](skills/software-forensics/SKILL.md) |
+| Trading and firmware skills | [Trading](skills/trading/SKILL.md), [ESP-IDF](skills/esp-idf/SKILL.md) |
 | Architecture and repository composition | [Technology and ownership decisions](guides/TECH-STACK.md) |
 | Implemented lifecycle features and specification | [Features](guides/FEATURES.md), [PRD/TAD/ADR](guides/PRD-TAD-ADR-MVP-GTM.md) |
 | Past, current and future product features | [Central roadmap register](catalog/feature-roadmap.json), [derived views](guides/FEATURES.md) |
