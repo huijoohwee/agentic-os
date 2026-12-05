@@ -135,7 +135,81 @@ function checkPackages(root, revision, files, errors) {
     }
   }
 }
-export function audit(root, repo, baseline, revision, policy = readPolicy()) {
+function recordPin(byOwner, owner, sha, surface, repo) {
+  if (!owner || owner === repo || !oid.test(sha ?? '')) return;
+  const normalized = owner.toLowerCase();
+  if (!byOwner.has(normalized)) byOwner.set(normalized, new Map());
+  const shas = byOwner.get(normalized);
+  if (!shas.has(sha)) shas.set(sha, new Set());
+  shas.get(sha).add(surface);
+}
+function extractRevisionJsonPins(node, byOwner, surface, repo) {
+  if (!node || typeof node !== 'object' || Array.isArray(node)) return;
+  for (const [key, val] of Object.entries(node)) {
+    if (typeof val === 'string' && oid.test(val)) recordPin(byOwner, key.replace(/^huijoohwee\//u, ''), val, `${surface}#${key}`, repo);
+    else if (val && typeof val === 'object' && !Array.isArray(val)) {
+      const direct = val.revision ?? val.pin ?? val.sha ?? val.ref;
+      if (typeof direct === 'string' && oid.test(direct)) recordPin(byOwner, key.replace(/^huijoohwee\//u, ''), direct, `${surface}#${key}`, repo);
+      else extractRevisionJsonPins(val, byOwner, `${surface}#${key}`, repo);
+    }
+  }
+}
+export function collectOwnerPinMap(root, revision, files = tree(root, revision), repo = '') {
+  const byOwner = new Map();
+  for (const [path, entry] of files) {
+    if (!regular(entry)) continue;
+    if (basename(path) === 'package.json') {
+      let pkg;
+      try { pkg = JSON.parse(read(root, revision, path)); } catch { continue; }
+      for (const section of ['dependencies', 'devDependencies', 'optionalDependencies']) {
+        for (const [name, spec] of Object.entries(pkg?.[section] ?? {})) {
+          if (typeof spec !== 'string') continue;
+          const m = spec.match(/huijoohwee\/([A-Za-z0-9._-]+?)(?:\.git)?(?:#|\/tar\.gz\/)([a-f\d]{40})$/u);
+          const owner = m?.[1] ?? packageOwner(name);
+          const sha = m?.[2] ?? spec.match(/[#/]([a-f\d]{40})$/u)?.[1];
+          if (owner && sha) recordPin(byOwner, owner, sha, `${path}#${name}`, repo);
+        }
+      }
+    } else if (/^\.github\/workflows\/[^/]+\.ya?ml$/u.test(path)) {
+      const text = read(root, revision, path);
+      for (const m of text.matchAll(/huijoohwee\/([A-Za-z0-9._-]+?)(?:\.git|\/[^\s@'"]*)?(?:@|#|\/tar\.gz\/|\/archive\/)([a-f\d]{40})\b/gu)) {
+        recordPin(byOwner, m[1], m[2], path, repo);
+      }
+      for (const m of text.matchAll(/(?:DOC_SYNC_OS_REVISION\s*:\s*|--aos-revision(?:=|\s+))['"]?([a-f\d]{40})['"]?/gu)) {
+        recordPin(byOwner, 'agentic-os', m[1], path, repo);
+      }
+    } else if (path === '.agentic-os/owner-projections.json') {
+      let records;
+      try { records = JSON.parse(read(root, revision, path)); } catch { continue; }
+      for (const [target, info] of Object.entries(records ?? {})) {
+        if (info && typeof info === 'object') recordPin(byOwner, info.owner, info.pin, `${path}#${target}`, repo);
+      }
+    } else if (path === 'scripts/owner-revisions.json' || path === '.agentic-os/owner-revisions.json') {
+      try { extractRevisionJsonPins(JSON.parse(read(root, revision, path)), byOwner, path, repo); } catch { /* malformed json caught elsewhere */ }
+    } else if (path === 'docs/runtime-readiness-contract.md') {
+      const text = read(root, revision, path);
+      for (const m of text.matchAll(/huijoohwee\/([A-Za-z0-9._-]+?)(?:\.git|\/[^\s'"`)]*)?(?:@|#|\/tar\.gz\/)([a-f\d]{40})\b/gu)) {
+        recordPin(byOwner, m[1], m[2], path, repo);
+      }
+      for (const m of text.matchAll(/repository:\s*['"]?(?:(?:https?:\/\/)?github\.com\/)?huijoohwee\/([A-Za-z0-9._-]+?)(?:\.git)?['"]?\s*\n\s*(?:ref|revision|pin|sha):\s*['"]?([a-f\d]{40})['"]?/gu)) {
+        recordPin(byOwner, m[1], m[2], path, repo);
+      }
+    }
+  }
+  return byOwner;
+}
+export function checkOwnerPinCoherence(root, revision, files = tree(root, revision), repo = '') {
+  const byOwner = collectOwnerPinMap(root, revision, files, repo), discrepancies = [], errors = [];
+  for (const [owner, shas] of [...byOwner.entries()].sort(([a], [b]) => a.localeCompare(b))) {
+    if (shas.size <= 1) continue;
+    const surfaces = Object.fromEntries([...shas.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([sha, set]) => [sha, [...set].sort()]));
+    const detail = Object.entries(surfaces).map(([sha, list]) => `${sha.slice(0, 10)} (${list.join(', ')})`).join(' vs ');
+    discrepancies.push({ owner, shas: Object.keys(surfaces), surfaces });
+    errors.push(`owner-pin-coherence: ${owner} has split intra-repo pins: ${detail}`);
+  }
+  return { byOwner, discrepancies, errors };
+}
+export function audit(root, repo, baseline, revision, policy = readPolicy(), options = {}) {
   if (![baseline, revision].every(value => oid.test(value))) throw Error('Expected full Git commit IDs');
   if (policy.baselines && createHash('sha256').update(repo + '@' + baseline).digest('hex') !== policy.baselines[repo]) {
     throw Error('Unknown repository or unapproved consumer baseline');
@@ -182,13 +256,22 @@ export function audit(root, repo, baseline, revision, policy = readPolicy()) {
   const current = baseline === revision ? existing : directReferences(root, revision, repo, policy, changed);
   for (const [key, count] of current) if (count > (existing.get(key) ?? 0)) errors.push(key.replace('\0', ': ') + ' must resolve through Gateway references');
   checkPackages(root, revision, candidate, errors);
-  return { repo, baseline, revision, files: candidate.size, projections: copies, referenceScope: changed ? 'changed files' : 'full tree', directReferences: [...current.values()].reduce((a,b) => a+b, 0), errors };
+  const beforeCoherence = checkOwnerPinCoherence(root, baseline, previous, repo);
+  const afterCoherence = baseline === revision ? beforeCoherence : checkOwnerPinCoherence(root, revision, candidate, repo);
+  for (let i = 0; i < afterCoherence.discrepancies.length; i += 1) {
+    const { owner, shas } = afterCoherence.discrepancies[i];
+    const priorShas = new Set(beforeCoherence.byOwner.get(owner)?.keys() ?? []);
+    if (options.strictCoherence === true || shas.length > priorShas.size || shas.some(sha => !priorShas.has(sha))) {
+      errors.push(afterCoherence.errors[i]);
+    }
+  }
+  return { repo, baseline, revision, files: candidate.size, projections: copies, referenceScope: changed ? 'changed files' : 'full tree', directReferences: [...current.values()].reduce((a,b) => a+b, 0), pinDiscrepancies: afterCoherence.discrepancies, errors };
 }
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const {values} = parseArgs({options:Object.fromEntries(['build','root','repo','base','revision'].map(key => [key,{type:'string'}]))});
+  const {values} = parseArgs({options:{...Object.fromEntries(['build','root','repo','base','revision'].map(key => [key,{type:'string'}])), coherence:{type:'boolean'}}});
   if (values.build) writeFileSync(policyFile, serialize(catalog(values.build, readPolicy())));
   else {
-    const result = audit(values.root ?? '.', values.repo, values.base, values.revision);
+    const result = audit(values.root ?? '.', values.repo, values.base, values.revision, readPolicy(), { strictCoherence: values.coherence === true });
     console.log(JSON.stringify(result));
     if (result.errors.length) process.exitCode = 1;
   }

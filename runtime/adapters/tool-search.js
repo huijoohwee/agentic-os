@@ -197,23 +197,11 @@ function normalizeCostLog(value) {
 }
 
 function zeroCostLog() {
-  return Object.freeze({
-    model: "not-run",
-    prompt_tokens: 0,
-    completion_tokens: 0,
-    cache_hits: 0,
-    estimated_cost_usd: 0,
-  });
+  return Object.freeze({ model: "not-run", prompt_tokens: 0, completion_tokens: 0, cache_hits: 0, estimated_cost_usd: 0 });
 }
 
 function unreportedCostLog() {
-  return Object.freeze({
-    model: "unreported",
-    prompt_tokens: null,
-    completion_tokens: null,
-    cache_hits: null,
-    estimated_cost_usd: null,
-  });
+  return Object.freeze({ model: "unreported", prompt_tokens: null, completion_tokens: null, cache_hits: null, estimated_cost_usd: null });
 }
 
 function blockedResult(sessionId, stage, reasonCode, message, costLog = zeroCostLog()) {
@@ -272,6 +260,7 @@ async function runWithTimeout(callback, input, timeoutMs) {
 
 export function createToolSearchRuntime({
   searchDeferredTools,
+  onAuthorizeDenial,
   maxSessions = DEFAULT_MAX_SESSIONS,
   maxTools = DEFAULT_MAX_TOOLS,
   maxToolsPerNamespace = DEFAULT_MAX_TOOLS_PER_NAMESPACE,
@@ -281,16 +270,13 @@ export function createToolSearchRuntime({
   timeoutMs = DEFAULT_TIMEOUT_MS,
 } = {}) {
   for (const [field, value] of Object.entries({
-    maxSessions,
-    maxTools,
-    maxToolsPerNamespace,
-    maxResultsPerSearch,
-    maxSearchesPerSession,
-    maxSchemaChars,
-    timeoutMs,
+    maxSessions, maxTools, maxToolsPerNamespace, maxResultsPerSearch, maxSearchesPerSession, maxSchemaChars, timeoutMs,
   })) assertPositiveInteger(value, field);
   if (searchDeferredTools !== undefined && typeof searchDeferredTools !== "function") {
     throw new TypeError("searchDeferredTools must be a function when provided.");
+  }
+  if (onAuthorizeDenial !== undefined && typeof onAuthorizeDenial !== "function") {
+    throw new TypeError("onAuthorizeDenial must be a function when provided.");
   }
 
   const sessions = new Map();
@@ -513,17 +499,30 @@ export function createToolSearchRuntime({
     }
   }
 
+  function emitDenial(session, safeToolName, caller, reasonCode) {
+    const denial = Object.freeze({ authorized: false, reasonCode });
+    if (onAuthorizeDenial) {
+      try {
+        onAuthorizeDenial(denial, Object.freeze({
+          sessionId: session.sessionId, catalogRevision: session.catalogRevision, mode: session.mode,
+          toolName: safeToolName, caller, missing_tool_names: Object.freeze([safeToolName]),
+        }));
+      } catch { /* observer must never alter fail-closed authorization */ }
+    }
+    return denial;
+  }
+
   function authorize({ sessionId, toolName, caller = "direct" } = {}) {
     const session = requireSession(sessionId);
     const safeToolName = assertIdentifier(toolName, "toolName");
     if (!TOOL_CALLERS.has(caller)) throw new TypeError("caller must be direct or programmatic.");
     const tool = session.toolsByName.get(safeToolName);
-    if (!tool) return Object.freeze({ authorized: false, reasonCode: "tool_not_granted" });
+    if (!tool) return emitDenial(session, safeToolName, caller, "tool_not_granted");
     if (tool.deferLoading && !session.loadedNames.has(safeToolName)) {
-      return Object.freeze({ authorized: false, reasonCode: "tool_not_loaded" });
+      return emitDenial(session, safeToolName, caller, "tool_not_loaded");
     }
     if (!tool.allowedCallers.includes(caller)) {
-      return Object.freeze({ authorized: false, reasonCode: "caller_not_allowed" });
+      return emitDenial(session, safeToolName, caller, "caller_not_allowed");
     }
     return Object.freeze({ authorized: true, definition: fullDefinition(tool) });
   }
@@ -541,21 +540,9 @@ export function createToolSearchRuntime({
 
   function stats() {
     return Object.freeze({
-      clientSearchConfigured,
-      activeSessions: sessions.size,
-      openedSessions,
-      closedSessions,
-      clientSearches,
-      hostedSearches,
-      blockedSearches,
-      loadedDefinitions,
-      maxSessions,
-      maxTools,
-      maxToolsPerNamespace,
-      maxResultsPerSearch,
-      maxSearchesPerSession,
-      maxSchemaChars,
-      timeoutMs,
+      clientSearchConfigured, activeSessions: sessions.size, openedSessions, closedSessions,
+      clientSearches, hostedSearches, blockedSearches, loadedDefinitions,
+      maxSessions, maxTools, maxToolsPerNamespace, maxResultsPerSearch, maxSearchesPerSession, maxSchemaChars, timeoutMs,
     });
   }
 
