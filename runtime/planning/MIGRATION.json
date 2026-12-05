@@ -6,12 +6,6 @@
   "phase": "source-transfer-before-retirement",
   "records": [
     {
-      "source": "scripts/product-contract-primitives.mjs",
-      "sourceSha256": "255d7f785247058c5c2133267dfb768e69bd870d5287957f611089fecdafef2a",
-      "destination": "runtime/planning/product-contract-primitives.mjs",
-      "destinationSha256": "2f547a6547320a8e7b259c3cffaa69a20afd6ed3421fd0143007fdcac2adb3cb"
-    },
-    {
       "source": "scripts/coordination-scheduler-contract.mjs",
       "sourceSha256": "4d7330cc4e9dc39b117a9e9ced0fd98862c43488c620865d4aa60532238522a2",
       "destination": "runtime/planning/coordination-scheduler-contract.mjs",

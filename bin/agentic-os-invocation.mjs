@@ -280,3 +280,34 @@ export function dispatchInvocation(resolution) {
   if (bindingContract?.mode === 'option') argv.push(`--${bindingContract.name}=${binding.argument}`);
   return { ok: true, command: command.action, argv, semantic: command.semantic };
 }
+export async function runAgentCommand(argv, out = console.log, environment = process.env) {
+  try {
+    const [{ createAgentRunClient, RUN_INPUT_BYTES }, { option }] = await Promise.all([
+      import('../runtime/agents/invocation.js'), import('./agentic-os-argv.mjs'),
+    ]);
+    const target = option(argv, 'input');
+    let bytes;
+    if (target !== '-') bytes = readBoundedFile(target, RUN_INPUT_BYTES, 'run input');
+    else {
+      const chunks = []; let size = 0;
+      const timeout = setTimeout(() => process.stdin.destroy(new Error('Run input timed out.')), 5_000);
+      try {
+        for await (const chunk of process.stdin) {
+          size += chunk.length; if (size > RUN_INPUT_BYTES) throw new RangeError('Run input exceeds its byte bound.');
+          chunks.push(chunk);
+        }
+        bytes = Buffer.concat(chunks);
+      } finally { clearTimeout(timeout); }
+    }
+    const input = JSON.parse(UTF8.decode(bytes));
+    if (!environment.AGENTIC_OS_RUN_ENDPOINT) throw Object.assign(new Error('Configure an authenticated run endpoint.'), { reasonCode: 'run_endpoint_missing' });
+    const client = createAgentRunClient({ endpoint: environment.AGENTIC_OS_RUN_ENDPOINT,
+      getHeaders: () => environment.AGENTIC_OS_RUN_TOKEN ? { authorization: `Bearer ${environment.AGENTIC_OS_RUN_TOKEN}` } : {} });
+    const result = await client.invoke(argv[0], input); out(JSON.stringify(result));
+    return result.status === 'blocked' ? 1 : 0;
+  } catch (error) {
+    out(JSON.stringify({ status: 'blocked', reasonCode: error.reasonCode ?? 'invalid_run_request',
+      ...(error.writeResultUnknown ? { writeResultUnknown: true } : {}) }));
+    return 1;
+  }
+}

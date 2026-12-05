@@ -4,7 +4,7 @@ import { canonicalJson } from './governance.mjs';
 import { parseGitHubRepositoryIdentity } from './github-authority.mjs';
 import { encodeEffectPlan, replayAuthenticatedTransitionOperationReceipt }
   from './completion.mjs';
-import { validateStoredEffectCostEvidence, verifyEffectCostEvidence } from './effect-cost.mjs';
+import { validateStoredEffectCostEvidence, verifyEffectCostEvidence } from './authority-record.mjs';
 import {
   GITHUB_TRANSITION_READ_ADAPTER, createGitHubStoredTransition,
   deriveGitHubTransitionCoordinate, deriveGitHubTransitionInputDigest,

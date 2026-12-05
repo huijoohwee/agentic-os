@@ -6,9 +6,8 @@ import { TextDecoder } from 'node:util';
 import { readBoundedFile } from './catalog-input.mjs';
 import { acquireDirectoryLock, finishOperationLock } from './file-integrity.mjs';
 import { commonDir, git } from './git.mjs';
-import { projectLegacyLaneCache } from './lane-cache-legacy.mjs';
+import { projectLegacyLaneCache, WORKSPACE_CACHE_SCHEMA, encodeWorkspaceLaneCache, decodeWorkspaceLaneCache } from './start-lock-recovery.mjs';
 import { isLaneRef } from './lane-id.mjs';
-import { WORKSPACE_CACHE_SCHEMA, encodeWorkspaceLaneCache, decodeWorkspaceLaneCache } from './lane-cache-legacy.mjs';
 export const SCHEMA = 'agentic-os/lanes/v1';
 export const CACHE_REF = 'refs/agentic-os/cache/lanes-v1';
 export const CACHE_LIMITS = Object.freeze({

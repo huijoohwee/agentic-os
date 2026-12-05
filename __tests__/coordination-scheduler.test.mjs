@@ -1,7 +1,21 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { buildCoordinationSchedule } from "../runtime/planning/coordination-scheduler-contract.mjs";
+import {
+  WRITE_SCOPE_SUGGESTION_SCHEMA,
+  discoverStaticImportClosure,
+  suggestWriteScope,
+} from "../scripts/suggest-write-scope.mjs";
+import {
+  FLEET_SCHEMA,
+  evaluateStagedReuseProof,
+  planFleetPins,
+  validateOwnershipPolicy,
+} from "../bin/agentic-os-fleet.mjs";
 
 const digest = character => character.repeat(64);
 const task = (id, overrides = {}) => ({
@@ -144,4 +158,132 @@ test("rejects cyclic task graphs before scheduling", () => {
     task("alpha", { dependencies: ["beta"] }),
     task("beta", { dependencies: ["alpha"] }),
   ])), /dependency cycle/u);
+});
+
+test("repo-qualified write scopes run same-filename cross-repo tasks in parallel and serialize same-repo overlaps", () => {
+  const report = buildCoordinationSchedule(input([
+    task("gateway-pin", { priority: 3, declaredWriteSet: ["repo:github.com/example/gateway:package.json", "repo:github.com/example/gateway:src/x402.mjs"] }),
+    task("commerce-pin", { priority: 2, declaredWriteSet: ["repo:github.com/example/commerce:package.json", "repo:github.com/example/commerce:src/edge/x402.ts"] }),
+    task("gateway-second", { priority: 1, declaredWriteSet: ["repo:github.com/example/gateway:src"] }),
+  ], 4));
+  assert.deepEqual(report.waves, [
+    { index: 0, taskIds: ["gateway-pin", "commerce-pin"] },
+    { index: 1, taskIds: ["gateway-second"] },
+  ]);
+  assert.throws(() => buildCoordinationSchedule(input([
+    task("repo-scoped", { declaredWriteSet: ["repo:github.com/example/gateway:src/a.mjs"] }),
+    task("unqualified", { declaredWriteSet: ["path:src/b.mjs"] }),
+  ])), /mixed repo and unqualified path/u);
+});
+
+function gitCmd(cwd, ...args) {
+  return execFileSync("git", ["-c", "core.hooksPath=/dev/null", "-c", "commit.gpgsign=false", ...args], {
+    cwd, encoding: "utf8",
+  }).trim();
+}
+
+test("suggestWriteScope discovers static reverse-importer closure and accepts agent-graph impactClosure", (t) => {
+  const dir = mkdtempSync(join(tmpdir(), "suggest-scope-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  mkdirSync(join(dir, "src"), { recursive: true });
+  mkdirSync(join(dir, "__tests__"), { recursive: true });
+  gitCmd(dir, "init", "-q", "--initial-branch=main");
+  gitCmd(dir, "config", "user.name", "Test");
+  gitCmd(dir, "config", "user.email", "test@example.invalid");
+  writeFileSync(join(dir, "src/wire.mjs"), "export const wire = 1;\n");
+  writeFileSync(join(dir, "src/service.mjs"), "import { wire } from './wire.mjs';\nexport const run = () => wire;\n");
+  writeFileSync(join(dir, "src/unrelated.mjs"), "export const other = 2;\n");
+  writeFileSync(join(dir, "__tests__/service.test.mjs"), "import { run } from '../src/service.mjs';\n");
+  gitCmd(dir, "add", ".");
+  const baseSha = gitCmd(dir, "commit", "-qm", "init") || gitCmd(dir, "rev-parse", "HEAD");
+
+  const localSuggestion = suggestWriteScope({ root: dir, seedPaths: ["src/wire.mjs"], maxHops: 1 });
+  assert.equal(localSuggestion.schema, WRITE_SCOPE_SUGGESTION_SCHEMA);
+  assert.equal(localSuggestion.authority, false);
+  assert.equal(localSuggestion.disjointFromActiveWorktrees, true);
+  assert.deepEqual(localSuggestion.editCandidates, ["src/service.mjs", "src/wire.mjs"]);
+  assert.deepEqual(localSuggestion.affectedTests, ["__tests__/service.test.mjs"]);
+  assert.equal(localSuggestion.writeFlag, "--write=__tests__/service.test.mjs,src/service.mjs,src/wire.mjs");
+  assert.equal(localSuggestion.autonomyClass.class, "authority-controlling");
+  assert.deepEqual(localSuggestion.autonomyClass.escalatingPaths, ["__tests__/service.test.mjs"]);
+
+  const codeOnlySuggestion = suggestWriteScope({ root: dir, seedPaths: ["src/wire.mjs"], maxHops: 1, includeTests: false });
+  assert.equal(codeOnlySuggestion.autonomyClass.class, "behavioral");
+  assert.equal(codeOnlySuggestion.autonomyClass.escalates, false);
+
+  const graphClosure = discoverStaticImportClosure({
+    root: dir, seedPaths: ["src/wire.mjs"],
+    impactClosure: { snapshotDigest: "a".repeat(64), editCandidates: ["src/wire.mjs", "src/service.mjs"], affectedTests: ["__tests__/service.test.mjs"] },
+  });
+  assert.equal(graphClosure.source, "agent-graph-impact-closure");
+  assert.equal(graphClosure.snapshotDigest, "a".repeat(64));
+
+  const withWaves = suggestWriteScope({
+    root: dir, seedPaths: ["src/wire.mjs"], impactClosure: graphClosure,
+    allocationInput: {
+      schema: FLEET_SCHEMA,
+      source: { repository: "github.com/example/owner", revision: baseSha, path: "docs/plan.md" },
+      requirements: [{ id: "REQ-1", acceptance: "pass" }, { id: "REQ-2", acceptance: "pass" }],
+      tasks: [
+        { id: "wave-0-owner", owner: { subject: "u", device: "d" }, scope: "#owner", contextRef: "c1", requirements: ["REQ-1"], writes: [{ repository: "github.com/example/owner", paths: ["src/wire.mjs"] }], dependsOn: [] },
+        { id: "wave-1-consumer", owner: { subject: "u", device: "d" }, scope: "#consumer", contextRef: "c2", requirements: ["REQ-2"], writes: [{ repository: "github.com/example/consumer", paths: ["src/client.mjs"] }], dependsOn: ["wave-0-owner"] },
+      ],
+    },
+  });
+  assert.equal(withWaves.fleetOk, true);
+  assert.deepEqual(withWaves.fleetWaves, [["wave-0-owner"], ["wave-1-consumer"]]);
+});
+
+test("staged reuse proofs eliminate pre-cutover entry deadlocks while failing unpromoted releases and planning pins", (t) => {
+  const workspace = mkdtempSync(join(tmpdir(), "fleet-plan-pins-"));
+  t.after(() => rmSync(workspace, { recursive: true, force: true }));
+  const ownerDir = join(workspace, "owner-repo"), consumerDir = join(workspace, "consumer-repo");
+  mkdirSync(join(ownerDir, "src"), { recursive: true });
+  mkdirSync(consumerDir, { recursive: true });
+  for (const dir of [ownerDir, consumerDir]) {
+    gitCmd(dir, "init", "-q", "--initial-branch=main");
+    gitCmd(dir, "config", "user.name", "Test");
+    gitCmd(dir, "config", "user.email", "test@example.invalid");
+  }
+  writeFileSync(join(ownerDir, "src/x402.mjs"), "export const v = 1;\n");
+  gitCmd(ownerDir, "add", "."); gitCmd(ownerDir, "commit", "-qm", "v1");
+  const v1 = gitCmd(ownerDir, "rev-parse", "HEAD");
+  writeFileSync(join(ownerDir, "src/x402.mjs"), "export const v = 2;\n");
+  gitCmd(ownerDir, "add", "."); gitCmd(ownerDir, "commit", "-qm", "v2");
+  const v2 = gitCmd(ownerDir, "rev-parse", "HEAD");
+  gitCmd(ownerDir, "update-ref", "refs/remotes/origin/main", v2);
+  writeFileSync(join(consumerDir, "package.json"), JSON.stringify({
+    dependencies: { "owner-pkg": `https://codeload.github.com/example/owner-repo/tar.gz/${v1}` },
+  }));
+  gitCmd(consumerDir, "add", "."); gitCmd(consumerDir, "commit", "-qm", "pin v1");
+
+  const policy = validateOwnershipPolicy({
+    schema: "agentic-os/fleet-ownership-policy/v1",
+    repositories: [
+      { id: "github.com/example/owner-repo", directory: "owner-repo", role: "source", planningRoots: ["docs"] },
+      { id: "github.com/example/consumer-repo", directory: "consumer-repo", role: "source", planningRoots: ["docs"] },
+    ],
+    responsibilities: [{
+      id: "x402-wire", owner: "github.com/example/owner-repo", source: "src/x402.mjs",
+      consumers: ["github.com/example/consumer-repo"],
+      discovery: { kinds: ["contract"], summary: "x402 wire", transport: "module" },
+      reuse: [{
+        consumer: "github.com/example/consumer-repo", manifest: "package.json", package: "owner-pkg",
+        entry: "src/consume.mjs", specifier: "owner-pkg/x402", stage: "declared", continuityId: "X402-WAVE-001",
+      }],
+    }],
+    historical: [],
+  });
+  const proof = policy.responsibilities[0].reuse[0];
+  assert.deepEqual(evaluateStagedReuseProof(proof, { entryExists: false }), { ok: true, stage: "declared", entryDeferred: true });
+  assert.equal(evaluateStagedReuseProof(proof, { entryExists: true, imports: [] }).ok, false);
+  assert.equal(evaluateStagedReuseProof(proof, { entryExists: true, imports: ["owner-pkg/x402"] }).ok, true);
+  assert.equal(evaluateStagedReuseProof(proof, { entryExists: true, imports: ["owner-pkg/x402"], requireReleasePins: true }).code, "unpromoted-declared-reuse-proof");
+
+  const pinPlan = planFleetPins({ policyValue: policy, workspaceRoot: workspace });
+  assert.equal(pinPlan.schema, "agentic-os/fleet-pin-plan/v1");
+  assert.equal(pinPlan.staleBindings.length, 1);
+  assert.equal(pinPlan.staleBindings[0].currentRevision, v1);
+  assert.equal(pinPlan.staleBindings[0].targetMainRevision, v2);
+  assert.equal(pinPlan.staleBindings[0].fastForward, true);
 });

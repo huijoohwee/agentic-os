@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import {
   chmodSync,
+  cpSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
@@ -510,4 +511,79 @@ test('doctor reports checkout naming mismatches and registered worktrees are exe
   const worktree = join(canonical.parent, 'lane-device--naming');
   canonical.run(['worktree', 'add', '--quiet', '--detach', worktree, 'HEAD']);
   assert.equal(repositoryCheckoutLocation(worktree, profile).mode, 'worktree');
+});
+
+test('doctor --local separates local health from offline gh while default doctor stays fail-closed', (t) => {
+  const { root, run, support } = fixture(t, { profile: false, directory: 'repo', repository: 'github.com/example/repo' });
+  const prProfile = createRepositoryProfile({
+    repository: 'github.com/example/repo',
+    canonical: { localRef: 'refs/heads/main', remoteRef: 'refs/remotes/origin/main' },
+    adapters: { repository: { id: 'git', version: '1' }, provider: { id: 'github', version: '1' } },
+    capabilities: ['protected-integration:pull-request', 'remove-clean-worktree-cleanup-opt-in'],
+    requiredChecks: ['test'],
+    cleanup: {
+      worktreeProjection: 'remove-clean', worktreeRegistration: 'remove-clean',
+      localBranch: 'retain', remoteBranch: 'retain', remoteTrackingRef: 'retain', unreachableObjects: 'retain',
+    },
+  });
+  writeFileSync(join(root, '.gitignore'), 'node_modules/\n');
+  mkdirSync(join(root, '.github/workflows'), { recursive: true });
+  writeFileSync(join(root, '.github/workflows/ci.yml'), 'name: ci\non: pull_request\njobs:\n  test:\n    runs-on: ubuntu-latest\n');
+  writeFileSync(join(root, 'package.json'), `${JSON.stringify({
+    name: 'consumer-repo', private: true,
+    scripts: {
+      doctor: 'agentic-os doctor', lane: 'agentic-os start', land: 'agentic-os land',
+      successor: 'agentic-os successor', 'release:common': 'agentic-os release-common', 'sync:canonical': 'agentic-os canonical-sync',
+    },
+  }, null, 2)}\n`);
+  run(['add', '.gitignore', '.github/workflows/ci.yml', 'package.json']);
+  commit(run, root, '.agentic-os.json', `${JSON.stringify(prProfile, null, 2)}\n`, 'pr profile');
+  ensureRepositoryTrust(root, prProfile, { allowCreate: true });
+  run(['remote', 'add', 'origin', 'https://github.com/example/repo.git']);
+  run(['update-ref', 'refs/remotes/origin/main', run(['rev-parse', 'HEAD'])]);
+
+  const pkgRoot = fileURLToPath(new URL('..', import.meta.url));
+  const localPkg = join(root, 'node_modules/agentic-os');
+  mkdirSync(localPkg, { recursive: true });
+  for (const item of ['bin', 'src', 'lib', 'runtime', 'catalog', '.githooks', 'package.json']) {
+    cpSync(join(pkgRoot, item), join(localPkg, item), { recursive: true });
+  }
+  const localCli = join(localPkg, 'bin/agentic-os.mjs');
+
+  writeFileSync(join(support, 'gh'), '#!/bin/sh\nif [ "$1" = "--version" ]; then echo "gh version 2.0.0"; exit 0; fi\nexit 1\n');
+  chmodSync(join(support, 'gh'), 0o755);
+
+  const setup = spawnSync(process.execPath, [localCli, 'setup'], {
+    cwd: root, encoding: 'utf8', env: { ...process.env, PATH: `${support}:${process.env.PATH}` },
+  });
+  assert.equal(setup.status, 0, setup.stderr);
+
+  const localRun = spawnSync(process.execPath, [localCli, 'doctor', '--local', '--json'], {
+    cwd: root, encoding: 'utf8', env: { ...process.env, PATH: `${support}:${process.env.PATH}` },
+  });
+  assert.equal(localRun.status, 0, `${localRun.stdout}\n${localRun.stderr}`);
+  const localReport = JSON.parse(localRun.stdout);
+  assert.equal(localReport.schema, 'agentic-os/doctor-report/v1');
+  assert.equal(localReport.mode, 'local');
+  assert.equal(localReport.localOk, true);
+  assert.equal(localReport.providerObserved, false);
+  assert.equal(localReport.providerOk, null);
+
+  const fullRun = spawnSync(process.execPath, [localCli, 'doctor', '--json'], {
+    cwd: root, encoding: 'utf8', env: { ...process.env, PATH: `${support}:${process.env.PATH}` },
+  });
+  assert.equal(fullRun.status, 1);
+  const fullReport = JSON.parse(fullRun.stdout);
+  assert.equal(fullReport.ok, false);
+  assert.equal(fullReport.localOk, true);
+  assert.equal(fullReport.providerFailures, 1);
+  assert.ok(fullReport.findings.some((f) => f.id === 'provider-observation' && f.ok === false));
+  assert.ok(fullReport.findings.some((f) => f.id === 'pull-request' && f.unknown === true));
+  assert.ok(fullReport.findings.some((f) => f.id === 'required-checks' && f.unknown === true));
+  assert.ok(fullReport.findings.filter((f) => f.id !== 'provider-observation').every((f) => f.ok === true));
+
+  const pinHelp = spawnSync(process.execPath, [localCli, 'pin', '--consumer=/nonexistent', '--source-control'], {
+    cwd: root, encoding: 'utf8', env: { ...process.env },
+  });
+  assert.doesNotMatch(pinHelp.stderr, /blocked-invalid-arguments/u);
 });

@@ -176,7 +176,7 @@ test('working snapshot cache evicts deleted tracked and retired untracked paths'
 
 test('owner runtime digests reuse unchanged bounded bytes within one invocation', t => {
   const cache = new Map(), before = runtimeDigest(cache), retained = [...cache.values()];
-  assert.equal(cache.size, 14, 'the fixed owner list bounds retained files');
+  assert.equal(cache.size, 13, 'the fixed owner list bounds retained files');
   assert.equal(runtimeDigest(cache), before);
   assert.ok([...cache.values()].every((file, index) => file === retained[index]));
 });

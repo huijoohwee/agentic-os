@@ -10,6 +10,7 @@ import { executeCommand, lockReceipts, previousCheck, receiptDirectory, writeChe
 import { ciArguments } from './agentic-os-test-ci.mjs';
 import { consumerSnapshotReader, CONSUMER_LIMITS, sourceDigest } from './agentic-os-validation-inputs.mjs';
 import { ECONOMY_FILE, economyContext, readEconomy, observeCost, costOrderedChecks, resourcePlan, economyFeedback } from './agentic-os-validation-economy.mjs';
+import { readValidationObservation } from './agentic-os-validation-observation.mjs';
 import { VALIDATION_POLICY, VALIDATION_VERSION, validateValidationPolicy, selectValidationChecks,
   checkInputPatterns, matchesInput } from './agentic-os-validation-policy.mjs';
 const runtimeRoot = realpathSync(fileURLToPath(new URL('..', import.meta.url)));
@@ -17,8 +18,29 @@ const runtimeFiles = ['bin/agentic-os-validation.mjs', 'bin/agentic-os-validatio
   'bin/agentic-os-validation-inputs.mjs', 'bin/agentic-os-test-inputs.mjs', 'bin/agentic-os-test-receipt.mjs',
   'bin/agentic-os-test-ci.mjs', 'bin/agentic-os-validation-economy.mjs',
   'bin/agentic-os-validation-stages.mjs', 'bin/agentic-os-validation-observation.mjs',
-  'bin/agentic-os-validation-progress.mjs', 'bin/agentic-os-test-command-resources.cjs',
+  'bin/agentic-os-test-command-resources.cjs',
   'bin/agentic-os-workflow.mjs', 'bin/agentic-os-workflow-archive.mjs', 'bin/agentic-os-workflow-observation.mjs'];
+export function validationProgress(root, source, startedAt, {
+  read = () => readValidationObservation(root), out = console.log, now = Date.now,
+} = {}) {
+  const emitted = new Map();
+  return () => {
+    let observation; try { observation = read(); } catch { return; }
+    if (observation?.schema !== 'agentic-os/validation-observation/v1' || observation.authority !== false
+      || observation.startedAt < startedAt || observation.startedAt > now() || !Number.isFinite(observation.startedAt)
+      || ['repository', 'revision', 'tree', 'dirty'].some(key => observation.source?.[key] !== source[key])) return;
+    for (const stage of observation.stages) {
+      const signature = `${stage.status}:${stage.elapsedMs}`;
+      if (emitted.get(stage.id) === signature) continue;
+      emitted.set(stage.id, signature);
+      const duration = stage.elapsedMs === null ? 'unreported' : `${(stage.elapsedMs / 1000).toFixed(2)}s`;
+      const resource = Object.entries(stage.resources ?? {}).filter(([key, value]) =>
+        ['cpuMs', 'peakMemoryBytes', 'tokens', 'costUsd'].includes(key) && Number.isFinite(value))
+        .map(([key, value]) => `${key}=${value}`).join(', ');
+      out(`child stage ${stage.id}: ${stage.status}, ${duration}${resource ? `, ${resource}` : ''}`);
+    }
+  };
+}
 export const runtimeDigest = cache => hash(JSON.stringify(runtimeFiles.map(path => [path, readRegular(runtimeRoot, path, 499_000, cache).digest])));
 export function validationArguments(argv) {
   const [mode = 'run', ...flags] = argv;
@@ -197,7 +219,6 @@ export async function runRepositoryValidation(argv, { out = console.log } = {}) 
         const remaining = CONSUMER_LIMITS.runMs - (performance.now() - started);
         if (remaining <= 0) throw new Error('blocked-validation-time-budget');
         out(`running ${check.name}: ${[check.command, ...check.args].join(' ')}`);
-        const { validationProgress } = await import('./agentic-os-validation-progress.mjs');
         const childProgress = validationProgress(root, receipt.source, Date.now(), { out });
         const result = await executeCommand(root, check.command, check.args,
           { timeoutMs: Math.min(check.timeoutMs, remaining), outputMode: 'tail',

@@ -2,21 +2,13 @@
 import { existsSync, realpathSync } from 'node:fs';
 import { basename, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import {
-  configuredRemote, currentBranch, fetch as gitFetch, git, headSha, repoRoot, worktrees, refExists,
-} from '../src/git.mjs';
+import { configuredRemote, currentBranch, fetch as gitFetch, git, headSha, repoRoot, worktrees, refExists } from '../src/git.mjs';
 import { assertDevice, deviceSegment, isLaneRef, parseLaneRef } from '../src/lane-id.mjs';
 import { legalEvents, pipelineView, providerPolicy } from '../src/lane-state.mjs';
 import * as store from '../src/lane-records.mjs';
-import {
-  inspectRegistered,
-  reapLaneBranches,
-  staleWorktrees,
-  worktreeFor,
-  parseWritePaths, runPublishedLaneSuccessor,
-} from '../src/worktree.mjs';
+import { inspectRegistered, reapLaneBranches, staleWorktrees, worktreeFor, parseWritePaths, runPublishedLaneSuccessor } from '../src/worktree.mjs';
 import { integrationProof, surveyLanes } from '../src/patch-identity.mjs';
-import { dispatchInvocation, isInvocationTuple, readPortableSkill, resolveInvocation } from './agentic-os-invocation.mjs';
+import { dispatchInvocation, isInvocationTuple, readPortableSkill, resolveInvocation, runAgentCommand } from './agentic-os-invocation.mjs';
 import { isBoundLane } from '../src/guard-main.mjs';
 import { providerKind } from '../lib/consumer-release-enforcement.mjs';
 import * as report from './agentic-os-report.mjs';
@@ -53,47 +45,29 @@ async function cmdStart(root, argv, policy, profile) {
     { out, err, projectCache, effectReceipt, remoteName, requireCanonical, enforceCheckoutName: providerKind(profile) !== 'local' });
 }
 function cmdStartHelp() {
-  out([
-    'Start one local lane.',
-    '',
-    'Usage: npm run lane -- <scope> --write=<paths> [--plan=<PRD-path> | --mission=<manifest>]',
-    'Run from the primary canonical checkout. Edit only in the printed registered worktree.',
-    'START does not publish, deploy, or clean up.',
-  ].join('\n'));
+  out('Start one local lane.\n\nUsage: npm run lane -- <scope> --write=<paths> [--plan=<PRD-path> | --mission=<manifest>]\nRun from the primary canonical checkout. Edit only in the printed registered worktree.\nSTART does not publish, deploy, or clean up.');
   return 0;
 }
 function cmdReleaseCommonHelp({ advanced = false } = {}) {
   if (!advanced) {
-    out([
-      'agentic-os release-common',
-      '',
-      'Default source path:',
+    out(['agentic-os release-common\n\nDefault source path:',
       '  npm run lane -- <scope> --write=<paths> [--plan=<PRD-path>]',
       '  Work in the printed worktree; npm run land -- --message="feat: ..." commits and publishes; required CI gates integration.',
       '  Correct the same open PR with another npm run land; prior commits remain intact.',
       '  Share the exact candidate review before requesting merge approval.',
       '  agentic-os complete-adlc --apply --ref=<lane> --stopped',
-      '  Default binds the published head and selects merge, sync, cleanup; explicit --expected-head/--effects overrides; merge requires --authority-head.\n  Retry the same END command after a wait; production release remains a separate selection.',
-      '',
+      '  Default binds the published head and selects merge, sync, cleanup; explicit --expected-head/--effects overrides; merge requires --authority-head.\n  Retry the same END command after a wait; production release remains a separate selection.\n',
       'Load workspace context and specialized workflows only when needed.',
-      'Read docs/RELEASE-WORKFLOW.md or use `agentic-os release-common help --advanced`.',
-    ].join('\n'));
+      'Read docs/RELEASE-WORKFLOW.md or use `agentic-os release-common help --advanced`.'].join('\n'));
     return 0;
   }
-  out(
-    [
-      'agentic-os release-common',
-      '',
-      'Default: start one lane, run npm run land -- --message=<commit>, complete protected review/checks, merge, then record exact integration.',
-      '  npm run lane -- <scope> --write=<paths> [--plan=<PRD-path>]',
-      '  agentic-os release-common publish | complete --ref=<lane>',
-      '',
-      'Optional commands, only when required: promote, scope-release, rebind, successor, lane-alignment,',
-      '  closeout, close, finish, allocation-release, retire-empty-active, and complete-adlc.',
-      '',
-      'See docs/RELEASE-WORKFLOW.md for effect boundaries and docs/GOVERNANCE.md for exact command rules.',
-    ].join('\n'),
-  );
+  out(['agentic-os release-common\n',
+    'Default: start one lane, run npm run land -- --message=<commit>, complete protected review/checks, merge, then record exact integration.',
+    '  npm run lane -- <scope> --write=<paths> [--plan=<PRD-path>]',
+    '  agentic-os release-common publish | complete --ref=<lane>\n',
+    'Optional commands, only when required: promote, scope-release, rebind, successor, lane-alignment,',
+    '  closeout, close, finish, allocation-release, retire-empty-active, and complete-adlc.\n',
+    'See docs/RELEASE-WORKFLOW.md for effect boundaries and docs/GOVERNANCE.md for exact command rules.'].join('\n'));
   return 0;
 }
 async function cmdLand(cwd, argv, profile, policy) {
@@ -127,23 +101,17 @@ async function cmdSuccessor(root, argv, policy, profile) {
 async function cmdReleaseCommon(cwd, root, argv, policy, profile, once = false, beforeClose = () => {}) {
   const [action = 'help', ...rest] = argv;
   switch (action) {
-    case 'help':
-    case '--help':
-    case '-h':
+    case 'help': case '--help': case '-h':
       return cmdReleaseCommonHelp({ advanced: flag(rest, 'advanced') });
     case 'start': return cmdStart(root, rest, policy, profile);
-    case 'publish':
-      return cmdLand(cwd, rest, profile, policy);
-    case 'finish': {
-      return cmdFinishAndReap(root, rest, policy, profile);
-    }
+    case 'publish': return cmdLand(cwd, rest, profile, policy);
+    case 'finish': return cmdFinishAndReap(root, rest, policy, profile);
     case 'close': {
       const status = await cmdFinishAndReap(root, rest, policy, profile);
       if (status !== 0) return status;
       return (await import('./agentic-os-completion-status.mjs'))
         .runCompletionStatus(root, option(rest, 'ref'), policy, profile, out, {
-          preservationPath: option(rest, 'preservation'),
-          integrationReceiptPath: option(rest, 'integration-receipt'),
+          preservationPath: option(rest, 'preservation'), integrationReceiptPath: option(rest, 'integration-receipt'),
           retirementReceiptPath: option(rest, 'retirement-receipt'),
         });
     }
@@ -246,26 +214,14 @@ async function cmdStatus(root, argv, profile, policy) {
       };
       throw error;
     }
-    return {
-      ref,
-      state,
-      commits: observedLane.commits,
-      untracked: observedLane.untracked.length,
-      next: record ? legalEvents(state) : ['recover lane record (guides/LANE-RECERTIFICATION.md)'],
-    };
-  });
-  const kind = providerKind(profile);
-  const observed = kind === 'github'
-    ? (await import('../src/queue.mjs')).observe({ cwd: root, profile })
-    : kind === 'unsupported' ? { available: false, reason: 'unsupported' } : null;
-  out(
-    report.formatStatus({
-      device,
-      lanes,
-      queue: observed,
-    }),
-  );
-  return 0;
+      return { ref, state, commits: observedLane.commits, untracked: observedLane.untracked.length,
+        next: record ? legalEvents(state) : ['recover lane record (guides/LANE-RECERTIFICATION.md)'] };
+    });
+    const kind = providerKind(profile);
+    const observed = kind === 'github' ? (await import('../src/queue.mjs')).observe({ cwd: root, profile })
+      : kind === 'unsupported' ? { available: false, reason: 'unsupported' } : null;
+    out(report.formatStatus({ device, lanes, queue: observed }));
+    return 0;
 }
 async function cmdReap(root, argv, policy, profile, fetchedBaseSha = undefined) {
   requireCanonical(root, policy);
@@ -381,8 +337,8 @@ export async function main(allowedCommands = null) {
     out(JSON.stringify(result));
     return result.ok ? 0 : 1;
   }
-  if (command === 'run') return (await import('./agentic-os-run.mjs')).runAgentCommand(argv, out);
-  if (command === 'design-check') return (await import('./agentic-os-design.mjs')).runDesignCheck(argv, out);
+  if (command === 'run') return runAgentCommand(argv, out);
+  if (command === 'design-check') return (await import('./agentic-os-workspace-check.mjs')).runDesignCheck(argv, out);
   if (command === 'capabilities') return (await import('./agentic-os-fleet.mjs')).runCapabilityCli(argv);
   if (command === 'request') return (await import('./agentic-os-auxiliary.mjs')).runRequest(argv);
   if (command === 'pipeline') return (await import('./agentic-os-pipeline.mjs')).runPipeline(argv);
@@ -399,7 +355,7 @@ export async function main(allowedCommands = null) {
   if (command === 'cleanup-user') return (await import('./agentic-os-cleanup-user.mjs')).runUserCleanup(root, argv, out);
   if (command === 'cleanup') return (await import('./agentic-os-cleanup-user.mjs')).runUnifiedCleanup(root, argv, out);
   if (command === 'pin') return (await import('./agentic-os-pin.mjs')).runPinCheck(root, argv, out);
-  if (command === 'context') return (await import('./agentic-os-context.mjs')).runContext(root, argv, out);
+  if (command === 'context') return (await import('./agentic-os-context-index.mjs')).runContext(root, argv, out);
   if (command === 'source-evidence') return (await import('./agentic-os-source-evidence.mjs')).runSourceEvidenceBundle(argv, out);
   const setupCommand = ['setup', 'git-configure', 'guard-install'].includes(command);
   if (command === 'setup' && flag(argv, 'adopt')) return (await import('./agentic-os-local.mjs')).adopt(root, out);
@@ -438,7 +394,7 @@ export async function main(allowedCommands = null) {
       case 'git-configure':
       case 'guard-install':
         return (await import('./agentic-os-hooks.mjs')).runHookSetup(root, policy, profile, out, { allowTrustCreation: trustedProfile.trust === null });
-      case 'doctor': return (await import('./agentic-os-auxiliary.mjs')).cmdDoctor(root, profile, policy);
+      case 'doctor': return (await import('./agentic-os-auxiliary.mjs')).cmdDoctor(root, profile, policy, argv);
       case 'branch-retirement': {
         const protectedRevision = profileSupport.assertProfileCurrent(root, policy, profile);
         if (headSha(policy.protectedRef, root) !== protectedRevision)
@@ -473,7 +429,7 @@ export async function main(allowedCommands = null) {
       case 'canonical-sync': return (await import('./agentic-os-auxiliary.mjs')).runCanonicalSync(root, argv, policy);
       case 'reconcile': requireCanonical(root, policy); return (await import('./agentic-os-auxiliary.mjs')).runReconcile(root, argv, policy);
       case 'queue': return cmdQueue(root, argv, profile);
-      case 'autonomy-class': return (await import('./agentic-os-auxiliary.mjs')).runAutonomyClass(root, argv, policy);
+      case 'autonomy-class': return (await import('./agentic-os-auxiliary.mjs')).runAutonomyClass(root, argv, policy, profile);
       case 'flight': return (await import('./agentic-os-auxiliary.mjs')).runFlight(root, argv, profile);
       case 'workflow': return (await import('./agentic-os-workflow.mjs')).runWorkflow(root, argv, profile, out);
       case 'observe': return (await import('./agentic-os-auxiliary.mjs')).runObserve(root, argv, profile);

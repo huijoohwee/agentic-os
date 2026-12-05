@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto';
 import { TextDecoder } from 'node:util';
 import { canonicalJson, governanceDigest, validateCoordinationRequest } from './governance.mjs';
 import { validateEffectPlan } from './completion.mjs';
-import { validateEffectCostEvidenceVerification } from './effect-cost.mjs';
+import { validateEffectCostEvidenceVerification } from './authority-record.mjs';
 import { GITHUB_RETROSPECTIVE_RECOVERY_MODE, parseGitHubRepositoryIdentity } from './github-authority.mjs';
 import { validateGitHubAuthorityIssuance } from './github-authority-issuer.mjs';
 import { CLEANUP_EFFECTS, INTEGRATION_RECORD_EFFECTS, INTEGRATION_RECORD_RETAINED_EFFECTS, RETAINED_EFFECTS, RECORD_ONLY_RETIREMENT_EFFECTS, RECORD_ONLY_RETIREMENT_RETAINED_EFFECTS, validateRetentionDispositionReceipt, freezeCleanupRecord as freeze, cleanupRecordDigest as digest, cleanupRecordExact as exact, cleanupRecordFields as typedFields } from './cleanup-records.mjs';
