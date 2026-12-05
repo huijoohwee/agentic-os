@@ -1,13 +1,11 @@
 # Budgets
 
-Budgets exist because an agent pays for the always-load surface on every single session, before it
-writes a line of product code. `npm run check` enforces them.
+Budgets bound fixed session context cost before product work starts. `npm run check` and `npm run evals` enforce them.
 
 ## Why bytes, not lines
 
-A line cap is gameable and gets gamed. A 600-line cap satisfied by 3,000-character lines measures
-nothing while reporting compliance. Tokens track bytes, so the budget tracks bytes and adds a line
-length cap to keep diffs and reviews readable.
+Line caps alone are gamed with overlong lines. Tokens track UTF-8 bytes, so budgets cap bytes plus per-line characters
+for readable diffs and reviews.
 
 ## Documentation budget
 
@@ -17,37 +15,33 @@ length cap to keep diffs and reviews readable.
 | Any single file in `docs/` | 12 KB | `bin/agentic-os-doc-budget.mjs` |
 | Always-load set (`AGENTS.md` + `docs/`) | 40 KB | `bin/agentic-os-doc-budget.mjs` |
 | Any authored line | 120 characters | `bin/agentic-os-doc-budget.mjs` |
-| Universal runtime prompt | 1,000 UTF-8 bytes | `__tests__/guards-and-budgets.test.mjs` |
+| Universal runtime prompt | 1,000 UTF-8 bytes | `bin/agentic-os-doc-budget.mjs` |
 
-40 KB is roughly 10k tokens of fixed session cost. The comparison worth keeping in mind: an
-instruction surface of 629 KB is about 157k tokens, which is most of a context window spent before
-any work begins, and it grows every time a scenario gets its own document.
-
-Any directive adding always-load guidance states its projected byte delta and fits the configured
-budget; otherwise it is incomplete and must replace lower-value text or become lazy-load. Code-point
-count is secondary, and token estimates are advisory because tokenizers vary by model and provider.
+40 KB (~10k tokens) bounds fixed session overhead instead of spending context on per-scenario prose. Any directive
+adding always-load guidance states its projected byte delta and fits the configured budget; otherwise replace
+lower-value text or lazy-load it. Code-point count is secondary; token estimates are advisory because tokenizers vary by
+model and provider.
 
 ## Module budget
 
 | Scope | Cap | Enforced by |
 |---|---|---|
 | Modules in `src/` | 54 | `bin/agentic-os-module-budget.mjs` |
-| Authored lines in `src/` | 16,953 | `bin/agentic-os-module-budget.mjs` |
+| Authored lines in `src/` | 16,971 | `bin/agentic-os-module-budget.mjs` |
 | CLI modules in `bin/` | 115 | `bin/agentic-os-module-budget.mjs` |
-| Authored lines in `bin/` | 25,859 | `bin/agentic-os-module-budget.mjs` |
+| Authored lines in `bin/` | 25,908 | `bin/agentic-os-module-budget.mjs` |
+| Runtime modules in `runtime/` | 98 | `bin/agentic-os-module-budget.mjs` |
+| Authored lines in `runtime/` | 23,389 | `bin/agentic-os-module-budget.mjs` |
 | Lines in one module | 450 | `bin/agentic-os-module-budget.mjs` |
 
-A per-scenario quadruple of contract, controller, adapter, and evidence module multiplies to 304 modules
-and roughly 195k lines at 76 scenarios.
-
+A per-scenario quadruple of contract, controller, adapter, and evidence module multiplies linearly per scenario.
 A module pattern states its per-scenario multiplier and projected module delta.
 New behavior belongs in the state table or an existing responsibility owner.
 
 ## Reading the failure
 
-Both checkers print the offending path, measured value, and cap. Caps change only with reviewed scope. Fix
-overruns by:
+Both checkers print the offending path, measured value, and cap. Caps change only with reviewed scope.
 
-- move detail out of the always-load set into a document that loads on demand;
+- move detail out of the always-load set into an on-demand document;
 - collapse a scenario module into a row in the lane state table;
-- delete guidance that has no repeated-error evidence behind it.
+- delete guidance without repeated-error evidence.
