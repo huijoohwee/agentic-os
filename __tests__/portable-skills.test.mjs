@@ -12,7 +12,11 @@ import { loadCatalog } from '../bin/agentic-os-invocation.mjs';
 import { validateCommandArguments } from '../bin/agentic-os-argv.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
-const skills = ['canvas', 'lifecycle', 'software-forensics', 'trading'];
+const skills = ['canvas', 'customizations', 'esp-idf', 'lifecycle', 'orchestration', 'software-forensics', 'trading'];
+const forbiddenTermsPattern = new RegExp(
+  ['https?:', '//'].join('') + '|' + ['', 'Users', ''].join('/') + '|\\b' + ['TO', 'DO'].join('') + '\\b|\\b' + ['np', 'x'].join('') + '\\b',
+  'iu',
+);
 
 test('lifecycle-skill follows the executable stages, commands and typed refusals', () => {
   const skill = readFileSync(join(root, 'skills/lifecycle/SKILL.md'), 'utf8');
@@ -79,7 +83,7 @@ test('software-forensics-skill covers interactive verification, shared-owner reu
     assert.ok(description.length > 0 && description.length <= 1024);
     assert.deepEqual(readinessClaims(text), []);
     for (const name of siblingNames) assert.equal(text.toLowerCase().includes(name.toLowerCase()), false, name);
-    assert.doesNotMatch(text, new RegExp(['https?:', '//'].join('') + '|' + ['', 'Users', ''].join('/') + '|\\b' + ['TO', 'DO'].join('') + '\\b|\\b' + ['np', 'x'].join('') + '\\b', 'iu'));
+    assert.doesNotMatch(text, forbiddenTermsPattern);
     assert.deepEqual([...text.matchAll(/^## (.+)$/gmu)].map(match => match[1]), [
       'Establish scope and evidence identity',
       'Observe application behavior',
@@ -111,6 +115,78 @@ test('software-forensics-skill covers interactive verification, shared-owner reu
   verify(skill);
   assert.throws(() => verify(skill.replace('`extend-owner`:', '`fork-owner`:')), /extend-owner/u);
   assert.throws(() => verify(skill.replace('--output=<empty-directory>', '--unknown=<dir>')), /AssertionError/u);
+});
+
+test('customizations and orchestration skills enforce neutral progressive-disclosure contracts', () => {
+  const fleet = JSON.parse(readFileSync(join(root, 'catalog/fleet-ownership.json'), 'utf8'));
+  const siblingNames = fleet.repositories.map(({ id }) => id.split('/').at(-1)).filter(name => name !== 'agentic-os');
+  const contracts = [
+    {
+      slug: 'customizations',
+      sections: [
+        'Select the customization boundary',
+        'Enforce context, retrieval, and state economy',
+        'Migrate, audit, and verify safely',
+      ],
+      references: ['references/authoring-and-packaging.md', 'references/migration-and-governance.md'],
+      entryPhrases: [
+        'authority: false', 'Rules', 'Skills', 'Bundles', 'Hooks', 'MCP servers',
+        'llms.txt', 'Discover -> Confirm -> Write -> Verify', '.bak', 'transcript.jsonl',
+      ],
+      referencePhrases: [
+        'PreToolUse', 'PostToolUse', 'continuationActive', 'Streamable HTTP', '0600',
+        'metadata', 'annotations', 'state', 'contents: read', 'branch: create | update | delete', 'workflow: dispatch | read',
+      ],
+    },
+    {
+      slug: 'orchestration',
+      sections: [
+        'Select the coordination mode',
+        'Partition scope, cost and authority',
+        'Observe, verify and settle',
+      ],
+      references: [
+        'references/peer-coordination.md',
+        'references/deterministic-workflows.md',
+        'references/scheduled-runs.md',
+      ],
+      entryPhrases: [
+        'authority: false', 'serial single-agent execution', 'Disjoint write sets',
+        'Workspace isolation', 'since: lastReadSeq', '#seq', '`1` read-only verifier per `2–4` authors',
+      ],
+      referencePhrases: [
+        'Coordinator never edits or builds', 'as_of_seq', 'phase(name)', 'agent(prompt, schema, role, workspace)',
+        'parallel(items, fn)', 'pipeline(items, fn)', 'CRON_TZ=', 'concurrency = 1', 'enabled: false',
+      ],
+    },
+  ];
+  function verifySkill({ slug, sections, references, entryPhrases, referencePhrases }, entryOverride = null) {
+    const entry = entryOverride ?? readFileSync(join(root, `skills/${slug}/SKILL.md`), 'utf8');
+    const frontmatter = entry.match(new RegExp(`^---\\nname: ${slug}\\ndescription: ([^\\n]+)\\n---\\n`, 'u'));
+    assert.ok(frontmatter && frontmatter[1].trim().length <= 1024, `invalid ${slug} frontmatter`);
+    assert.deepEqual([...entry.matchAll(/^## (.+)$/gmu)].map(match => match[1]), sections, slug);
+    const linked = [...entry.matchAll(/\[[^\]]+\]\(([^)]+)\)/gu)].map(match => match[1]);
+    assert.deepEqual(linked, references, `${slug} reference links`);
+    for (const phrase of entryPhrases) assert.ok(entry.includes(phrase), `${slug}: ${phrase}`);
+    const refTexts = references.map(ref => readFileSync(join(root, `skills/${slug}/${ref}`), 'utf8'));
+    for (const [index, text] of [entry, ...refTexts].entries()) {
+      assert.ok(Buffer.byteLength(text, 'utf8') < 8_192, `${slug} byte budget`);
+      const lines = text.trimEnd().split('\n');
+      assert.ok(lines.length <= 120, `${slug} line budget`);
+      for (const line of lines) assert.ok([...line].length <= 120, `${slug} line width`);
+      if (index > 0) assert.match(text, /^# [^\n]+\n/u, `${slug} reference H1`);
+      assert.deepEqual(readinessClaims(text), []);
+      for (const name of siblingNames) assert.equal(text.toLowerCase().includes(name.toLowerCase()), false, name);
+      assert.doesNotMatch(text, forbiddenTermsPattern);
+    }
+    const combinedRefs = refTexts.join('\n');
+    for (const phrase of referencePhrases) assert.ok(combinedRefs.includes(phrase), `${slug} ref: ${phrase}`);
+  }
+  for (const contract of contracts) {
+    verifySkill(contract);
+    assert.throws(() => verifySkill(contract, readFileSync(join(root, `skills/${contract.slug}/SKILL.md`), 'utf8')
+      .replace('authority: false', 'authority: true')), /authority/u);
+  }
 });
 
 test('the offline package export and standalone skill resolve without repository or SDK dependencies', t => {
