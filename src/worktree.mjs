@@ -1,5 +1,5 @@
 /** Lane worktree lifecycle with atomic branch binding and external byte isolation. */
-import { existsSync, lstatSync, mkdirSync } from 'node:fs';
+import { existsSync, lstatSync, mkdirSync, symlinkSync } from 'node:fs';
 import { basename, dirname, join, resolve } from 'node:path';
 import { acquireOperationLock, currentBranch, decodeNulFields, finishOperationLock, git, gitLines, headSha, isAncestor, observeGit, observeGitLines, refExists, remoteRefShas, remoteTransport, commonDir, untrackedPaths, worktrees, worktreeCleanupRisks } from './git.mjs';
 import { isLaneRef, laneDirName, laneRef, parseLaneRef } from './lane-id.mjs';
@@ -105,6 +105,8 @@ export function provision({ ref, scope, device, baseSha, cwd = process.cwd() }) 
   let worktreeAddReturned = false, observed = null, branch = null;
   try {
     createWorktreeParents(path, createdParents);
+    const canon = canonicalCheckoutRoot(commonDir(cwd)), srcModules = join(canon, 'node_modules'), dstModules = join(dirname(path), 'node_modules');
+    if (directDirectory(srcModules) && !lstatSync(dstModules, { throwIfNoEntry: false })) try { symlinkSync(srcModules, dstModules, 'dir'); } catch {}
     git(['worktree', 'add', '-b', ref, path, baseSha], { cwd });
     worktreeAddReturned = true;
     observed = observeGit(['rev-parse', 'HEAD'], { cwd: path });
@@ -140,9 +142,7 @@ export function inspectRegistered(entry, cwd = process.cwd(), baseRef, { include
     commits: Number(count) };
 }
 export function retire() {
-  const error = new Error('retirement requires an authenticated authority-transition receipt');
-  error.reason = 'blocked-authenticated-cleanup-required';
-  throw error;
+  throw Object.assign(new Error('retirement requires an authenticated authority-transition receipt'), { reason: 'blocked-authenticated-cleanup-required' });
 }
 const writeScopeError = (reason, message, detail = {}) =>
   Object.assign(new Error(message), { reason, ...detail });

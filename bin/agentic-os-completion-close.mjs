@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /** Provider-authenticated closeout and native zero-candidate lane quarantine. */
 import { realpathSync, mkdirSync, readdirSync } from 'node:fs'; import { join } from 'node:path'; import { pathToFileURL } from 'node:url'; import { TextDecoder } from 'node:util';
-import { runAuthorizedCloseout, hasDevReleasePolicy, verifyDevRelease } from '../lib/dev-release.mjs';
+import { runAuthorizedCloseout, hasDevReleasePolicy, verifyDevRelease, verifyAutonomousMergeProtection } from '../lib/dev-release.mjs';
 export { runAuthorizedCloseout };
 import { canonicalJson, governanceDigest } from '../src/governance.mjs';
 import { repoRoot, currentBranch, headSha, isAncestor, observeGit, decodeNulFields, worktreeInventory, acquireOperationLock, finishOperationLock, commonDir, fetch as gitFetch } from '../src/git.mjs';
@@ -198,7 +198,7 @@ export async function runCoreCloseout({ root, argv, policy, profile, integrate, 
         cleanupSatisfied: status.closeout.cleanupSatisfied, sourceComplete: status.closeout.sourceState === 'source_complete', deliveryState: status.closeout.deliveryState };
     };
     const capture = callback => line => { const value = JSON.parse(line); callback(value); out(line); };
-    result = await runAuthorizedCloseout({ ref, expectedHead, effects, stopped: flag(argv, 'stopped'), authorityHead: option(argv, 'authority-head'),
+    result = await runAuthorizedCloseout({ ref, expectedHead, effects, stopped: flag(argv, 'stopped'), authorityHead: option(argv, 'authority-head'), timeoutMs: Number(option(argv, 'timeout-ms') ?? 0),
       verifyDev: hasDevReleasePolicy(profile.repository) ? state => verifyDevRelease({
         repository: profile.repository.replace(/^github\.com\//u, ''), revision: state.revision,
         pr: state.pr, expectedHead, requiredChecks: profile.requiredChecks, cwd: root,
@@ -223,12 +223,7 @@ export async function runCoreCloseout({ root, argv, policy, profile, integrate, 
           if (writes.some(({ path, previousPath }) => [path, previousPath].some((file) => file
             && !reserved.some((prefix) => file === prefix || file.startsWith(`${prefix}/`)))))
             fail('blocked-closeout-merge-scope', 'Autonomous merge needs every changed path in the lane reservation');
-          const protection = gh(['api', `repos/${planned.repository}/branches/main/protection`, '--hostname', 'github.com'], { cwd: root });
-          const checks = protection?.required_status_checks;
-          if (protection?.enforce_admins?.enabled !== true || protection?.allow_force_pushes?.enabled !== false
-            || !protection?.required_pull_request_reviews || checks?.strict !== true
-            || !Array.isArray(checks.contexts) || !profile.requiredChecks.every((name) => checks.contexts.includes(name)))
-            fail('blocked-closeout-merge-protection', 'Autonomous merge needs enforced PR protection and fresh-base checks; exact-head approval is available');
+          verifyAutonomousMergeProtection({ gh, repository: planned.repository, profile, root });
           journal.save('merge-grant', { ceiling: grant, profileDigest: profile.profileDigest, planDigest: planned.digest });
           authorityHead = planned.head;
         }

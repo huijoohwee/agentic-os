@@ -139,6 +139,20 @@
       ]
     },
     {
+      "id": "github-mcp-connector",
+      "owner": "github.com/huijoohwee/agentic-gateway",
+      "source": "connectors/github-mcp.mjs",
+      "consumers": ["github.com/huijoohwee/agentic-os"],
+      "discovery": {
+        "kinds": ["contract", "catalog"],
+        "summary": "Local FOSS GitHub MCP stdio connector and launcher (github/github-mcp-server, MIT, Homebrew), read-only toolset defaults, and USD 0 single-call reserve(effect) admission.",
+        "transport": "mcp"
+      },
+      "dispositions": [
+        {"consumer": "github.com/huijoohwee/agentic-os", "reason": "Host MCP configurations launch GitHub MCP over stdio through agentic-gateway/tools/github-mcp-run.mjs and connectors/github-mcp.mjs without adding a runtime dependency to agentic-os."}
+      ]
+    },
+    {
       "id": "annotation-targets",
       "owner": "github.com/huijoohwee/agentic-design-system",
       "source": "site/annotation-targets.js",

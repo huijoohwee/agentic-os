@@ -9,6 +9,7 @@
     "codebaseIndex": { "owner": "agentic-graph", "schema": "agentic-graph-agent-graph-ingest/v1" }
   },
   "exports": {
+    "./adlc-mcp": "./lib/adlc-host-mcp.mjs",
     "./dev-release": "./lib/dev-release.mjs",
     "./design": "./src/design.mjs",
     "./content-security-policy": {
@@ -249,6 +250,7 @@
     "lane": "node bin/agentic-os.mjs start",
     "lane:abandon": "node bin/agentic-os-lane-abandon.mjs",
     "release:common": "node bin/agentic-os.mjs release-common",
+    "end": "node bin/agentic-os.mjs release-common complete-adlc --apply --stopped --timeout-ms=300000",
     "land": "node bin/agentic-os.mjs land",
     "successor": "node bin/agentic-os.mjs successor",
     "status": "node bin/agentic-os.mjs status",
