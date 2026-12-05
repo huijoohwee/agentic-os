@@ -101,23 +101,42 @@
       "id": "gateway-references",
       "owner": "github.com/huijoohwee/agentic-gateway",
       "source": "references.mjs",
-      "consumers": [
-        "github.com/huijoohwee/agentic-os",
-        "github.com/huijoohwee/agentic-commerce-os",
-        "github.com/huijoohwee/agentic-sheets",
-        "github.com/huijoohwee/agentic-canvas-os"
-      ],
+      "consumers": ["github.com/huijoohwee/agentic-os", "github.com/huijoohwee/agentic-commerce-os", "github.com/huijoohwee/agentic-sheets", "github.com/huijoohwee/agentic-canvas-os"],
       "reuse": [
         {"consumer": "github.com/huijoohwee/agentic-commerce-os", "manifest": "package.json", "package": "agentic-gateway", "entry": "scripts/project-guideline-sources.mjs", "specifier": "agentic-gateway/references"},
         {"consumer": "github.com/huijoohwee/agentic-os", "document": "DOCUMENTS.md", "referenceIds": ["guideline/prd-tad-adr-mvp-gtm", "guideline/adlc", "guideline/pd-bp-fm", "guideline/lean-startup", "guideline/pitch-deck", "guideline/business-plan", "guideline/financial-model"]},
         {"consumer": "github.com/huijoohwee/agentic-sheets", "manifest": "package.json", "package": "agentic-gateway"},
         {"consumer": "github.com/huijoohwee/agentic-canvas-os", "manifest": "package.json", "package": "agentic-gateway"}
       ],
+      "discovery": {"kinds": ["contract"], "summary": "Resolve pinned owner files and verify selected bytes offline.", "transport": "source"}
+    },
+    {
+      "id": "hosted-mcp-profiles",
+      "owner": "github.com/huijoohwee/agentic-gateway",
+      "source": "provider-profiles.mjs",
+      "consumers": ["github.com/huijoohwee/agentic-graph"],
+      "reuse": [
+        {"consumer": "github.com/huijoohwee/agentic-graph", "manifest": "canvas/package.json", "package": "agentic-gateway", "entry": "canvas/src/features/geospatial/googleMapsMcpGateway.ts", "specifier": "agentic-gateway/provider-profiles"}
+      ],
       "discovery": {
-        "kinds": ["contract"],
-        "summary": "Resolve pinned owner files and verify selected bytes offline.",
-        "transport": "source"
+        "kinds": ["contract", "runtime"],
+        "summary": "Hosted Streamable HTTP MCP provider profiles and USD 0 hard-cap reserve(effect) routing, including Google Maps Experience Agent Tools MCP (https://mapstools.googleapis.com/mcp).",
+        "transport": "mcp"
       }
+    },
+    {
+      "id": "google-maps-mcp-connector",
+      "owner": "github.com/huijoohwee/agentic-gateway",
+      "source": "connectors/google-maps-mcp.mjs",
+      "consumers": ["github.com/huijoohwee/agentic-graph"],
+      "discovery": {
+        "kinds": ["contract", "catalog"],
+        "summary": "Offline Google Maps Experience Agent Tools MCP client configuration, 6-tool SKU/argument schemas (search_places, search_along_route, compute_routes, lookup_weather, resolve_names, resolve_maps_urls), X-Goog-Api-Key and OAuth https://www.googleapis.com/auth/maps-platform.mapstools headers, and Google Maps attribution.",
+        "transport": "source"
+      },
+      "dispositions": [
+        {"consumer": "github.com/huijoohwee/agentic-graph", "reason": "Graph routes Google Maps Experience MCP through agentic-gateway/provider-profiles; direct connector subpath pin advances after protected upstream integration per operator-rules#4."}
+      ]
     },
     {
       "id": "annotation-targets",
@@ -209,25 +228,39 @@
     {
       "id": "geo-longitude-core",
       "reuse": [
-        {
-          "consumer": "github.com/huijoohwee/agentic-commerce-os",
-          "manifest": "package.json",
-          "package": "agentic-geo",
-          "pin": "config/agentic-geo-core.pin.json",
-          "projection": "public/local-first/agentic-geo-core.mjs"
-        },
-        { "consumer": "github.com/huijoohwee/agentic-graph", "manifest": "canvas/package.json", "package": "agentic-geo" },
-        { "consumer": "github.com/huijoohwee/agentic-graph", "manifest": "grph-shared/package.json", "package": "agentic-geo" },
-        { "consumer": "github.com/huijoohwee/agentic-graph", "manifest": "gympgrph/package.json", "package": "agentic-geo" }
+        {"consumer": "github.com/huijoohwee/agentic-commerce-os", "manifest": "package.json", "package": "agentic-geo", "pin": "config/agentic-geo-core.pin.json", "projection": "public/local-first/agentic-geo-core.mjs"},
+        {"consumer": "github.com/huijoohwee/agentic-graph", "manifest": "canvas/package.json", "package": "agentic-geo", "entry": "canvas/src/lib/graph/io/googleMapsMcp.ts", "specifier": "agentic-geo/core"},
+        {"consumer": "github.com/huijoohwee/agentic-graph", "manifest": "grph-shared/package.json", "package": "agentic-geo"},
+        {"consumer": "github.com/huijoohwee/agentic-graph", "manifest": "gympgrph/package.json", "package": "agentic-geo"}
       ],
       "owner": "github.com/huijoohwee/agentic-geo",
       "source": "src/core.mjs",
       "consumers": ["github.com/huijoohwee/agentic-graph", "github.com/huijoohwee/agentic-commerce-os"],
+      "discovery": {"kinds": ["contract"], "summary": "Portable longitude normalization, shortest wrapped span and unwrapping; product policy and maps remain with consumers.", "transport": "source"}
+    },
+    {
+      "id": "geo-route-polylines",
+      "owner": "github.com/huijoohwee/agentic-geo",
+      "source": "src/routes.mjs",
+      "consumers": ["github.com/huijoohwee/agentic-graph"],
+      "reuse": [
+        {"consumer": "github.com/huijoohwee/agentic-graph", "manifest": "canvas/package.json", "package": "agentic-geo", "entry": "canvas/src/lib/graph/io/googleMapsMcp.ts", "specifier": "agentic-geo/routes"}
+      ],
+      "discovery": {"kinds": ["contract"], "summary": "Portable route polyline decoding to [longitude, latitude] coordinate pairs with WGS84 bounds validation.", "transport": "module"}
+    },
+    {
+      "id": "geo-maps-mcp",
+      "owner": "github.com/huijoohwee/agentic-geo",
+      "source": "src/maps-mcp.mjs",
+      "consumers": ["github.com/huijoohwee/agentic-graph"],
       "discovery": {
-        "kinds": ["contract"],
-        "summary": "Portable longitude normalization, shortest wrapped span and unwrapping; product policy and maps remain with consumers.",
-        "transport": "source"
-      }
+        "kinds": ["contract", "projection"],
+        "summary": "Portable Google Maps Experience Agent Tools MCP {latitude, longitude} LatLng, antimeridian viewport, E5 polyline, place/route/weather and Google Maps attribution projections to [longitude, latitude] views.",
+        "transport": "module"
+      },
+      "dispositions": [
+        {"consumer": "github.com/huijoohwee/agentic-graph", "reason": "Graph projects Maps MCP payloads via agentic-geo/core and agentic-geo/routes; direct agentic-geo/maps-mcp subpath pin advances after protected upstream integration per operator-rules#4."}
+      ]
     },
     {
       "id": "lifecycle-governance",
@@ -249,30 +282,8 @@
       ],
       "owner": "github.com/huijoohwee/agentic-os",
       "source": "bin/agentic-os.mjs",
-      "consumers": [
-        "github.com/huijoohwee/huijoohwee.github.io",
-        "github.com/huijoohwee/agentic-commerce-os",
-        "github.com/huijoohwee/agentic-canvas-os",
-        "github.com/huijoohwee/huijoohwee",
-        "github.com/huijoohwee/agentic-graph",
-        "github.com/huijoohwee/agentic-trading-platform",
-        "github.com/huijoohwee/81rv10",
-        "github.com/huijoohwee/agentic-base",
-        "github.com/huijoohwee/agentic-design-system",
-        "github.com/huijoohwee/agentic-gateway",
-        "github.com/huijoohwee/agentic-sheets",
-        "github.com/huijoohwee/agentic-geo",
-        "github.com/huijoohwee/joohwee",
-        "github.com/huijoohwee/gamexr"
-      ],
-      "discovery": {
-        "kinds": [
-          "agent",
-          "command"
-        ],
-        "summary": "Portable ADLC lifecycle commands and guarded worktree workflow.",
-        "transport": "cli"
-      }
+      "consumers": ["github.com/huijoohwee/huijoohwee.github.io", "github.com/huijoohwee/agentic-commerce-os", "github.com/huijoohwee/agentic-canvas-os", "github.com/huijoohwee/huijoohwee", "github.com/huijoohwee/agentic-graph", "github.com/huijoohwee/agentic-trading-platform", "github.com/huijoohwee/81rv10", "github.com/huijoohwee/agentic-base", "github.com/huijoohwee/agentic-design-system", "github.com/huijoohwee/agentic-gateway", "github.com/huijoohwee/agentic-sheets", "github.com/huijoohwee/agentic-geo", "github.com/huijoohwee/joohwee", "github.com/huijoohwee/gamexr"],
+      "discovery": {"kinds": ["agent", "command"], "summary": "Portable ADLC lifecycle commands and guarded worktree workflow.", "transport": "cli"}
     },
     {
       "id": "planning-guidelines",
@@ -571,30 +582,11 @@
     }
   ],
   "historical": [
-    {
-      "repository": "github.com/huijoohwee/agentic-graph",
-      "path": "docs/documents/agentic-graph-ar-vr-xr-prd-tad-adr-mvp-gtm.md",
-      "sha256": "5067f019a099a94ec02d3f7581963cf2c514ab46bf5a853020df8dfe85d5ef45"
-    },
-    {
-      "repository": "github.com/huijoohwee/agentic-graph",
-      "path": "docs/agentic-graph-acos-topology-decision.md",
-      "sha256": "1214cba45a7d5d4fe2a56766851f61424453300cadee88370a05c39e1fe95c8a"
-    },
-    {
-      "repository": "github.com/huijoohwee/agentic-graph",
-      "path": "docs/documents/agentic-graph-agentic-commerce-platform-prd-tad-adr-mvp-gtm.md",
-      "sha256": "4688da5b3d6e26e6e7f4089b04123304bd50783923ec8181782d850f9970e85f"
-    },
-    {
-      "repository": "github.com/huijoohwee/agentic-graph",
-      "path": "docs/documents/agentic-graph-agentic-travel-agencies-prd-tad-adr-mvp-gtm.md",
-      "sha256": "3a8542ec4869ab0dd66ce25cc10cca49003c701591a06912192e00de4b5f1f92"
-    },
-    {
-      "repository": "github.com/huijoohwee/gamexr",
-      "path": "docs/drone/history/prd-tad-adr-mvp-gtm-gamexr-esp32-drone-control-v0.1.0.md",
-      "sha256": "fc68aa6ce590869e20aaa6980347d6e1d10ef992dfed9146ba58babf0a549b54"
-    }
+    {"repository": "github.com/huijoohwee/agentic-graph", "path": "docs/documents/agentic-graph-ar-vr-xr-prd-tad-adr-mvp-gtm.md", "sha256": "5067f019a099a94ec02d3f7581963cf2c514ab46bf5a853020df8dfe85d5ef45"},
+    {"repository": "github.com/huijoohwee/agentic-graph", "path": "docs/agentic-graph-acos-topology-decision.md", "sha256": "1214cba45a7d5d4fe2a56766851f61424453300cadee88370a05c39e1fe95c8a"},
+    {"repository": "github.com/huijoohwee/agentic-graph", "path": "docs/documents/agentic-graph-agentic-commerce-platform-prd-tad-adr-mvp-gtm.md", "sha256": "4688da5b3d6e26e6e7f4089b04123304bd50783923ec8181782d850f9970e85f"},
+    {"repository": "github.com/huijoohwee/agentic-graph", "path": "docs/documents/agentic-graph-agentic-travel-agencies-prd-tad-adr-mvp-gtm.md", "sha256": "3a8542ec4869ab0dd66ce25cc10cca49003c701591a06912192e00de4b5f1f92"},
+    {"repository": "github.com/huijoohwee/agentic-graph", "path": "docs/documents/prd-tad-adr-mvp-gtm-agentic-graph.md", "sha256": "cdb2e2cee55e16f99b230c6044b5fe16ce1be575a5f59d88ea17e226e115a838"},
+    {"repository": "github.com/huijoohwee/gamexr", "path": "docs/drone/history/prd-tad-adr-mvp-gtm-gamexr-esp32-drone-control-v0.1.0.md", "sha256": "fc68aa6ce590869e20aaa6980347d6e1d10ef992dfed9146ba58babf0a549b54"}
   ]
 }
