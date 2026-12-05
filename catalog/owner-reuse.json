@@ -17,8 +17,8 @@
     "GameXR": "0a263867dfa13472efa454b2b4f8e4669151662bb6dd3bb7a7fc710ea2be03df"
   },
   "pins": {
-    "agentic-os": "ce1d2b51cfc5105c98a9a88525434ab389ce811a",
-    "agentic-gateway": "cdb000925729a729732206a32de36e6bc7db011c",
+    "agentic-os": "9da29577f0309096e85144126e282dface0611a4",
+    "agentic-gateway": "1ac83d0a593bc63fa811a8a1127d4375354d5b5d",
     "agentic-design-system": "054c6eeced28a145ff262f05e47af97c0657855d",
     "agentic-sheets": "87a0f0f95f1fc08a5db4871e49005da351b96e61",
     "agentic-base": "0157d4c1f34be78096a1588778f23903538dfbe3",
@@ -66,6 +66,166 @@
       "path": "schema/agentic-rag/v1/context.jsonld"
     },
     {
+      "id": "schema/agentic-rag-action-verbs",
+      "owner": "huijoohwee.github.io",
+      "path": "schema/agentic-rag/action-verbs.jsonld"
+    },
+    {
+      "id": "schema/agentic-rag-ast-traversal",
+      "owner": "huijoohwee.github.io",
+      "path": "schema/agentic-rag/ast-traversal.jsonld"
+    },
+    {
+      "id": "schema/agentic-rag-canvas",
+      "owner": "huijoohwee.github.io",
+      "path": "schema/agentic-rag/canvas.jsonld"
+    },
+    {
+      "id": "schema/agentic-rag-colors",
+      "owner": "huijoohwee.github.io",
+      "path": "schema/agentic-rag/colors.jsonld"
+    },
+    {
+      "id": "schema/agentic-rag-curation",
+      "owner": "huijoohwee.github.io",
+      "path": "schema/agentic-rag/curation.jsonld"
+    },
+    {
+      "id": "schema/agentic-rag-documentation",
+      "owner": "huijoohwee.github.io",
+      "path": "schema/agentic-rag/documentation.jsonld"
+    },
+    {
+      "id": "schema/agentic-rag-edge-schema",
+      "owner": "huijoohwee.github.io",
+      "path": "schema/agentic-rag/edge-schema.jsonld"
+    },
+    {
+      "id": "schema/agentic-rag-evals",
+      "owner": "huijoohwee.github.io",
+      "path": "schema/agentic-rag/evals.jsonld"
+    },
+    {
+      "id": "schema/agentic-rag-flow-widget-bundle",
+      "owner": "huijoohwee.github.io",
+      "path": "schema/agentic-rag/flow-widget-bundle.jsonld"
+    },
+    {
+      "id": "schema/agentic-rag-geospatial",
+      "owner": "huijoohwee.github.io",
+      "path": "schema/agentic-rag/geospatial.jsonld"
+    },
+    {
+      "id": "schema/agentic-rag-graph-schema",
+      "owner": "huijoohwee.github.io",
+      "path": "schema/agentic-rag/graph-schema.jsonld"
+    },
+    {
+      "id": "schema/agentic-rag-graphrag-pipeline",
+      "owner": "huijoohwee.github.io",
+      "path": "schema/agentic-rag/graphrag-pipeline.jsonld"
+    },
+    {
+      "id": "schema/agentic-rag-keyword-mode",
+      "owner": "huijoohwee.github.io",
+      "path": "schema/agentic-rag/keyword-mode.jsonld"
+    },
+    {
+      "id": "schema/agentic-rag-markdown",
+      "owner": "huijoohwee.github.io",
+      "path": "schema/agentic-rag/markdown.jsonld"
+    },
+    {
+      "id": "schema/agentic-rag-metadata",
+      "owner": "huijoohwee.github.io",
+      "path": "schema/agentic-rag/metadata.jsonld"
+    },
+    {
+      "id": "schema/agentic-rag-neutrality",
+      "owner": "huijoohwee.github.io",
+      "path": "schema/agentic-rag/neutrality.jsonld"
+    },
+    {
+      "id": "schema/agentic-rag-node-schema",
+      "owner": "huijoohwee.github.io",
+      "path": "schema/agentic-rag/node-schema.jsonld"
+    },
+    {
+      "id": "schema/agentic-rag-orchestrator",
+      "owner": "huijoohwee.github.io",
+      "path": "schema/agentic-rag/orchestrator.jsonld"
+    },
+    {
+      "id": "schema/agentic-rag-panels",
+      "owner": "huijoohwee.github.io",
+      "path": "schema/agentic-rag/panels.jsonld"
+    },
+    {
+      "id": "schema/agentic-rag-parser",
+      "owner": "huijoohwee.github.io",
+      "path": "schema/agentic-rag/parser.jsonld"
+    },
+    {
+      "id": "schema/agentic-rag-pipeline",
+      "owner": "huijoohwee.github.io",
+      "path": "schema/agentic-rag/pipeline.jsonld"
+    },
+    {
+      "id": "schema/agentic-rag-prompt-shaping-heuristics-framework",
+      "owner": "huijoohwee.github.io",
+      "path": "schema/agentic-rag/prompt-shaping-heuristics-framework.jsonld"
+    },
+    {
+      "id": "schema/agentic-rag-roles-actions-outcomes-schema",
+      "owner": "huijoohwee.github.io",
+      "path": "schema/agentic-rag/roles-actions-outcomes-schema.jsonld"
+    },
+    {
+      "id": "schema/agentic-rag-semantic-mode",
+      "owner": "huijoohwee.github.io",
+      "path": "schema/agentic-rag/semantic-mode.jsonld"
+    },
+    {
+      "id": "schema/agentic-rag-settings-flow",
+      "owner": "huijoohwee.github.io",
+      "path": "schema/agentic-rag/settings-flow.jsonld"
+    },
+    {
+      "id": "schema/agentic-rag-settings",
+      "owner": "huijoohwee.github.io",
+      "path": "schema/agentic-rag/settings.jsonld"
+    },
+    {
+      "id": "schema/agentic-rag-stage-metrics",
+      "owner": "huijoohwee.github.io",
+      "path": "schema/agentic-rag/stage-metrics.jsonld"
+    },
+    {
+      "id": "schema/agentic-rag-system-design-pattern",
+      "owner": "huijoohwee.github.io",
+      "path": "schema/agentic-rag/system-design-pattern.jsonld"
+    },
+    {
+      "id": "schema/agentic-rag-venture-evidence",
+      "owner": "huijoohwee.github.io",
+      "path": "schema/agentic-rag/venture-evidence.jsonld"
+    },
+    {
+      "id": "schema/agentic-rag-video-generation-widget",
+      "owner": "huijoohwee.github.io",
+      "path": "schema/agentic-rag/video-generation-widget.jsonld"
+    },
+    {
+      "id": "schema/agentic-rag-workflow",
+      "owner": "huijoohwee.github.io",
+      "path": "schema/agentic-rag/workflow.jsonld"
+    },
+    {
+      "id": "schema/agentic-rag-youtube",
+      "owner": "huijoohwee.github.io",
+      "path": "schema/agentic-rag/youtube.jsonld"
+    },
+    {
       "id": "route-dictionary/command",
       "owner": "agentic-os",
       "path": "catalog/dictionaries/DICTIONARY-COMMAND.md"
@@ -91,9 +251,19 @@
       "path": "skills/canvas/SKILL.md"
     },
     {
+      "id": "skill/customizations",
+      "owner": "agentic-os",
+      "path": "skills/customizations/SKILL.md"
+    },
+    {
       "id": "skill/esp-idf",
       "owner": "agentic-os",
       "path": "skills/esp-idf/SKILL.md"
+    },
+    {
+      "id": "skill/orchestration",
+      "owner": "agentic-os",
+      "path": "skills/orchestration/SKILL.md"
     },
     {
       "id": "skill/software-forensics",
@@ -104,35 +274,61 @@
       "id": "skill/trading",
       "owner": "agentic-os",
       "path": "skills/trading/SKILL.md"
+    },
+    {
+      "id": "schema/coordination-scheduler-report",
+      "owner": "agentic-os",
+      "path": "runtime/planning/coordination-scheduler-report.v1.schema.json"
     }
   ],
   "assets": [
-    ["agentic-gateway","catalog/PROMPT-PRESETS.md","f88312a601136b0e3423b27496976c6c97224086"],
+    ["agentic-gateway","catalog/PROMPT-PRESETS.md","8baffeaa3c750060873a76b3c537652520117240","3b3ec2c7f80887b96d4e3da064a5085fce2d9733","e8c9104f9b5501e9dba6c2aad0fe58d7b80ea8fe","f88312a601136b0e3423b27496976c6c97224086"],
+    ["agentic-gateway","connectors/blender-mcp.mjs","55f7773261d141ff591563b55bce1aefdb50c3a1"],
+    ["agentic-gateway","connectors/browser-extension.mjs","e13dd7bc322404c750a4134953eccbbf8c8b0f01"],
+    ["agentic-gateway","connectors/chrome-web-store.mjs","da100ff49958f53c47a1b28ee15d973c7c981985"],
+    ["agentic-gateway","connectors/github-mcp.mjs","77ae6239e36bca097083cb185d2c2f9684b4cc8d"],
+    ["agentic-gateway","connectors/google-maps-mcp.mjs","ed01183e9296f739775614030ca5dace47a0dd05","20912153e4b49ab88f4be8c637d06878f0c8838f"],
+    ["agentic-gateway","connectors/hitpay.mjs","89caf1444859e082983db412a1d91dd2c8d24252"],
+    ["agentic-gateway","connectors/hosted-mcp.mjs","8d5c492535e661d5dd4776cfc748b5ed12d88761","16fc988e32c6cd17861b8dc1594d5db4d81b550c"],
     ["agentic-gateway","connectors/hyperframes.mjs","771cd635aac3173614e4107dd7c061197defcc74","39bc7cc9a7e6b13336b1fceeb0cd7c434e4c09d7"],
+    ["agentic-gateway","connectors/moomoo-analyst-consensus.mjs","3c61e3e492ea26a36f3018598e0ef20d235441c0"],
     ["agentic-gateway","connectors/moomoo-ark.mjs","9c324e6002b9e82c83a2b5a49bf36740e82442eb"],
-    ["agentic-gateway","connectors/moomoo-calendar.mjs","b115999debe2dc566dd36997fb6001b1046443f7","ad150d7d472295741cd27953474b7a8052062f0a"],
-    ["agentic-gateway","connectors/moomoo-capital-flow.mjs","bf96648de6761173d5247b6149986b06e9be71c3"],
+    ["agentic-gateway","connectors/moomoo-calendar.mjs","14146823b54a02e9c733fff6d1858da263673eb9","ad150d7d472295741cd27953474b7a8052062f0a","b115999debe2dc566dd36997fb6001b1046443f7"],
+    ["agentic-gateway","connectors/moomoo-capital-flow.mjs","0858d727e905ea14e5d30490afb02f33a6cb1511","bf96648de6761173d5247b6149986b06e9be71c3"],
     ["agentic-gateway","connectors/moomoo-catalog.json","d442fba685754f127f0d4f0157568e150a9fcfe3","afa2432da5ffc62a04a57c8df9aca1adecc0d7db"],
+    ["agentic-gateway","connectors/moomoo-company.mjs","86c0726d4abf48df13551f9eb57e7c20e0d4e0f4"],
+    ["agentic-gateway","connectors/moomoo-corporate-actions.mjs","be55963d5fa1d5979ba04a3470a23feada98917a","0f554619062f6bfa278764a0ce9a200c42083656","c5a91d7fffa70b6f8a5508dc2d608af6f157de2a"],
     ["agentic-gateway","connectors/moomoo-coverage.mjs","7cf2341fc0346e3e52d1b731b530a2a5ab210e0a"],
     ["agentic-gateway","connectors/moomoo-crypto-report.mjs","bfd6782d3f8170f65820c025586664d8e6b89438"],
     ["agentic-gateway","connectors/moomoo-fields.json","b43c6f3c50d3d5ed9c18481ba5079edd465a23bf"],
+    ["agentic-gateway","connectors/moomoo-financials-helpers.mjs","1db5380d4f41c2646f5f2bd87b34103d284c4e82"],
+    ["agentic-gateway","connectors/moomoo-financials.mjs","c177751ed3f9ac390ceb9f64cd84faf5a96b731e","afcb52a4e8c5ae0f454750f4c182251899646f6f","dd92981b97976495555de012aa81a1a03cc21a78","e08fee28b2b9e74adffd3a225586e2fe5a5fa09e","ea93d087d1ab4dd4fc9a115a53234f369277c7eb"],
+    ["agentic-gateway","connectors/moomoo-indicators.mjs","98eea60219bb3f09a6ab0ed1ad19e075ca2b5e9e"],
     ["agentic-gateway","connectors/moomoo-ipo.mjs","fe0965a456af5395df9f352dc45a6719bfa71a20"],
-    ["agentic-gateway","connectors/moomoo-market-rest.mjs","3779f3d822758c93650c9de780eb90b266c9f1a2","2307a8bc312478037fa6d051375c1feb9e68daad","25e7629d28b00f3de5d490d6345f5fdd422ac60c","54054881114adc02d3390268d79f750f65be87c5","565328f3928ebdf0fa3b682b13dfb2433a8851d1","64d92fe02edea7be03198d2c11e250648d247035","677fe3c8c60234a3c2d0d844f7fbf47f512b671c","91ad511de3632031897c7fd441af8318caa56455","939c6ae879be56ec9a9d8dc5bb39cdc69e02198d","abf06d6f41b41000d8e432882bd07dc23c1e09a2","c0c43f5bd8d4a72d8c4566d6f9709a1361cb068e","eb37247df9ac0cfccf0afcd4efb18020bbd555cf","fe7956b9715f7704721832922282d2c59a25ca5b"],
+    ["agentic-gateway","connectors/moomoo-market-rest-routes.mjs","beb8c6e7cdb87bb08ca5cc62e2bdadd8b62760a0"],
+    ["agentic-gateway","connectors/moomoo-market-rest.mjs","0ceea21ddfa5f4fd98a7a006f7453bee7d352a30","2307a8bc312478037fa6d051375c1feb9e68daad","25e7629d28b00f3de5d490d6345f5fdd422ac60c","3779f3d822758c93650c9de780eb90b266c9f1a2","3f5c427bfe3e7049d770c9f1ce71852cd2b3d296","54054881114adc02d3390268d79f750f65be87c5","565328f3928ebdf0fa3b682b13dfb2433a8851d1","64d92fe02edea7be03198d2c11e250648d247035","66d3d1f9b974eb11fde361b63f3783157b491593","677fe3c8c60234a3c2d0d844f7fbf47f512b671c","6a141d3e5a1cf70e0e6d3f6183c38a330dfaf10a","6b374cb03728d7d2f6bc46432b1110b4fad73c68","84e233d19fd027b69b6a6385497f11640d8961c6","91ad511de3632031897c7fd441af8318caa56455","9215eb231c0385a58f2acb2bb9caa51a850904b4","9280b034514a0d696b4a41f2f38e35f1bba5be46","939c6ae879be56ec9a9d8dc5bb39cdc69e02198d","9a13e0a91b075ef7cf07994bfc98efa6a0a9a7e3","a1de146aae7e8883b8975069b040ba7b0e3f88eb","a51371f8509570be2046e137eee1e765136ccc88","abf06d6f41b41000d8e432882bd07dc23c1e09a2","b4c8f66ddb063297cd9383ac7bad187663165792","c0c43f5bd8d4a72d8c4566d6f9709a1361cb068e","c22f19b42af9371d35d7f63443959a780ce97522","ca6bc38777ed08ea9007d7a9cf4c694f3531d13d","e0765b24f3b67ff2a1524e815da3db18aa24181d","e5ae0f6f802f7e16d976aa717c9b1b332b3a3141","ea9316b57118666bf63ddf9c29fc209641b2704a","eb37247df9ac0cfccf0afcd4efb18020bbd555cf","f0421223abd7e8d0deab3e498f82eb86bb9ce826","fe7956b9715f7704721832922282d2c59a25ca5b"],
+    ["agentic-gateway","connectors/moomoo-market-snapshot.mjs","5aa57bd93b6fffa8a22e7204a03c141d6a496313"],
     ["agentic-gateway","connectors/moomoo-opend.py","847a3df5549eeb7de7722dd94c551d449b7b916f"],
     ["agentic-gateway","connectors/moomoo-quote-socket.mjs","d053df535fd0b8ba80c6887d69388d7b0f5d51e8"],
     ["agentic-gateway","connectors/moomoo-rank.mjs","244496488a94bbb6164e6a3ef8a39e2146456fed","843a38374055af137dceb77bc387f142a4bcc5e0"],
+    ["agentic-gateway","connectors/moomoo-reference-data.mjs","ed083f49f7e2268d5d2f429721ae7707e81745ee"],
     ["agentic-gateway","connectors/moomoo-research.mjs","6c92267578b054bd42462a0bde775cc57ffc690b","c1fceabf0d8bc4c11d29b76a2ada561a16c7fe0c"],
     ["agentic-gateway","connectors/moomoo-rest-wire.mjs","6a486c0d0c2517fa8e5a55d4688f71f4f9da49f9","443dcee137404dc83058607c253be443bbf3c6af","b5fd0835e798414caae942052e084320eb0b45dd"],
+    ["agentic-gateway","connectors/moomoo-rt-data.mjs","b386a2b0e69488d7afed05dac874c18a8308b46a"],
+    ["agentic-gateway","connectors/moomoo-search-discovery.mjs","5d76cbadabde45f892dc52418293dfc549f95fc0","6269cf3ba7ccddadd35edc5fe3508f8e9b985c60"],
     ["agentic-gateway","connectors/moomoo-securities-history.mjs","c5de2b7ca89ce070a9e8aefb706fe60fd328e58a"],
     ["agentic-gateway","connectors/moomoo-stock-screen.mjs","3b1a10423e4a872dc7b9b4f617978c91a91d6a31"],
     ["agentic-gateway","connectors/moomoo-trade-event.mjs","01201dc02679038e30310e8c31950e615c7c0ddc","b9be99a7cbc7fda5237037a810776a81ab9524f9"],
+    ["agentic-gateway","connectors/moomoo-valuation.mjs","becd44b10d10af74721e9d2e720b9a639b1be934"],
     ["agentic-gateway","connectors/moomoo-watchlist.mjs","c6ae9e8e660a352c4d013c4879145e55d9f36766"],
     ["agentic-gateway","connectors/moomoo.mjs","b88d0fa4f33c6e1612fc899e84b8bf42a9b7dd86","25a22a13db87b0f02588cb935dcd28a9197a9174","3f045fde0ade4b0a5b0e1ac3f839a86360994c28","561993b4888e9f0307796dcb24b77aa2f0ba78bc","fcb00bf197a286d1524ed4de482623db1cc5818a"],
-    ["agentic-gateway","connectors/profiles.json","33a84eff19a6ae7760821627d2246851852eaf73","66381109202e1d116f65261424cb565a769c42f7","aa43d140b5e1aa6c6ba066b9ae769ba044bfb4ca","b4df34113ceca2fd47a16a058d5cbaf70f48243b"],
-    ["agentic-gateway","presets.mjs","b42c789a1fe543bb0968f40923971ee22741532a"],
-    ["agentic-gateway","provider-profiles.mjs","d9a20cdd375f47e25c9c8360ad18d869ff915732","b38e16b4485ac090ce71b61a6815bef43c416ad4"],
-    ["agentic-gateway","references.mjs","1868cb332e614c080265e0342860533ff8537e01"],
-    ["agentic-gateway","resolver.mjs","c7fe4513f9a0df47cc7c6c96c4a117b39a31509d","5c6c660e38ecee3a215fbf856c5961ee90f35059","f46b90a48ef2c9ec6edbdd88af380e8b26190df8"],
+    ["agentic-gateway","connectors/openai-audio.mjs","7ae7cceeea2f587c46fc1b19d5d7a63e8e5bfbde"],
+    ["agentic-gateway","connectors/profiles.json","5606136387da0da04fc19a3d5a93b05b7fc08663","33a84eff19a6ae7760821627d2246851852eaf73","5aeaaf0fcfcbba838c9747d62f013901d1e256b1","66381109202e1d116f65261424cb565a769c42f7","8c7e860dd984150b501cc010e584af59b7cebbce","aa43d140b5e1aa6c6ba066b9ae769ba044bfb4ca","b4df34113ceca2fd47a16a058d5cbaf70f48243b","dbc72f5ea85215e8640253be59147d2ab2174c89"],
+    ["agentic-gateway","connectors/stripe-payment-link.mjs","62a6119741ab2552de57c1bac6ae81251fae1a27"],
+    ["agentic-gateway","presets.mjs","ea765cf17d3150ba6a4ca55637c38a4e187bc93c","b42c789a1fe543bb0968f40923971ee22741532a"],
+    ["agentic-gateway","provider-profiles.mjs","74bcb1fbed29e61148df56249ca440d46b1abbfc","b38e16b4485ac090ce71b61a6815bef43c416ad4","d9a20cdd375f47e25c9c8360ad18d869ff915732"],
+    ["agentic-gateway","references.mjs","9753ab69df4ab0fd42a32239b979648b4685d699","1868cb332e614c080265e0342860533ff8537e01"],
+    ["agentic-gateway","resolver.mjs","315ea578c65df380dbf96b1b8fa7cf53217bc58f","5c6c660e38ecee3a215fbf856c5961ee90f35059","c7fe4513f9a0df47cc7c6c96c4a117b39a31509d","f46b90a48ef2c9ec6edbdd88af380e8b26190df8"],
     ["agentic-gateway","transfer/browser-files.mjs","b0d45f43c9a8f012f35caf9266e9f84accf77bc2"],
     ["agentic-gateway","transfer/copied-page.mjs","732bd9d4255719d71380c39b0c94c6735aa59f13"],
     ["agentic-gateway","transfer/record-export.mjs","cf819309ee9f7b80df19894b4d5bdaa5ed5d2512"],
@@ -305,13 +501,48 @@
     ["huijoohwee.github.io","guidelines/adlc-guidelines.md","57b4e015e9891170f9820ce5c259288e85211072"],
     ["huijoohwee.github.io","guidelines/lean-startup-guidelines.md","4b11464d61e0654b817db81850fdc92076824c16"],
     ["huijoohwee.github.io","schema/agentic-rag/v1/context.jsonld","a6c66ec8a3edd5c83c8b4d35d7b7f5f25f54e7af"],
-    ["agentic-os","catalog/dictionaries/DICTIONARY-COMMAND.md","9a901b2ebc4c1367e1b2b0da7d6c0188f64a1973"],
-    ["agentic-os","catalog/dictionaries/DICTIONARY-SEMANTIC.md","b074e00d4fdefe20f35bb62464977c5b2a91813a"],
-    ["agentic-os","catalog/dictionaries/DICTIONARY-BINDING.md","dbd45923286129523888e266dcd8497624fb37cb"],
-    ["agentic-os","catalog/invocation.json","a7cce9a338f1b74cbdf226d0deb4508426835a0c"],
-    ["agentic-os","skills/canvas/SKILL.md","7af6a41a0f547c1a126d64dd95e61500e6f63495"],
-    ["agentic-os","skills/esp-idf/SKILL.md","a12a7f38cf58bfba64f45414e0c2ce717b2f54fe"],
-    ["agentic-os","skills/software-forensics/SKILL.md","054f78b71f5e7129cf349c73612a58891b8bfa51"],
-    ["agentic-os","skills/trading/SKILL.md","6305cffb4080b6b547d838a3cb986807c8ceaf28"]
+    ["huijoohwee.github.io","schema/agentic-rag/action-verbs.jsonld","dfcb9247edbaf2cc12a9c98d1624438df43e1e61"],
+    ["huijoohwee.github.io","schema/agentic-rag/ast-traversal.jsonld","3e2e79dc803ec5ccbfc3ce8abb8ad119ffabbcc2"],
+    ["huijoohwee.github.io","schema/agentic-rag/canvas.jsonld","6def9a918c00df55cd8798926e2d93da1a25906b"],
+    ["huijoohwee.github.io","schema/agentic-rag/colors.jsonld","e5ef499c1890ef8d9afd38b691bd6f8657137d42"],
+    ["huijoohwee.github.io","schema/agentic-rag/curation.jsonld","83c2be869c35aa7fba0ee74559b83da0e6ebcf29"],
+    ["huijoohwee.github.io","schema/agentic-rag/documentation.jsonld","a398b79e04d30521ef2be1f3a947344465b3eb4f"],
+    ["huijoohwee.github.io","schema/agentic-rag/edge-schema.jsonld","72ab582dc398b491b10f0c9df0e40b4875ad5df4"],
+    ["huijoohwee.github.io","schema/agentic-rag/evals.jsonld","505978998c45c8e806530dbef8e0a18349e8d735"],
+    ["huijoohwee.github.io","schema/agentic-rag/flow-widget-bundle.jsonld","6d4a46e3160801e9c8c066125197c09f75e6cb33"],
+    ["huijoohwee.github.io","schema/agentic-rag/geospatial.jsonld","300500c2502922d158fde489010ea691babf64bf"],
+    ["huijoohwee.github.io","schema/agentic-rag/graph-schema.jsonld","373c29b5472089533ae19a09c440f7da6dcc2c27"],
+    ["huijoohwee.github.io","schema/agentic-rag/graphrag-pipeline.jsonld","128078c5f1b8f667224bd7680cdd31cfc1670648"],
+    ["huijoohwee.github.io","schema/agentic-rag/keyword-mode.jsonld","915b25ee297d492ddae15c30c2611c430870c2af"],
+    ["huijoohwee.github.io","schema/agentic-rag/markdown.jsonld","c366b12c66e98080b218c6fc7eea38b6fd1fa148"],
+    ["huijoohwee.github.io","schema/agentic-rag/metadata.jsonld","2f68b629594b891c919b22dbfeae6874b5719ad7"],
+    ["huijoohwee.github.io","schema/agentic-rag/neutrality.jsonld","1e05344b85c991664ce29c8bf881b79a7b56c159"],
+    ["huijoohwee.github.io","schema/agentic-rag/node-schema.jsonld","4391b36998015d69883555b321e0dfcb74c52d11"],
+    ["huijoohwee.github.io","schema/agentic-rag/orchestrator.jsonld","cc1b9f83d8c04024684172e849815e8287bc4d72"],
+    ["huijoohwee.github.io","schema/agentic-rag/panels.jsonld","39a55a9bc6760961542b0b69f48fac66a7f0a14e"],
+    ["huijoohwee.github.io","schema/agentic-rag/parser.jsonld","958323080321d7d74b9cb22c9b98be52483d6586"],
+    ["huijoohwee.github.io","schema/agentic-rag/pipeline.jsonld","4957e8bf4c2b357c09f25218fa77d72762110f63"],
+    ["huijoohwee.github.io","schema/agentic-rag/prompt-shaping-heuristics-framework.jsonld","242f01eafe54aadd236e45e39e988d563c842510"],
+    ["huijoohwee.github.io","schema/agentic-rag/roles-actions-outcomes-schema.jsonld","959b06e1f84ee3b4a5c9f662de632c8bfb65ae96"],
+    ["huijoohwee.github.io","schema/agentic-rag/semantic-mode.jsonld","4cb03368237d27a6ec82c7429c838eee7a5aa2b7"],
+    ["huijoohwee.github.io","schema/agentic-rag/settings-flow.jsonld","b008e6c72ba9eb267ca0d4a599385e8e9f2425f7"],
+    ["huijoohwee.github.io","schema/agentic-rag/settings.jsonld","b210f23a9e16f24fc68741ff3ee9b4df735af9ce"],
+    ["huijoohwee.github.io","schema/agentic-rag/stage-metrics.jsonld","f3daee2740fcf4990c6701b6d0447a1d7fac7ad1"],
+    ["huijoohwee.github.io","schema/agentic-rag/system-design-pattern.jsonld","ff05a8c4985ebd45e4be432e38bd16af8c53e603"],
+    ["huijoohwee.github.io","schema/agentic-rag/venture-evidence.jsonld","5cd10c35883495c2b71a72c7ca7df4523be2b35d"],
+    ["huijoohwee.github.io","schema/agentic-rag/video-generation-widget.jsonld","a63015f242d4fc77285a7fe50ad7f5c77c16d3a2"],
+    ["huijoohwee.github.io","schema/agentic-rag/workflow.jsonld","210a768699c1a3e01c9b536159ccac20401c2920"],
+    ["huijoohwee.github.io","schema/agentic-rag/youtube.jsonld","a713a4b621e274a7a7c691db4b2630c91968740f"],
+    ["agentic-os","catalog/dictionaries/DICTIONARY-COMMAND.md","1fcba7d0d6751907f0508c620648bb1d3ae25bd8"],
+    ["agentic-os","catalog/dictionaries/DICTIONARY-SEMANTIC.md","bb4d70c6eeeeb9d8fc63e5743685698554a5b78c"],
+    ["agentic-os","catalog/dictionaries/DICTIONARY-BINDING.md","1b19850a9828ff4a2d2eef8e1447c2b26adf5672"],
+    ["agentic-os","catalog/invocation.json","1e05f9d8d685cabd4633742ac88cfb8b4c96d32d"],
+    ["agentic-os","skills/canvas/SKILL.md","fa3b3a7b7d55990b8445bab274de1a3b779a018a"],
+    ["agentic-os","skills/customizations/SKILL.md","e543e387fa0275c55138b506d21a890075166247"],
+    ["agentic-os","skills/esp-idf/SKILL.md","d9b9687fa6cc09744261817a33559cf5b4741043"],
+    ["agentic-os","skills/orchestration/SKILL.md","ea6115a738712e6e62b72e3f4743a4f1766fcf0b"],
+    ["agentic-os","skills/software-forensics/SKILL.md","75f956a10f0387a35ac84e4b641c08075a92172a"],
+    ["agentic-os","skills/trading/SKILL.md","6305cffb4080b6b547d838a3cb986807c8ceaf28"],
+    ["agentic-os","runtime/planning/coordination-scheduler-report.v1.schema.json","c2dbd2260269bf31f6bb8395e977ec9c3cf7d4a2"]
   ]
 }
