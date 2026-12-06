@@ -1,0 +1,10 @@
+{
+  "name": "agentic-os",
+  "displayName": "Agentic OS",
+  "version": "0.1.0",
+  "description": "Portable ADLC lifecycle skills, customization governance, orchestration, and zero-dependency MCP tools.",
+  "license": "MIT",
+  "repository": "https://github.com/huijoohwee/agentic-os",
+  "skills": "../../skills",
+  "mcpServers": "../../.mcp.json"
+}

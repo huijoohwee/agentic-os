@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 
-import { serveStdio } from '../src/mcp-stdio.mjs';
+import { runMcpCli } from '../lib/mcp-http.mjs';
 
 try {
-  await serveStdio();
+  await runMcpCli();
 } catch (error) {
   process.stderr.write(`agentic-os-mcp: ${error.message}\n`);
   process.exitCode = 1;

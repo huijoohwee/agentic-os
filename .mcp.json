@@ -1,0 +1,12 @@
+{
+  "mcpServers": {
+    "agentic-os": {
+      "command": "node",
+      "args": [
+        "bin/agentic-os-mcp.mjs",
+        "--stdio",
+        "--profile=readOnly"
+      ]
+    }
+  }
+}
