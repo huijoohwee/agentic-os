@@ -54,9 +54,10 @@
       "discovery": {"kinds":["contract"],"summary":"Shared UI profile. The existing design consumer matrix qualifies delivered tokens and alignment.","transport":"source"},
       "dispositions": [{"consumer":"github.com/huijoohwee/agentic-canvas-os","reason":"Indirect through the Graph observability build. The design consumer matrix and web/build.mjs verify the delivered surface."}]},
     {"id": "workbook-calculation", "owner": "github.com/huijoohwee/agentic-sheets", "source": "sheets/formula.mjs",
-      "consumers": ["github.com/huijoohwee/agentic-base","github.com/huijoohwee/agentic-trading-platform"],
-      "reuse": [{"consumer":"github.com/huijoohwee/agentic-trading-platform","snapshot":"scripts/owner-revisions.json"},{"consumer":"github.com/huijoohwee/agentic-base","snapshot":"sheets/owner.json"}],
-      "discovery": {"kinds":["contract"],"summary":"Workbook formula calculations. Embedded editors and compatibility exports pin the owner release.","transport":"source"}},
+      "consumers": ["github.com/huijoohwee/agentic-base","github.com/huijoohwee/agentic-commerce-os","github.com/huijoohwee/agentic-trading-platform"],
+      "reuse": [{"consumer":"github.com/huijoohwee/agentic-trading-platform","snapshot":"scripts/owner-revisions.json"},{"consumer":"github.com/huijoohwee/agentic-base","snapshot":"sheets/owner.json"},{"consumer":"github.com/huijoohwee/agentic-commerce-os","snapshot":"config/planning-sources.pin.json"}],
+      "discovery": {"kinds":["contract"],"summary":"Workbook formula calculations. Embedded editors and compatibility exports pin the owner release.","transport":"source"}
+      },
     {"id": "base-record-engine", "owner": "github.com/huijoohwee/agentic-base", "source": "src/engine.mjs",
       "consumers": ["github.com/huijoohwee/agentic-graph","github.com/huijoohwee/agentic-commerce-os","github.com/huijoohwee/agentic-trading-platform","github.com/huijoohwee/agentic-gateway"],
       "reuse": [{"consumer":"github.com/huijoohwee/agentic-graph","manifest":"package.json","package":"@agentic-base/views-react"},{"consumer":"github.com/huijoohwee/agentic-graph","manifest":"canvas/package.json","package":"@agentic-base/views-react"},{"consumer":"github.com/huijoohwee/agentic-commerce-os","snapshot":"config/agentic-base-data-view.json"},{"consumer":"github.com/huijoohwee/agentic-trading-platform","snapshot":"scripts/owner-revisions.json"},{"consumer":"github.com/huijoohwee/agentic-gateway","manifest":"package.json","package":"@agentic-base/views-react"}],

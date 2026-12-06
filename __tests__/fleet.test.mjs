@@ -437,7 +437,7 @@ test('fleet-workflow-contract binds START and ADLC to the registered authority',
   const enrolled = name => new Set(actual.responsibilities.flatMap(role => [role.reuse ?? []].flat()
     .filter(proof => proof.consumer === 'github.com/huijoohwee/agentic-' + name).map(() => role.owner.split('/').at(-1))));
   assert.deepEqual([...enrolled('gateway')].sort(), ['agentic-base','agentic-design-system','agentic-os']);
-  assert.deepEqual([...enrolled('commerce-os')].sort(), ['agentic-base','agentic-design-system','agentic-gateway','agentic-geo','agentic-os']);
+  assert.deepEqual([...enrolled('commerce-os')].sort(), ['agentic-base','agentic-design-system','agentic-gateway','agentic-geo','agentic-os','agentic-sheets']);
   assert.deepEqual([...enrolled('trading-platform')].sort(), ['agentic-base','agentic-design-system','agentic-gateway','agentic-os','agentic-sheets']);
   assert.deepEqual([...enrolled('graph')].sort(), ['agentic-base','agentic-design-system','agentic-gateway','agentic-geo','agentic-os','agentic-trading-platform']);
   for (const name of ['gateway','design-system','sheets','base','geo']) assert.ok(actual.responsibilities.some(row => row.owner === 'github.com/huijoohwee/agentic-' + name));
