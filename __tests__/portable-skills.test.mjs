@@ -128,13 +128,20 @@ test('customizations and orchestration skills enforce neutral progressive-disclo
         'Enforce context, retrieval, and state economy',
         'Migrate, audit, and verify safely',
       ],
-      references: ['references/authoring-and-packaging.md', 'references/migration-and-governance.md'],
+      references: [
+        'references/authoring-and-packaging.md',
+        'references/mcp-plugins.md',
+        'references/migration-and-governance.md',
+      ],
       entryPhrases: [
         'authority: false', 'Rules', 'Skills', 'Bundles', 'Hooks', 'MCP servers',
+        '--profile', 'ToolAnnotations',
         'llms.txt', 'Discover -> Confirm -> Write -> Verify', '.bak', 'transcript.jsonl',
       ],
       referencePhrases: [
         'PreToolUse', 'PostToolUse', 'continuationActive', 'Streamable HTTP', '0600',
+        'readOnlyHint', 'destructiveHint', 'idempotentHint', 'openWorldHint',
+        'Allow: POST, OPTIONS', '/healthz', 'server.json', '.claude-plugin/plugin.json', '.cursor-plugin/plugin.json', '.mcp.json',
         'metadata', 'annotations', 'state', 'contents: read', 'branch: create | update | delete', 'workflow: dispatch | read',
       ],
     },

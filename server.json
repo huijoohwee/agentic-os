@@ -1,0 +1,95 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-10-17/server.schema.json",
+  "name": "io.github.huijoohwee/agentic-os",
+  "title": "Agentic OS ADLC & Portable Skills MCP",
+  "description": "Zero-dependency ADLC lifecycle, check discovery, capability, and workflow MCP server (stdio + loopback HTTP).",
+  "version": "0.1.0",
+  "license": "MIT",
+  "repository": {
+    "url": "https://github.com/huijoohwee/agentic-os",
+    "source": "github"
+  },
+  "packages": [
+    {
+      "registryType": "npm",
+      "identifier": "agentic-os",
+      "version": "0.1.0",
+      "runtimeHint": "node",
+      "transport": {
+        "type": "stdio"
+      },
+      "packageArguments": [
+        {
+          "type": "named",
+          "name": "--stdio",
+          "description": "Run over newline-delimited JSON-RPC stdio (default).",
+          "isRequired": false
+        },
+        {
+          "type": "named",
+          "name": "--http",
+          "description": "Run loopback-only stateless Streamable HTTP on /mcp and /healthz.",
+          "isRequired": false
+        },
+        {
+          "type": "named",
+          "name": "--host",
+          "description": "Loopback bind host for --http (127.0.0.1, ::1, or localhost only).",
+          "default": "127.0.0.1",
+          "isRequired": false
+        },
+        {
+          "type": "named",
+          "name": "--port",
+          "description": "Loopback TCP port for --http (0..65535).",
+          "default": "8788",
+          "isRequired": false
+        },
+        {
+          "type": "named",
+          "name": "--profile",
+          "description": "Server-side tool subset (readOnly, lifecycle, workflow, or all).",
+          "default": "all",
+          "isRequired": false
+        }
+      ],
+      "environmentVariables": [
+        {
+          "name": "AGENTIC_OS_MCP_PROFILE",
+          "description": "Optional default tool profile (readOnly, lifecycle, workflow, or all) when --profile is omitted.",
+          "isRequired": false,
+          "isSecret": false
+        }
+      ]
+    }
+  ],
+  "remotes": [
+    {
+      "type": "streamable-http",
+      "url": "http://127.0.0.1:8788/mcp"
+    }
+  ],
+  "_meta": {
+    "io.modelcontextprotocol.registry/publisher-provided": {
+      "zeroCredentialsDefault": true,
+      "loopbackOnlyHttp": true,
+      "deploymentAllowed": false,
+      "profiles": [
+        "readOnly",
+        "lifecycle",
+        "workflow",
+        "all"
+      ],
+      "skills": [
+        "skills/canvas/SKILL.md",
+        "skills/customizations/SKILL.md",
+        "skills/esp-idf/SKILL.md",
+        "skills/lifecycle/SKILL.md",
+        "skills/orchestration/SKILL.md",
+        "skills/software-forensics/SKILL.md",
+        "skills/trading/SKILL.md",
+        "skills/web-app/SKILL.md"
+      ]
+    }
+  }
+}

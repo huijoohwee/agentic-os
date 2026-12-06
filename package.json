@@ -10,6 +10,9 @@
   },
   "exports": {
     "./adlc-mcp": "./lib/adlc-host-mcp.mjs",
+    "./mcp-http": "./lib/mcp-http.mjs",
+    "./mcp-server": "./src/mcp-server.mjs",
+    "./server.json": "./server.json",
     "./dev-release": "./lib/dev-release.mjs",
     "./design": "./src/design.mjs",
     "./content-security-policy": {
@@ -231,6 +234,11 @@
     "scripts/fleet-pin-age.mjs",
     "scripts/pack-pipeline.mjs",
     "skills",
+    "plugins",
+    "server.json",
+    ".claude-plugin",
+    ".cursor-plugin",
+    ".mcp.json",
     "guides",
     "docs",
     "test",
