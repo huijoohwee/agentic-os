@@ -19,7 +19,7 @@ worktree_id: "device-0232231d4a19--e2e-adlc-coherence"
 agent_id: "aos-ops"
 load_policy: "on-demand"
 verification_scope: "align E2E ADLC runtime rules, doc/module budgets, composition lock, Gateway preset projection, invocation dictionary source paths, and repository check catalog while cutting always-load bytes"
-guideline_source: "https://github.com/huijoohwee/huijoohwee.github.io/blob/c8ad212975cb5076cf09a57df977af00c602046f/guidelines/prd-tad-adr-mvp-gtm-guidelines.md"
+guideline_source: "https://github.com/huijoohwee/agentic-gateway/blob/5da9a2a77b798005344581c872dbe170d1347e81/references/README.md#guidelineprd-tad-adr-mvp-gtm"
 reviewed_source_revision: "6ffb6a357a2036ddc3f6d3a0ce453f5300f31971"
 mvp_revision: "1.4.55"
 gtm_revision: "1.4.55"
@@ -428,10 +428,10 @@ records each threshold before the first observation; an agent may then run the m
 
 **Roadmap:** reuse controls; close G08–G10 in Commerce without restoring the retired verifier; collect P09 provider/replay evidence and independent demand. Expand on measured value; maintain living-document bounds, immutable sources and successor ADRs.
 
-[guideline]: https://github.com/huijoohwee/huijoohwee.github.io/blob/c8ad212975cb5076cf09a57df977af00c602046f/guidelines/prd-tad-adr-mvp-gtm-guidelines.md
-[adlc-universal]: https://github.com/huijoohwee/huijoohwee.github.io/blob/c8ad212975cb5076cf09a57df977af00c602046f/guidelines/adlc-guidelines.md
-[lean]: https://github.com/huijoohwee/huijoohwee.github.io/blob/c8ad212975cb5076cf09a57df977af00c602046f/guidelines/lean-startup-guidelines.md
-[ledger]: https://github.com/huijoohwee/huijoohwee.github.io/blob/c8ad212975cb5076cf09a57df977af00c602046f/guidelines/pd-bp-fm-guidelines.md#adlc-cost-ledger
+[guideline]: https://github.com/huijoohwee/agentic-gateway/blob/5da9a2a77b798005344581c872dbe170d1347e81/references/README.md#guidelineprd-tad-adr-mvp-gtm
+[adlc-universal]: https://github.com/huijoohwee/agentic-gateway/blob/5da9a2a77b798005344581c872dbe170d1347e81/references/README.md#guidelineadlc
+[lean]: https://github.com/huijoohwee/agentic-gateway/blob/5da9a2a77b798005344581c872dbe170d1347e81/references/README.md#guidelinelean-startup
+[ledger]: https://github.com/huijoohwee/agentic-gateway/blob/5da9a2a77b798005344581c872dbe170d1347e81/references/README.md#guidelinepd-bp-fm
 [templates]: https://github.com/huijoohwee/huijoohwee.github.io/blob/c8ad212975cb5076cf09a57df977af00c602046f/guidelines/prd-tad-adr-mvp-gtm-templates.md
 [cid]: https://github.com/huijoohwee/huijoohwee.github.io/blob/c8ad212975cb5076cf09a57df977af00c602046f/guidelines/cid-guidelines.md#shared-field-contract
 [continuity]: https://github.com/huijoohwee/huijoohwee.github.io/blob/c8ad212975cb5076cf09a57df977af00c602046f/guidelines/adlc-artifact-continuity.md
