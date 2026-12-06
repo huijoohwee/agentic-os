@@ -18,7 +18,7 @@
         ".github/workflows/ci.yml"
       ],
       "releaseCommon": true,
-      "worktreeCleanup": "quarantine"
+      "worktreeCleanup": "remove-clean"
     },
     {
       "id": "agentic-canvas-os",
@@ -36,7 +36,7 @@
         ".github/workflows/ci.yml"
       ],
       "releaseCommon": true,
-      "worktreeCleanup": "quarantine"
+      "worktreeCleanup": "remove-clean"
     },
     {
       "id": "agentic-graph",
@@ -63,7 +63,7 @@
         ".github/workflows/runtime-gate.yml"
       ],
       "releaseCommon": true,
-      "worktreeCleanup": "quarantine"
+      "worktreeCleanup": "remove-clean"
     },
     {
       "id": "agentic-commerce-os",
@@ -83,7 +83,7 @@
         ".github/workflows/ci.yml"
       ],
       "releaseCommon": true,
-      "worktreeCleanup": "quarantine"
+      "worktreeCleanup": "remove-clean"
     },
     {
       "id": "huijoohwee.github.io",
@@ -119,8 +119,8 @@
       "workflows": [
         ".github/workflows/runtime-readiness.yml"
       ],
-      "releaseCommon": false,
-      "worktreeCleanup": "quarantine"
+      "releaseCommon": true,
+      "worktreeCleanup": "remove-clean"
     },
     {
       "id": "GameXR",

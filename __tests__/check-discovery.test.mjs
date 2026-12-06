@@ -74,12 +74,12 @@ function receipt(f, overrides = {}) {
 test('fleet catalog declares release:common and worktree cleanup without relocating lanes', () => {
   assert.equal(CATALOG.schema, 'agentic-os/repository-check-catalog/v1');
   const expected = {
-    'agentic-os': { releaseCommon: true, worktreeCleanup: 'quarantine' },
-    'agentic-canvas-os': { releaseCommon: true, worktreeCleanup: 'quarantine' },
-    'agentic-graph': { releaseCommon: true, worktreeCleanup: 'quarantine' },
-    'agentic-commerce-os': { releaseCommon: true, worktreeCleanup: 'quarantine' },
+    'agentic-os': { releaseCommon: true, worktreeCleanup: 'remove-clean' },
+    'agentic-canvas-os': { releaseCommon: true, worktreeCleanup: 'remove-clean' },
+    'agentic-graph': { releaseCommon: true, worktreeCleanup: 'remove-clean' },
+    'agentic-commerce-os': { releaseCommon: true, worktreeCleanup: 'remove-clean' },
     'huijoohwee.github.io': { releaseCommon: false, worktreeCleanup: 'quarantine' },
-    huijoohwee: { releaseCommon: false, worktreeCleanup: 'quarantine' },
+    huijoohwee: { releaseCommon: true, worktreeCleanup: 'remove-clean' },
     GameXR: { releaseCommon: false, worktreeCleanup: 'retain' },
   };
   assert.deepEqual(Object.fromEntries(CATALOG.repositories.map(row => [row.id,
