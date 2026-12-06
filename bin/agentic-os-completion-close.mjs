@@ -199,10 +199,10 @@ export async function runCoreCloseout({ root, argv, policy, profile, integrate, 
     };
     const capture = callback => line => { const value = JSON.parse(line); callback(value); out(line); };
     result = await runAuthorizedCloseout({ ref, expectedHead, effects, stopped: flag(argv, 'stopped'), authorityHead: option(argv, 'authority-head'), timeoutMs: Number(option(argv, 'timeout-ms') ?? 0),
-      verifyDev: hasDevReleasePolicy(profile.repository) ? state => verifyDevRelease({
+      verifyDev: hasDevReleasePolicy(profile.repository) ? (state, wait) => verifyDevRelease({
         repository: profile.repository.replace(/^github\.com\//u, ''), revision: state.revision,
         pr: state.pr, expectedHead, requiredChecks: profile.requiredChecks, cwd: root,
-      }) : undefined,
+      }, wait) : undefined,
       observe, readReceipt: journal.read, saveReceipt: journal.save, out,
       promote: async ({ authorityHead }) => {
         const complete = await import('./agentic-os-release-common-complete.mjs');
