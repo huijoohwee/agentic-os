@@ -73,16 +73,18 @@ directory while reading the agent's workspace path from payload `cwd`:
 
 ## MCP transport hygiene and single-purpose bundles
 
-Define MCP servers in `mcp_config.json` using two portable transports:
+Define MCP servers in `mcp_config.json` or `.mcp.json` using two portable transports (detailed
+in `references/mcp-plugins.md`):
 
-- **Local `stdio`:** `command`, string-array `args`, minimal `env`, and resolved absolute `cwd`
-  (no shell interpolation). Scripts may read `PLUGIN_ROOT` and persistent `PLUGIN_DATA` env vars.
-- **Remote Streamable HTTP:** `url` targeting `/mcp` plus explicit `headers`. Avoid deprecated
-  HTTP+SSE (`/sse`); bridge legacy SSE endpoints via local `stdio` only when unavoidable.
+- **Local `stdio`:** `command`, string-array `args`, minimal `env`, and resolved `cwd`
+  (no shell interpolation). Pass `--profile=<subset>` when narrow tool subsets suffice.
+- **Stateless Streamable HTTP:** `url` targeting `/mcp` (`POST /mcp`, `405` `Allow: POST, OPTIONS`
+  on `GET`/`DELETE`, `/healthz` probe, `Origin`/`Host` guard). Avoid deprecated `/sse`.
 
-Scope each bundle (`plugin.json` with kebab-case `name`, concise `description`, and optional
-`version`, `displayName`, `author`, `repository`, `disabled`) to **one** external service,
-**one** artifact type, or **one** recurring role. Prefix bundled MCP keys (`<bundle>_<server>`)
+Scope each bundle (`plugins/<slug>/plugin.json`, `.claude-plugin/plugin.json`,
+`.cursor-plugin/plugin.json`, and `server.json` with kebab-case `name`, concise `description`,
+and optional `version`, `displayName`, `author`, `repository`, `disabled`) to **one** external
+service, **one** artifact type, or **one** recurring role. Prefix bundled MCP keys (`<bundle>_<server>`)
 against global collisions, and warn before moving a standalone user MCP entry into a bundle
 because disabling the bundle stops its tools.
 

@@ -2,26 +2,22 @@
 
 # MCP server
 
-The packaged `agentic-os-mcp` binary is contract-ready: newline-delimited stdio, zero dependencies,
-modern `2026-07-28` requests and legacy `2025-11-25` initialization.
+`agentic-os-mcp` is contract-ready: zero dependencies, modern `2026-07-28` (`params._meta`,
+`server/discover`) and legacy `2025-11-25` (`initialize`) over NDJSON `--stdio` (default) or
+loopback-only stateless Streamable HTTP (`--http`, `--host`, `--port`).
 
-Modern requests carry version and capabilities in `params._meta`. `server/discover` exposes server
-identity and deterministic tools; results include identity metadata. `initialize` selects legacy
-semantics for the process.
+HTTP binds only `127.0.0.1`, `::1`, or `localhost` (`deploymentAllowed: false`), enforces
+`Host`/`Origin` guards (`403`) and `<= 256 KiB` bodies (`413`), serves `POST /mcp` (`202` notices),
+returns `405` (`Allow: POST, OPTIONS`) on `GET`/`DELETE /mcp`, and `200` `GET /healthz`.
 
-Harness tools invoke the existing CLI with argument arrays, without a shell:
+`--profile=<readOnly|lifecycle|workflow|all>` (`AGENTIC_OS_MCP_PROFILE`) subsets `tools/list` and
+`tools/call`; tools stamp explicit `ToolAnnotations`; `resources/list` + `prompts/list`
+stay bounded. Manifests ship in `server.json`, `plugins/agentic-os/plugin.json`,
+`.claude-plugin/plugin.json`, `.cursor-plugin/plugin.json`, and `.mcp.json`;
+see [MCP plugins](../skills/customizations/SKILL.md).
 
-- `doctor` and `status` inspect the harness;
-- `checks` accepts `{ "input": "./checks-input.json" }` and reads owner references and unsigned results;
-- `reap` is survey-only and cannot add `--apply`;
-- `lane` accepts one scope validated by the same grammar as `npm run lane`.
-
-Tools return `{ exitCode, stdout, stderr }` as structured content and serialized text. Nonzero exits
-are tool errors; malformed input produces JSON-RPC errors. Input, output and time are bounded.
-Cancellation suppresses responses and terminates the CLI process group on POSIX, or child on Windows.
-End-of-file terminates remaining work.
-
-`checks` maps to `observe --checks --input=<path>` without fetching or executing owner suites.
-Its [source bindings and coverage](../README.md#shared-check-discovery) grant no integration authority.
-
-`run.*` tools share [invocation](INVOCATION.md) schemas, permissions and limits. Discovery is lazy.
+Tools invoke the CLI via argument arrays, no shell: `doctor` and `status` inspect
+drift; `checks` maps `{ "input": "./checks.json" }` to `observe --checks` without fetching or
+running suites ([bindings](../README.md#shared-check-discovery)); `reap` omits `--apply`;
+`lane` validates `npm run lane` scope; `run.*` shares [invocation](INVOCATION.md) schemas and caps.
+Nonzero exits set `isError: true`; cancellation and EOF abort non-effectful groups.

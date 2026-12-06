@@ -24,11 +24,7 @@ function deepFreeze(value) {
 export const SERVER_INFO = deepFreeze({ name: PACKAGE.name, version: PACKAGE.version });
 export const SERVER_META = deepFreeze({ [SERVER_INFO_KEY]: SERVER_INFO });
 
-const EMPTY_INPUT = {
-  type: 'object',
-  properties: {},
-  additionalProperties: false,
-};
+const EMPTY_INPUT = { type: 'object', properties: {}, additionalProperties: false };
 const CHECKS_INPUT = {
   type: 'object',
   properties: { input: { type: 'string', minLength: 1, maxLength: 4096,
@@ -38,11 +34,8 @@ const CHECKS_INPUT = {
 const LANE_INPUT = {
   type: 'object',
   properties: {
-    scope: {
-      type: 'string',
-      pattern: '^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$',
-      description: 'Lowercase lane scope with optional interior hyphens.',
-    },
+    scope: { type: 'string', pattern: '^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$',
+      description: 'Lowercase lane scope with optional interior hyphens.' },
     writePaths: {
       type: 'array', minItems: 1, maxItems: 128,
       items: { type: 'string', minLength: 1, maxLength: 4096, pattern: '^[^,]+$' },
@@ -59,30 +52,20 @@ const LANE_INPUT = {
     readmit: { type: 'boolean',
       description: 'Extend only an active unpublished bound lane; requires mission and expectedHead.' },
   },
-  required: ['scope', 'writePaths'],
-  additionalProperties: false,
+  required: ['scope', 'writePaths'], additionalProperties: false,
 };
 const REAP_INPUT = {
   type: 'object',
-  properties: {
-    ref: {
-      type: 'string',
-      description: 'Optional exact local agent/<device>/<scope> lane ref.',
-    },
-  },
+  properties: { ref: { type: 'string', description: 'Optional exact local agent/<device>/<scope> lane ref.' } },
   additionalProperties: false,
 };
 const CLI_OUTPUT = {
   type: 'object',
   properties: {
-    exitCode: { type: 'integer' },
-    stdout: { type: 'string' },
-    stderr: { type: 'string' },
-    writeResultUnknown: { type: 'boolean' },
-    terminationReason: { type: 'string' },
+    exitCode: { type: 'integer' }, stdout: { type: 'string' }, stderr: { type: 'string' },
+    writeResultUnknown: { type: 'boolean' }, terminationReason: { type: 'string' },
   },
-  required: ['exitCode', 'stdout', 'stderr'],
-  additionalProperties: false,
+  required: ['exitCode', 'stdout', 'stderr'], additionalProperties: false,
 };
 
 const invocationCatalog = loadCatalog();
@@ -138,6 +121,22 @@ export const TOOLS = deepFreeze([
     inputSchema: LANE_INPUT, outputSchema: CLI_OUTPUT,
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true } },
 ]);
+export const MCP_PROFILES = deepFreeze({
+  all: TOOLS.map(tool => tool.name),
+  readOnly: TOOLS.filter(tool => tool.annotations.readOnlyHint === true).map(tool => tool.name),
+  lifecycle: ['capabilities', 'doctor', 'status', 'checks', 'reap', 'lane', 'collaborate'],
+  workflow: ['design.check', ...WORKFLOW_TOOLS.map(t => t.name), ...RUN_TOOLS.map(t => t.name), 'capabilities', 'memory'],
+});
+const PROFILE_TOOLS = deepFreeze(Object.fromEntries(
+  Object.entries(MCP_PROFILES).map(([key, names]) => [key, TOOLS.filter(tool => names.includes(tool.name))]),
+));
+export function normalizeMcpProfile(profile) {
+  if (profile === undefined || profile === null || profile === '' || profile === 'all') return 'all';
+  if (profile === 'readOnly' || profile === 'read-only' || profile === 'readonly') return 'readOnly';
+  if (profile === 'lifecycle' || profile === 'workflow') return profile;
+  throw new RangeError(`Unknown MCP profile "${String(profile)}"; expected readOnly, lifecycle, workflow, or all.`);
+}
+export function resolveProfileTools(profile) { return PROFILE_TOOLS[normalizeMcpProfile(profile)]; }
 
 export class RpcError extends Error {
   constructor(code, message, data) {
@@ -245,46 +244,44 @@ export function toolArguments(name, args) {
   return laneArguments(args, invalidParams);
 }
 
-function success(id, result) {
-  return { jsonrpc: '2.0', id, result };
-}
+const success = (id, result) => ({ jsonrpc: '2.0', id, result });
 
 export function errorResponse(id, error) {
-  const response = {
-    jsonrpc: '2.0',
-    error: {
-      code: Number.isInteger(error?.code) ? error.code : -32603,
-      message: Number.isInteger(error?.code) ? error.message : 'Internal error',
-    },
-  };
+  const response = { jsonrpc: '2.0', error: {
+    code: Number.isInteger(error?.code) ? error.code : -32603,
+    message: Number.isInteger(error?.code) ? error.message : 'Internal error',
+  } };
   if (validId(id)) response.id = id;
   if (error?.data !== undefined) response.error.data = error.data;
   return response;
 }
 
 function discoverResult() {
-  return {
-    resultType: 'complete',
-    supportedVersions: [...SUPPORTED_VERSIONS],
-    capabilities: { tools: {} },
-    _meta: SERVER_META,
-    instructions: 'Inspect with doctor, status, checks, or reap; use lane for native admission, reuse, or active unpublished re-admission.',
-    ttlMs: 300_000,
-    cacheScope: 'public',
-  };
+  return { resultType: 'complete', supportedVersions: [...SUPPORTED_VERSIONS], capabilities: { tools: {} },
+    _meta: SERVER_META, ttlMs: 300_000, cacheScope: 'public',
+    instructions: 'Inspect with doctor, status, checks, or reap; use lane for native admission, reuse, or active unpublished re-admission.' };
 }
 
-function listResult(modern) {
-  return {
-    ...(modern ? { resultType: 'complete' } : {}),
-    tools: TOOLS,
-    ...(modern ? { ttlMs: 300_000, cacheScope: 'public', _meta: SERVER_META } : {}),
-  };
+function listResult(modern, profile) {
+  let tools;
+  try { tools = resolveProfileTools(profile); } catch (error) { invalidParams(error.message); }
+  return { ...(modern ? { resultType: 'complete' } : {}), tools,
+    ...(modern ? { ttlMs: 300_000, cacheScope: 'public', _meta: SERVER_META } : {}) };
+}
+function emptyCatalogResult(key, modern) {
+  return { ...(modern ? { resultType: 'complete' } : {}), [key]: [],
+    ...(modern ? { ttlMs: 300_000, cacheScope: 'public', _meta: SERVER_META } : {}) };
 }
 
 async function callResult(params, modern, options) {
-  if (typeof params.name !== 'string' || !onlyKeys(params, ['name', 'arguments', '_meta'])) {
+  if (typeof params.name !== 'string' || !onlyKeys(params, ['name', 'arguments', '_meta']))
     invalidParams('tools/call requires a tool name and optional arguments object');
+  let allowedTools;
+  try { allowedTools = resolveProfileTools(options.profile); } catch (error) { invalidParams(error.message); }
+  if (!allowedTools.some(tool => tool.name === params.name)) {
+    invalidParams(TOOLS.some(tool => tool.name === params.name)
+      ? `tool "${params.name}" is disabled in profile "${normalizeMcpProfile(options.profile)}"`
+      : `unknown tool "${String(params.name)}"`);
   }
   let stdin;
   if (RUN_TOOLS.some(tool => tool.name === params.name)) {
@@ -339,7 +336,11 @@ async function dispatchModern(message, options) {
   }
   if (message.method === 'tools/list') {
     if (!onlyKeys(message.params, ['_meta'])) invalidParams('pagination is not required for this fixed tool list');
-    return listResult(true);
+    return listResult(true, options.profile);
+  }
+  if (message.method === 'resources/list' || message.method === 'prompts/list') {
+    if (!onlyKeys(message.params, ['_meta'])) invalidParams(`${message.method} accepts only _meta`);
+    return emptyCatalogResult(message.method === 'resources/list' ? 'resources' : 'prompts', true);
   }
   if (message.method === 'tools/call') return callResult(message.params, true, options);
   throw new RpcError(-32601, 'Method not found');
@@ -366,7 +367,9 @@ async function dispatchLegacy(message, options) {
   }
   if (message.method === 'ping') return {};
   if (!options.legacyReady) throw new RpcError(-32600, 'Legacy initialization is not complete');
-  if (message.method === 'tools/list') return listResult(false);
+  if (message.method === 'tools/list') return listResult(false, options.profile);
+  if (message.method === 'resources/list') return emptyCatalogResult('resources', false);
+  if (message.method === 'prompts/list') return emptyCatalogResult('prompts', false);
   if (message.method === 'tools/call') return callResult(message.params ?? {}, false, options);
   throw new RpcError(-32601, 'Method not found');
 }
