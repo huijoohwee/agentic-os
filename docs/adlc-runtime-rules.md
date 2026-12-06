@@ -21,9 +21,9 @@ lifecycle_status: active
   Free allowances/snapshots/alerts fail; unknown cost/headroom blocks. Emit actual/null cost fields per effect.
 - Core: START → finish authorized work → check → LAND/publish → END. Reuse one PR and exact current evidence.
 - Bind a Mission for material or coordinated work; routine scoped work stays standalone.
-- END uses [RELEASE](RELEASE-WORKFLOW.md). Selected delivery uses [DEPLOY](../guides/DEPLOY-WORKFLOW.md).
+- END uses [RELEASE](RELEASE-WORKFLOW.md); selected [DEPLOY](../guides/DEPLOY-WORKFLOW.md).
 - Changes require [review](../guides/REVIEW-PREVIEW.md); evaluator != implementer, no self-graded verdict.
-  Dev release needs protected push CI and served SHA readback.
+  Dev: protected push CI; served SHA is read back.
 - Minimize time-to-production: smallest useful diff; fix owners, remove replacements.
 - Reject forks and overrides per [fleet rules](../guides/prd-tad-adr-mvp-gtm-fleet-registry.md#operator-rules).
 - Sprint: TTP ETA+time/byte/module caps; refresh on drift. External: blocker/condition/recheck, no ETA.
@@ -35,5 +35,5 @@ lifecycle_status: active
 - Declare always-load deltas; replace/lazy-load/reject.
 - Root/upstream `npm run evals` runs continuously in CI; consumers reference, never copy.
 - On demand: `../guides/AUTONOMOUS-GOAL-PURSUIT.md`.
-- Exact candidate; separate receipt per proof, retire, cleanup, sync, deploy and rollback.
+- Exact head; separate receipt per proof, retire, cleanup, sync, deploy and rollback. Current owner approves target.
 - Canonical read-only; disjoint paths; exact reserved diffs land by protected merge.
