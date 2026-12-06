@@ -1,8 +1,8 @@
 ---
 title: "Workspace Document Owners"
 doc_type: "Index"
-version: "1.2.3"
-date: "2026-11-25"
+version: "1.2.4"
+date: "2026-12-06"
 lang: "en-US"
 owner: "agentic-os"
 frontmatter_contract: "required"
@@ -61,7 +61,7 @@ Planning is centralized in private `huijoohwee/.workspace/.todo`: the TODO contr
 Kanban owns current task state. The website and Canvas retain migration routes, not writable copies.
 The planning owner validates imported record hashes and the board projection.
 
-[gateway]: https://github.com/huijoohwee/agentic-gateway/blob/cdb000925729a729732206a32de36e6bc7db011c/references/README.md
+[gateway]: https://github.com/huijoohwee/agentic-gateway/blob/5da9a2a77b798005344581c872dbe170d1347e81/references/README.md
 [todo]: https://github.com/huijoohwee/.workspace/blob/main/.todo/docs/TODO.md
 [kanban]: https://github.com/huijoohwee/.workspace/blob/main/.todo/docs/kanban.md
 

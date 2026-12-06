@@ -17,9 +17,10 @@ are unchanged. This dated source handoff supplements the historical P1 observati
 | [Commerce PR #54](https://github.com/huijoohwee/agentic-commerce-os/pull/54), `38662008dae8b3fc20905c7fb09d67036c878611` | Durable fulfillment and compatible draft reader; new workflow writes require executor availability; [consumer checks](https://github.com/huijoohwee/agentic-commerce-os/actions/runs/34975131015). |
 | [Graph PR #1017](https://github.com/huijoohwee/agentic-graph/pull/1017), `3b424d9e80f113dbab93b195798bd9521241aafe` | Four browser run operations and the private Dev bridge; [consumer checks](https://github.com/huijoohwee/agentic-graph/actions/runs/34972814915). |
 
-Nineteen native contracts and catalogs are available as explicit
-`agentic-os/agent-docs/<NAME>.md` package assets. Resolve only the requested asset;
-discovery imports no executor and starts no process. [MIGRATION-DOCS.json](MIGRATION-DOCS.json)
+Twenty-one native contracts and catalogs are available as explicit
+`agentic-os/agent-docs/<NAME>.md` package assets (`20` migrated contracts in
+[MIGRATION-DOCS.json](MIGRATION-DOCS.json) plus native `AGENT-WORKFLOW-GRAPH.md`). Resolve only the requested asset;
+discovery imports no executor and starts no process. `MIGRATION-DOCS.json`
 records each original digest, resulting digest and source revision. Historical proof
 remains attached to its original source; relocation supplies no new provider proof.
 The migrated status vocabulary and literal invocation templates are metadata.

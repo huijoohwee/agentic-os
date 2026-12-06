@@ -46,7 +46,7 @@ const RUNTIME_FRONTMATTER_CONTRACT = Object.freeze({
   schema: 'agentic-os/adlc-guidelines/v1',
   title: 'ADLC Runtime Rules',
   doc_type: 'guidelines',
-  version: '1.4.7',
+  version: '1.4.8',
   owner: 'agentic-os',
   universal_scope: 'false',
   supersedes: 'agentic-sdlc',
