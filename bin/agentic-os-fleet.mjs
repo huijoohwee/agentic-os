@@ -153,6 +153,7 @@ export function evaluateFleetAllocation(value) {
 export function runFleetCli(argv, io = console) {
   try {
     if (argv[0] === '--discover') return runCapabilityCli(argv.slice(1), io);
+    if (argv[0] === '--plan-pins') return runPlanPinsCli(argv.slice(1), io);
     if (argv.some(arg => /^--ownership(?:-root)?=/u.test(arg))) return runOwnershipCli(argv, io);
     if (argv.length !== 1 || !argv[0].startsWith('--input=') || argv[0] === '--input=')
       fail('usage: npm run fleet:check -- --input=/absolute/path/to/registry-snapshot.json');
@@ -163,7 +164,7 @@ export function runFleetCli(argv, io = console) {
   } catch (error) { io.error(`fleet allocation: ${error.message}`); return 1; }
 }
 
-export const OWNERSHIP_LIMITS = Object.freeze({ repositories: 15, artifacts: 2048,
+export const OWNERSHIP_LIMITS = Object.freeze({ repositories: 32, artifacts: 2048,
   fileBytes: 500_000, totalBytes: 32_000_000, milliseconds: 10_000, findings: 128 });
 const POLICY_PATH = fileURLToPath(new URL('../catalog/fleet-ownership.json', import.meta.url));
 const CAPABILITY_KINDS = ['catalog', 'prompt', 'agent', 'skill', 'command', 'contract', 'runtime', 'guide', 'projection', 'reference'];
@@ -220,8 +221,12 @@ export function validateOwnershipPolicy(value) {
       }
       const pairs = [['manifest','package'], ['pin','projection'], ['entry','specifier'], ['snapshot']];
       const fields = pairs.filter(pair => pair.some(key => key in proof)).flat();
-      exact(proof, ['consumer', ...fields], 'consumer proof');
+      const stageFields = [...('stage' in proof ? ['stage'] : []), ...('continuityId' in proof ? ['continuityId'] : [])];
+      exact(proof, ['consumer', ...fields, ...stageFields], 'consumer proof');
       if (!proof.manifest && !proof.pin && !proof.snapshot || proof.entry && !proof.manifest) fail('missing consumer pin');
+      if ('stage' in proof && !['declared', 'enforced'].includes(proof.stage)) fail('invalid consumer proof stage');
+      if (proof.stage === 'declared' && (!proof.manifest || !('continuityId' in proof))) fail('declared consumer proof requires manifest and continuityId');
+      if ('continuityId' in proof) id(proof.continuityId, 'proof.continuityId');
       for (const field of fields) relativePath(proof[field], field);
     }
     if ('discovery' in item) {
@@ -430,6 +435,70 @@ function runOwnershipCli(argv, io) {
   const observations = collectFleetOwnership(policy, roots, id, options.get('revision') ?? null);
   const report = evaluateFleetOwnership(policy, observations, options.has('previous') ? readJson(resolve(options.get('previous'))) : null, id);
   io.log(JSON.stringify(report, null, 2)); return report.ok ? 0 : 1;
+}
+
+export function evaluateStagedReuseProof(proof, { entryExists = false, imports = [], requireReleasePins = false } = {}) {
+  const stage = proof?.stage ?? 'enforced';
+  if (!['declared', 'enforced'].includes(stage)) fail('invalid consumer proof stage');
+  if (stage === 'declared') {
+    if (!proof?.continuityId || !ID.test(proof.continuityId)) return Object.freeze({ ok: false, code: 'declared-proof-missing-continuity-id' });
+    if (requireReleasePins) return Object.freeze({ ok: false, code: 'unpromoted-declared-reuse-proof', continuityId: proof.continuityId });
+    if (proof.entry && !entryExists) return Object.freeze({ ok: true, stage: 'declared', entryDeferred: true });
+  } else if (proof?.entry && !entryExists) {
+    return Object.freeze({ ok: false, code: 'missing-registered-entry', entry: proof.entry });
+  }
+  if (proof?.entry && entryExists && !imports.includes(proof.specifier)) {
+    return Object.freeze({ ok: false, code: 'missing-registered-static-import', entry: proof.entry, specifier: proof.specifier });
+  }
+  return Object.freeze({ ok: true, stage, entryDeferred: false });
+}
+
+export function planFleetPins({ policyValue = null, workspaceRoot = resolve(POLICY_PATH, '../../..') } = {}) {
+  const policy = validateOwnershipPolicy(policyValue ?? readJson(POLICY_PATH));
+  const dirByRepo = new Map(policy.repositories.map(r => [r.id, joinPath(resolve(workspaceRoot), r.directory)]));
+  const staleBindings = [];
+  for (const item of policy.responsibilities) {
+    const ownerDir = dirByRepo.get(item.owner);
+    const targetMain = ownerDir ? gitSha(ownerDir, 'refs/remotes/origin/main') ?? gitSha(ownerDir, 'HEAD') : null;
+    if (!targetMain) continue;
+    for (const proof of [item.reuse ?? []].flat()) {
+      if (!proof?.manifest || !proof?.package || proof.archive) continue;
+      const consumerDir = dirByRepo.get(proof.consumer);
+      if (!consumerDir) continue;
+      let pkgJson;
+      try { pkgJson = readJson(joinPath(consumerDir, proof.manifest)); } catch { continue; }
+      const spec = pkgJson.dependencies?.[proof.package] ?? pkgJson.devDependencies?.[proof.package] ?? '';
+      const current = String(spec).match(/([0-9a-f]{40})$/u)?.[1] ?? null;
+      if (!current || current === targetMain) continue;
+      const fastForward = isGitAncestor(ownerDir, current, targetMain);
+      staleBindings.push(Object.freeze({
+        responsibility: item.id, consumer: proof.consumer, owner: item.owner,
+        manifest: proof.manifest, package: proof.package, currentRevision: current,
+        targetMainRevision: targetMain, fastForward,
+        recommendedSpec: spec.slice(0, -40) + targetMain,
+      }));
+    }
+  }
+  return Object.freeze({ schema: 'agentic-os/fleet-pin-plan/v1', authority: false, staleBindings: Object.freeze(staleBindings) });
+}
+
+const joinPath = (a, b) => resolve(a, b);
+function gitSha(cwd, ref) {
+  try { return execFileSync('git', ['--no-optional-locks', 'rev-parse', '--verify', ref], { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim(); }
+  catch { return null; }
+}
+function isGitAncestor(cwd, older, newer) {
+  try { execFileSync('git', ['--no-optional-locks', 'merge-base', '--is-ancestor', older, newer], { cwd, stdio: 'ignore' }); return true; }
+  catch { return false; }
+}
+function runPlanPinsCli(argv, io) {
+  let workspaceRoot = resolve(POLICY_PATH, '../../..');
+  for (const arg of argv) {
+    if (arg.startsWith('--workspace-root=')) workspaceRoot = resolve(arg.slice(17));
+    else fail(`unknown --plan-pins option: ${arg}`);
+  }
+  io.log(JSON.stringify(planFleetPins({ workspaceRoot }), null, 2));
+  return 0;
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

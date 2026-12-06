@@ -100,3 +100,19 @@ export function runWorkspaceCheck(argv, out = console.log) {
   out(`workspace-check ${JSON.stringify(result)}`);
   return 0;
 }
+export async function runDesignCheck(argv, out = console.log) {
+  try {
+    const [{ checkDesignContract, DESIGN_LIMITS }, { option }] = await Promise.all([
+      import('../src/design.mjs'), import('./agentic-os-argv.mjs'),
+    ]);
+    const bytes = readBoundedFile(option(argv, 'input'), DESIGN_LIMITS.bytes, 'design adoption record');
+    const result = await checkDesignContract(JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes)));
+    out(JSON.stringify(result));
+    return result.ok ? 0 : 1;
+  } catch {
+    out(JSON.stringify({ schema: 'native-design-result/v1', ok: false, scope: 'supplied-source-contract',
+      authority: false, runtimeVerified: false, policyDigest: null, continuityId: null, sourceRevision: null,
+      findings: [{ type: 'malformed-document', reference: 'input', message: 'Cannot read bounded UTF-8 JSON input.' }] }));
+    return 1;
+  }
+}

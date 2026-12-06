@@ -165,3 +165,126 @@ export function isEvidenceBoundToRequest(requestValue, value) {
     return false;
   }
 }
+
+export const EFFECT_COST_POLICY = Object.freeze({ schema: 'agentic-os/effect-cost-policy/v2',
+  currency: 'USD', maxIncrementalSpendUsd: 0, billableUsageRequiresProviderHardCap: true,
+  providerHardCapUsd: 0, freeQuotaOnlyEvidenceSufficient: false, paidPlansAllowed: false,
+  addOnsAllowed: false, overagesAllowed: false, unknownCostDisposition: 'block',
+  unknownQuotaHeadroomDisposition: 'block' });
+export const VERIFIED_EFFECT_COST_EVIDENCE_SCHEMA = 'agentic-os/verified-effect-cost-evidence/v1';
+const COST_EVIDENCE_KEYS = ['schema', 'mode', 'provider', 'billingPlan', 'providerHardCapUsd',
+  'quotaExhaustion', 'paidPlanActive', 'addOnsActive', 'overagesEnabled', 'autoUpgradeEnabled',
+  'evidenceRef', 'evidenceDigest', 'scopeDigest', 'verifiedAt', 'expiresAt'];
+const VERIFIED_COST_KEYS = ['schema', 'status', 'provider', 'mode', 'billingPlan', 'providerHardCapUsd',
+  'quotaExhaustion', 'paidPlanActive', 'addOnsActive', 'overagesEnabled', 'autoUpgradeEnabled',
+  'evidenceDigest', 'scopeDigest', 'verifiedAt', 'expiresAt'];
+const EFFECT = /^[a-z][a-z0-9-]{0,127}$/u;
+const costText = (value, label) => {
+  if (/[\u0000-\u001f\u007f]/u.test(text(value, label))) fail(`${label} must be a bounded non-empty string`);
+  return value;
+};
+const costStrings = (value, label, nonempty = false) => {
+  if (!Array.isArray(value) || nonempty && value.length === 0) fail(`${label} must be an array`);
+  const result = value.map((entry) => costText(entry, label)).sort();
+  if (new Set(result).size !== result.length || result.some((entry) => !EFFECT.test(entry)))
+    fail(`${label} must be canonical, duplicate-free effect names`);
+  return result;
+};
+export function effectCostScopeDigest(value) {
+  const source = snapshot(value);
+  exactKeys(source.target, ['repository', 'resource', 'immutableRevision'], 'effect plan target');
+  return governanceDigest({ target: { repository: costText(source.target.repository, 'effect plan target repository'),
+    resource: costText(source.target.resource, 'effect plan target resource'),
+    immutableRevision: costText(source.target.immutableRevision, 'effect plan immutable revision') },
+    candidateDigest: digest(source.candidateDigest, 'cost scope candidateDigest'),
+    effectClass: costText(source.effectClass, 'cost scope effectClass'),
+    allowedEffects: costStrings(source.allowedEffects, 'cost scope allowedEffects', true),
+    forbiddenEffects: costStrings(source.forbiddenEffects, 'cost scope forbiddenEffects'),
+    parametersDigest: digest(source.parametersDigest, 'cost scope parametersDigest') });
+}
+export function normalizeEffectCostEvidence(value, scopeDigest) {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) fail('effect cost evidence is required');
+  const source = snapshot(value);
+  exactKeys(source, COST_EVIDENCE_KEYS, 'effect cost evidence');
+  if (source.schema !== 'agentic-os/effect-cost-evidence/v1'
+    || !['non-billable', 'free-fail-closed', 'provider-hard-cap'].includes(source.mode))
+    fail('effect cost evidence schema or mode is invalid');
+  const verifiedAt = instant(costText(source.verifiedAt, 'effect cost evidence verifiedAt'), 'effect cost evidence verifiedAt');
+  const expiresAt = instant(costText(source.expiresAt, 'effect cost evidence expiresAt'), 'effect cost evidence expiresAt');
+  const cap = source.providerHardCapUsd;
+  if (Date.parse(expiresAt) <= Date.parse(verifiedAt) || cap !== null && cap !== 0
+    || (source.mode === 'provider-hard-cap') !== (cap === 0)
+    || source.mode === 'free-fail-closed' && (source.billingPlan !== 'free' || source.quotaExhaustion !== 'deny')
+    || source.mode === 'non-billable' && (source.billingPlan !== 'none' || source.quotaExhaustion !== 'not-applicable')
+    || source.mode === 'provider-hard-cap' && (!['free', 'none'].includes(source.billingPlan) || source.quotaExhaustion !== 'not-applicable')
+    || source.paidPlanActive !== false || source.addOnsActive !== false
+    || source.overagesEnabled !== false || source.autoUpgradeEnabled !== false)
+    fail('effect cost evidence does not prove a zero-cost, no-overage disposition');
+  const proofScope = digest(source.scopeDigest, 'effect cost evidence scopeDigest');
+  if (proofScope !== scopeDigest) fail('effect cost evidence does not bind the exact effect scope');
+  return frozen({ schema: source.schema, mode: source.mode,
+    provider: costText(source.provider, 'effect cost evidence provider'), billingPlan: source.billingPlan,
+    providerHardCapUsd: cap, quotaExhaustion: source.quotaExhaustion, paidPlanActive: false,
+    addOnsActive: false, overagesEnabled: false, autoUpgradeEnabled: false,
+    evidenceRef: costText(source.evidenceRef, 'effect cost evidence evidenceRef'),
+    evidenceDigest: digest(source.evidenceDigest, 'effect cost evidence evidenceDigest'),
+    scopeDigest: proofScope, verifiedAt, expiresAt });
+}
+export function validateEffectCostEvidenceVerification(value) {
+  const source = snapshot(value);
+  exactKeys(source, VERIFIED_COST_KEYS, 'verified effect cost evidence');
+  const verifiedAt = instant(costText(source.verifiedAt, 'verified cost evidence verifiedAt'), 'verified cost evidence verifiedAt');
+  const expiresAt = instant(costText(source.expiresAt, 'verified cost evidence expiresAt'), 'verified cost evidence expiresAt');
+  if (source.schema !== VERIFIED_EFFECT_COST_EVIDENCE_SCHEMA || source.status !== 'verified-zero-cost'
+    || !['non-billable', 'free-fail-closed', 'provider-hard-cap'].includes(source.mode)
+    || !['free', 'none'].includes(source.billingPlan)
+    || source.providerHardCapUsd !== null && source.providerHardCapUsd !== 0
+    || (source.mode === 'provider-hard-cap') !== (source.providerHardCapUsd === 0)
+    || (source.mode === 'free-fail-closed') !== (source.billingPlan === 'free' && source.quotaExhaustion === 'deny')
+    || source.mode === 'non-billable' && (source.billingPlan !== 'none' || source.quotaExhaustion !== 'not-applicable')
+    || source.mode === 'provider-hard-cap' && source.quotaExhaustion !== 'not-applicable'
+    || source.paidPlanActive !== false || source.addOnsActive !== false
+    || source.overagesEnabled !== false || source.autoUpgradeEnabled !== false
+    || Date.parse(expiresAt) <= Date.parse(verifiedAt)) fail('verified cost evidence shape is invalid');
+  return frozen({ ...source, provider: costText(source.provider, 'verified cost evidence provider'),
+    verifiedAt, expiresAt, evidenceDigest: digest(source.evidenceDigest, 'verified cost evidence evidenceDigest'),
+    scopeDigest: digest(source.scopeDigest, 'verified cost evidence scopeDigest') });
+}
+const costEvidenceMatches = (verification, evidence) => ['provider', 'mode', 'billingPlan', 'providerHardCapUsd',
+  'quotaExhaustion', 'paidPlanActive', 'addOnsActive', 'overagesEnabled', 'autoUpgradeEnabled', 'evidenceDigest',
+  'scopeDigest'].every((field) => verification[field] === evidence[field]);
+export function validateStoredEffectCostEvidence(plan, request, value, transitionedAt) {
+  const proof = validateEffectCostEvidenceVerification(value), evidence = plan.costEvidence;
+  const effectTime = Date.parse(instant(costText(transitionedAt, 'effect transition time'), 'effect transition time'));
+  if (!costEvidenceMatches(proof, evidence) || Date.parse(proof.verifiedAt) < Date.parse(request.observedAt)
+    || Date.parse(proof.verifiedAt) > effectTime || Date.parse(proof.expiresAt) < Date.parse(request.expiresAt)
+    || Date.parse(proof.expiresAt) > Date.parse(evidence.expiresAt) || effectTime >= Date.parse(proof.expiresAt))
+    fail('stored cost verification does not cover this exact effect and authorization window');
+  return proof;
+}
+export async function verifyEffectCostEvidence(plan, request, options) {
+  const source = options ?? {};
+  exactKeys(source, ['now', 'verifyCostEvidence'], 'effect cost verification options', false);
+  if (typeof source.now !== 'function' || typeof source.verifyCostEvidence !== 'function')
+    fail('effect cost verification requires a trusted clock and provider cost evidence verifier');
+  let prior = null;
+  const now = () => {
+    const value = source.now();
+    if (!Number.isSafeInteger(value) || value < 0 || prior !== null && value < prior)
+      fail('effect cost verification trusted clock is invalid or moved backwards');
+    return (prior = value);
+  };
+  const inWindow = (value) => { if (value < Date.parse(request.observedAt) || value >= Date.parse(request.expiresAt)) fail('effect cost verification is outside its validity window'); };
+  const evidence = plan.costEvidence, before = now();
+  inWindow(before);
+  if (Date.parse(evidence.expiresAt) < Date.parse(request.expiresAt))
+    fail('effect cost evidence expires before the exact authorization window');
+  const supplied = await source.verifyCostEvidence(frozen({ evidence, plan, request, observedAt: new Date(before).toISOString() }));
+  const checkedAt = now(); inWindow(checkedAt);
+  const proof = validateEffectCostEvidenceVerification(supplied);
+  if (!costEvidenceMatches(proof, evidence) || Date.parse(proof.verifiedAt) < before
+    || Date.parse(proof.verifiedAt) > checkedAt || Date.parse(proof.expiresAt) < Date.parse(request.expiresAt)
+    || Date.parse(proof.expiresAt) > Date.parse(evidence.expiresAt))
+    fail('provider cost evidence is not current or does not cover the exact effect window');
+  return proof;
+}

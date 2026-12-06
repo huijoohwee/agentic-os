@@ -13,7 +13,7 @@ import { isBoundLane } from '../src/guard-main.mjs';
 import { assertOpenReviewUpdate } from '../src/github-provider.mjs';
 import { integrationProof } from '../src/patch-identity.mjs';
 import { provision, assertProvisionable, assertDisjointReservation, committedLanePaths, lanePath, parseWritePaths } from '../src/worktree.mjs';
-import { recoverLaneRecordFromMission } from '../src/lane-cache-legacy.mjs';
+import { recoverLaneRecordFromMission } from '../src/start-lock-recovery.mjs';
 import { assertProfileCurrent } from './agentic-os-auxiliary.mjs';
 import { assertStartCheckout } from '../src/git-repository.mjs';
 import { option, positional, flag } from './agentic-os-argv.mjs';

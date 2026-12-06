@@ -305,3 +305,47 @@ test("the native CLI reports continuing work and retained recheck evidence witho
     assert.match(gated.stdout, /recheck review:repository\/revision\/42:/);
   } finally { rmSync(directory, { recursive: true, force: true }); }
 });
+
+test("upstreamAdmission defers candidate-dependent consumers while disjoint multi-repo work advances", () => {
+  const rev = "a".repeat(40), digest = "b".repeat(64);
+  const units = [
+    unit("provider-fix", { declaredWriteSet: ["repo:github.com/acme/alpha:src/contract.mjs"] }),
+    unit("consumer-bump", { declaredWriteSet: ["repo:github.com/acme/beta:package.json"] }),
+  ];
+  const baseDep = {
+    dependencyId: "dep-alpha", capabilityId: "cap/contract", sourceRevision: rev,
+    sourceState: "candidate",
+    owners: [{ ownerId: "acme/alpha", scopeId: "src/contract.mjs", fenceRevision: rev }],
+    closureDigest: digest, evidenceRevision: rev,
+    requiredChecks: [{ name: "evals", status: "pass" }],
+    consumers: ["consumer-bump"], decisionDeadline: "2026-12-06T00:00:00Z",
+    fallback: { type: "defer", capabilityId: null, sourceRevision: null, evidenceDigest: null },
+    projectionRequested: false,
+  };
+  const deferred = planGoalAdvance(goal(units, {
+    upstreamAdmission: {
+      evaluationTime: "2026-12-05T12:00:00Z", requestedPlanStop: false,
+      units: units.map((u) => ({ unitId: u.id, dependencies: [] })),
+      dependencies: [baseDep],
+    },
+  }));
+  assert.equal(deferred.state, "continuable");
+  assert.deepEqual(deferred.nextAction.unitIds, ["provider-fix"]);
+  const wait = deferred.waitingUnits.find((w) => w.unitId === "consumer-bump");
+  assert.equal(wait.reason, "external-dependency");
+  assert.equal(wait.externalWait.dependencyId, "dep-alpha");
+  assert.equal(wait.externalWait.condition, "upstream-dependency-deferred");
+  assert.equal(wait.externalWait.recheckTrigger, "2026-12-06T00:00:00Z");
+
+  const ambiguous = planGoalAdvance(goal(units, {
+    upstreamAdmission: {
+      evaluationTime: "2026-12-05T12:00:00Z", requestedPlanStop: false,
+      units: units.map((u) => ({ unitId: u.id, dependencies: [] })),
+      dependencies: [{ ...baseDep, owners: [] }],
+    },
+  }));
+  assert.deepEqual(ambiguous.nextAction.unitIds, ["provider-fix"]);
+  assert.deepEqual(ambiguous.blockedUnits.find((b) => b.unitId === "consumer-bump").related, [
+    "upstream-owner-ambiguous", "upstream-source-unadmitted",
+  ]);
+});

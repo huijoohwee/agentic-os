@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 
 import { runAudit } from "./alignment-audit/alignment-auditor.mjs";
 import { resolveAuditConfig } from "./alignment-audit/config.mjs";
-import { ALIGNMENT_AUDIT_INVOCATION_SURFACE } from "./alignment-audit/invocation-surface.mjs";
+const ALIGNMENT_AUDIT_INVOCATION_SURFACE = Object.freeze({ capabilityId: "alignment-audit" });
 import {
   createInMemoryWriteSink,
   createWriteSink,

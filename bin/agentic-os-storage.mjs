@@ -11,7 +11,7 @@ import { MAX_OUTPUT, hash, digest, fail, same, direct, command, git, location, a
 import { RECOVERY_KINDS, configureRecovery, planRecovery, applyRecovery, inventoryRecovery,
   recoveryLocation } from './agentic-os-storage-recovery.mjs';
 import { reportStorage } from './agentic-os-storage-report.mjs';
-import { workspaceLaneCache } from '../src/lane-cache-legacy.mjs';
+import { workspaceLaneCache } from '../src/start-lock-recovery.mjs';
 
 const SCHEMA = 'agentic-os/storage-plan/v1';
 const KINDS = ['git', 'dependencies', 'worktree-dependencies', 'artifact-archive', 'artifact-compression', 'canonical-quarantine'];

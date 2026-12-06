@@ -194,15 +194,15 @@ const fleetObservations = () => [
 ];
 const ownershipCodes = (p, o) => evaluateFleetOwnership(p, o).findings.map(f => f.code);
 
-test('ownership catalog admits the fifteen registered repositories and bounds expansion', () => {
+test('ownership catalog admits the registered repositories up to thirty-two and bounds expansion', () => {
   const policy = fleetPolicy();
-  for (let index = policy.repositories.length; index < 15; index++) {
+  for (let index = policy.repositories.length; index < 32; index++) {
     policy.repositories.push({ id: `example.org/owner/repo-${index}`, directory: `repo-${index}`,
       role: 'source', planningRoots: ['docs'] });
   }
-  assert.equal(validateOwnershipPolicy(policy).repositories.length, 15);
-  policy.repositories.push({ id: 'example.org/owner/repo-15', directory: 'repo-15', role: 'source', planningRoots: ['docs'] });
-  assert.throws(() => validateOwnershipPolicy(policy), /at most 15/u);
+  assert.equal(validateOwnershipPolicy(policy).repositories.length, 32);
+  policy.repositories.push({ id: 'example.org/owner/repo-32', directory: 'repo-32', role: 'source', planningRoots: ['docs'] });
+  assert.throws(() => validateOwnershipPolicy(policy), /at most 32/u);
 });
 
 test('fleet policy has one owner per responsibility and covers every observed repository', () => {

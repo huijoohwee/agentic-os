@@ -5,7 +5,7 @@ import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync, symlinkSyn
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { CACHE_REF, SCHEMA, load, save, put, putExact } from '../src/lane-records.mjs';
-import { workspaceLaneCache, WORKSPACE_CACHE_SCHEMA } from '../src/lane-cache-legacy.mjs';
+import { workspaceLaneCache, WORKSPACE_CACHE_SCHEMA } from '../src/start-lock-recovery.mjs';
 const git = (cwd, ...args) => execFileSync('git', args, { cwd, encoding: 'utf8' }).trim();
 function fixture(t) {
   const dir = mkdtempSync(join(tmpdir(), 'lane-workspace-')), root = join(dir, 'repo');

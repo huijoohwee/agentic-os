@@ -217,3 +217,11 @@ export function createCodebaseContext({ root = process.cwd() } = {}) {
   }
   return Object.freeze({ map, search, read, traceSource, traceSession });
 }
+export async function runContext(root, argv, out) {
+  const { option } = await import('./agentic-os-argv.mjs');
+  const runtime = createCodebaseContext({ root }), operation = argv[0], options = {};
+  for (const name of ['path', 'query', 'sha256', 'limit', 'after', 'line', 'lines']) {
+    const value = option(argv, name); if (value !== null) options[name] = value;
+  }
+  out(JSON.stringify(runtime[operation](options))); return 0;
+}

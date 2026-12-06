@@ -63,7 +63,7 @@
         "taskId": { "type": "string", "minLength": 1 },
         "code": { "type": "string", "minLength": 1 },
         "blockScope": { "const": "global" },
-        "affectedWriteSet": { "type": "array", "minItems": 2, "uniqueItems": true, "items": { "type": "string", "pattern": "^(?:path:.+|semantic:[a-z0-9][a-z0-9._:/-]*)$" } },
+        "affectedWriteSet": { "type": "array", "minItems": 2, "uniqueItems": true, "items": { "type": "string", "pattern": "^(?:path:.+|repo:[a-z0-9][a-z0-9.-]*/[a-z0-9._-]+(?:/[a-z0-9._-]+)+:.+|semantic:[a-z0-9][a-z0-9._:/-]*)$" } },
         "evidenceDigest": { "$ref": "#/$defs/digest" }
       }
     }

@@ -3,8 +3,11 @@ import { createHash, randomUUID } from 'node:crypto';
 import { closeSync, existsSync, fsyncSync, lstatSync, mkdirSync, openSync,
   opendirSync, readFileSync, realpathSync, renameSync, rmdirSync, unlinkSync,
   writeFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
-import { commonDir, currentBranch, headSha, repoRoot } from './git.mjs';
+import { basename, dirname, join, resolve, sep } from 'node:path';
+import { assertDirectoryAncestors, commonDir, currentBranch, git, headSha, observeGit, repoRoot } from './git.mjs';
+import { isLaneRef } from './lane-id.mjs';
+import { readBoundedFile } from './catalog-input.mjs';
+import { writePrivateFileExclusive } from './file-integrity.mjs';
 import { flag, option, positional } from '../bin/agentic-os-argv.mjs';
 
 const PLAN_SCHEMA = 'agentic-os/start-lock-recovery-plan/v1';
@@ -229,4 +232,100 @@ export function runStartLockRecovery(root, argv, out) {
     out(JSON.stringify({ error: error.reason ?? 'blocked-start-lock-recovery', message: error.message }));
     return 1;
   }
+}
+export const WORKSPACE_CACHE_SCHEMA = 'agentic-os/lane-cache-workspace/v1';
+const ROOT_KEYS = new Set(['schema', 'lanes']), INVALID = Symbol('invalid legacy cache property');
+const RECORD_KEYS = new Set(['ref', 'device', 'scope', 'state', 'base', 'baseSha', 'worktree', 'pr', 'createdAt', 'head', 'handoff', 'mode', 'ejections']);
+const TOTAL_BYTES = 8_000_000, bytesDigest = bytes => createHash('sha256').update(bytes).digest('hex');
+const cacheFail = message => { throw Object.assign(new Error(`lane cache workspace ${message}`), { reason: 'blocked-lane-cache-invalid' }); };
+const plainObject = value => value !== null && typeof value === 'object' && !Array.isArray(value)
+  && [Object.prototype, null].includes(Object.getPrototypeOf(value));
+const enumerableValue = (object, key) => {
+  const descriptor = Object.getOwnPropertyDescriptor(object, key);
+  return descriptor?.enumerable && Object.hasOwn(descriptor, 'value') ? descriptor.value : INVALID;
+};
+export function projectLegacyLaneCache(value, schema) {
+  if (!plainObject(value)) return null; const rootKeys = Reflect.ownKeys(value);
+  if (rootKeys.length !== ROOT_KEYS.size || rootKeys.some(key => !ROOT_KEYS.has(key)) || enumerableValue(value, 'schema') !== schema) return null;
+  const lanes = enumerableValue(value, 'lanes'); if (!plainObject(lanes)) return null;
+  const projected = { schema, lanes: Object.create(null) }; let legacy = false;
+  for (const ref of Reflect.ownKeys(lanes)) {
+    if (typeof ref !== 'string' || !isLaneRef(ref)) return null;
+    const record = enumerableValue(lanes, ref); if (!plainObject(record)) return null;
+    const keys = Reflect.ownKeys(record); if (keys.some(key => typeof key !== 'string' || !RECORD_KEYS.has(key))) return null;
+    if (Object.hasOwn(record, 'ejections')) {
+      const ejections = enumerableValue(record, 'ejections');
+      if (!Number.isSafeInteger(ejections) || ejections < 0) return null; legacy = true;
+    }
+    const output = Object.create(null);
+    for (const key of keys) { if (key === 'ejections') continue; const field = enumerableValue(record, key); if (field === INVALID) return null; output[key] = field; }
+    projected.lanes[ref] = output;
+  }
+  return legacy ? projected : null;
+}
+export function recoverLaneRecordFromMission(input, makeRecord) {
+  const { ref, path, expectedHead, policy, allocation, selected, repository, writePaths, root } = input;
+  const [, device, scope] = (ref ?? '').split('/'), protectedHead = headSha(policy.protectedRef, root);
+  const member = selected?.members?.some(item => item.child.context.worktreeId === allocation?.worktreeId
+    && item.child.source.repository === repository && item.child.source.revision === expectedHead);
+  if (!isLaneRef(ref) || !/^[a-f0-9]{40}$/u.test(expectedHead ?? '') || !/^[a-f0-9]{64}$/u.test(selected?.digest ?? '') || !member
+    || allocation?.state !== 'active' || allocation.operation !== 'create' || allocation.ref !== ref || allocation.path !== path
+    || allocation.worktreeId !== basename(path) || allocation.baseRevision !== expectedHead || allocation.headRevision !== expectedHead
+    || !Array.isArray(writePaths) || JSON.stringify(writePaths) !== JSON.stringify([...new Set(writePaths)].sort())
+    || allocation.writeDigest !== bytesDigest(JSON.stringify(writePaths)) || currentBranch(root) !== policy.protectedBranch
+    || observeGit(['status', '--porcelain=v1', '--untracked-files=no'], { cwd: root }) !== '' || currentBranch(path) !== ref
+    || headSha(`refs/heads/${ref}`, root) !== expectedHead || headSha('HEAD', path) !== expectedHead
+    || observeGit(['merge-base', '--is-ancestor', expectedHead, protectedHead], { cwd: root, allowFail: true }) === null)
+    throw Object.assign(new Error('mission does not bind the clean active lane and protected source state'), { reason: 'blocked-lane-mission-recovery-binding' });
+  const record = { ...makeRecord({ ref, device, scope, base: policy.protectedRef, baseSha: expectedHead, worktree: path, writePaths }), state: 'active' };
+  return { record, receipt: { schema: 'agentic-os/lane-mission-recovery/v1', authority: false, ref, worktree: path,
+    head: expectedHead, missionDigest: selected.digest, writeDigest: allocation.writeDigest, authoredBytesPreserved: true,
+    providerAuthority: false, integrationProof: false, cleanupAuthority: false, deploymentAuthority: false } };
+}
+export function workspaceLaneCache(cwd) {
+  const storage = git(['config', '--local', '--get-all', 'agentic-os.laneCacheStorage'], { cwd, allowFail: true }); if (storage === null) return null;
+  if (storage !== 'workspace-v1') cacheFail('storage selection is invalid');
+  const configured = git(['config', '--local', '--get-all', 'agentic-os.workspaceRoot'], { cwd, allowFail: true });
+  if (configured !== null && (!configured || /[\r\n\x00]/u.test(configured))) cacheFail('root is invalid');
+  const common = commonDir(cwd); if (basename(common) !== '.git') cacheFail('canonical layout required');
+  const root = resolve(dirname(common), configured ?? '../.workspace'), clone = bytesDigest(common), directory = join(root, '.local', 'lane-cache', clone);
+  assertDirectoryAncestors(join(directory, 'entry'), sep, { allowMissing: true }); return { directory, clone, root: bytesDigest(root) };
+}
+function readWorkspaceRecord(path, limit) {
+  assertDirectoryAncestors(path, sep); const stat = lstatSync(path, { bigint: true });
+  if (!stat.isFile() || stat.nlink !== 1n || typeof process.getuid === 'function' && stat.uid !== BigInt(process.getuid())) cacheFail('record must be an owned single-link file');
+  return readBoundedFile(path, limit, 'workspace lane record', { expectedIdentity: stat });
+}
+export function encodeWorkspaceLaneCache(store, cwd, limits) {
+  const location = workspaceLaneCache(cwd); if (!location) return store;
+  mkdirSync(location.directory, { recursive: true, mode: 0o700 }); assertDirectoryAncestors(join(location.directory, 'entry'), sep);
+  const owner = lstatSync(location.directory);
+  if (typeof process.getuid === 'function' && owner.uid !== process.getuid() || (owner.mode & 0o022)) cacheFail('directory must be private to its owner');
+  const records = Object.create(null); let total = 0;
+  for (const [ref, record] of Object.entries(store.lanes)) {
+    const bytes = Buffer.from(JSON.stringify(record)); total += bytes.length;
+    if (total > TOTAL_BYTES || bytes.length > limits.bytes) cacheFail('record byte budget exceeded');
+    const hash = bytesDigest(bytes), path = join(location.directory, `${hash}.json`);
+    try { writePrivateFileExclusive(path, bytes, { maxBytes: limits.bytes, label: 'workspace lane record' }); }
+    catch (error) { if (error.code !== 'EEXIST') throw error; }
+    if (!readWorkspaceRecord(path, limits.bytes).equals(bytes)) cacheFail('immutable record differs');
+    records[ref] = { digest: hash, bytes: bytes.length };
+  }
+  return { schema: WORKSPACE_CACHE_SCHEMA, clone: location.clone, root: location.root, records };
+}
+export function decodeWorkspaceLaneCache(index, cwd, schema, limits) {
+  const location = workspaceLaneCache(cwd);
+  if (!location || index.clone !== location.clone || index.root !== location.root) cacheFail('enrollment changed or missing');
+  if (Object.keys(index).sort().join(',') !== 'clone,records,root,schema' || !index.records || Array.isArray(index.records)
+    || typeof index.records !== 'object' || Object.keys(index.records).length > limits.lanes) cacheFail('index shape is invalid');
+  const lanes = Object.create(null); let total = 0;
+  for (const [ref, entry] of Object.entries(index.records)) {
+    if (!entry || Object.keys(entry).sort().join(',') !== 'bytes,digest' || !/^[a-f0-9]{64}$/u.test(entry.digest)
+      || !Number.isSafeInteger(entry.bytes) || entry.bytes < 1 || entry.bytes > limits.bytes) cacheFail('record reference is invalid');
+    total += entry.bytes; if (total > TOTAL_BYTES) cacheFail('aggregate byte budget exceeded');
+    const bytes = readWorkspaceRecord(join(location.directory, `${entry.digest}.json`), entry.bytes);
+    if (bytes.length !== entry.bytes || bytesDigest(bytes) !== entry.digest) cacheFail('record digest differs');
+    lanes[ref] = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes));
+  }
+  return { schema, lanes };
 }
