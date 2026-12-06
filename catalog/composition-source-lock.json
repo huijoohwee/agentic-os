@@ -74,13 +74,13 @@
   "owners": {
     "agentic-canvas-os": {
       "repository": "huijoohwee/agentic-canvas-os",
-      "revision": "039bd5312ba4efa1194873d0adbc6d9d42148b9a",
-      "tree": "f1d03f5a8babd7a50fe51ffc976352ff577d0d05"
+      "revision": "f6c10c7b0fc4ae047685273267742f341f4dc51a",
+      "tree": "1783e20306002b7bdfa64fd02345a6aa6e14759c"
     },
     "agentic-commerce-os": {
       "repository": "huijoohwee/agentic-commerce-os",
-      "revision": "f2acab8f82f1b13fa732fab2c87b27ea39984802",
-      "tree": "6fa2244d01e9f2e2fe85188da2a2114f845653dd"
+      "revision": "a51e7a9e7ee8153fb82fdcedf1e6ea6e4474f29c",
+      "tree": "dff8947e2f55a644d5e13a548af8e04ed753f85f"
     },
     "agentic-graph": {
       "repository": "huijoohwee/agentic-graph",
