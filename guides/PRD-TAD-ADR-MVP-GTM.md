@@ -14,13 +14,13 @@ continuity_id: "PRD-TAD-ADR-ADLC-PIPELINE-001"
 prd_revision: "1.4.55"
 tad_revision: "1.4.55"
 adr_revision: "1.4.55"
-guideline_revision: "3.5.1"
+guideline_revision: "3.5.2"
 worktree_id: "device-0232231d4a19--e2e-adlc-coherence"
 agent_id: "aos-ops"
 load_policy: "on-demand"
 verification_scope: "align E2E ADLC runtime rules, doc/module budgets, composition lock, Gateway preset projection, invocation dictionary source paths, and repository check catalog while cutting always-load bytes"
-guideline_source: "https://github.com/huijoohwee/huijoohwee.github.io/blob/f3af4de6b0af6e0d3b4856b4b9af897948f90145/guidelines/prd-tad-adr-mvp-gtm-guidelines.md"
-reviewed_source_revision: "25e3752804c0d003b989956bfaf124d66abd512f"
+guideline_source: "https://github.com/huijoohwee/huijoohwee.github.io/blob/c8ad212975cb5076cf09a57df977af00c602046f/guidelines/prd-tad-adr-mvp-gtm-guidelines.md"
+reviewed_source_revision: "6ffb6a357a2036ddc3f6d3a0ce453f5300f31971"
 mvp_revision: "1.4.55"
 gtm_revision: "1.4.55"
 ---
@@ -428,14 +428,14 @@ records each threshold before the first observation; an agent may then run the m
 
 **Roadmap:** reuse controls; close G08–G10 in Commerce without restoring the retired verifier; collect P09 provider/replay evidence and independent demand. Expand on measured value; maintain living-document bounds, immutable sources and successor ADRs.
 
-[guideline]: https://github.com/huijoohwee/huijoohwee.github.io/blob/f3af4de6b0af6e0d3b4856b4b9af897948f90145/guidelines/prd-tad-adr-mvp-gtm-guidelines.md
-[adlc-universal]: https://github.com/huijoohwee/huijoohwee.github.io/blob/f3af4de6b0af6e0d3b4856b4b9af897948f90145/guidelines/adlc-guidelines.md
-[lean]: https://github.com/huijoohwee/huijoohwee.github.io/blob/f3af4de6b0af6e0d3b4856b4b9af897948f90145/guidelines/lean-startup-guidelines.md
-[ledger]: https://github.com/huijoohwee/huijoohwee.github.io/blob/f3af4de6b0af6e0d3b4856b4b9af897948f90145/guidelines/pd-bp-fm-guidelines.md#adlc-cost-ledger
-[templates]: https://github.com/huijoohwee/huijoohwee.github.io/blob/f3af4de6b0af6e0d3b4856b4b9af897948f90145/guidelines/prd-tad-adr-mvp-gtm-templates.md
-[cid]: https://github.com/huijoohwee/huijoohwee.github.io/blob/f3af4de6b0af6e0d3b4856b4b9af897948f90145/guidelines/cid-guidelines.md#shared-field-contract
-[continuity]: https://github.com/huijoohwee/huijoohwee.github.io/blob/f3af4de6b0af6e0d3b4856b4b9af897948f90145/guidelines/adlc-artifact-continuity.md
-[process]: https://github.com/huijoohwee/huijoohwee.github.io/blob/f3af4de6b0af6e0d3b4856b4b9af897948f90145/guidelines/prd-tad-adr-mvp-gtm-process-flows.md
+[guideline]: https://github.com/huijoohwee/huijoohwee.github.io/blob/c8ad212975cb5076cf09a57df977af00c602046f/guidelines/prd-tad-adr-mvp-gtm-guidelines.md
+[adlc-universal]: https://github.com/huijoohwee/huijoohwee.github.io/blob/c8ad212975cb5076cf09a57df977af00c602046f/guidelines/adlc-guidelines.md
+[lean]: https://github.com/huijoohwee/huijoohwee.github.io/blob/c8ad212975cb5076cf09a57df977af00c602046f/guidelines/lean-startup-guidelines.md
+[ledger]: https://github.com/huijoohwee/huijoohwee.github.io/blob/c8ad212975cb5076cf09a57df977af00c602046f/guidelines/pd-bp-fm-guidelines.md#adlc-cost-ledger
+[templates]: https://github.com/huijoohwee/huijoohwee.github.io/blob/c8ad212975cb5076cf09a57df977af00c602046f/guidelines/prd-tad-adr-mvp-gtm-templates.md
+[cid]: https://github.com/huijoohwee/huijoohwee.github.io/blob/c8ad212975cb5076cf09a57df977af00c602046f/guidelines/cid-guidelines.md#shared-field-contract
+[continuity]: https://github.com/huijoohwee/huijoohwee.github.io/blob/c8ad212975cb5076cf09a57df977af00c602046f/guidelines/adlc-artifact-continuity.md
+[process]: https://github.com/huijoohwee/huijoohwee.github.io/blob/c8ad212975cb5076cf09a57df977af00c602046f/guidelines/prd-tad-adr-mvp-gtm-process-flows.md
 [rank]: https://github.com/huijoohwee/agentic-os/blob/92b8f5fb6bfa3211ac83a4809acb6bca8495ee8d/src/rank.mjs
 [worktree]: https://github.com/huijoohwee/agentic-os/blob/92b8f5fb6bfa3211ac83a4809acb6bca8495ee8d/src/worktree.mjs
 [checks]: https://github.com/huijoohwee/agentic-os/blob/92b8f5fb6bfa3211ac83a4809acb6bca8495ee8d/bin/agentic-os-checks.mjs
@@ -461,14 +461,14 @@ records each threshold before the first observation; an agent may then run the m
 [commerce-executor-test]: https://github.com/huijoohwee/agentic-commerce-os/blob/4774a4fc1543c4bcb1b912fe79c78c61384efc7c/test/operational/isolated-process.test.ts
 [commerce-context]: https://github.com/huijoohwee/agentic-commerce-os/blob/4774a4fc1543c4bcb1b912fe79c78c61384efc7c/scripts/evidence-runtime-context.ts
 [commerce-context-test]: https://github.com/huijoohwee/agentic-commerce-os/blob/4774a4fc1543c4bcb1b912fe79c78c61384efc7c/test/shared/evidence-runtime-context.test.ts
-[maturity]: https://github.com/huijoohwee/huijoohwee.github.io/blob/f3af4de6b0af6e0d3b4856b4b9af897948f90145/guidelines/prd-tad-adr-mvp-gtm-maturity.md
-[maturity-grounding]: https://github.com/huijoohwee/huijoohwee.github.io/blob/f3af4de6b0af6e0d3b4856b4b9af897948f90145/guidelines/prd-tad-adr-mvp-gtm-codebase-grounding.md#experience-and-first-dollar--reference-implementation
-[document-naming]: https://github.com/huijoohwee/huijoohwee.github.io/blob/f3af4de6b0af6e0d3b4856b4b9af897948f90145/guidelines/conventions-and-syntax-guidelines.md#document-locators-and-format
+[maturity]: https://github.com/huijoohwee/huijoohwee.github.io/blob/c8ad212975cb5076cf09a57df977af00c602046f/guidelines/prd-tad-adr-mvp-gtm-maturity.md
+[maturity-grounding]: https://github.com/huijoohwee/huijoohwee.github.io/blob/c8ad212975cb5076cf09a57df977af00c602046f/guidelines/prd-tad-adr-mvp-gtm-codebase-grounding.md#experience-and-first-dollar--reference-implementation
+[document-naming]: https://github.com/huijoohwee/huijoohwee.github.io/blob/c8ad212975cb5076cf09a57df977af00c602046f/guidelines/conventions-and-syntax-guidelines.md#document-locators-and-format
 
 Experience assessment for `PRD-TAD-ADR-ADLC-PIPELINE-001@1.4.22` in the authoring environment: Core Requirements & Functionality, Innovation & Theme Alignment, Technical Execution & Integration, and Usefulness & Agentic Experience are all **unassessed**. Live preview reduces the proposed handoff to one worktree server and one browser open; time saved and willingness to pay remain unmeasured. The document owner must record one timed pilot and criterion-specific observations before rating them. Keep token usage, active minutes, provider waits and actual cost separate; no savings or revenue follows from structural checks.
 
-[planning-record]: https://github.com/huijoohwee/huijoohwee.github.io/blob/f3af4de6b0af6e0d3b4856b4b9af897948f90145/guidelines/prd-tad-adr-mvp-gtm-planning-record.md
-[handover-continuity]: https://github.com/huijoohwee/huijoohwee.github.io/blob/f3af4de6b0af6e0d3b4856b4b9af897948f90145/guidelines/adlc-artifact-continuity.md
+[planning-record]: https://github.com/huijoohwee/huijoohwee.github.io/blob/c8ad212975cb5076cf09a57df977af00c602046f/guidelines/prd-tad-adr-mvp-gtm-planning-record.md
+[handover-continuity]: https://github.com/huijoohwee/huijoohwee.github.io/blob/c8ad212975cb5076cf09a57df977af00c602046f/guidelines/adlc-artifact-continuity.md
 ### WORKFLOW-OBS-001 · Lifecycle observation
 Existing capture, immutable lineage, receipt provenance and observation-only contracts remain in the [protected predecessor](https://github.com/huijoohwee/agentic-os/blob/2a86d4321edbcc34ea38f3f4718fd4e49b80d153/guides/PRD-TAD-ADR-MVP-GTM.md#workflow-obs-001--lifecycle-observation).
 ### APEX-OBS-001 · Import-first observation
@@ -555,7 +555,7 @@ Budget: eight admitted files, 20 KiB additions and 30 active minutes. The origin
 GTM/rollback: use this authorized source-release loop as the free/FOSS pilot; measure active time, provider waits and avoided executions separately. The completion-status fixture avoids two repeated Git reads (8 launches to 6); elapsed/cash savings remain unmeasured. Revert through protected release; retain candidates and effect evidence. The December 3 docs-only pilot enrolled Agentic OS on protected `main`. Its acceptance tests covered a single exact-head merge, replay, missing fresh-base protection, and changes outside the lane reservation. [Implementation and checks](https://github.com/huijoohwee/agentic-os/pull/790).
 E19 / VALIDATION-STOP-001@0.1.0. PRD: forbid a completed full smoke rerun on unchanged source/test inputs; retain the failure receipt and require changed inputs or a named unresolved diagnostic question. TAD/ADR: reuse the existing validation identity, exit readiness polling on terminal UI errors, keep required provider checks mandatory, and allow focused diagnostics without duplicating full runs. MVP: verify unchanged-run refusal, terminal-error preemption, one full run after a relevant change, failure retention, and unchanged gate coverage. Evidence: Graph PR #1588's Integration Gate attempts took 9m36 and 13m51, with about 1h40 between; local candidate and clean main both hit the same terminal source error after 30s. Budget/GTM: documentation and focused checks only; no new dependency, spend, service, or always-load bytes. Report no savings until a compatible after-measurement; provider queue delay remains external.
 
-[release-readiness]: https://github.com/huijoohwee/huijoohwee.github.io/blob/f3af4de6b0af6e0d3b4856b4b9af897948f90145/guidelines/adlc-production-release-lifecycle.md#readiness-and-next-steps
+[release-readiness]: https://github.com/huijoohwee/huijoohwee.github.io/blob/c8ad212975cb5076cf09a57df977af00c602046f/guidelines/adlc-production-release-lifecycle.md#readiness-and-next-steps
 ### Programmatic Drone Flight catalog owner — DRONE-CATALOG-001
 PRD: Home Catalog and Chat Prompt Presets must expose the local drone learning workspace through the existing `/python.learning @canvas #learning` inspection route. Demo opens an editable nine-second takeoff, hover, flight and landing example. Selection and Demo make no provider call and never run code.
 TAD/ADR: `runtime/agents/docs/PROMPT-PRESETS.md` is the current packaged catalog owner. ACOS PR951 predates this ownership transition; publishing only that older repository cannot update the active OS package. Retain its review history and move the reviewed entry into this owner, with no second registry or dependency. Graph's consumer must integrate first, then its exact OS pin must admit this catalog before public release. MCP/WebMCP inspection, explicit Run, simulated GameXR receiver control and recorded Canvas sharing keep their existing owners.
@@ -591,4 +591,4 @@ PRD/TAD/ADR/MVP/GTM/rollback: Add `release-common closeout --ref=<lane>` from th
 ### END clean-worktree default — ADLC-CLOSEOUT-002@1.4.54 (supersedes ADLC-CLOSEOUT-001@1.4.44)
 PRD/TAD/ADR: END removes the exact integrated linked worktree and registration when a fresh inventory proves there are no local-only bytes and an open-reader scan succeeds; use `git worktree remove` without force. Profiles that omit cleanup select paired `remove-clean`; explicit quarantine remains supported. Ignored bytes use recoverable quarantine; authored, hidden, unobservable or uncertain bytes remain mounted or require recovery. Retain local branch refs, reflogs and Git objects. The clean-removal receipt explicitly leaves provider authority and claim retirement false; allocation release and authenticated retirement remain separate effects. Keep the existing authenticated cleanup bundle contract. MVP/GTM/rollback: Regression tests cover default profile selection, exact current-integration proof, removal postconditions, unchanged refs/objects, and quarantine of ignored bytes. Reuse the existing reader-probe helper; add no module, dependency or always-load instruction. Target existing check/eval gates, keep the PRD below 600 lines/128 kB, and revert by protected change while retaining branches, objects, quarantine and receipts.
 ### E2E ADLC runtime and governance coherence — ADLC-COHERENCE-001@1.4.55
-PRD/TAD/ADR/MVP/GTM/rollback: Align `docs/adlc-runtime-rules.md` (`1.4.8`) with evaluator independence (`evaluator != implementer`), actual/null cost-field emission per effect, and neutral `[DOCUMENTS](../DOCUMENTS.md)` owner routing; reconcile `docs/BUDGETS.md` with enforced `src/`, `bin/`, and `runtime/` caps while reducing always-load bytes from 40,796 to 40,672 (-124 B); sync `catalog/composition-source-lock.json` (`agentic-graph`), Gateway prompt-preset projection (`4281438b`, `runtime/agents/MIGRATION-DOCS.json`), invocation dictionary `$GITHUB_ROOT/agentic-os/` source paths, `README.md` (`1.0.4`), `test/README.md`, `runtime/agents/README.md`, `DOCUMENTS.md` (`1.2.4`), and `test/repositories.json` + `bin/agentic-os-checks.mjs` (`remove-clean` / `releaseCommon` parity). Budget: 19 existing files, zero new modules, dependencies, CLI lines, or paid resources, -124 always-load bytes, and <600 lines / <128 kB; verify via `preevals`, `evals`, `context:check`, `alignment-audit:verify`, `composition-runtime-check`, and `npm run check`; revert via protected scoped revert preserving refs and receipts.
+PRD/TAD/ADR/MVP/GTM/rollback: Align `docs/adlc-runtime-rules.md` (`1.4.8`) with evaluator independence (`evaluator != implementer`), actual/null cost-field emission per effect, and neutral `[DOCUMENTS](../DOCUMENTS.md)` owner routing; reconcile `docs/BUDGETS.md` with enforced `src/`, `bin/`, and `runtime/` caps while reducing always-load bytes from 40,796 to 40,672 (-124 B); sync `catalog/composition-source-lock.json` (`agentic-canvas-os`, `agentic-graph`), `catalog/owner-reuse.json` (`huijoohwee.github.io`, `agentic-gateway`), Gateway prompt-preset projection (`runtime/agents/MIGRATION-DOCS.json`), invocation dictionary `$GITHUB_ROOT/agentic-os/` source paths, `README.md` (`1.0.4`), `test/README.md`, `runtime/agents/README.md`, `DOCUMENTS.md` (`1.2.4`), and `test/repositories.json` + `bin/agentic-os-checks.mjs` (`remove-clean` / `releaseCommon` parity). Budget: 20 existing files, zero new modules, dependencies, CLI lines, or paid resources, -124 always-load bytes, and <600 lines / <128 kB; verify via `preevals`, `evals`, `context:check`, `alignment-audit:verify`, `composition:runtime:check`, and `npm run check`; revert via protected scoped revert preserving refs and receipts.
