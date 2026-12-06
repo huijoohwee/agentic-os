@@ -148,7 +148,7 @@
       "sourceSha256": "31b9ea80832ae391bb4cccef87c9ddc1e0d35569de1175f6dc63bf5efaf8e2fd",
       "destination": "runtime/agents/docs/PROMPT-PRESETS.md",
       "export": "./agent-docs/PROMPT-PRESETS.md",
-      "sha256": "f591419b291c489e70cb2b7d61bdc90993f9598a982c892da7bb866a1b903adf"
+      "sha256": "3830e472fbfcd4a298303fad5156a6a354560897e6f21d45e356949f65cbb870"
     },
     {
       "source": "docs/AGENT-TEAM.md",

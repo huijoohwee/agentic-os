@@ -58,7 +58,7 @@ test('this repository is inside its own documentation budget', (t) => {
     alwaysLoadBytes: 40 * 1024,
     maxLineChars: 120,
   });
-  assert.equal(total, 40796, 'update this exact cost to expose every always-load byte delta');
+  assert.equal(total, 40672, 'update this exact cost to expose every always-load byte delta');
   assert.ok(total <= DOC_BUDGET.alwaysLoadBytes);
   assert.equal(alwaysLoadFiles(root).includes(join(root, 'guides/AUTONOMOUS-GOAL-PURSUIT.md')), false);
   const fixture = mkdtempSync(join(tmpdir(), 'agentic-os-lazy-load-'));
@@ -93,12 +93,14 @@ test('ADLC binds lean time-to-production, budgets, and diff-only integration at 
     ['docs/adlc-runtime-rules.md', [
       'USD 0/effect/budget; FOSS/free; verified license; no paid/add-ons/overages/upgrades.',
       'Each effect needs exact current provider proof: hard $0 cap or deny at quota exhaustion.',
-      'Free allowances/snapshots/alerts fail; unknown cost/headroom blocks.',
+      'Free allowances/snapshots/alerts fail; unknown cost/headroom blocks. Emit actual/null cost fields per effect.',
       'Core: START → finish authorized work → check → LAND/publish → END. Reuse one PR and exact current evidence.',
       'Bind a Mission for material or coordinated work; routine scoped work stays standalone.',
+      'Changes require [review](../guides/REVIEW-PREVIEW.md); evaluator != implementer, no self-graded verdict.',
       'Minimize time-to-production: smallest useful diff; fix owners, remove replacements.',
       'Sprint: TTP ETA+time/byte/module caps; refresh on drift.',
       'refresh on drift. External: blocker/condition/recheck, no ETA.',
+      'Batch material PRD/TAD/ADR/MVP/GTM updates; no per-turn records. Shared owners: [DOCUMENTS](../DOCUMENTS.md).',
       'Prompt: LF UTF-8 <=1KB; code points secondary; tokens advisory.',
       'Declare always-load deltas; replace/lazy-load/reject.',
       'Root/upstream `npm run evals` runs continuously in CI; consumers reference, never copy.',
@@ -167,11 +169,13 @@ test('ADLC binds lean time-to-production, budgets, and diff-only integration at 
     ]],
     ['docs/BUDGETS.md', [
       'Modules in `src/` | 54',
-      'Authored lines in `src/` | 16,953',
+      'Authored lines in `src/` | 16,971',
       'CLI modules in `bin/` | 115',
-      'Authored lines in `bin/` | 25,859',
+      'Authored lines in `bin/` | 25,908',
+      'Runtime modules in `runtime/` | 98',
+      'Authored lines in `runtime/` | 23,389',
       'Lines in one module | 450',
-      'Universal runtime prompt | 1,000 UTF-8 bytes',
+      'Universal runtime prompt | 1,000 UTF-8 bytes | `bin/agentic-os-doc-budget.mjs`',
       'states its projected byte delta and fits the configured budget',
       'module pattern states its per-scenario multiplier and projected module delta',
       'token estimates are advisory because tokenizers vary by model and provider',
@@ -219,7 +223,7 @@ test('rule-identity distinguishes the pinned universal guidelines from the agent
   const rules = Object.fromEntries(entries);
   assert.deepEqual(rules, {
     schema: 'agentic-os/adlc-guidelines/v1', title: 'ADLC Runtime Rules', doc_type: 'guidelines',
-    version: '1.4.7', owner: 'agentic-os', universal_scope: 'false',
+    version: '1.4.8', owner: 'agentic-os', universal_scope: 'false',
     supersedes: 'agentic-sdlc', runtime_contract: 'enforced',
     runtime_evaluator: 'npm run evals', execution_policy: 'lean-time-bound-budget-driven-sprints',
     load_policy: 'lazy-beyond-always-load', integration_policy: 'minimal-diff-protected-merge',
@@ -231,7 +235,7 @@ test('rule-identity distinguishes the pinned universal guidelines from the agent
   const upstream = registry.references.find(row => row.id === 'guideline/adlc');
   const assets = registry.assets.filter(([owner, path]) => owner === upstream.owner && path === upstream.path);
   // This immutable blob carries the external title, scope and owner used by the offline comparison.
-  assert.deepEqual(assets, [['huijoohwee.github.io', 'guidelines/adlc-guidelines.md', '57b4e015e9891170f9820ce5c259288e85211072']]);
+  assert.deepEqual(assets, [['huijoohwee.github.io', 'guidelines/adlc-guidelines.md', 'e6c19cf1f97553fa6c9631e248d6ead02fa29389']]);
   const identities = [rules, { title: 'ADLC Guidelines', owner: 'Orchestrator function', universal_scope: 'true' }];
   assert.equal(new Set(identities.map(rule => rule.title)).size, identities.length);
   assert.ok(identities.every(rule => rule.owner.trim()));

@@ -14,12 +14,13 @@ second runner, a dependency mirror or a production-readiness authority.
 
 The index covers agentic-os, agentic-canvas-os, agentic-graph, agentic-commerce-os,
 huijoohwee.github.io, huijoohwee and GameXR. Add future repositories as bounded index rows with their
-own package scripts, workflow paths, `releaseCommon`, and `worktreeCleanup`; do not copy command
-bodies, executable tests, or lane checkouts here. `worktreeCleanup` is declared membership, not an
-instruction to run `git worktree prune`. The on-disk registry stays sibling `.worktrees/<repo>/`.
-Discovery accepts up to 32 owners and 32 selected roots, within the existing input/output and deadline
-bounds. A missing profile, root or source stays unavailable. Listing GameXR does not enroll an ADLC
-profile or establish validation or release readiness.
+own package scripts, workflow paths, `releaseCommon`, and `worktreeCleanup` (`remove-clean`,
+`quarantine`, or `retain`); do not copy command bodies, executable tests, or lane checkouts here.
+`worktreeCleanup` records each repository's committed profile cleanup mode, not an instruction to run
+`git worktree prune`. The on-disk registry stays sibling `.worktrees/<repo>/`. Discovery accepts up to
+32 owners and 32 selected roots, within the existing input/output and deadline bounds. A missing
+profile, root or source stays unavailable. Listing a repository in `repositories.json` neither executes
+its suites nor establishes validation or release readiness.
 
 Consumers read contract assets from their pinned `agentic-os` package:
 
