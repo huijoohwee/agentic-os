@@ -12,7 +12,7 @@ import { abortCanonicalIndex, installStagedEntries, prepareCanonicalIndex, publi
 import { parseTreeEntries } from '../src/canonical-resources.mjs';
 import { readBoundedFile, snapshotBoundedJson } from '../src/catalog-input.mjs';
 import { assertDevice, isLaneRef, laneRef } from '../src/lane-id.mjs';
-import { get, putExact } from '../src/lane-records.mjs';
+import { get, putExact, validateLaneRecord } from '../src/lane-records.mjs';
 import { successorLineage } from '../src/lane-state.mjs';
 import { integrationProof } from '../src/patch-identity.mjs';
 import { gh, remoteRepositoryIdentity } from '../src/github-provider.mjs';
@@ -324,6 +324,12 @@ const providerRebindDigest = value => providerRebindHash(providerRebindJson(valu
 const providerRebindBlock = (reason, message) => Object.assign(new Error(message), {
   reason: `blocked-lane-provider-rebind-${reason}`,
 });
+function validateProviderRefreshRecord(record) {
+  try { return validateLaneRecord(record); }
+  catch (error) {
+    throw providerRebindBlock('cache-record', `post-refresh lane record is invalid: ${error.message}`);
+  }
+}
 function providerPathRange(left, right, cwd) {
   const value = observeGit(['diff', '--name-only', '-z', '--no-renames', left, right], {
     cwd, binary: true, allowFail: true,
@@ -436,12 +442,14 @@ export function planProviderLaneRefresh({ cwd = process.cwd(), ref, pr, expected
   if (changedPaths.some(path => untracked.some(local => overlaps(path, local))))
     throw providerRebindBlock('untracked-collision', 'provider update would replace or cover a visible or ignored local path');
   const expectedRefs = [...new Map([[record.base, expectedBase], [profile.canonical.localRef, expectedBase]])];
+  const updatedRecord = { ...record, head: expectedHead, baseSha: expectedBase };
+  validateProviderRefreshRecord(updatedRecord);
   const body = { schema: PROVIDER_REBIND_SCHEMA, root, ref, pr, worktree, previousHead: record.head,
     previousBaseSha: record.baseSha, head: expectedHead, base: record.base, baseSha: expectedBase,
     providerReview: review, remoteHead, sourcePaths, changedPaths, reservation: reserved,
     untrackedPathsSha256: providerRebindHash(JSON.stringify(untracked)),
     previousRecordSha256: providerRebindDigest(record), expectedRefs, profileDigest: profile.profileDigest,
-    updatedRecord: { ...record, head: expectedHead, baseSha: expectedBase }, workflowDecision: providerWorkflowDecision(root, profile.repository, ref, worktree),
+    updatedRecord, workflowDecision: providerWorkflowDecision(root, profile.repository, ref, worktree),
     request: { ref, pr, expectedHead, expectedBase } };
   return { ...body, digest: providerRebindDigest(body) };
 }
@@ -463,6 +471,10 @@ export function applyProviderLaneRefresh({ cwd = process.cwd(), planPath, author
   if (root !== plan.root || profile?.profileDigest !== plan.profileDigest
     || authorization !== `agentic-os:provider-lane-rebind:${plan.digest}`)
     throw providerRebindBlock('authorization', 'repository, profile or exact plan authorization differs');
+  validateProviderRefreshRecord(plan.updatedRecord);
+  if (plan.updatedRecord.ref !== plan.ref || plan.updatedRecord.head !== plan.head
+    || plan.updatedRecord.base !== plan.base || plan.updatedRecord.baseSha !== plan.baseSha)
+    throw providerRebindBlock('cache-record', 'post-refresh lane record identity differs from the authorized plan');
   const lock = acquireOperationLock('agentic-os-provider-lane-rebind', root);
   if (!lock) throw providerRebindBlock('busy', 'another provider lane rebind owns the clone-wide operation lock');
   let result, error = null;
