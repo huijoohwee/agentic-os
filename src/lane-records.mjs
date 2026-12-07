@@ -157,6 +157,15 @@ function normalizeStore(value) {
   }
   return normalized;
 }
+export function validateLaneRecord(record) {
+  if (!plainObject(record)) throw invalid('record must be a plain JSON object');
+  const ref = Object.getOwnPropertyDescriptor(record, 'ref');
+  if (!ref?.enumerable || !Object.hasOwn(ref, 'value') || typeof ref.value !== 'string')
+    throw invalid('record ref is invalid');
+  const lanes = Object.create(null);
+  Object.defineProperty(lanes, ref.value, { configurable: true, enumerable: true, value: record, writable: true });
+  return normalizeStore({ schema: SCHEMA, lanes }).lanes[ref.value];
+}
 export const storePath = (cwd = process.cwd()) => join(commonDir(cwd), 'agentic-os', 'lanes.json');
 function sameIdentity(left, right) { return Boolean(left && right) && left.dev === right.dev && left.ino === right.ino
     && left.mode === right.mode && left.uid === right.uid && left.nlink === right.nlink
