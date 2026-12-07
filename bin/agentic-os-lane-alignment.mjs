@@ -330,6 +330,19 @@ function validateProviderRefreshRecord(record) {
     throw providerRebindBlock('cache-record', `post-refresh lane record is invalid: ${error.message}`);
   }
 }
+function providerRefreshRecordForApply(plan, previous) {
+  const updated = plan.updatedRecord, disposition = previous?.recovery?.disposition;
+  if (disposition && previous.ref === plan.ref && previous.head === plan.previousHead
+    && previous.baseSha === plan.previousBaseSha && previous.worktree === plan.worktree
+    && providerRebindDigest(previous) === plan.previousRecordSha256
+    && updated?.ref === plan.ref && updated.head === plan.head && updated.baseSha === plan.baseSha
+    && updated.worktree === plan.worktree && updated.recovery?.disposition?.head === plan.previousHead
+    && providerRebindDigest(updated) === providerRebindDigest({ ...previous, head: plan.head, baseSha: plan.baseSha })) {
+    updated.recovery = { ...previous.recovery,
+      disposition: { ...disposition, head: plan.head } };
+  }
+  return validateProviderRefreshRecord(updated);
+}
 function providerPathRange(left, right, cwd) {
   const value = observeGit(['diff', '--name-only', '-z', '--no-renames', left, right], {
     cwd, binary: true, allowFail: true,
@@ -378,6 +391,12 @@ function providerRefreshReceipt(plan, resumed, repository) { bindProviderWorkflo
   return { schema: 'agentic-os/provider-lane-rebind-receipt/v1', ref: plan.ref, pr: plan.pr,
     worktree: plan.worktree, previousHead: plan.previousHead, head: plan.head,
     previousBaseSha: plan.previousBaseSha, baseSha: plan.baseSha, planDigest: plan.digest, providerVerified: true,
+    recoveryDisposition: plan.updatedRecord.recovery?.disposition ? {
+      outcome: plan.updatedRecord.recovery.disposition.outcome,
+      head: plan.updatedRecord.recovery.disposition.head,
+      cleanupAuthorized: plan.updatedRecord.recovery.disposition.cleanupAuthorized,
+      deploymentAuthorized: plan.updatedRecord.recovery.disposition.deploymentAuthorized,
+    } : null,
     providerAuthority: false, integrationProof: false, cleanupAuthority: false, deploymentAuthority: false,
     retainedRefs: true, resumed };
 }
@@ -442,7 +461,14 @@ export function planProviderLaneRefresh({ cwd = process.cwd(), ref, pr, expected
   if (changedPaths.some(path => untracked.some(local => overlaps(path, local))))
     throw providerRebindBlock('untracked-collision', 'provider update would replace or cover a visible or ignored local path');
   const expectedRefs = [...new Map([[record.base, expectedBase], [profile.canonical.localRef, expectedBase]])];
-  const updatedRecord = { ...record, head: expectedHead, baseSha: expectedBase };
+  // Carry an already accepted loss decision across this exact provider-only
+  // merge. The decision remains scoped to the same checkout and ref; the plan
+  // digest binds the new head and apply revalidates the entire record.
+  const disposition = record.recovery?.disposition;
+  const recovery = disposition ? { ...record.recovery,
+    disposition: { ...disposition, head: expectedHead } } : record.recovery;
+  const updatedRecord = { ...record, head: expectedHead, baseSha: expectedBase,
+    ...(recovery ? { recovery } : {}) };
   validateProviderRefreshRecord(updatedRecord);
   const body = { schema: PROVIDER_REBIND_SCHEMA, root, ref, pr, worktree, previousHead: record.head,
     previousBaseSha: record.baseSha, head: expectedHead, base: record.base, baseSha: expectedBase,
@@ -471,7 +497,7 @@ export function applyProviderLaneRefresh({ cwd = process.cwd(), planPath, author
   if (root !== plan.root || profile?.profileDigest !== plan.profileDigest
     || authorization !== `agentic-os:provider-lane-rebind:${plan.digest}`)
     throw providerRebindBlock('authorization', 'repository, profile or exact plan authorization differs');
-  validateProviderRefreshRecord(plan.updatedRecord);
+  plan.updatedRecord = providerRefreshRecordForApply(plan, get(plan.ref, root));
   if (plan.updatedRecord.ref !== plan.ref || plan.updatedRecord.head !== plan.head
     || plan.updatedRecord.base !== plan.base || plan.updatedRecord.baseSha !== plan.baseSha)
     throw providerRebindBlock('cache-record', 'post-refresh lane record identity differs from the authorized plan');
