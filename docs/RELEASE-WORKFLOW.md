@@ -30,6 +30,9 @@ Tracked edits, collisions or identity drift require recovery.
 Batch: `agentic-os complete-adlc --worktrees=<registered-root>`.
 Source closure never implies product delivery. See [DEPLOY](../guides/DEPLOY-WORKFLOW.md).
 
+Cross-repo inventory: `node scripts/agentic-os-worktree-completion-preflight.mjs`
+with `--worktrees-root=<absolute-directory>`; skipped paths set `scanComplete:false`.
+
 For asset releases, verify current local owner refs with `npm run fleet:reuse -- --root=<consumer> --fresh`.
 
 ## Verify Dev

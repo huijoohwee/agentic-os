@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
 import { git } from '../src/git.mjs';
@@ -8,6 +8,7 @@ import {
   LANE_BRANCH_LIMIT, laneBranches, laneBranchSummary, lanePath, reapLaneBranches, worktreeRoot, assertProvisionable, provision,
 } from '../src/worktree.mjs';
 import { parseReapRefBatch } from '../bin/agentic-os-argv.mjs';
+import { inspectWorktreeCompletionRoot } from '../scripts/agentic-os-worktree-completion-preflight.mjs';
 
 function fixture(t) {
   const parent = mkdtempSync(join(tmpdir(), 'agentic-os-lane-inventory-'));
@@ -23,6 +24,18 @@ function fixture(t) {
   t.after(() => rmSync(parent, { recursive: true, force: true }));
   return { parent, root, run };
 }
+
+test('cross-repository completion preflight is read-only and rejects relative roots', t => {
+  const parent = mkdtempSync(join(realpathSync(tmpdir()), 'agentic-os-completion-preflight-'));
+  const root = join(parent, 'worktrees'); mkdirSync(root);
+  t.after(() => rmSync(parent, { recursive: true, force: true }));
+  const report = inspectWorktreeCompletionRoot(root);
+  assert.equal(report.schema, 'agentic-os/worktree-completion-preflight/v1');
+  assert.equal(report.observationOnly, true); assert.equal(report.authorizesEffects, false);
+  assert.equal(report.providerCalls, 0); assert.equal(report.effectsApplied, false);
+  assert.equal(report.scanComplete, true); assert.deepEqual(report.rows, []);
+  assert.throws(() => inspectWorktreeCompletionRoot('relative'), { reason: 'blocked-worktree-preflight-root' });
+});
 
 test('one registry parent isolates every repository and lane', (t) => {
   const { parent, root, run } = fixture(t);
