@@ -421,15 +421,11 @@ export async function main(allowedCommands = null) {
       case 'status': return cmdStatus(root, argv, profile, policy);
       case 'reap': return cmdReap(root, argv, policy, profile);
       case 'finish': return cmdFinish(root, argv, policy, profile);
-      case 'completion': {
-        const completion = await import('./agentic-os-completion-status.mjs');
-        if (argv[0] === 'preflight') return completion.runWorktreeCompletionPreflight(
-          option(argv, 'worktrees-root'), out);
-        return completion.runCompletionStatus(root, option(argv, 'ref'), policy, profile, out, {
+      case 'completion': return (await import('./agentic-os-completion-status.mjs'))
+        .runCompletionStatus(root, option(argv, 'ref'), policy, profile, out, {
           preservationPath: option(argv, 'preservation'), cleanupReceiptPath: option(argv, 'cleanup-receipt'),
           integrationReceiptPath: option(argv, 'integration-receipt'), retirementReceiptPath: option(argv, 'retirement-receipt'),
         });
-      }
       case 'canonical-sync': return (await import('./agentic-os-auxiliary.mjs')).runCanonicalSync(root, argv, policy);
       case 'reconcile': requireCanonical(root, policy); return (await import('./agentic-os-auxiliary.mjs')).runReconcile(root, argv, policy);
       case 'queue': return cmdQueue(root, argv, profile);

@@ -1,7 +1,7 @@
 /** Exact local completion preflight. No provider call, fetch, authority or effect. */
 import { createHash } from 'node:crypto';
-import { lstatSync, readdirSync, realpathSync } from 'node:fs'; import { isAbsolute, join, relative, resolve, sep } from 'node:path'; import { commonDir, currentBranch, headSha, isAncestor, observeGit, repoRoot, worktrees } from '../src/git.mjs'; import { privateDirectoryIdentity } from '../src/file-integrity.mjs'; import { trustedRepositoryProfile } from './agentic-os-auxiliary.mjs';
-import { isLaneRef } from '../src/lane-id.mjs'; import { providerPolicy, successorLineage } from '../src/lane-state.mjs';
+import { lstatSync, realpathSync } from 'node:fs'; import { isAbsolute, join } from 'node:path'; import { commonDir, currentBranch, headSha, isAncestor, observeGit, repoRoot, worktrees } from '../src/git.mjs'; import { privateDirectoryIdentity } from '../src/file-integrity.mjs'; import { trustedRepositoryProfile } from './agentic-os-auxiliary.mjs';
+import { isLaneRef } from '../src/lane-id.mjs'; import { successorLineage } from '../src/lane-state.mjs';
 import { exactCurrentIntegrationProof, integrationProof, successorIntegrationProof } from '../src/patch-identity.mjs';
 import { observeRetainedQuarantineEvidence, observeRetainedWorktreeQuarantine, observeDiscardedQuarantineEvidence } from '../src/cleanup-quarantine.mjs';
 import { verifySuccessorPreservation, readUserCleanupJson } from './agentic-os-cleanup-user.mjs';
@@ -13,7 +13,6 @@ import { DELIVERY_DISPOSITION_SET_PATH, bindIntegrationOperationReceipt, bindRet
 import { LEGACY_WORKTREE_CLEANUP_RECEIPT_SCHEMA, WORKTREE_CLEANUP_RECEIPT_SCHEMA,
   validateWorktreeCleanupReceipt } from '../src/cleanup-records.mjs';
 import { observeUnpublishedLaneAbandonment } from './agentic-os-lane-abandon.mjs';
-import { LANE_BRANCH_LIMIT } from '../src/worktree.mjs';
 const AUTHORITY_POLICY = '.github/adlc-authority-policy.json', TRANSITION_POLICY = '.agentic-os/github-transition-policy.json', AUTHORITY_WORKFLOW = '.github/workflows/adlc-authority.yml', TRANSITION_WORKFLOW = '.github/workflows/adlc-transition.yml';
 const read = (cwd, args) => observeGit(args, { cwd, allowFail: true, maxBuffer: 131072 }), committed = (root, revision, path) => observeGit(['show', `${revision}:${path}`], { cwd: root, allowFail: true, raw: true, encoding: 'utf8', maxBuffer: 131072 });
 export const retirementReviewLocator = (repository, laneRecord, preservationReceipt) => {
@@ -258,108 +257,6 @@ export function runCompletionStatus(root, ref, policy, profile, out = console.lo
   out(JSON.stringify(inspectCompletionStatus(root, ref, policy, profile,
     { preservationReceipt, cleanupReceipt, integrationReceipt, retirementReceipt, retirementReceiptError, authorityRoot })));
   return 0;
-}
-
-const PREFLIGHT_DEPTH = 3, PREFLIGHT_ENTRY_LIMIT = 8192;
-function preflightError(reason, message) { return Object.assign(new Error(message), { reason: `blocked-worktree-preflight-${reason}` }); }
-function discoverWorktrees(root) {
-  const candidates = [], warnings = { symlinksSkipped: 0, depthLimitedPaths: [], unreadablePaths: [] }; let entriesSeen = 0;
-  function visit(directory, depth) {
-    const marker = lstatSync(join(directory, '.git'), { throwIfNoEntry: false });
-    if (marker) { candidates.push({ path: directory, marker }); return; }
-    if (depth >= PREFLIGHT_DEPTH) { warnings.depthLimitedPaths.push(directory); return; }
-    let entries;
-    try { entries = readdirSync(directory, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name)); }
-    catch (error) { warnings.unreadablePaths.push({ path: directory, reason: error.code ?? 'directory-read-failed' }); return; }
-    entriesSeen += entries.length;
-    if (entriesSeen > PREFLIGHT_ENTRY_LIMIT) throw preflightError('entry-budget', `scan exceeds ${PREFLIGHT_ENTRY_LIMIT} directory entries`);
-    for (const entry of entries) {
-      if (entry.isSymbolicLink()) { warnings.symlinksSkipped += 1; continue; }
-      if (entry.isDirectory()) visit(join(directory, entry.name), depth + 1);
-    }
-  }
-  visit(root, 0);
-  if (candidates.length > LANE_BRANCH_LIMIT)
-    throw preflightError('candidate-budget', `scan exceeds ${LANE_BRANCH_LIMIT} candidate paths`);
-  return { candidates, warnings };
-}
-function blockedPreflightRow(path, reason, message, details = {}) {
-  return { path, status: 'blocked', reason, message, ...details };
-}
-function worktreeContext(path) {
-  const root = repoRoot(path), key = realpathSync(commonDir(root)), registrations = worktrees(root),
-    observed = trustedRepositoryProfile(root), profile = observed.profile;
-  if (!profile) throw preflightError('profile-missing', 'trusted repository profile is unavailable');
-  const policy = providerPolicy(profile), canonical = registrations.find(row => row.branch === policy.protectedBranch && !row.detached);
-  if (!canonical) throw preflightError('canonical-missing', 'trusted canonical worktree is not registered');
-  const canonicalRoot = realpathSync(canonical.path), canonicalProfile = trustedRepositoryProfile(canonicalRoot).profile;
-  if (!canonicalProfile || canonicalProfile.repository !== profile.repository
-    || canonicalProfile.profileDigest !== profile.profileDigest)
-    throw preflightError('profile-drift', 'lane and canonical trusted profiles differ');
-  return { key, root: canonicalRoot, profile: canonicalProfile, policy, registrations };
-}
-export function inspectWorktreeCompletionRoot(worktreesRoot) {
-  if (typeof worktreesRoot !== 'string' || !isAbsolute(worktreesRoot))
-    throw preflightError('root', 'worktrees root must be an absolute path');
-  const root = resolve(worktreesRoot), stat = lstatSync(root, { throwIfNoEntry: false });
-  if (!stat?.isDirectory() || stat.isSymbolicLink() || realpathSync(root) !== root)
-    throw preflightError('root', 'worktrees root must be an existing direct directory without symlinks');
-  if (lstatSync(join(root, '.git'), { throwIfNoEntry: false }))
-    throw preflightError('root-is-repository', 'pass a directory containing worktrees, not a repository checkout');
-  const { candidates, warnings } = discoverWorktrees(root), contexts = new Map(), rows = [];
-  for (const candidate of candidates) {
-    const path = candidate.path;
-    if (candidate.marker.isSymbolicLink() || !(candidate.marker.isFile() || candidate.marker.isDirectory())) {
-      rows.push(blockedPreflightRow(path, 'git-marker-unsafe', 'worktree Git marker is not a regular file or directory')); continue;
-    }
-    try {
-      if (realpathSync(path) !== path || !relative(root, path) || relative(root, path).startsWith(`..${sep}`))
-        throw preflightError('path-identity', 'candidate path escapes the requested root');
-      repoRoot(path);
-      const common = realpathSync(commonDir(path)), branch = currentBranch(path), head = headSha('HEAD', path);
-      if (!branch || !head) { rows.push(blockedPreflightRow(path, 'detached-worktree', 'candidate has no attached branch and commit', { head })); continue; }
-      if (!isLaneRef(branch)) { rows.push({ path, branch, head, status: 'not-lane', reason: 'branch-not-agent-lane' }); continue; }
-      if (!contexts.has(common)) {
-        try { contexts.set(common, { value: worktreeContext(path) }); }
-        catch (error) { contexts.set(common, { error: { reason: error.reason ?? 'repository-observation-failed', message: error.message } }); }
-      }
-      const cached = contexts.get(common);
-      if (cached.error) { rows.push(blockedPreflightRow(path, cached.error.reason, cached.error.message, { branch, head })); continue; }
-      const context = cached.value;
-      const registered = context.registrations.some(row => row.branch === branch && row.path === path && !row.detached);
-      if (!registered) { rows.push(blockedPreflightRow(path, 'worktree-unregistered', 'candidate is not an exact registered worktree', { branch, head })); continue; }
-      try {
-        const report = inspectCompletionStatus(context.root, branch, context.policy, context.profile), closeout = report.closeout;
-        rows.push({ path, repository: report.repository, profileDigest: report.profileDigest,
-          ref: branch, head, canonicalRevision: report.canonicalRevision,
-          remoteTrackingRevision: report.remoteTrackingRevision, status: closeout.adlcState,
-          changeClass: report.changeClass, sourceIntegrated: closeout.sourceIntegrated,
-          canonicalCurrent: closeout.canonicalCurrent, completionScope: closeout.completionScope,
-          sourceState: closeout.sourceState, deliveryState: closeout.deliveryState, retentionState: closeout.retentionState,
-          cleanupSatisfied: closeout.cleanupSatisfied, residueDisposition: closeout.residueDisposition,
-          blockers: report.findings.filter(item => item.applicable !== false).map(item => item.code), nextAction: closeout.nextAction });
-      } catch (error) { rows.push(blockedPreflightRow(path, error.reason ?? 'completion-observation-failed', error.message, { branch, head })); }
-    } catch (error) { rows.push(blockedPreflightRow(path, error.reason ?? 'repository-identity-invalid', error.message)); }
-  }
-  rows.sort((a, b) => a.path.localeCompare(b.path));
-  const counts = { candidates: candidates.length,
-    worktrees: rows.filter(row => row.ref || row.branch).length,
-    registeredLanes: rows.filter(row => row.ref).length,
-    complete: rows.filter(row => ['complete', 'source_complete'].includes(row.status)).length,
-    blocked: rows.filter(row => row.status === 'blocked').length,
-    continuable: rows.filter(row => row.status === 'continuable').length,
-    nonLane: rows.filter(row => row.status === 'not-lane').length,
-    unclassified: rows.filter(row => !row.ref && !row.branch).length };
-  return { schema: 'agentic-os/worktree-completion-preflight/v1', observationOnly: true, authorizesEffects: false,
-    providerCalls: 0, effectsApplied: false, worktreesRoot: root,
-    scanComplete: warnings.depthLimitedPaths.length === 0 && warnings.unreadablePaths.length === 0,
-    counts, scanWarnings: warnings, rows };
-}
-export function runWorktreeCompletionPreflight(worktreesRoot, out = console.log) {
-  try { out(JSON.stringify(inspectWorktreeCompletionRoot(worktreesRoot))); return 0; }
-  catch (error) { out(JSON.stringify({ schema: 'agentic-os/worktree-completion-preflight/v1', observationOnly: true,
-    authorizesEffects: false, providerCalls: 0, effectsApplied: false,
-    error: error.reason ?? 'blocked-worktree-preflight', message: error.message })); return 1; }
 }
 
 /** Summarize local closeout from the exact lane or its registered canonical checkout. */

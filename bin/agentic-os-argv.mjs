@@ -221,9 +221,7 @@ export function validateCommandArguments(command, argv) {
     case 'finish': return exact(argv, { options: ['ref'], requiredOptions: ['ref'] });
     case 'completion': return argv[0] === 'status'
       ? exact(argv, { min: 1, options: ['ref', 'preservation', 'cleanup-receipt', 'integration-receipt', 'retirement-receipt'], requiredOptions: ['ref'] })
-      : argv[0] === 'preflight'
-        ? exact(argv, { min: 1, max: 1, options: ['worktrees-root'], requiredOptions: ['worktrees-root'] })
-        : 'completion requires status or preflight';
+      : 'completion requires status --ref=<lane>';
     case 'autonomy-class':
       return exact(argv, { options: ['base', 'head'], flags: ['json'] });
     case 'observe': return argv.includes('--checks')
