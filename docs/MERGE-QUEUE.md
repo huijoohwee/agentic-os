@@ -24,15 +24,9 @@ any stronger existing policy.
 | `integration-method:squash` | squash is the only merge method | One protected commit per lane |
 | `history:linear` | linear history required | Selects a consumer's history policy |
 
-The two ordering capabilities conflict and validation rejects a profile that selects both. Required
-check contexts always come from `requiredChecks`, including contexts with spaces; queue and strict
-check policy require at least one context. Capabilities not
-selected remain unprescribed, so GitHub, another provider, or a local-only repository can retain its
+Capabilities not selected remain unprescribed, so GitHub, another provider, or a local-only repository can retain its
 own integration mechanism. `delete_branch_on_merge` is always **off** because every v1 profile
 retains refs until authenticated retirement and a separate cleanup receipt.
-
-Turning the queue on while leaving `strict` on is the common mistake: the two mechanisms solve the
-same problem and stack badly. Enable the queue, then turn `strict` off in the same change.
 
 GitHub auto-merge is required by merge queues, not proof of tested ordering. E18 arms it only with
 exact authorization and observed strict fresh-base checks or a selected queue with `merge_group`;

@@ -19,9 +19,6 @@ Lane records are non-authoritative hints stored as immutable Git blobs behind th
 authority. The sole accepted legacy projection is the retired nonnegative `ejections` count; other malformed
 or unknown shapes fail closed.
 
-Lane survey inventory is bounded to 256 local `refs/heads/agent/*` branches. At the first overflow it
-refuses before classifying or retiring anything; recovery must first partition retained refs.
-
 ## States
 
 | State | Meaning | Terminal |
@@ -35,20 +32,10 @@ refuses before classifying or retiring anything; recovery must first partition r
 `integrated` is still not lane closure. Under canonical-dev, END ADLC also needs canonical sync back to
 the fetched canonical remote ref plus separate retirement and cleanup receipts.
 
-## Events and legal transitions
+## Transitions and refusals
 
-| From | Event | To | Guards |
-|---|---|---|---|
-| `planned` | `provision` | `active` | `baseFetched` |
-| `active` | `author` | `active` | `onLaneWorktree` |
-| `active` | `publish` | `published` | `clean`, `hasCommits`, `pushed` |
-| `published` | `enqueue` | `queued` | `orderingDelegated`, exact `providerHandoff` receipt |
-| `published` | `successor` | `published` | onLaneWorktree, clean, predecessorExact, descendant, destinationAbsent |
-| `queued` | `integrate` | `integrated` | `integratedProof` |
-| `active` | `integrate` | `integrated` | `integratedProof` |
-| `published` | `integrate` | `integrated` | `integratedProof` |
-
-Anything absent from this table is illegal and returns a typed refusal.
+`TRANSITIONS` and `REFUSALS` in `src/lane-state.mjs` are the only table. Absent events fail closed.
+Refusals name the upstream owner, never a cleanup task.
 
 ## Computed autonomy class
 
@@ -64,23 +51,6 @@ Candidate-side `land` never arms ordering. Promotion must be evaluated with trus
 `queued` is reached only when an externally authorized adapter re-observes the exact pull-request head
 in a native merge queue. An auto-merge request alone is not tested protected ordering, so it remains
 `published`. No `restack` or `eject` event is implemented; absent events fail closed.
-
-## Typed refusals
-
-Every blocked transition returns one of these. They name the upstream owner, never a cleanup task.
-
-| Reason | Meaning |
-|---|---|
-| `blocked-illegal-transition` | The event is not defined for this state |
-| `blocked-canonical-authoring` | The write target is the profile's canonical branch worktree |
-| `blocked-dirty` | Uncommitted tracked changes in the lane worktree |
-| `blocked-no-queue` | The merge queue is not enabled on the protected branch |
-| `blocked-not-pushed` | Local commits are not on the remote lane ref |
-| `blocked-provider-handoff` | Exact provider head or tested-ordering receipt is absent |
-| `blocked-not-integrated` | No integration proof, so nothing may be deleted |
-| `blocked-successor-predecessor` | Published predecessor identity is invalid |
-| `blocked-successor-descendant` | Local head is not its descendant |
-| `blocked-successor-destination` | Successor destination already exists |
 
 ## Integration proof
 

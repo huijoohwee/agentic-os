@@ -16,7 +16,7 @@ multi-worktree, multi-agent development that lands minimal reviewed diffs on a c
 Node.js 20.11+, Git, npm; zero runtime dependencies; FOSS and hard USD 0 cap by default.
 
 Core operating invariants (owned below): `evaluator != implementer` (no self-graded verdict), bounded
-always-load byte (`40 KB`) and module caps, disjoint worktree write scopes, actual/null cost fields per
+always-load byte and module caps, disjoint worktree write scopes, actual/null cost fields per
 effect, and separate receipts per proof, retirement, cleanup, sync, deploy, and rollback. This page is
 the repository entry point and routes to owners without duplicating their contracts.
 

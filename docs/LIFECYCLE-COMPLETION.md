@@ -7,11 +7,7 @@ local canonical checkout is synced to that fetched revision.
 Guides: [authority](../guides/CLEANUP-AUTHORITY.md), [local](../guides/USER-CLEANUP.md),
 [GitHub adapter](../guides/GITHUB-AUTHORITY-ADAPTER.md).
 
-## Stable package surfaces
-
-Owned surfaces: `agentic-os/records/completion`, `agentic-os/adapters/github-authority-client`,
-`agentic-os/adapters/github-transition-client`, `agentic-os/adapters/github-transition-authority`,
-`agentic-os/adapters/github-transition-policy`, and `agentic-os/adapters/worktree-cleanup`.
+## Effect plans
 
 Effect plans bind target, candidate, snapshot, predecessor, authority, closed effects, and parameters.
 Requests cite `effect-plan:sha256:<planByteDigest>` once. Only live adapters authenticate GitHub with bound policy.

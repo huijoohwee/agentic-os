@@ -16,7 +16,7 @@ export const ROOT = join(HERE, '..');
 export const BUDGET = Object.freeze({
   agentsFileBytes: 4 * 1024,
   perDocBytes: 12 * 1024,
-  alwaysLoadBytes: 40 * 1024,
+  alwaysLoadBytes: 36 * 1024,
   maxLineChars: 120,
 });
 

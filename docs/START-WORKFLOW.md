@@ -4,7 +4,6 @@ Canonical checkout only. Run `npm run lane -- <scope> --write=<paths> [--plan=<P
 START locks, fetches and checks scope; it reuses or creates a registered worktree under
 `.worktrees/<repo>/<device>--<lane>` (or configured root). Edit there.
 Lanes share refs, not files or indexes; independent clones cannot START.
-AOS forbids `~/.codex/worktrees` and `$CODEX_HOME/worktrees`, including overrides.
 Routine work needs no mission; navigation never enrolls a task.
 Resume an open, unqueued PR with history intact. Scope expansion is explicit.
 Reserve the owner or consumer fix per [fleet rules](../guides/prd-tad-adr-mvp-gtm-fleet-registry.md#operator-rules).

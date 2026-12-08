@@ -537,3 +537,20 @@ test('default closeout waits on post-merge CI before any cleanup', async () => {
   assert.equal(result.nextAction, 'verify-dev-release');
   assert.deepEqual(result.devRelease, { ready: false, reason: 'CI pending' });
 });
+
+test('merge queue and strict checks conflict, and either needs a required check', () => {
+  const policyProfile = (capabilities, requiredChecks) => createRepositoryProfile({
+    repository: 'github.com/example/repo',
+    canonical: { localRef: 'refs/heads/main', remoteRef: 'refs/remotes/origin/main' },
+    adapters: { repository: { id: 'git', version: '1' }, provider: { id: 'github', version: '1' } },
+    capabilities, requiredChecks });
+  const pr = 'protected-integration:pull-request';
+  const queue = 'tested-protected-ordering:merge-queue';
+  const strict = 'required-check-policy:strict';
+  assert.throws(() => providerPolicy(policyProfile([pr, queue, strict], ['test'])),
+    /conflicts with strict checks/u);
+  assert.throws(() => providerPolicy(policyProfile([pr, queue], [])), /at least one required check/u);
+  assert.throws(() => providerPolicy(policyProfile([pr, strict], [])), /at least one required check/u);
+  assert.doesNotThrow(() => providerPolicy(policyProfile([pr, queue], ['test'])));
+  assert.doesNotThrow(() => providerPolicy(policyProfile([pr, strict], ['test'])));
+});
