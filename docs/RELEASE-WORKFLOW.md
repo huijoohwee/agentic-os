@@ -6,6 +6,8 @@
    Parking/abandonment requires an explicit owner decision.
    Corrections fast-forward the same open, unqueued PR; preserve history and refresh checks.
    Use successors after publish. Preflight base, active PRs and workflow SHA before CI.
+   Once CI passes on a clean lane HEAD, `npm run check -- --ci-run=<run id>` replaces the local rerun
+   (not with `--committed` or `--fresh`).
 3. END from canonical selects only caller-authorized effects:
 
    ```sh
