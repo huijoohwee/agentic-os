@@ -225,9 +225,67 @@ export function measure(root = ROOT) {
   return { entries, total };
 }
 
+const formatBudgetBytes = (bytes) => bytes % 1024 === 0
+  ? `${bytes / 1024} KB` : `${bytes.toLocaleString('en-US')} bytes`;
+
+function markdownCells(line) {
+  return line.startsWith('|') && line.endsWith('|')
+    ? line.slice(1, -1).split('|').map((cell) => cell.trim()) : null;
+}
+
+export function documentationBudgetViolations(root = ROOT) {
+  const path = 'docs/BUDGETS.md';
+  let document;
+  try {
+    document = new TextDecoder('utf-8', { fatal: true }).decode(readBoundedFile(
+      join(root, path), BUDGET.perDocBytes, 'budget documentation',
+    ));
+  } catch {
+    return [contractFailure('budget-doc-unreadable', path, 'unreadable',
+      'bounded regular UTF-8 file', 'restore the code-owned budget table')];
+  }
+
+  const sectionStart = document.indexOf('## Documentation budget\n');
+  const sectionEnd = sectionStart < 0 ? -1 : document.indexOf('\n## ', sectionStart + 1);
+  const section = sectionStart < 0 ? '' : document.slice(sectionStart,
+    sectionEnd < 0 ? document.length : sectionEnd);
+  const table = section.split('\n').map(markdownCells).filter((cells) => cells !== null);
+  if (!table.some((cells) => cells[0] === 'Scope' && cells[1] === 'Cap')) return [contractFailure(
+    'budget-doc-table', path, 'missing documentation budget table', 'Scope | Cap',
+    'restore the code-owned budget table before changing its values',
+  )];
+
+  const expected = [
+    ['`AGENTS.md`', formatBudgetBytes(BUDGET.agentsFileBytes)],
+    ['Any single file in `docs/`', formatBudgetBytes(BUDGET.perDocBytes)],
+    ['Always-load set (`AGENTS.md` + `docs/`)', formatBudgetBytes(BUDGET.alwaysLoadBytes)],
+    ['Any authored line', `${BUDGET.maxLineChars.toLocaleString('en-US')} characters`],
+    ['Universal runtime prompt', `${RUNTIME_PROMPT_CONTRACT.maxBytes.toLocaleString('en-US')} UTF-8 bytes`],
+  ];
+  const found = [];
+  for (const [scope, cap] of expected) {
+    const matches = table.filter((cells) => cells[0] === scope);
+    if (matches.length !== 1) {
+      found.push(contractFailure('budget-doc-row', path, `${scope} rows=${matches.length}`,
+        `${scope} rows=1`, 'keep one documentation row for each code-owned budget'));
+    } else if (matches[0][1] !== cap) {
+      found.push(contractFailure('budget-doc-cap', path, `${scope}: ${matches[0][1]}`,
+        `${scope}: ${cap}`, 'update the documented cap to match its code owner'));
+    }
+  }
+
+  const explanation = section.match(/^([^\n]+?) \(~[^\n)]+ tokens\) bounds fixed session overhead/mu)?.[1];
+  const expectedExplanation = formatBudgetBytes(BUDGET.alwaysLoadBytes);
+  if (explanation !== expectedExplanation) found.push(contractFailure(
+    'budget-doc-explanation-cap', path, explanation ?? 'missing', expectedExplanation,
+    'keep the fixed-session explanation aligned with the always-load cap',
+  ));
+  return found;
+}
+
 export function violations(root = ROOT) {
   const { entries, total } = measure(root);
-  const found = runtimeContractViolations(root);
+  const found = [...runtimeContractViolations(root), ...documentationBudgetViolations(root)];
 
   for (const entry of entries) {
     const cap = entry.path === 'AGENTS.md' ? BUDGET.agentsFileBytes : BUDGET.perDocBytes;
