@@ -19,7 +19,7 @@ Retained branches and open pull requests are separate inventories; neither impli
 | huijoohwee.github.io | ef8ce948d4bf884d87284557bce0a92af9f24282 |
 | huijoohwee | 73ecc8b3145e125f7eab5cab280ba2966419cc13 |
 
-The current lifecycle owner is `agentic-os/docs/{START-WORKFLOW,RELEASE-WORKFLOW,adlc-guidelines}.md`.
+The current lifecycle owner is `agentic-os/docs/{START-WORKFLOW,RELEASE-WORKFLOW,adlc-runtime-rules}.md`.
 The former ACOS workflow paths and site `agentic-sdlc-guidelines.md` are absent. Consumers generally route
 through their installed upstream package. This report does not recreate superseded controllers.
 

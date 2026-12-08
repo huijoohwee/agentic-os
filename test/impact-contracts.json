@@ -17,7 +17,7 @@
     },
     {
       "id": "runtime-and-document-contracts",
-      "inputs": ["AGENTS.md", "README.md", "DOCUMENTS.md", "FLEET.md", "docs/", "guides/", "templates/", "skills/"],
+      "inputs": ["AGENTS.md", "README.md", "DOCUMENTS.md", "FLEET.md", "docs/", "guides/", "templates/", "skills/", "audit/", "scripts/instruction-audit.mjs"],
       "tests": ["runtime-budgets.test.mjs", "evidence-doc.test.mjs", "portable-skills.test.mjs", "composition-architecture.test.mjs", "central-test-assets.test.mjs"]
     },
     {
@@ -107,6 +107,10 @@
     "__tests__/packed-setup.test.mjs": ["src/governance.mjs", "bin/agentic-os-hook-runtime.mjs", "__tests__/fixtures/"],
     "__tests__/setup-trust-ordering.test.mjs": ["bin/agentic-os-hooks.mjs"],
     "__tests__/public-api.test.mjs": ["package.json"],
+    "__tests__/doctor-start-regressions.test.mjs": ["package.json"],
+    "__tests__/release-common-complete.test.mjs": ["package.json"],
+    "__tests__/runtime-budgets.test.mjs": ["package.json"],
+    "__tests__/evidence-doc.test.mjs": ["package.json", "scripts/instruction-audit.mjs"],
     "__tests__/tracked-file-integrity.test.mjs": ["src/git-tracked.mjs"],
     "__tests__/test-impact.test.mjs": ["bin/agentic-os-test-impact.mjs", "bin/agentic-os-test-inputs.mjs"],
     "src/catalog-input.mjs": ["src/catalog-input.mjs"]

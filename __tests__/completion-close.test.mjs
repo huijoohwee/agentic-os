@@ -309,6 +309,26 @@ test('END combines selected effects, keeps receipts separate, and leaves product
   f.calls.length = 0; assert.equal(await runAuthorizedCloseout(f.input), 0);
   assert.deepEqual(f.calls, ['classify', 'release']); // Native release is idempotent; local receipts never authorize skipping proof.
 });
+test('END timing diagnostics count observed stages without changing effects or receipts', async () => {
+  const f = coreFixture(), metrics = []; let time = 0;
+  f.input.now = () => time;
+  f.input.onStageMetric = metric => metrics.push(metric);
+  const observe = f.input.observe;
+  f.input.observe = async () => { time += 2; return observe(); };
+  for (const [key, duration] of [['promote', 3], ['synchronize', 4], ['integrate', 5], ['cleanup', 6], ['release', 7]]) {
+    const operation = f.input[key];
+    f.input[key] = async (...args) => { time += duration; return operation(...args); };
+  }
+  assert.equal(await runAuthorizedCloseout(f.input), 0);
+  assert.deepEqual(f.calls, ['merge', 'sync', 'classify', 'cleanup', 'release']);
+  assert.equal(metrics.filter(metric => metric.phase === 'observe').length, 5);
+  assert.equal(metrics.find(metric => metric.phase === 'merge').elapsedMs, 3);
+  assert.equal(metrics.find(metric => metric.phase === 'sync').elapsedMs, 4);
+  assert.equal(metrics.find(metric => metric.phase === 'allocation-release').providerFacing, false);
+  assert.equal(metrics.filter(metric => metric.providerFacing).reduce((sum, metric) => sum + metric.stageInvocations, 0), 9);
+  assert.ok(metrics.every(metric => metric.schema === 'agentic-os/closeout-timing/v1' && metric.completed));
+  assert.deepEqual([...f.receipts.keys()], ['merge', 'sync', 'cleanup', 'allocation']);
+});
 test('END resumes after an interrupted sync without repeating the merged effect', async () => {
   const f = coreFixture(), synchronize = f.input.synchronize;
   f.input.synchronize = async () => { throw new Error('interrupted'); };

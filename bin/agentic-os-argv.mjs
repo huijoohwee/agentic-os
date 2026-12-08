@@ -42,7 +42,7 @@ function exact(argv, {
 function progressiveArguments(argv, directoryRequired = false) {
   if (flag(argv, 'apply')) {
     const error = exact(argv, { min: 1, max: 1, options: ['ref', 'expected-head', 'effects', 'authority-head', 'timeout-ms'],
-      flags: ['apply', 'stopped'], requiredOptions: ['ref'] });
+      flags: ['apply', 'stopped', 'timings'], requiredOptions: ['ref'] });
     if (error) return error;
     const selectedEffects = option(argv, 'effects') ?? 'end', effects = selectedEffects === 'end' ? ['merge', 'sync', 'cleanup'] : selectedEffects.split(','), expectedHead = option(argv, 'expected-head'), timeout = option(argv, 'timeout-ms');
     if (!isLaneRef(option(argv, 'ref')) || expectedHead !== null && !/^[a-f0-9]{40}$/u.test(expectedHead)
@@ -52,7 +52,7 @@ function progressiveArguments(argv, directoryRequired = false) {
     if (option(argv, 'authority-head') !== null && expectedHead !== null && option(argv, 'authority-head') !== expectedHead) return 'authority-head must match expected-head';
     return effects.includes('cleanup') && !flag(argv, 'stopped') ? 'cleanup effect requires --stopped' : null;
   }
-  const error = exact(argv, { min: 1, max: 1, options: ['worktrees', 'timeout-ms', 'ref'], flags: ['cleanup', 'stopped'], requiredOptions: directoryRequired ? ['worktrees'] : [] }); if (error) return error;
+  const error = exact(argv, { min: 1, max: 1, options: ['worktrees', 'timeout-ms', 'ref'], flags: ['cleanup', 'stopped', 'timings'], requiredOptions: directoryRequired ? ['worktrees'] : [] }); if (error) return error; if (flag(argv, 'timings')) return '--timings requires --apply';
   if (!directoryRequired && option(argv, 'worktrees') === null && option(argv, 'ref') === null) return 'complete-adlc requires --ref or --worktrees';
   return flag(argv, 'cleanup') ? flag(argv, 'stopped') ? null : '--cleanup requires --stopped' : flag(argv, 'stopped') ? '--stopped is only valid with --cleanup' : null;
 }

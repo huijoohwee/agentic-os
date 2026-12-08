@@ -1,13 +1,4 @@
-# AOS
+# Agentic OS
 
-Continuously obey the global
-`guides/SYSTEM-PROMPT-RUNTIME.md`; load `docs/adlc-runtime-rules.md` and one
-START/RELEASE/DEPLOY workflow only.
-- Keep authored bytes/evidence; checks/projections lack authority.
-- Agentic Design System owns shared UI tokens; pin exact revisions/digests; no forks/overrides/duplicates.
-- Batch disjoint repo work/checks; merge by dependency; recheck drift only.
-- END: finish authorized work, check, LAND/publish, RELEASE; park only by explicit owner decision.
-- Canonical read-only; scoped lanes; no published rebases.
-- `npm run reap` proves integration; separate cleanup/retire receipts.
-- Fix owners; remove replacements; honor budgets; contract-only shims.
-Run `npm run check`; report diff/evidence/risk.
+Follow `guides/SYSTEM-PROMPT-RUNTIME.md`, `docs/adlc-runtime-rules.md`, and the one workflow relevant to this task.
+If scope, owner, or authority is unclear, pause the dependent effect and ask for the missing fact.

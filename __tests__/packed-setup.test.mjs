@@ -298,8 +298,11 @@ test('packed setup is canonical, durable, integrity-bound, and no-clobber', asyn
     'install', '--ignore-scripts', '--no-package-lock', '--no-audit', '--no-fund', '--offline', '--save-exact', archive,
   ], { cwd: repository, stdio: 'pipe' });
   const installedRoot = join(repository, 'node_modules', 'agentic-os');
+  const evalEnvironment = { ...process.env };
+  delete evalEnvironment.NODE_TEST_CONTEXT;
   const installedEvals = execFileSync('npm', ['run', 'evals'], {
     cwd: installedRoot, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'],
+    env: evalEnvironment,
   });
   assert.match(installedEvals, /ok\s+always-load total/u);
   assert.match(installedEvals, /modules\s+\d+\/\d+/u);

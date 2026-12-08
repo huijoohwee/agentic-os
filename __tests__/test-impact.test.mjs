@@ -106,6 +106,32 @@ test('unmapped paths, shared configuration and opaque affected code broaden with
   const elsewhere = selectTests({ ...f, changed: ['src/isolated.mjs'] });
   assert.equal(elsewhere.mode, 'broad', 'an opaque loader may consume a changed file without a static edge');
 });
+
+test('known package script edits stay on their owning suites; other package edits remain broad', () => {
+  const f = fixture();
+  for (const name of ['doctor-start-regressions.test.mjs', 'release-common-complete.test.mjs', 'runtime-budgets.test.mjs'])
+    f.after.set(`__tests__/${name}`, file(''));
+  const contract = { ...f.contracts, dependencies: Object.fromEntries(
+    ['doctor-start-regressions.test.mjs', 'release-common-complete.test.mjs', 'runtime-budgets.test.mjs']
+      .map(name => [`__tests__/${name}`, ['package.json']])) };
+  f.after.set('test/impact-contracts.json', file(JSON.stringify(contract)));
+  const previous = JSON.parse(f.before.get('package.json').text);
+  previous.scripts = { end: 'old-end', 'instruction-audit': 'old-audit' };
+  const current = { ...previous, scripts: { ...previous.scripts, end: 'new-end', 'instruction-audit': 'new-audit' } };
+  f.before.set('package.json', file(JSON.stringify(previous)));
+  f.after.set('package.json', file(JSON.stringify(current)));
+  const targeted = selectTests({ ...f, changed: ['package.json'] });
+  assert.equal(targeted.mode, 'affected');
+  for (const name of ['doctor-start-regressions.test.mjs', 'release-common-complete.test.mjs', 'runtime-budgets.test.mjs'])
+    assert.ok(paths(targeted).includes(`__tests__/${name}`));
+  assert.ok(!targeted.suites.some(suite => suite.reasons.includes('broad-impact')));
+
+  const metadata = { ...current, name: 'unrelated-metadata-change' };
+  f.after.set('package.json', file(JSON.stringify(metadata)));
+  const broad = selectTests({ ...f, changed: ['package.json'] });
+  assert.equal(broad.mode, 'broad');
+  assert.ok(broad.reasons.includes('selector-or-command:package.json'));
+});
 test('no changes still runs safety sentinels, while all selects every suite', () => {
   const f = fixture();
   assert.deepEqual(paths(selectTests({ ...f, changed: [] })), ['__tests__/safety.test.mjs']);

@@ -9,11 +9,13 @@
 3. END from canonical selects only caller-authorized effects:
 
    ```sh
-   agentic-os complete-adlc --apply --ref=<lane> --stopped
+   npm run end -- --ref=<lane> --stopped
    ```
 
-   Default binds the published lane head and selects merge, sync, and cleanup; `--stopped` acknowledges cleanup.
+   END binds the published lane head and selects merge, sync, and cleanup; `--stopped` acknowledges cleanup.
    To pin the selection, use `--expected-head=<sha> --effects=merge,sync,cleanup --stopped`.
+   Add `--timings` to emit one JSON line per measured stage to stderr; `stageInvocations` counts phase calls,
+   and `providerFacing` marks stages that may contact an external provider. Timings never enter receipts.
 
 Merge requires green checks, [candidate review](../guides/REVIEW-PREVIEW.md) and verified zero-cost
 provider effects. Owners enable autonomous END merges with `docs-only` or `behavioral` in

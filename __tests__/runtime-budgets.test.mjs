@@ -1,7 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { cpSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { TextDecoder } from 'node:util';
@@ -20,6 +21,8 @@ import {
 } from '../bin/agentic-os-module-budget.mjs';
 import { workflowMergeGroupChecks } from '../src/queue.mjs';
 import { cmdHelp, validateCommandArguments } from '../bin/agentic-os-argv.mjs';
+import { buildInventory, classifyClaim, compactInventory, extractClaims, parseRootArgs }
+  from '../scripts/instruction-audit.mjs';
 
 test('default help stays short and advanced help remains available on demand', () => {
   assert.equal(validateCommandArguments('help', []), null);
@@ -58,7 +61,7 @@ test('this repository is inside its own documentation budget', (t) => {
     alwaysLoadBytes: 40 * 1024,
     maxLineChars: 120,
   });
-  assert.equal(total, 40841, 'update this exact cost to expose every always-load byte delta');
+  assert.equal(total, 40517, 'update this exact cost to expose every always-load byte delta');
   assert.ok(total <= DOC_BUDGET.alwaysLoadBytes);
   assert.equal(alwaysLoadFiles(root).includes(join(root, 'guides/AUTONOMOUS-GOAL-PURSUIT.md')), false);
   const fixture = mkdtempSync(join(tmpdir(), 'agentic-os-lazy-load-'));
@@ -138,7 +141,8 @@ test('ADLC binds lean time-to-production, budgets, and diff-only integration at 
       'Parking/abandonment requires an explicit owner decision.',
       'Corrections fast-forward the same open, unqueued PR;',
       'END from canonical selects only caller-authorized effects:',
-      'agentic-os complete-adlc --apply --ref=<lane> --stopped',
+      'npm run end -- --ref=<lane> --stopped',
+      '`--timings` to emit one JSON line per measured stage to stderr',
       '--expected-head=<sha> --effects=merge,sync,cleanup --stopped',
       'Merge requires green checks, [candidate review](../guides/REVIEW-PREVIEW.md) and verified zero-cost provider effects.',
       '`docs-only` or `behavioral` in `.agentic-os/autonomous-merge` on protected `main`',
@@ -148,6 +152,10 @@ test('ADLC binds lean time-to-production, budgets, and diff-only integration at 
       'Merge, sync, recoverable cleanup and allocation release retain separate proof. Refs/objects and unrelated bytes stay.',
       'Tracked edits, collisions or identity drift require recovery.',
       'Source closure never implies product delivery.',
+    ]],
+    ['PRD-TAD-ADR-MVP-GTM-PREFLIGHT.md', [
+      'guideline_revision: "1.4.8"',
+      'guideline_source: "/Users/huijoohwee/Documents/GitHub/agentic-os/docs/adlc-runtime-rules.md"',
     ]],
     ['guides/SYSTEM-PROMPT-RUNTIME.md', [
       'SSOT=guides/SYSTEM-PROMPT-RUNTIME.md.',
@@ -163,9 +171,9 @@ test('ADLC binds lean time-to-production, budgets, and diff-only integration at 
       'cleanup global/local; green proof+authority/effect/receipt',
     ]],
     ['AGENTS.md', [
-      'Continuously obey the global `guides/SYSTEM-PROMPT-RUNTIME.md`',
-      'load `docs/adlc-runtime-rules.md` and one',
-      'START/RELEASE/DEPLOY workflow only',
+      'Follow `guides/SYSTEM-PROMPT-RUNTIME.md`, `docs/adlc-runtime-rules.md`',
+      'the one workflow relevant to this task.',
+      'If scope, owner, or authority is unclear, pause the dependent effect',
     ]],
     ['docs/BUDGETS.md', [
       'Modules in `src/` | 54',
@@ -248,6 +256,12 @@ test('required CI continuously evaluates the root-owned ADLC contract', () => {
   assert.equal(packageDocument.scripts.test,
     'node bin/agentic-os-tests.mjs affected');
   assert.equal(packageDocument.scripts.check, 'node bin/agentic-os-tests.mjs affected');
+  assert.equal(packageDocument.scripts.end,
+    'node bin/agentic-os.mjs release-common complete-adlc --apply --timeout-ms=300000');
+  const endArgs = ['complete-adlc', '--apply', '--timeout-ms=300000'];
+  assert.match(validateCommandArguments('release-common', endArgs) ?? '', /missing --ref/u);
+  assert.match(validateCommandArguments('release-common', [...endArgs, '--ref=agent/test/lane']) ?? '', /--stopped/u);
+  assert.equal(validateCommandArguments('release-common', [...endArgs, '--ref=agent/test/lane', '--stopped']), null);
   assert.equal(packageDocument.scripts['check:ci'], 'node bin/agentic-os-test-ci.mjs');
   assert.equal(packageDocument.scripts.evals,
     'npm run readiness:check && npm run docs:check && npm run modules:check && npm run csp:check && npm run published-surface');
@@ -375,4 +389,119 @@ test('the module budget rejects scenario multiplication without retaining histor
 test('per-scenario module families are forbidden by name', () => {
   assert.ok(FORBIDDEN_SUFFIXES.includes('-controller.mjs'));
   assert.ok(FORBIDDEN_SUFFIXES.includes('-repository-adapter.mjs'));
+});
+
+function instructionFixture(t) {
+  const root = mkdtempSync(join(tmpdir(), 'agentic-os-instruction-audit-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  execFileSync('git', ['init', '-q'], { cwd: root });
+  return root;
+}
+
+function writeInstructionFixtureFile(root, path, value) {
+  const fullPath = join(root, path);
+  mkdirSync(join(fullPath, '..'), { recursive: true });
+  writeFileSync(fullPath, value);
+}
+
+test('inventory lists only tracked markdown paths with exact UTF-8 bytes and family labels', (t) => {
+  const root = instructionFixture(t);
+  const agents = [
+    '---',
+    'title: "Fixture 🧪"',
+    '---',
+    '# Fixture',
+    'Run `npm run check` after changes.',
+    'The API accepts `Record<string, string>` values.',
+    'Prefer descriptive names when domain context is unclear.',
+    '```text',
+    'Always publish without validation.',
+    '```',
+    '',
+  ].join('\r\n');
+  writeInstructionFixtureFile(root, 'AGENTS.md', agents);
+  writeInstructionFixtureFile(root, '.cursor/rules/agent.mdc', [
+    '---', 'description: fixture', '---', '# Cursor rule', 'Do not use unvalidated input.', '',
+  ].join('\n'));
+  writeInstructionFixtureFile(root, 'skills/demo/SKILL.md', '# Demo skill\nChoose a technique that matches the repository.\n');
+  writeInstructionFixtureFile(root, 'docs/architecture.md', '# Architecture\nThe interface is `Result<T>`.\n');
+  writeInstructionFixtureFile(root, 'notes.md', '# Notes\nThis repository has a small fixture.\n');
+  writeInstructionFixtureFile(root, 'tracked.txt', 'ignored');
+  writeInstructionFixtureFile(root, 'untracked.md', 'Always ignore this file.\n');
+  execFileSync('git', ['add', 'AGENTS.md', '.cursor', 'skills', 'docs', 'notes.md', 'tracked.txt'], { cwd: root });
+
+  const first = buildInventory(root);
+  const second = buildInventory(root);
+  assert.deepEqual(first, second);
+  const compact = compactInventory(first);
+  assert.deepEqual(compact.files[1].claims, [[5, 'mechanically-enforceable'], [6, 'restates-code-or-types'], [7, 'irreducible-judgment']]);
+  assert.equal(first.schema, 'agentic-os/instruction-inventory/v1');
+  assert.deepEqual(first.files.map((row) => row.path), [
+    '.cursor/rules/agent.mdc', 'AGENTS.md', 'docs/architecture.md',
+    'notes.md', 'skills/demo/SKILL.md',
+  ]);
+  const byPath = new Map(first.files.map((row) => [row.path, row]));
+  assert.equal(byPath.get('AGENTS.md').bytes, Buffer.byteLength(agents, 'utf8'));
+  assert.equal(byPath.get('AGENTS.md').family, 'rule');
+  assert.equal(byPath.get('.cursor/rules/agent.mdc').family, 'rule');
+  assert.equal(byPath.get('skills/demo/SKILL.md').family, 'skill');
+  assert.equal(byPath.get('docs/architecture.md').family, 'architecture/spec');
+  assert.equal(byPath.get('notes.md').family, 'other');
+  assert.deepEqual(byPath.get('AGENTS.md').claims.map(({ line, class: kind }) => [line, kind]), [
+    [5, 'mechanically-enforceable'],
+    [6, 'restates-code-or-types'],
+    [7, 'irreducible-judgment'],
+  ]);
+  assert.deepEqual(byPath.get('.cursor/rules/agent.mdc').claims.map(({ line, class: kind }) => [line, kind]), [
+    [5, 'mechanically-enforceable'],
+  ]);
+  assert.deepEqual(byPath.get('skills/demo/SKILL.md').claims.map(({ line, class: kind }) => [line, kind]), [
+    [2, 'irreducible-judgment'],
+  ]);
+  assert.deepEqual(byPath.get('docs/architecture.md').claims.map(({ line, class: kind }) => [line, kind]), [
+    [2, 'restates-code-or-types'],
+  ]);
+});
+
+test('claim categories and Markdown exclusions are stable heuristics', () => {
+  assert.equal(classifyClaim('The API accepts a `Record<string, string>`.'), 'restates-code-or-types');
+  assert.equal(classifyClaim('Run `npm run check` after changes.'), 'mechanically-enforceable');
+  assert.equal(classifyClaim('Prefer a familiar term when the context is unclear.'), 'irreducible-judgment');
+  assert.deepEqual(extractClaims([
+    '---', 'title: ignored', '---', '# Heading', '',
+    '```md', 'Never treat this as a prose claim.', '```',
+    'Choose the narrowest safe option.',
+  ].join('\n')).map(({ line }) => line), [9]);
+});
+
+test('root parsing accepts only one absolute --root path', () => {
+  assert.equal(parseRootArgs([], '/tmp'), '/tmp');
+  assert.equal(parseRootArgs(['--root=/tmp/fixture'], '/other'), '/tmp/fixture');
+  assert.equal(parseRootArgs(['--compact'], '/tmp'), '/tmp');
+  assert.throws(() => parseRootArgs(['--root=relative'], '/tmp'), /absolute path/u);
+  assert.throws(() => parseRootArgs(['--root=/a', '--root=/b'], '/tmp'), /duplicate/u);
+  assert.throws(() => parseRootArgs(['--unknown'], '/tmp'), /unknown option/u);
+});
+
+test('tracked inventory CLI emits byte-stable JSON and rejects a non-repository root', (t) => {
+  const root = instructionFixture(t);
+  writeInstructionFixtureFile(root, 'README.md', '# Readme\nRun `npm test`.\n');
+  execFileSync('git', ['add', 'README.md'], { cwd: root });
+  const script = fileURLToPath(new URL('../scripts/instruction-audit.mjs', import.meta.url));
+  const first = execFileSync(process.execPath, [script, `--root=${root}`], { encoding: 'utf8' });
+  const second = execFileSync(process.execPath, [script, `--root=${root}`], { encoding: 'utf8' });
+  assert.equal(first, second);
+  assert.equal(JSON.parse(first).files[0].path, 'README.md');
+  const compact = execFileSync(process.execPath, [script, `--root=${root}`, '--compact'], { encoding: 'utf8' });
+  assert.deepEqual(JSON.parse(compact).files[0].claims, [[2, 'mechanically-enforceable']]);
+  const outside = mkdtempSync(join(tmpdir(), 'agentic-os-not-git-'));
+  t.after(() => rmSync(outside, { recursive: true, force: true }));
+  assert.throws(() => buildInventory(outside), /git ls-files/u);
+});
+
+test('repository inventory has no stale live runtime source path', () => {
+  const root = new URL('..', import.meta.url);
+  const audit = readFileSync(new URL('guides/COMMERCE-PERFORMANCE-AUDIT.md', root), 'utf8');
+  assert.match(audit, /agentic-os\/docs\/\{START-WORKFLOW,RELEASE-WORKFLOW,adlc-runtime-rules\}\.md/u);
+  assert.doesNotMatch(audit, /docs\/adlc-guidelines\.md/u);
 });

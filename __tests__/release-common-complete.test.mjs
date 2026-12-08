@@ -910,6 +910,8 @@ test('progressive completion refuses changed identity and false completion; budg
 
 test('progressive argument selection is exclusive and a pending review needs only one observation', async () => {
   for (const args of [['complete', '--worktrees=/tmp/lanes'], ['complete-adlc', '--ref=agent/test/lane']]) assert.equal(validateCommandArguments('release-common', args), null);
+  assert.equal(validateCommandArguments('release-common', ['complete-adlc', '--apply', '--ref=agent/test/lane', '--stopped', '--timings']), null);
+  assert.match(validateCommandArguments('release-common', ['complete-adlc', '--ref=agent/test/lane', '--timings']) ?? '', /requires --apply/u);
   assert.equal(validateCommandArguments('release-common', ['complete', '--worktrees=/tmp/lanes', '--ref=agent/test/lane']), null);
   assert.equal(validateCommandArguments('release-common', ['complete', '--worktrees=/tmp/lanes', '--cleanup', '--stopped']), null);
   assert.match(validateCommandArguments('release-common', ['complete', '--worktrees=/tmp/lanes', '--cleanup']) ?? '', /requires --stopped/u);
