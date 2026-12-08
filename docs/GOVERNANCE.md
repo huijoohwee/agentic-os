@@ -109,8 +109,7 @@ allowlisted scope, freshness, per-call cap, and atomic window reservation; Tier 
 
 ### Compatibility imports
 
-The only declared migration imports are `agentic-os/compat/git`, `lane-id`, `lane-records`, and
-`worktree`. They replace old unpublished `agentic-os/src/*` observation imports without effects;
+`agentic-os/compat/*` replaces old unpublished `agentic-os/src/*` observation imports without effects;
 new consumers use the root records API or named adapters.
 
 ## Reference adapters
