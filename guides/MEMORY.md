@@ -165,10 +165,10 @@ agentic-os memory read --revision=<source-sha> --path=.memory/evidence.md --line
 ```
 
 Search is literal, case-insensitive, not semantic recall. Default search returns at most five curated
-records, newest first; an explicit path searches only that committed memory file. Use `--limit` (1–20) and the
-returned `nextAfterLine` as `--after-line` to page file matches. Read returns at most 80 lines; follow
-`nextLine` when needed. Files are capped below 500 kB and responses at 16 KiB; a too-large selected
-line/record fails loudly so the caller can narrow the selection. A zero-match result is not proof
+records, newest first; an explicit path searches only that committed memory file. Use `--limit` and the
+returned `nextAfterLine` as `--after-line` to page file matches; follow `nextLine` when a read stops short.
+Result, line, file and response bounds are `TASK_MEMORY_LIMITS` (`bin/agentic-os-memory-task.mjs`); a
+too-large selected line/record fails loudly so the caller can narrow the selection. A zero-match result is not proof
 that no relevant knowledge exists: search the imported index or cited owner when warranted.
 
 A peer advancing the shared cache never advances the caller's pinned source SHA. Historical accepted
@@ -195,7 +195,7 @@ Run `agentic-os memory capture --revision=<source-sha> --handoff=<file>` to vali
 append proposal. It reuses the record verbatim, validates chronology, references and the existing
 parser, and detects already-published IDs/conflicts. For a new month include the source-owned
 memory-log/v1 frontmatter before the entry in the same fence; existing headers cannot be replaced.
-Capture reads at most 16 KiB of handoff and accepts at most 4 KiB in the memory block. A handoff can
+Capture bounds the handoff and its memory block by `TASK_MEMORY_LIMITS`. A handoff can
 link large logs instead of embedding them. No shared source bytes are changed by this command.
 
 Publication remains a separate effect: refresh, use a clean scoped workspace branch at the proposal

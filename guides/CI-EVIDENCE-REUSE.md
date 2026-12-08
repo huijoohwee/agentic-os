@@ -75,8 +75,8 @@ node "$CI_EVIDENCE" verify --policy=.agentic-os-ci-evidence.json \
   --lookup=/tmp/lookup.json --evidence=/tmp/download/evidence.json --output=/tmp/reuse.json
 ```
 
-Records are limited to 64 KiB, run lookup to ten results, jobs/artifacts to 100 each,
-and provider reads to twelve calls within 30 seconds using the existing bounded adapter.
+Record, run-lookup, job/artifact and provider-call bounds are set in
+`bin/agentic-os-ci-evidence.mjs`, using the existing bounded adapter.
 Git reads retain existing ten-second and 16 MiB bounds. Artifact download remains consumer-owned.
 Only GitHub-hosted workflows on github.com are supported initially; unsupported environments
 retain the fresh path. This is explicit provider scope, not a universal provider claim.

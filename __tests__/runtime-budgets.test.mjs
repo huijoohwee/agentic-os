@@ -11,6 +11,7 @@ import {
   BUDGET as DOC_BUDGET,
   alwaysLoadFiles,
   ciBudgetsJobIsExact,
+  documentedLimitViolations,
   runtimeContractViolations,
   violations as docViolations,
 } from '../bin/agentic-os-doc-budget.mjs';
@@ -20,9 +21,6 @@ import {
   violations as moduleViolations,
 } from '../bin/agentic-os-module-budget.mjs';
 import { workflowMergeGroupChecks } from '../src/queue.mjs';
-import { FRONTMATTER_LIMITS as F } from '../src/catalog-input.mjs';
-import { COLLAB_LIMITS as C } from '../bin/agentic-os-collaboration.mjs';
-import { GENERATION_LIMITS as G } from '../bin/agentic-os-generation.mjs';
 import { cmdHelp, validateCommandArguments } from '../bin/agentic-os-argv.mjs';
 import { buildInventory, classifyClaim, compactInventory, extractClaims, parseRootArgs }
   from '../scripts/instruction-audit.mjs';
@@ -75,31 +73,14 @@ test('this repository is inside its own documentation budget', (t) => {
   cpSync(join(root, 'guides/AUTONOMOUS-GOAL-PURSUIT.md'),
     join(fixture, 'docs/AUTONOMOUS-GOAL-PURSUIT.md'));
   assert.ok(docViolations(fixture).found.some((item) => item.kind === 'always-load-total'));
+  const guidePath = join(fixture, 'guides/FRONTMATTER.md');
+  writeFileSync(guidePath, readFileSync(guidePath, 'utf8').replace('4,096 nodes', '4,097 nodes'));
+  assert.ok(docViolations(fixture).found.some((item) => item.kind === 'documented-limit-drift'));
 });
-
-// Lazy-doc sentences that restate exported code limits. shortcut: exported constants only; literals inside
-// functions stay unchecked, and the check lives here because bin/ is at its binLines cap.
-const n = (value) => value.toLocaleString('en-US');
-const word = (value) => ({ 2: 'two', 10: 'ten' })[value] ?? String(value);
-const MiB = 1024 * 1024;
-const DOCUMENTED_LIMITS = [
-  ['guides/FRONTMATTER.md', `The envelope allows ${n(F.documentBytes)} document bytes, depth ${F.maxDepth}, ${n(F.maxNodes)} nodes, `
-    + `${n(F.maxStringBytes)} bytes per string, ${n(F.maxAggregateStringBytes)} aggregate key/value string bytes, `
-    + `${n(F.maxArrayLength)} array entries and ${F.maxObjectKeys} mapping keys.`],
-  ['guides/GENERATION.md', `Defaults: ${n(G.maxEntries)} entries, ${G.maxBytes / MiB} MiB aggregate input, `
-    + `${G.maxFileBytes / MiB} MiB per input file, depth ${G.maxDepth}, ${G.timeoutMs / 1000} seconds, `
-    + `${n(G.maxOutputBytes)} output bytes`],
-  ['guides/COLLABORATION.md', `Bounds: ${C.bytes / 1024} KiB board, ${C.tasks} retained tasks, `
-    + `**${word(C.active)} active claims across the shared board**`],
-  ['guides/COLLABORATION.md', `Renewal extends a claim by at most ${word(C.leaseMs / 60_000)} minutes`],
-];
-const driftedLimits = (root) => DOCUMENTED_LIMITS.filter(([path, sentence]) =>
-  !readFileSync(join(root, path), 'utf8').replace(/\s+/gu, ' ').includes(sentence))
-  .map(([path, sentence]) => `${path}: expected "${sentence}"; edit the doc number or point to the constant`);
 
 test('lazy-doc numbers that restate exported code limits match the code', (t) => {
   const root = fileURLToPath(new URL('..', import.meta.url));
-  assert.deepEqual(driftedLimits(root), []);
+  assert.deepEqual(documentedLimitViolations(root), []);
   const fixture = mkdtempSync(join(tmpdir(), 'agentic-os-doc-limits-'));
   t.after(() => rmSync(fixture, { recursive: true, force: true }));
   cpSync(join(root, 'guides'), join(fixture, 'guides'), { recursive: true });
@@ -109,7 +90,7 @@ test('lazy-doc numbers that restate exported code limits match the code', (t) =>
     const file = join(fixture, `guides/${path}.md`), text = readFileSync(file, 'utf8');
     assert.ok(text.includes(from), `${path} still states ${from}`);
     writeFileSync(file, text.replace(from, to));
-    assert.equal(driftedLimits(fixture).length, 1, from);
+    assert.equal(documentedLimitViolations(fixture).length, 1, from);
     writeFileSync(file, text);
   }
 });
@@ -219,7 +200,7 @@ test('ADLC binds lean time-to-production, budgets, and diff-only integration at 
       'Modules in `src/` | 54',
       'Authored lines in `src/` | 16,971',
       'CLI modules in `bin/` | 115',
-      'Authored lines in `bin/` | 25,908',
+      'Authored lines in `bin/` | 25,944',
       'Runtime modules in `runtime/` | 98',
       'Authored lines in `runtime/` | 23,389',
       'Lines in one module | 450',
@@ -396,7 +377,7 @@ test('this repository is inside its own module budget', () => {
   assert.deepEqual(found, [], `module budget violations: ${JSON.stringify(found, null, 2)}`);
   assert.deepEqual(MODULE_BUDGET, {
     modules: 54, totalLines: 16_971, perModuleLines: 450,
-    binModules: 115, binLines: 25_908, runtimeModules: 98, runtimeLines: 23_389,
+    binModules: 115, binLines: 25_944, runtimeModules: 98, runtimeLines: 23_389,
   });
   assert.ok(entries.length >= 51 && entries.length <= MODULE_BUDGET.modules);
   const retirement = entries.find((entry) => entry.path === 'src/branch-retirement.mjs');

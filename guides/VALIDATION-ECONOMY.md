@@ -297,7 +297,7 @@ Known zero is retained, reused-stage current consumption is unknown, and the exi
 feedback is carried as advisory data. Receipt coverage is an evaluation metric, not authenticated effect
 proof or release authority. Unreported phase timing remains unknown.
 
-Bounds: 16 expected phases, 128 KB per receipt, 32 KB manifest, 128 KB output and 32 visible spans.
+Bounds are enforced in `bin/agentic-os-workflow-observation.mjs` and `bin/agentic-os-workflow.mjs`.
 Every observed phase is visible before optional step detail; omitted steps and missing phases mark the
 trace partial. This is one on-demand read, with no new polling, execution, storage service or dependency.
 
@@ -371,8 +371,7 @@ Revalidate revision/scope, quality cohort and cache eligibility before applying 
 rerun the same cohort afterward. Ranked historical checks reuse the existing economy feedback;
 model advice requests a quality-preserving comparison, never an automatic cheaper-model switch.
 
-Bounds: one input manifest ≤32 KB, each source/page/advice ≤128 KB, ≤2048 captured spans and 32
-spans per export. There are no model/network calls, background watchers or unbounded file crawls.
+Bounds are enforced in `bin/agentic-os-workflow-archive.mjs`. There are no model/network calls, background watchers or unbounded file crawls.
 Old receipt-only manifests still export; recollect them to obtain the archive and recommendations.
 
 

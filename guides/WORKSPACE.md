@@ -220,8 +220,9 @@ preserve accepted records and their reference closure. Artifact bodies are local
 keeps the artifact role discoverable on a fresh clone. ADR: retain Git and existing sync commands;
 use default-deny ignore rules plus an independent committed-tree gate, not sparse checkout alone.
 
-`workspace check` enforces at most 512 shared files, 499999 bytes/file and 5 MB total, rejects local
-runtime paths and forced artifact additions, and verifies the generated `.gitignore` exactly. The
+`workspace check` enforces the file-count, per-file and total byte limits in `PUBLICATION_LIMITS`
+(`bin/agentic-os-workspace-publication.mjs`), rejects local runtime paths and forced artifact
+additions, and verifies the generated `.gitignore` exactly. The
 trusted harness configuration owns the allowlist; candidate-local config cannot weaken that check.
 Generate the ignore text with `workspaceIgnore(config)` from the exported owner module
 `bin/agentic-os-workspace-publication.mjs`; consumers retain the resulting projection in `.gitignore`.
