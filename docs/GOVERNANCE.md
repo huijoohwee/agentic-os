@@ -19,21 +19,7 @@ A locally created or merely schema-valid envelope is never sufficient to integra
 
 ## Stable records
 
-A Coordination Request v1 has exactly these fields:
-
-```text
-schema repository authoritySubject ownerSubject scope writeSetDigest claimId leaseEpoch
-fenceRevision immutableRevision reviewLocator blocker requestedTransition dependentWork
-replyLocator observedAt expiresAt requestDigest
-```
-
-An Authority Transition Receipt v1 has exactly these fields:
-
-```text
-schema repository authoritySubject requestDigest requestedTransition sourceClaimId
-sourceLeaseEpoch sourceFenceRevision resultClaimId resultLeaseEpoch resultFenceRevision
-resultState immutableRevision reviewLocator operationReceiptDigest transitionedAt receiptDigest
-```
+Request and receipt field lists are `REQUEST_KEYS` and `RECEIPT_KEYS` in `src/governance.mjs`.
 
 External Authority Evidence v1 binds each request to adapter version, authenticated subject, provider
 record, challenge/response, candidate inventory, validity window, and replay key.
@@ -120,30 +106,6 @@ budget is `0n` (`deny`). Purpose-separated owner capability grants (`lib/capabil
 WebCrypto `Ed25519` or `ECDSA P-256` owner signatures for direct callers only: Tier 1 executes within
 allowlisted scope, freshness, per-call cap, and atomic window reservation; Tier 2 pauses via
 `guardrails-human-review` above per-call thresholds or confirmation flags; sandboxed callers are denied.
-
-### Capability-grant, pin-proof, and diagnostic schemas
-
-`agentic-os/capability-grant/v1` binds these canonical fields under the detached owner signature:
-
-```text
-schema grantId ownerId agentId issuerKeyId algorithm issuedAt expiresAt
-allowedCapabilities allowedCounterparties currency maxPerCallMinor maxWindowMinor
-windowSeconds tier2ReviewThresholdMinor requireConfirmationAboveMinor
-```
-
-`evaluateApprovalPolicy` emits `agentic-os/capability-policy-decision/v1` with `tier` (`0 | 1 | 2`),
-`action` (`deny | allow | pause-for-review`), `reason`, `grantDigest`, and `remainingWindowMinor`.
-`executeWithCapabilityPolicy` binds Tier 1 and approved Tier 2 invocations to idempotent execution
-receipts (`runtime/adapters/function-execution-receipts.js`), rolls back window reservations on
-execution failure, and consumes each human-review resolution token at most once.
-
-`verifyEnrolledFleetPinDiff` and `evaluateConsumerFleetPinProof` emit `agentic-os/fleet-pin-proof/v1`
-binding `consumerRepository`, `baseSha`, `candidateSha`, `eligible`, `reason`, and verified `bumps`.
-`fleet --plan-pins` emits `agentic-os/fleet-pin-plan/v1` grouping topological pin-bump waves by dirty
-vs clean consumer state without mutating any checkout. `doctor --json` emits `agentic-os/doctor-report/v1`
-with `mode` (`local | full`), `ok`, `localOk`, `providerObserved`, and `findings`.
-`scripts/suggest-write-scope.mjs` emits advisory `agentic-os/write-scope-suggestion/v1` waves
-and overlap diagnostics without claiming reservation or merge status.
 
 ### Compatibility imports
 
