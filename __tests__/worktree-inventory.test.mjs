@@ -1,12 +1,18 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { homedir, tmpdir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { git } from '../src/git.mjs';
+import { createRepositoryProfile } from '../src/governance.mjs';
+import { assertCheckoutPlacement } from '../src/canonical-resources.mjs';
+import { get, newRecord, put } from '../src/lane-records.mjs';
+import { approveOrIntegrate } from '../src/local-provider.mjs';
 import {
   LANE_BRANCH_LIMIT, laneBranches, laneBranchSummary, lanePath, reapLaneBranches, worktreeRoot, assertProvisionable, provision,
 } from '../src/worktree.mjs';
+import { checkCandidate, readmitLocalLane } from '../bin/agentic-os-local.mjs';
 import { parseReapRefBatch } from '../bin/agentic-os-argv.mjs';
 import { inspectWorktreeCompletionRoot } from '../scripts/agentic-os-worktree-completion-preflight.mjs';
 
@@ -59,6 +65,32 @@ test('one registry parent isolates every repository and lane', (t) => {
   assert.notEqual(worktreeRoot(root), worktreeRoot(sibling));
   assert.equal(lanePath('focused-change', 'device', root),
     join(registry, basename(root), 'device--focused-change'));
+});
+
+test('Codex home worktree roots are forbidden for overrides and retained registrations', t => {
+  const { parent, root } = fixture(t), priorHome = process.env.CODEX_HOME,
+    priorRegistry = process.env.AGENTIC_OS_WORKTREE_ROOT;
+  t.after(() => {
+    if (priorHome === undefined) delete process.env.CODEX_HOME;
+    else process.env.CODEX_HOME = priorHome;
+    if (priorRegistry === undefined) delete process.env.AGENTIC_OS_WORKTREE_ROOT;
+    else process.env.AGENTIC_OS_WORKTREE_ROOT = priorRegistry;
+  });
+  const codexHome = join(parent, 'codex-home');
+  process.env.CODEX_HOME = codexHome;
+  process.env.AGENTIC_OS_WORKTREE_ROOT = join(codexHome, 'worktrees');
+  assert.throws(() => assertProvisionable({ ref: 'agent/device/blocked', scope: 'blocked', device: 'device', cwd: root }),
+    { reason: 'blocked-codex-worktree-root' });
+
+  const retained = join(codexHome, 'worktrees', 'repository-one', 'old-lane');
+  mkdirSync(retained, { recursive: true });
+  assert.throws(() => assertCheckoutPlacement(join(parent, 'safe-registry', 'new-lane'),
+    [{ path: retained }], { canonical: root, creating: true }), { reason: 'blocked-codex-worktree-root' });
+
+  delete process.env.CODEX_HOME;
+  process.env.AGENTIC_OS_WORKTREE_ROOT = join(homedir(), '.codex', 'worktrees');
+  assert.throws(() => assertProvisionable({ ref: 'agent/device/default', scope: 'default', device: 'device', cwd: root }),
+    { reason: 'blocked-codex-worktree-root' });
 });
 
 test('lane inventory stays bounded while exact ref batches partition classification', (t) => {
@@ -151,4 +183,94 @@ test('an existing nested checkout blocks new provisioning without deleting it', 
   assert.throws(() => assertProvisionable({ ref: 'agent/device/next', scope: 'next', device: 'device', cwd: root }),
     { reason: 'blocked-nested-checkout' });
   assert.equal(existsSync(join(nested, 'base.txt')), true);
+});
+
+function localBaseRefreshFixture(t, { overlap = false } = {}) {
+  const parent = realpathSync(mkdtempSync(join(tmpdir(), 'agentic-os-local-base-refresh-')));
+  const root = join(parent, 'root'), target = join(parent, 'lane'), directory = join(parent, 'origin.git');
+  mkdirSync(root);
+  git(['init', '--quiet', '--bare', '--initial-branch=main', directory], { cwd: parent });
+  git(['init', '--quiet', '--initial-branch=main'], { cwd: root });
+  git(['config', 'user.name', 'Fixture'], { cwd: root }); git(['config', 'user.email', 'fixture@example.invalid'], { cwd: root });
+  git(['remote', 'add', 'origin', directory], { cwd: root });
+  const ref = 'agent/fixture/base-refresh';
+  const profile = createRepositoryProfile({ repository: pathToFileURL(directory).href,
+    canonical: { localRef: 'refs/heads/main', remoteRef: 'refs/remotes/origin/main' },
+    adapters: { repository: { id: 'git', version: '1' }, provider: { id: 'local', version: '1' } },
+    requiredChecks: [], gates: ['approve'], capabilities: ['retain-all-cleanup'],
+    cleanup: { localBranch: 'retain', remoteBranch: 'retain', remoteTrackingRef: 'retain',
+      unreachableObjects: 'retain', worktreeProjection: 'retain', worktreeRegistration: 'retain' } });
+  writeFileSync(join(root, '.agentic-os.json'), JSON.stringify(profile) + '\n');
+  writeFileSync(join(root, 'README.md'), 'base\n');
+  git(['add', '.'], { cwd: root }); git(['commit', '--quiet', '-m', 'base'], { cwd: root });
+  const priorBase = git(['rev-parse', 'HEAD'], { cwd: root });
+  git(['push', '--quiet', 'origin', 'main'], { cwd: root });
+  git(['fetch', '--quiet', 'origin', 'main:refs/remotes/origin/main'], { cwd: root });
+
+  git(['worktree', 'add', '--quiet', '-b', ref, target, priorBase], { cwd: root });
+  mkdirSync(join(target, 'src'));
+  writeFileSync(join(target, 'src', 'lane.mjs'), 'export const lane = true;\n');
+  git(['add', 'src/lane.mjs'], { cwd: target }); git(['commit', '--quiet', '-m', 'published lane'], { cwd: target });
+  git(['push', '--quiet', 'origin', ref], { cwd: target });
+  const publishedHead = git(['rev-parse', 'HEAD'], { cwd: target });
+  put({ ...newRecord({ ref, device: 'fixture', scope: 'base-refresh', base: profile.canonical.remoteRef,
+    baseSha: priorBase, worktree: target, writePaths: ['src'] }), state: 'published', head: publishedHead }, root);
+
+  const upstream = overlap ? join(root, 'src', 'upstream.mjs') : join(root, 'upstream.mjs');
+  if (overlap) mkdirSync(join(root, 'src'));
+  writeFileSync(upstream, 'export const upstream = true;\n');
+  git(['add', upstream], { cwd: root }); git(['commit', '--quiet', '-m', 'advance protected base'], { cwd: root });
+  git(['push', '--quiet', 'origin', 'main'], { cwd: root });
+  git(['fetch', '--quiet', 'origin', 'main:refs/remotes/origin/main'], { cwd: root });
+  git(['merge', '--quiet', '--no-ff', '--no-edit', 'origin/main'], { cwd: target });
+  const base = git(['rev-parse', 'refs/remotes/origin/main'], { cwd: root }), head = git(['rev-parse', 'HEAD'], { cwd: target });
+  t.after(() => rmSync(parent, { recursive: true, force: true }));
+  return { root, target, directory, profile, ref, priorBase, publishedHead, base, head };
+}
+
+test('published local lane refreshes a disjoint base and binds checks and approval to it', async t => {
+  const s = localBaseRefreshFixture(t), prior = get(s.ref, s.root);
+  const refreshed = readmitLocalLane({ ...s, head: s.head, base: s.base });
+  assert.equal(refreshed.state, 'refreshed'); assert.equal(refreshed.publishedHead, s.publishedHead);
+  assert.deepEqual(JSON.parse(JSON.stringify(get(s.ref, s.root))), { ...prior, baseSha: s.base });
+  assert.equal(git(['rev-parse', `refs/heads/${s.ref}`], { cwd: s.directory }), s.publishedHead);
+
+  checkCandidate(s.root, s.profile, s.ref, ['src'], s.base, s.head);
+  git(['push', '--quiet', 'origin', s.ref], { cwd: s.target });
+  const published = { ...get(s.ref, s.root), head: s.head };
+  put(published, s.root);
+  const integrated = await approveOrIntegrate({ root: s.root, profile: s.profile, ref: s.ref,
+    head: s.head, lane: published, approval: true, integrate: true });
+  assert.equal(integrated.state, 'integrated');
+  assert.equal(git(['rev-parse', 'refs/heads/main'], { cwd: s.directory }), s.head);
+});
+
+test('published local base refresh rejects reservation overlap and leaves the lane cache unchanged', t => {
+  const s = localBaseRefreshFixture(t, { overlap: true }), before = get(s.ref, s.root);
+  assert.throws(() => readmitLocalLane({ ...s, head: s.head, base: s.base }),
+    { reason: 'blocked-local-readmit-scope' });
+  assert.deepEqual(get(s.ref, s.root), before);
+});
+
+test('published local base refresh rejects dirty bytes, remote head drift, and out-of-scope candidates', t => {
+  const dirty = localBaseRefreshFixture(t), dirtyBefore = get(dirty.ref, dirty.root);
+  writeFileSync(join(dirty.target, 'untracked.txt'), 'preserve\n');
+  assert.throws(() => readmitLocalLane({ ...dirty, head: dirty.head, base: dirty.base }),
+    { reason: 'blocked-local-readmit-state' });
+  assert.deepEqual(get(dirty.ref, dirty.root), dirtyBefore);
+
+  const remote = localBaseRefreshFixture(t), remoteBefore = get(remote.ref, remote.root);
+  git(['update-ref', `refs/heads/${remote.ref}`, remote.base], { cwd: remote.directory });
+  assert.throws(() => readmitLocalLane({ ...remote, head: remote.head, base: remote.base }),
+    { reason: 'blocked-local-readmit-state' });
+  assert.deepEqual(get(remote.ref, remote.root), remoteBefore);
+
+  const outside = localBaseRefreshFixture(t), outsideBefore = get(outside.ref, outside.root);
+  writeFileSync(join(outside.target, 'outside.txt'), 'not reserved\n');
+  git(['add', 'outside.txt'], { cwd: outside.target });
+  git(['commit', '--quiet', '-m', 'out of scope'], { cwd: outside.target });
+  const outsideHead = git(['rev-parse', 'HEAD'], { cwd: outside.target });
+  assert.throws(() => readmitLocalLane({ ...outside, head: outsideHead, base: outside.base }),
+    { reason: 'blocked-local-readmit-scope' });
+  assert.deepEqual(get(outside.ref, outside.root), outsideBefore);
 });
