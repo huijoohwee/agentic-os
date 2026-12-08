@@ -380,16 +380,14 @@ export function resolveCloseoutCleanupPolicy(root, profile, { allowUntrackedCano
 }
 
 export async function runReleaseCommonLocalCleanup({
-  root,
-  ref,
-  profile,
+  root, ref, profile, cleanupDisposition = undefined,
   out = (line) => process.stdout.write(`${line}\n`),
   err = (line) => process.stderr.write(`${line}\n`),
   now = Date.now,
   api = githubRead, allowUntrackedCanonical = false,
 } = {}) {
   try {
-    const current = resolveCloseoutCleanupPolicy(root, profile, { allowUntrackedCanonical });
+    if (cleanupDisposition !== undefined && !['quarantine', 'remove-clean'].includes(cleanupDisposition)) fail('blocked-release-common-cleanup-disposition', 'cleanup disposition must be quarantine or remove-clean'); const current = resolveCloseoutCleanupPolicy(root, profile, { allowUntrackedCanonical });
     const noCI = current.mode === NO_CI_MODE;
     const status = inspectCompletionStatus(root, ref, { protectedBranch: 'main' }, profile, { allowUntrackedCanonical });
     if (status.findings.some(item => item.code === 'lane-dirty-state-unknown'))
@@ -428,7 +426,7 @@ export async function runReleaseCommonLocalCleanup({
       requiredChecks: [...current.requiredChecks].sort(),
       workflow,
       noCI,
-      recovery: !noCI,
+      recovery: !noCI, cleanupDisposition,
     }, {
       ...cleanupOptions,
       maxContentEntries: current.limits.projectionEntryCeiling,

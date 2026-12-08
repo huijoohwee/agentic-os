@@ -179,8 +179,9 @@ function currentProjectionFixture(t, { ignored = false } = {}) {
 }
 test('governed recovery quarantines a clean current integration and retains refs', t => {
   const s = currentProjectionFixture(t), refs = g(s.root, 'show-ref');
-  const plan = planRecoveryCleanupFromLane({ cwd: s.root, ref: s.branch }, s.options);
+  const plan = planRecoveryCleanupFromLane({ cwd: s.root, ref: s.branch, cleanupDisposition: 'quarantine' }, s.options);
   assert.equal(plan.mode, RECOVERY_MODE);
+  assert.equal(plan.cleanupDisposition, 'quarantine');
   assert.equal(plan.head, s.head);
   assert.equal(plan.currentIntegration.record.head, s.priorHead);
   assert.equal(plan.currentIntegration.proof.kind, 'exact-tree-projection');
@@ -188,6 +189,8 @@ test('governed recovery quarantines a clean current integration and retains refs
   assert.equal(plan.observation.cleanRemovalEligible, true);
   const receipt = applyUserCleanup(plan, { cwd: s.root, ...s.options,
     authorization: `agentic-os:user-cleanup:${plan.planDigest}`, stopped: true });
+  assert.equal(receipt.cleanupDisposition, 'quarantine');
+  assert.equal(receipt.requestedCleanupDisposition, 'quarantine');
   assert.equal(receipt.selectedChecksVerified, false);
   assert.equal(receipt.providerAuthority, false);
   assert.equal(receipt.result, 'quarantined');
@@ -237,6 +240,16 @@ test('governed recovery quarantines a clean current integration and retains refs
   g(s.root, 'revert', '--no-edit', 'HEAD');
   g(s.root, 'update-ref', 'refs/remotes/origin/main', 'HEAD');
   assert.equal(observe().cleanupVerified, true);
+});
+test('explicit remove-clean refuses before effects when ignored checkout bytes remain', t => {
+  const s = currentProjectionFixture(t, { ignored: true }), plan = planRecoveryCleanupFromLane({
+    cwd: s.root, ref: s.branch, cleanupDisposition: 'remove-clean' }, s.options);
+  assert.equal(plan.cleanupDisposition, 'remove-clean');
+  assert.equal(plan.observation.cleanRemovalEligible, false);
+  assert.throws(() => applyUserCleanup(plan, { cwd: s.root, ...s.options,
+    authorization: `agentic-os:user-cleanup:${plan.planDigest}`, stopped: true }), /remove-clean-not-eligible/);
+  assert.equal(existsSync(s.target), true);
+  assert.equal(readFileSync(join(s.target, 'runtime/state.txt'), 'utf8'), 'local evidence\n');
 });
 test('ignored local-only bytes are preserved in quarantine under the remove-clean default', t => {
   const s = currentProjectionFixture(t, { ignored: true });

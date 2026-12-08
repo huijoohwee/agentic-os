@@ -172,10 +172,8 @@ export function applyQuarantineRetirement(plan, { cwd = process.cwd(), authoriza
     } catch (error) { Object.assign(error, { operationArtifacts: { intentPath, receiptPath, planDigest, effectMayBePartial: true } }); throw error; }
   });
 }
-export function planUserCleanup({ cwd = process.cwd(), target, pr, requiredChecks, workflow,
-  noCI = false, recovery = false, detached = false, mergedProjection = false, historicalCheckGap = false, changeClass = undefined, successor = undefined,
-  reviewedEquivalentCommit = undefined, currentIntegrationRecord = undefined }, options = {}) {
-  const policyResolver = options.resolvePolicy ?? null;
+export function planUserCleanup({ cwd = process.cwd(), target, pr, requiredChecks, workflow, noCI = false, recovery = false, detached = false, mergedProjection = false, historicalCheckGap = false, changeClass = undefined, successor = undefined, reviewedEquivalentCommit = undefined, currentIntegrationRecord = undefined, cleanupDisposition = undefined }, options = {}) {
+  const policyResolver = options.resolvePolicy ?? null; if (cleanupDisposition !== undefined && !['quarantine', 'remove-clean'].includes(cleanupDisposition)) refuse('cleanup-disposition');
   if (noCI && recovery) refuse('incompatible-modes');
   if (typeof detached !== 'boolean' || detached && !recovery) refuse('detached-recovery-required');
   if (typeof mergedProjection !== 'boolean' || mergedProjection && (!recovery || detached || successor)) refuse('merged-projection-options');
@@ -229,7 +227,7 @@ export function planUserCleanup({ cwd = process.cwd(), target, pr, requiredCheck
       ...(mergedProjection ? { mergedProjection: { branch: inventory.branch, head: inventory.headRevision } } : {}),
       ...(historicalCheckGap ? { historicalCheckGap: true } : {}),
       ...(boundIntegration ? { currentIntegration: boundIntegration } : {}),
-      ...(changeClassInfo.declared ? { changeClass: changeClassInfo } : {}) };
+      ...(changeClassInfo.declared ? { changeClass: changeClassInfo } : {}), ...(cleanupDisposition ? { cleanupDisposition } : {}) };
     if (recovery) Object.assign(plan, { integration: recoveryIntegration(plan, read), recoveryPolicy: current });
     mergedState(plan, options, boundIntegration ?? review);
     plan.observation = observeWorktreeCleanupTarget(mechanics(plan), { cwd: root,
@@ -239,7 +237,7 @@ export function planUserCleanup({ cwd = process.cwd(), target, pr, requiredCheck
     return validatePlan(plan);
   });
 }
-export function planRecoveryCleanupFromLane({ cwd = process.cwd(), ref } = {}, options = {}) {
+export function planRecoveryCleanupFromLane({ cwd = process.cwd(), ref, cleanupDisposition = undefined } = {}, options = {}) {
   const root = realpathSync(repoRoot(cwd));
   if (!isLaneRef(ref)) refuse('recovery-lane-ref');
   const current = resolvePolicy(root, RECOVERY_MODE, options.resolvePolicy ?? null), record = get(ref, root);
@@ -254,8 +252,7 @@ export function planRecoveryCleanupFromLane({ cwd = process.cwd(), ref } = {}, o
     : { state: record.state, head: record.head, baseSha: record.baseSha, pr: record.pr };
   const workflow = currentIntegrationRecord ? null
     : inferMergedReviewWorkflow({ repository: current.repository, pr: record.pr, requiredChecks }, { cwd: root, ...options });
-  const plan = planUserCleanup({ cwd: root, target: targetPath, pr: record.pr, requiredChecks,
-    workflow, recovery: true, currentIntegrationRecord }, options);
+  const plan = planUserCleanup({ cwd: root, target: targetPath, pr: record.pr, requiredChecks, workflow, recovery: true, currentIntegrationRecord, cleanupDisposition }, options);
   if (plan.targetPath !== targetPath || plan.pr !== record.pr || plan.branch !== ref || plan.head !== laneHead)
     refuse('recovery-lane-binding');
   return plan;
@@ -295,10 +292,10 @@ export function applyUserCleanup(input, { cwd = process.cwd(), authorization, st
         const lane = plan.branch ? get(plan.branch, root) : null, current = plan.currentIntegration?.record ?? lane,
           reviewBound = plan.currentIntegration || plan.review?.branch === plan.branch && plan.review?.head === plan.head && plan.review?.pr === plan.pr
             && plan.review?.checks?.length === plan.requiredChecks.length && plan.review.checks.every((check, index) => check?.name === plan.requiredChecks[index] && check.conclusion === 'success'),
-          proof = plan.mode !== RECOVERY_MODE && before.cleanupMode === 'remove-clean' && before.cleanRemovalEligible && reviewBound && plan.branch && !plan.detachedHead ? exactCurrentIntegrationProof(plan.canonical, plan.branch, { cwd: root }) : null;
+          removalRequested = plan.cleanupDisposition === 'remove-clean' || plan.cleanupDisposition === undefined && plan.mode !== RECOVERY_MODE, proof = removalRequested && before.cleanupMode === 'remove-clean' && before.cleanRemovalEligible && reviewBound && plan.branch && !plan.detachedHead ? exactCurrentIntegrationProof(plan.canonical, plan.branch, { cwd: root }) : null;
         removedClean = Boolean(proof && proof.head === plan.head && proof.baseHead === plan.canonical && current?.state === lane?.state && (plan.currentIntegration ? plan.currentIntegration.proof.head === plan.head && plan.currentIntegration.proof.baseHead === plan.canonical : current?.head === plan.head) && current?.baseSha && current?.pr === plan.pr);
-        if (removedClean) { removalIntegration = plan.currentIntegration ?? { record: { state: current.state, head: current.head, baseSha: current.baseSha, pr: current.pr }, proof }; providerReview = plan.currentIntegration ? null : plan.review; cleanRemovalObservation = before; }
-        applied = removedClean ? removeCleanWorktreeTarget(m, before, { cwd: root, observePolicy: configuredObservePolicy, authorizeEffects, createReaderProbe: createRetirementOpenReaderProbe }) : quarantineWorktreeTarget(m, before, { cwd: root, eligibility: eligible, observePolicy: configuredObservePolicy, authorizeEffects });
+        if (plan.cleanupDisposition === 'remove-clean' && !removedClean) refuse('remove-clean-not-eligible'); if (removedClean) { removalIntegration = plan.currentIntegration ?? { record: { state: current.state, head: current.head, baseSha: current.baseSha, pr: current.pr }, proof }; providerReview = plan.currentIntegration ? null : plan.review; cleanRemovalObservation = before; }
+        applied = plan.cleanupDisposition === 'quarantine' ? quarantineWorktreeTarget(m, before, { cwd: root, eligibility: eligible, observePolicy: configuredObservePolicy, authorizeEffects }) : removedClean ? removeCleanWorktreeTarget(m, before, { cwd: root, observePolicy: configuredObservePolicy, authorizeEffects, createReaderProbe: createRetirementOpenReaderProbe }) : quarantineWorktreeTarget(m, before, { cwd: root, eligibility: eligible, observePolicy: configuredObservePolicy, authorizeEffects });
       } catch (error) {
         Object.assign(error, { retainedOperation: true, operationResult: null,
           operationError: { reason: error.reason ?? null, message: error.message },
@@ -316,7 +313,7 @@ export function applyUserCleanup(input, { cwd = process.cwd(), authorization, st
       ...(removedClean ? { expectedBranch: plan.branch, expectedHeadRevision: plan.head, profileDigest: cleanRemovalObservation?.profileDigest } : {}), review: removedClean ? { kind: 'local-current-integration', branch: plan.branch, head: plan.head, merge: plan.canonical } : plan.review,
       ...(removedClean ? { currentIntegration: removalIntegration, ...(providerReview ? { providerReview } : {}) } : plan.currentIntegration ? { currentIntegration: plan.currentIntegration } : {}),
       ...(plan.detachedHead ? { detachedHead: plan.detachedHead } : {}), ...(plan.mergedProjection ? { mergedProjection: plan.mergedProjection } : {}), ...(plan.historicalCheckGap ? { historicalCheckGap: { ...plan.review.historicalCheckGap, requiredChecks: [...plan.review.historicalCheckGap.requiredChecks] } } : {}), ...(plan.successor ? { successor: plan.successor } : {}),
-      ...applied.result, ...applied.artifacts, result: removedClean ? 'removed-clean' : 'quarantined', projectionBytesRemoved: removedClean, bytesDeleted: removedClean, branchesMutated: false, objectsMutated: false, branchRefsMutated: false, objectDatabaseMutated: false, operatingSystemExclusivityProven: false };
+      ...applied.result, ...applied.artifacts, result: removedClean ? 'removed-clean' : 'quarantined', cleanupDisposition: removedClean ? 'remove-clean' : 'quarantine', ...(plan.cleanupDisposition ? { requestedCleanupDisposition: plan.cleanupDisposition } : {}), projectionBytesRemoved: removedClean, bytesDeleted: removedClean, branchesMutated: false, objectsMutated: false, branchRefsMutated: false, objectDatabaseMutated: false, operatingSystemExclusivityProven: false };
     return removedClean ? { ...receipt, receiptDigest: governanceDigest(receipt) } : receipt;
   });
 }

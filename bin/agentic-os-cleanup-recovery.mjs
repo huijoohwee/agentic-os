@@ -99,7 +99,7 @@ function validateCurrentIntegrationPlan(plan) {
 export function validateUserCleanupPlan(input, reviewOptions) {
   const bytes = canonicalJson(input); if (Buffer.byteLength(bytes) > 64000) refuse('plan-size');
   const plan = JSON.parse(bytes), localIntegration = Object.hasOwn(plan, 'currentIntegration');
-  const optionalFields = ['detachedHead', 'reviewedEquivalentCommit', 'successor', 'mergedProjection', 'historicalCheckGap', 'changeClass'];
+  const optionalFields = ['detachedHead', 'reviewedEquivalentCommit', 'successor', 'mergedProjection', 'historicalCheckGap', 'changeClass', 'cleanupDisposition'];
   const fields = ['schema', 'mode', 'root', 'repository', 'remoteUrl', 'pr', 'requiredChecks', 'workflow', 'targetPath', 'branch', 'head', 'canonical', 'merge', 'review', 'inventoryDigest', 'inventoryContentEntries', 'policyDigest', 'observation', 'issuedAt', 'expiresAt', 'planDigest'];
   if (plan.mode === RECOVERY_MODE) fields.push('integration', 'recoveryPolicy');
   for (const field of optionalFields) if (Object.hasOwn(plan, field)) fields.push(field);
@@ -124,7 +124,7 @@ export function validateUserCleanupPlan(input, reviewOptions) {
     && (!Object.hasOwn(plan, 'historicalCheckGap') || plan.historicalCheckGap
       && (plan.mergedProjection || plan.detachedHead === plan.head)
       && plan.review?.historicalCheckGap?.checkRunsObserved === 0
-      && samePlanValue(plan.review.historicalCheckGap.requiredChecks, plan.requiredChecks));
+      && samePlanValue(plan.review.historicalCheckGap.requiredChecks, plan.requiredChecks)) && (!Object.hasOwn(plan, 'cleanupDisposition') || ['quarantine', 'remove-clean'].includes(plan.cleanupDisposition));
   if (plan.schema !== SCHEMA || ![MODE, NO_CI_MODE, RECOVERY_MODE].includes(plan.mode)
     || governanceDigest(content) !== planDigest || typeof plan.root !== 'string'
     || typeof plan.targetPath !== 'string' || plan.targetPath === plan.root
