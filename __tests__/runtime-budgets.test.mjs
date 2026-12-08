@@ -20,6 +20,9 @@ import {
   violations as moduleViolations,
 } from '../bin/agentic-os-module-budget.mjs';
 import { workflowMergeGroupChecks } from '../src/queue.mjs';
+import { FRONTMATTER_LIMITS as F } from '../src/catalog-input.mjs';
+import { COLLAB_LIMITS as C } from '../bin/agentic-os-collaboration.mjs';
+import { GENERATION_LIMITS as G } from '../bin/agentic-os-generation.mjs';
 import { cmdHelp, validateCommandArguments } from '../bin/agentic-os-argv.mjs';
 import { buildInventory, classifyClaim, compactInventory, extractClaims, parseRootArgs }
   from '../scripts/instruction-audit.mjs';
@@ -72,6 +75,43 @@ test('this repository is inside its own documentation budget', (t) => {
   cpSync(join(root, 'guides/AUTONOMOUS-GOAL-PURSUIT.md'),
     join(fixture, 'docs/AUTONOMOUS-GOAL-PURSUIT.md'));
   assert.ok(docViolations(fixture).found.some((item) => item.kind === 'always-load-total'));
+});
+
+// Lazy-doc sentences that restate exported code limits. shortcut: exported constants only; literals inside
+// functions stay unchecked, and the check lives here because bin/ is at its binLines cap.
+const n = (value) => value.toLocaleString('en-US');
+const word = (value) => ({ 2: 'two', 10: 'ten' })[value] ?? String(value);
+const MiB = 1024 * 1024;
+const DOCUMENTED_LIMITS = [
+  ['guides/FRONTMATTER.md', `The envelope allows ${n(F.documentBytes)} document bytes, depth ${F.maxDepth}, ${n(F.maxNodes)} nodes, `
+    + `${n(F.maxStringBytes)} bytes per string, ${n(F.maxAggregateStringBytes)} aggregate key/value string bytes, `
+    + `${n(F.maxArrayLength)} array entries and ${F.maxObjectKeys} mapping keys.`],
+  ['guides/GENERATION.md', `Defaults: ${n(G.maxEntries)} entries, ${G.maxBytes / MiB} MiB aggregate input, `
+    + `${G.maxFileBytes / MiB} MiB per input file, depth ${G.maxDepth}, ${G.timeoutMs / 1000} seconds, `
+    + `${n(G.maxOutputBytes)} output bytes`],
+  ['guides/COLLABORATION.md', `Bounds: ${C.bytes / 1024} KiB board, ${C.tasks} retained tasks, `
+    + `**${word(C.active)} active claims across the shared board**`],
+  ['guides/COLLABORATION.md', `Renewal extends a claim by at most ${word(C.leaseMs / 60_000)} minutes`],
+];
+const driftedLimits = (root) => DOCUMENTED_LIMITS.filter(([path, sentence]) =>
+  !readFileSync(join(root, path), 'utf8').replace(/\s+/gu, ' ').includes(sentence))
+  .map(([path, sentence]) => `${path}: expected "${sentence}"; edit the doc number or point to the constant`);
+
+test('lazy-doc numbers that restate exported code limits match the code', (t) => {
+  const root = fileURLToPath(new URL('..', import.meta.url));
+  assert.deepEqual(driftedLimits(root), []);
+  const fixture = mkdtempSync(join(tmpdir(), 'agentic-os-doc-limits-'));
+  t.after(() => rmSync(fixture, { recursive: true, force: true }));
+  cpSync(join(root, 'guides'), join(fixture, 'guides'), { recursive: true });
+  for (const [path, from, to] of [['FRONTMATTER', '4,096 nodes', '4,097 nodes'],
+    ['GENERATION', '30 seconds', '31 seconds'], ['COLLABORATION', '32 retained', '33 retained'],
+    ['COLLABORATION', 'at most ten minutes', 'at most nine minutes']]) {
+    const file = join(fixture, `guides/${path}.md`), text = readFileSync(file, 'utf8');
+    assert.ok(text.includes(from), `${path} still states ${from}`);
+    writeFileSync(file, text.replace(from, to));
+    assert.equal(driftedLimits(fixture).length, 1, from);
+    writeFileSync(file, text);
+  }
 });
 
 test('the portable runtime system prompt is exact and within its native byte contract', () => {
