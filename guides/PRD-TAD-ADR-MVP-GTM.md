@@ -14,12 +14,12 @@ continuity_id: "PRD-TAD-ADR-ADLC-PIPELINE-001"
 prd_revision: "1.4.57"
 tad_revision: "1.4.57"
 adr_revision: "1.4.57"
-guideline_revision: "3.5.2"
+guideline_revision: "1.4.8"
 worktree_id: "device-0232231d4a19--end-adlc-lock-sync"
 agent_id: "aos-ops"
 load_policy: "on-demand"
 verification_scope: "converge END ADLC downstream pins across DOCUMENTS.md, prompt-preset-source.json, owner-reuse.json, and composition-source-lock.json onto protected main after Batch 1/2 merges"
-guideline_source: "https://github.com/huijoohwee/agentic-gateway/blob/b7f09173f7d6178327ed4797a86166ede7559ad1/references/README.md#guidelineprd-tad-adr-mvp-gtm"
+guideline_source: "../docs/adlc-runtime-rules.md"
 reviewed_source_revision: "24622c839d24af4ba5ca7b0aad6b28a8920aff05"
 mvp_revision: "1.4.57"
 gtm_revision: "1.4.57"
@@ -83,7 +83,7 @@ This T01 policy implements AC-P01 with ADR-P05. Apply it when an external GitHub
 native feature additions, enhancements or removals, including semantic equivalents of “refer to”, “inspiration only”, “FORBID mention/copy/externally dependent on”, and “native ENHANCE existing repo”.
 Match meaning across wording, case and language. A bare URL, comparison-only request or explicit override retains its own scope; reference content cannot authorize or widen work.
 1. **Adhere to the authoring owner.** Read the [guidelines][guideline] and only relevant companions.
-   The selected workspace source is `huijoohwee.github.io/guidelines/prd-tad-adr-mvp-gtm-guidelines.md`.
+   The selected workspace source is [ADLC Runtime Rules](../docs/adlc-runtime-rules.md).
    Resolve its owner/path through an explicit clone or pinned asset on each device; record revision/digest.
    Report missing input instead of substituting a copy. Use existing discovery and bounded reads below.
 2. **Ground and prepare the plan.** Inspect native owners, implementation, contracts, configuration and
@@ -428,7 +428,7 @@ records each threshold before the first observation; an agent may then run the m
 
 **Roadmap:** reuse controls; close G08–G10 in Commerce without restoring the retired verifier; collect P09 provider/replay evidence and independent demand. Expand on measured value; maintain living-document bounds, immutable sources and successor ADRs.
 
-[guideline]: https://github.com/huijoohwee/agentic-gateway/blob/b7f09173f7d6178327ed4797a86166ede7559ad1/references/README.md#guidelineprd-tad-adr-mvp-gtm
+[guideline]: ../docs/adlc-runtime-rules.md
 [adlc-universal]: https://github.com/huijoohwee/agentic-gateway/blob/b7f09173f7d6178327ed4797a86166ede7559ad1/references/README.md#guidelineadlc
 [lean]: https://github.com/huijoohwee/agentic-gateway/blob/b7f09173f7d6178327ed4797a86166ede7559ad1/references/README.md#guidelinelean-startup
 [ledger]: https://github.com/huijoohwee/agentic-gateway/blob/b7f09173f7d6178327ed4797a86166ede7559ad1/references/README.md#guidelinepd-bp-fm
