@@ -285,3 +285,27 @@ test('code examples in data assets bind bytes without pretending to execute disc
   f.after.set('src/a.mjs', file("import 'node:fs'; export const doc = readFileSync(path);"));
   assert.equal(checkInputs(f.after, '__tests__/a.test.mjs').scope, 'repository');
 });
+
+test('completion-close declares its computed inputs: unrelated docs skip it and every other opaque suite still runs', () => {
+  const root = fileURLToPath(new URL('..', import.meta.url)), s = snapshot({ root, base: 'HEAD' });
+  const T = '__tests__/completion-close.test.mjs', select = changed => paths(selectTests({ before: s.after, after: s.after, changed }));
+  const declared = JSON.parse(s.after.get('test/impact-contracts.json').text).dependencies[T];
+  // The only opaque cause is the `${source}/...` loads; every one must be declared, with the unparsed .js and package.json reads.
+  assert.deepEqual(references(T, s.after.get(T).text, s.after).unresolved, ['computed-module-load']);
+  const loads = [...s.after.get(T).text.matchAll(/import\(`\$\{source\}\/([^`]+)`\)/gu)].map(match => match[1]);
+  assert.ok(loads.length >= 4);
+  for (const load of loads) assert.ok(declared.includes(load), `undeclared computed load ${load}`);
+  for (const input of ['runtime/agents/running-agent-contract.js', 'package.json']) assert.ok(declared.includes(input), input);
+  // (a) documents no loaded module names stop selecting it.
+  for (const doc of ['docs/LANE.md', 'docs/EVIDENCE.md', 'guides/FORK.md', 'guides/CACHE.md'])
+    assert.ok(!select([doc]).includes(T), `${doc} must not select completion-close`);
+  // (b) every declared input, and a module only its static imports reach, still selects it.
+  for (const input of [...declared, 'src/cleanup.mjs']) assert.ok(select([input]).includes(T), `${input} must select completion-close`);
+  // (c) narrowing is approved for this suite only: every other opaque suite stays selected by an unrelated diff.
+  const opaque = [...s.after.keys()].filter(path => /^__tests__\/[^/]+\.test\.mjs$/u.test(path) && path !== T
+    && references(path, s.after.get(path).text, s.after, JSON.parse(s.after.get('package.json').text).exports).unresolved.length
+    && !Object.hasOwn(JSON.parse(s.after.get('test/impact-contracts.json').text).dependencies, path));
+  assert.ok(opaque.length >= 13);
+  const unrelated = select(['docs/LANE.md']);
+  for (const path of opaque) assert.ok(unrelated.includes(path), `${path} must stay selected`);
+});
