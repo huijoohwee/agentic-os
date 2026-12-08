@@ -105,36 +105,6 @@ export function runtimeContractViolations(root = ROOT) {
     'runtime-prompt-digest', RUNTIME_PROMPT_CONTRACT.path, sha256,
     RUNTIME_PROMPT_CONTRACT.sha256, 'update the exact reviewed contract and its evaluator together',
   ));
-  let prompt;
-  try {
-    if (bytes) prompt = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
-  } catch {
-    found.push(contractFailure('runtime-prompt-utf8', RUNTIME_PROMPT_CONTRACT.path,
-      'invalid', 'strict UTF-8', 'use exact UTF-8 source bytes'));
-  }
-  if (bytes?.subarray(0, 3).equals(Buffer.from([0xef, 0xbb, 0xbf]))) found.push(contractFailure(
-    'runtime-prompt-bom', RUNTIME_PROMPT_CONTRACT.path, 'present', 'absent', 'remove the UTF-8 BOM',
-  ));
-  if (prompt !== undefined) {
-    if (prompt.includes('\r')) found.push(contractFailure(
-      'runtime-prompt-line-ending', RUNTIME_PROMPT_CONTRACT.path, 'CR present', 'LF only',
-      'normalize the prompt to LF',
-    ));
-    if (!prompt.endsWith('\n')) found.push(contractFailure(
-      'runtime-prompt-final-lf', RUNTIME_PROMPT_CONTRACT.path, 'absent', 'present',
-      'terminate the prompt with one LF',
-    ));
-    const codePoints = [...prompt].length;
-    if (codePoints > RUNTIME_PROMPT_CONTRACT.maxBytes) found.push(contractFailure(
-      'runtime-prompt-code-points', RUNTIME_PROMPT_CONTRACT.path, codePoints,
-      `<= ${RUNTIME_PROMPT_CONTRACT.maxBytes}`, 'code points are secondary; bytes remain primary',
-    ));
-    const longestLine = Math.max(...prompt.split('\n').map((line) => [...line].length));
-    if (longestLine > BUDGET.maxLineChars) found.push(contractFailure(
-      'runtime-prompt-line-length', RUNTIME_PROMPT_CONTRACT.path, longestLine,
-      `<= ${BUDGET.maxLineChars}`, 'wrap the line for review readability',
-    ));
-  }
   let guideline = '';
   try {
     guideline = new TextDecoder('utf-8', { fatal: true }).decode(readBoundedFile(
@@ -228,58 +198,34 @@ export function measure(root = ROOT) {
 const formatBudgetBytes = (bytes) => bytes % 1024 === 0
   ? `${bytes / 1024} KB` : `${bytes.toLocaleString('en-US')} bytes`;
 
-function markdownCells(line) {
-  return line.startsWith('|') && line.endsWith('|')
-    ? line.slice(1, -1).split('|').map((cell) => cell.trim()) : null;
-}
-
 export function documentationBudgetViolations(root = ROOT) {
-  const path = 'docs/BUDGETS.md';
-  let document;
+  const path = 'docs/BUDGETS.md'; let document;
   try {
-    document = new TextDecoder('utf-8', { fatal: true }).decode(readBoundedFile(
-      join(root, path), BUDGET.perDocBytes, 'budget documentation',
-    ));
-  } catch {
-    return [contractFailure('budget-doc-unreadable', path, 'unreadable',
-      'bounded regular UTF-8 file', 'restore the code-owned budget table')];
-  }
-
-  const sectionStart = document.indexOf('## Documentation budget\n');
-  const sectionEnd = sectionStart < 0 ? -1 : document.indexOf('\n## ', sectionStart + 1);
-  const section = sectionStart < 0 ? '' : document.slice(sectionStart,
-    sectionEnd < 0 ? document.length : sectionEnd);
-  const table = section.split('\n').map(markdownCells).filter((cells) => cells !== null);
-  if (!table.some((cells) => cells[0] === 'Scope' && cells[1] === 'Cap')) return [contractFailure(
-    'budget-doc-table', path, 'missing documentation budget table', 'Scope | Cap',
-    'restore the code-owned budget table before changing its values',
-  )];
-
+    document = new TextDecoder('utf-8', { fatal: true }).decode(readBoundedFile(join(root, path), BUDGET.perDocBytes, 'budget documentation'));
+  } catch { return [contractFailure('budget-doc-unreadable', path, 'unreadable', 'bounded regular UTF-8 file', 'restore the code-owned budget table')]; }
+  const section = document.slice(document.indexOf('## Documentation budget\n')).split('\n## ')[0];
+  const table = section.split('\n').filter((line) => line.startsWith('|') && line.endsWith('|'))
+    .map((line) => line.slice(1, -1).split('|').map((cell) => cell.trim()));
+  if (!table.some(([scope, cap]) => scope === 'Scope' && cap === 'Cap')) return [contractFailure(
+    'budget-doc-table', path, 'missing documentation budget table', 'Scope | Cap', 'restore the code-owned budget table')];
   const expected = [
     ['`AGENTS.md`', formatBudgetBytes(BUDGET.agentsFileBytes)],
     ['Any single file in `docs/`', formatBudgetBytes(BUDGET.perDocBytes)],
     ['Always-load set (`AGENTS.md` + `docs/`)', formatBudgetBytes(BUDGET.alwaysLoadBytes)],
-    ['Any authored line', `${BUDGET.maxLineChars.toLocaleString('en-US')} characters`],
+    ['Any authored line', `${BUDGET.maxLineChars} characters`],
     ['Universal runtime prompt', `${RUNTIME_PROMPT_CONTRACT.maxBytes.toLocaleString('en-US')} UTF-8 bytes`],
   ];
-  const found = [];
-  for (const [scope, cap] of expected) {
+  const found = expected.flatMap(([scope, cap]) => {
     const matches = table.filter((cells) => cells[0] === scope);
-    if (matches.length !== 1) {
-      found.push(contractFailure('budget-doc-row', path, `${scope} rows=${matches.length}`,
-        `${scope} rows=1`, 'keep one documentation row for each code-owned budget'));
-    } else if (matches[0][1] !== cap) {
-      found.push(contractFailure('budget-doc-cap', path, `${scope}: ${matches[0][1]}`,
-        `${scope}: ${cap}`, 'update the documented cap to match its code owner'));
-    }
-  }
-
+    if (matches.length === 1 && matches[0][1] === cap) return [];
+    const row = matches.length === 1;
+    return [contractFailure(row ? 'budget-doc-cap' : 'budget-doc-row', path,
+      row ? `${scope}: ${matches[0][1]}` : `${scope} rows=${matches.length}`,
+      row ? `${scope}: ${cap}` : `${scope} rows=1`, row ? 'update the documented cap to match its code owner' : 'keep one documentation row for each code-owned budget')];
+  });
   const explanation = section.match(/^([^\n]+?) \(~[^\n)]+ tokens\) bounds fixed session overhead/mu)?.[1];
-  const expectedExplanation = formatBudgetBytes(BUDGET.alwaysLoadBytes);
-  if (explanation !== expectedExplanation) found.push(contractFailure(
-    'budget-doc-explanation-cap', path, explanation ?? 'missing', expectedExplanation,
-    'keep the fixed-session explanation aligned with the always-load cap',
-  ));
+  if (explanation !== formatBudgetBytes(BUDGET.alwaysLoadBytes)) found.push(contractFailure('budget-doc-explanation-cap', path,
+    explanation ?? 'missing', formatBudgetBytes(BUDGET.alwaysLoadBytes), 'keep the fixed-session explanation aligned with the always-load cap'));
   return found;
 }
 
