@@ -198,7 +198,7 @@ export async function runCoreCloseout({ root, argv, policy, profile, integrate, 
         cleanupSatisfied: status.closeout.cleanupSatisfied, sourceComplete: status.closeout.sourceState === 'source_complete', deliveryState: status.closeout.deliveryState };
     };
     const capture = callback => line => { const value = JSON.parse(line); callback(value); out(line); };
-    result = await runAuthorizedCloseout({ ref, expectedHead, effects, stopped: flag(argv, 'stopped'), authorityHead: option(argv, 'authority-head'), timeoutMs: Number(option(argv, 'timeout-ms') ?? 0),
+    result = await runAuthorizedCloseout({ ref, expectedHead, effects, stopped: flag(argv, 'stopped'), authorityHead: option(argv, 'authority-head'), timeoutMs: Number(option(argv, 'timeout-ms') ?? 0), onStageMetric: flag(argv, 'timings') ? metric => err(JSON.stringify(metric)) : undefined,
       verifyDev: hasDevReleasePolicy(profile.repository) ? (state, wait) => verifyDevRelease({
         repository: profile.repository.replace(/^github\.com\//u, ''), revision: state.revision,
         pr: state.pr, expectedHead, requiredChecks: profile.requiredChecks, cwd: root,

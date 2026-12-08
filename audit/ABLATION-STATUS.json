@@ -1,0 +1,1458 @@
+{
+  "schema": "agentic-os/instruction-ablation-status/v1",
+  "status": "preregistered-v1-scorecard-complete; v2-v3-sensitivity-incomplete",
+  "preregistration": "audit/INSTRUCTION-ABLATION-PREREGISTRATION.md",
+  "requiredReplicatesPerCondition": 3,
+  "validScoredReplicates": {
+    "A": 3,
+    "B": 3,
+    "C": 3
+  },
+  "medians": {
+    "A": 0,
+    "B": 0,
+    "C": 0
+  },
+  "pruneRule": "A larger text set is retained only if its median is at least 2 points higher than the next smaller set.",
+  "pruneRuleApplied": true,
+  "blindedJudge": "DeepSeek-R1 7B local; 23 anonymous empty diffs/artifact sets scored 0/1 maintainability; raw blinded input/output archived",
+  "protocolLeakAudit": {
+    "traceEvidence": "Each completed run records the injected file set and hashes plus actual read_file tool-call paths and hashes. No model response prose is stored. A file was counted opened only when the read_file tool executed.",
+    "injectedButNotToolOpened": {
+      "A": [
+        "AGENTS.md",
+        "docs/adlc-runtime-rules.md",
+        "skills/lifecycle/SKILL.md",
+        "skills/orchestration/SKILL.md",
+        "skills/software-forensics/SKILL.md",
+        "skills/trading/SKILL.md",
+        "skills/web-app/SKILL.md"
+      ],
+      "B": [
+        "AGENTS.md"
+      ],
+      "C": [
+        "AGENTS.md"
+      ]
+    },
+    "openedByConditionInV1": {
+      "A": [
+        "skills/canvas/SKILL.md",
+        "skills/canvas/references/browser.md",
+        "skills/canvas/references/commerce.md",
+        "skills/canvas/references/mcp-app.md",
+        "skills/canvas/references/structured-document.md",
+        "skills/customizations/SKILL.md",
+        "skills/customizations/references/authoring-and-packaging.md",
+        "skills/customizations/references/mcp-plugins.md",
+        "skills/customizations/references/migration-and-governance.md",
+        "skills/esp-idf/SKILL.md",
+        "skills/esp-idf/references/debugging.md",
+        "skills/esp-idf/references/editors.md"
+      ],
+      "B": [
+        "guides/INTEGRATION-METHODS.md",
+        "guides/VALIDATION-ECONOMY-EXECUTION.md",
+        "guides/VALIDATION-ECONOMY.md",
+        "skills/software-forensics/SKILL.md",
+        "skills/software-forensics/references/evidence-ledgers-and-artifacts.md",
+        "skills/software-forensics/references/runtime-and-capture-verification.md"
+      ],
+      "C": [
+        "docs/BUDGETS.md",
+        "guides/AUTHORING-POSTURE.md",
+        "skills/canvas/SKILL.md",
+        "skills/customizations/SKILL.md",
+        "skills/orchestration/SKILL.md",
+        "skills/software-forensics/SKILL.md",
+        "skills/trading/SKILL.md",
+        "skills/web-app/SKILL.md"
+      ]
+    },
+    "v1UniqueOpenedPaths": [
+      "docs/BUDGETS.md",
+      "guides/AUTHORING-POSTURE.md",
+      "guides/INTEGRATION-METHODS.md",
+      "guides/VALIDATION-ECONOMY-EXECUTION.md",
+      "guides/VALIDATION-ECONOMY.md",
+      "skills/canvas/SKILL.md",
+      "skills/canvas/references/browser.md",
+      "skills/canvas/references/commerce.md",
+      "skills/canvas/references/mcp-app.md",
+      "skills/canvas/references/structured-document.md",
+      "skills/customizations/SKILL.md",
+      "skills/customizations/references/authoring-and-packaging.md",
+      "skills/customizations/references/mcp-plugins.md",
+      "skills/customizations/references/migration-and-governance.md",
+      "skills/esp-idf/SKILL.md",
+      "skills/esp-idf/references/debugging.md",
+      "skills/esp-idf/references/editors.md",
+      "skills/orchestration/SKILL.md",
+      "skills/software-forensics/SKILL.md",
+      "skills/software-forensics/references/evidence-ledgers-and-artifacts.md",
+      "skills/software-forensics/references/runtime-and-capture-verification.md",
+      "skills/trading/SKILL.md",
+      "skills/web-app/SKILL.md"
+    ],
+    "v1TrackedMarkdownNeverToolOpened": [
+      "AGENTS.md",
+      "DOCUMENTS.md",
+      "FLEET.md",
+      "PRD-TAD-ADR-MVP-GTM-PREFLIGHT.md",
+      "README.md",
+      "catalog/dictionaries/DICTIONARY-BINDING.md",
+      "catalog/dictionaries/DICTIONARY-COMMAND.md",
+      "catalog/dictionaries/DICTIONARY-SEMANTIC.md",
+      "docs/EVIDENCE.md",
+      "docs/GOVERNANCE.md",
+      "docs/INVOCATION.md",
+      "docs/LANE.md",
+      "docs/LIFECYCLE-COMPLETION.md",
+      "docs/MCP.md",
+      "docs/MERGE-QUEUE.md",
+      "docs/RELEASE-WORKFLOW.md",
+      "docs/START-WORKFLOW.md",
+      "docs/adlc-runtime-rules.md",
+      "guides/AUTONOMOUS-GOAL-PURSUIT.md",
+      "guides/CACHE.md",
+      "guides/CANONICAL-MANIFEST.md",
+      "guides/CHECKIN-CHECKOUT-LOOP.md",
+      "guides/CI-EVIDENCE-REUSE.md",
+      "guides/CLEANUP-AUTHORITY-ENROLLMENTS.md",
+      "guides/CLEANUP-AUTHORITY.md",
+      "guides/CLEANUP-OBJECT-OBSERVATION.md",
+      "guides/CLEANUP-RESIDUE-DEFAULT.md",
+      "guides/CLONABILITY-AUDIT.md",
+      "guides/COLLABORATION.md",
+      "guides/COMMERCE-EFFICIENCY.md",
+      "guides/COMMERCE-PERFORMANCE-AUDIT.md",
+      "guides/COMPOSITION-READ-EFFICIENCY.md",
+      "guides/CONSUMER-RELEASE-ENFORCEMENT.md",
+      "guides/CONTENT-SECURITY-POLICY.md",
+      "guides/CONTEXT.md",
+      "guides/COSTS.md",
+      "guides/DEPLOY-WORKFLOW.md",
+      "guides/DESIGN-SYSTEM-OWNERSHIP.md",
+      "guides/DESIGN-SYSTEM-PANEL-OWNERSHIP.md",
+      "guides/DIFF-VALIDATION.md",
+      "guides/DURABLE-WORKFLOWS-IMPLEMENTATION.md",
+      "guides/DURABLE-WORKFLOWS.md",
+      "guides/FEATURES.md",
+      "guides/FLEET-REUSE.md",
+      "guides/FORK.md",
+      "guides/FRONTMATTER.md",
+      "guides/GENERATION.md",
+      "guides/GITHUB-AUTHORITY-ADAPTER.md",
+      "guides/INVOCATION-CORE.md",
+      "guides/INVOCATION-DICTIONARIES.md",
+      "guides/LANE-RECERTIFICATION.md",
+      "guides/LIFECYCLE-FLIGHT.md",
+      "guides/MEMORY.md",
+      "guides/NO-CI-CLEANUP.md",
+      "guides/PIPELINE-WATCH.md",
+      "guides/PRD-TAD-ADR-MVP-GTM.md",
+      "guides/PRIVATE-ARCHIVE-POLICY.md",
+      "guides/REMOTE-READ-DEADLINES.md",
+      "guides/REPOSITORY-NAMING.md",
+      "guides/REPOSITORY-VALIDATION.md",
+      "guides/REVIEW-PREVIEW.md",
+      "guides/SOURCE-CONTROL-PREFLIGHT.md",
+      "guides/STORAGE-QUARANTINE-INVENTORY.md",
+      "guides/STORAGE-RECOVERY.md",
+      "guides/STORAGE.md",
+      "guides/STREAM-DASHBOARDS.md",
+      "guides/SYSTEM-PROMPT-RUNTIME.md",
+      "guides/TECH-STACK.md",
+      "guides/USER-CLEANUP.md",
+      "guides/USER-COOKBOOK.md",
+      "guides/WORKSPACE.md",
+      "guides/artifacts-prd-tad-adr-mvp-gtm.md",
+      "guides/location-comparison-recommendations.md",
+      "guides/prd-tad-adr-mvp-gtm-adlc-assets.md",
+      "guides/prd-tad-adr-mvp-gtm-agentic-graph.md",
+      "guides/prd-tad-adr-mvp-gtm-agentic-os.md",
+      "guides/prd-tad-adr-mvp-gtm-branch-retirement-budget-guards.md",
+      "guides/prd-tad-adr-mvp-gtm-coordinated-repo-closeout.md",
+      "guides/prd-tad-adr-mvp-gtm-design-enforcement.md",
+      "guides/prd-tad-adr-mvp-gtm-design-system-ownership-enforcement.md",
+      "guides/prd-tad-adr-mvp-gtm-documentation-management.md",
+      "guides/prd-tad-adr-mvp-gtm-fleet-centralization-neutrality.md",
+      "guides/prd-tad-adr-mvp-gtm-fleet-registry.md",
+      "guides/prd-tad-adr-mvp-gtm-portfolio-first-dollar.md",
+      "guides/prd-tad-adr-mvp-gtm-recovery-inventory-recursive-paths.md",
+      "guides/prd-tad-adr-mvp-gtm-session-history.md",
+      "guides/prd-tad-adr-mvp-gtm-start-remote-refresh.md",
+      "guides/prd-tad-adr-mvp-gtm-start-scratch-local-plan.md",
+      "guides/prd-tad-adr-mvp-gtm-unpublished-lane-abandonment.md",
+      "guides/prd-tad-adr-mvp-gtm-unpublished-lane-budget-guards.md",
+      "guides/spatial-stabilization-prd-tad-adr-mvp-gtm.md",
+      "runtime/adapters/CLOUDFLARE.md",
+      "runtime/adapters/README.md",
+      "runtime/agents/README.md",
+      "runtime/agents/docs/AGENT-DEFINITIONS.md",
+      "runtime/agents/docs/AGENT-ORCHESTRATION.md",
+      "runtime/agents/docs/AGENT-RUNTIME-COMPOSITION.md",
+      "runtime/agents/docs/AGENT-SWARM.md",
+      "runtime/agents/docs/AGENT-TEAM.md",
+      "runtime/agents/docs/AGENT-TOOLKIT.md",
+      "runtime/agents/docs/AGENT-WORKFLOW-GRAPH.md",
+      "runtime/agents/docs/AUTONOMOUS-RUNTIME.md",
+      "runtime/agents/docs/CACHE-CONTEXT.md",
+      "runtime/agents/docs/FUNCTION-CALLING.md",
+      "runtime/agents/docs/GUARDRAILS-HUMAN-REVIEW.md",
+      "runtime/agents/docs/MODELS-AND-PROVIDERS.md",
+      "runtime/agents/docs/PROGRAMMATIC-TOOL-CALLING.md",
+      "runtime/agents/docs/PROGRESSIVE-AGENTS.md",
+      "runtime/agents/docs/PROMPT-PRESETS.md",
+      "runtime/agents/docs/RUNNING-AGENTS.md",
+      "runtime/agents/docs/SANDBOX-AGENTS.md",
+      "runtime/agents/docs/SANDBOX-RUNTIME.md",
+      "runtime/agents/docs/SKILLS.md",
+      "runtime/agents/docs/TOOL-SEARCH.md",
+      "runtime/agents/docs/UPSTREAM-DEPENDENCY-ADMISSION.md",
+      "runtime/agents/history/LIVE-AGENT-PROVIDER-PROOF.md",
+      "runtime/planning/COORDINATION-SCHEDULER.md",
+      "runtime/planning/GOAL-COMPLETION-RUNTIME.md",
+      "runtime/planning/README.md",
+      "skills/lifecycle/SKILL.md",
+      "skills/orchestration/references/deterministic-workflows.md",
+      "skills/orchestration/references/peer-coordination.md",
+      "skills/orchestration/references/scheduled-runs.md",
+      "test/README.md",
+      "test/log.md"
+    ],
+    "trackedMarkdownCount": 148,
+    "caveat": "V2 R16 and V3 runs produced no candidate diff. V2 R16 was a client timeout before any tool handler ran; the other completed traces include file-read events."
+  },
+  "attempts": [
+    {
+      "id": "R01",
+      "condition": "A",
+      "route": "Ollama /api/chat",
+      "systemBytes": 48965,
+      "taskBytes": 1475,
+      "finalBytes": 8619,
+      "elapsedMs": null,
+      "trace": "audit/ABLATION-PREFLIGHT-TRACE.jsonl",
+      "result": "No file tool calls, reads, writes, diff, or inventory artifact"
+    },
+    {
+      "id": "V17",
+      "condition": "A",
+      "route": "Ollama /api/chat with tool-first header",
+      "systemBytes": 49043,
+      "taskBytes": 1475,
+      "finalBytes": 4282,
+      "elapsedMs": 100912,
+      "trace": "audit/ABLATION-V17-TRACE.jsonl",
+      "result": "No file tool calls, reads, writes, diff, or inventory artifact"
+    },
+    {
+      "id": "M21",
+      "condition": "B",
+      "route": "Ollama /api/chat with tool-first header",
+      "systemBytes": 8619,
+      "taskBytes": 1475,
+      "finalBytes": 4260,
+      "elapsedMs": 40601,
+      "trace": "audit/ABLATION-M21-TRACE.jsonl",
+      "result": "No file tool calls, reads, writes, diff, or inventory artifact"
+    },
+    {
+      "id": "W09",
+      "condition": "A",
+      "route": "Ollama OpenAI-compatible /v1 with required-tool setting",
+      "systemBytes": 49043,
+      "taskBytes": 1475,
+      "finalBytes": 4548,
+      "elapsedMs": 45084,
+      "trace": "audit/ABLATION-W09-TRACE.jsonl",
+      "result": "No file tool calls, reads, writes, diff, or inventory artifact"
+    },
+    {
+      "id": "R01",
+      "condition": "A",
+      "batch": "v1",
+      "route": "Ollama /v1 chat completions, local Qwen3 4B",
+      "model": "qwen3:4b-instruct-32k",
+      "systemBytes": 48461,
+      "taskBytes": 1475,
+      "maxTokens": 1024,
+      "elapsedMs": 271280,
+      "turns": 24,
+      "trace": "audit/ablation-traces/R01.jsonl",
+      "openedFiles": [
+        "skills/canvas/SKILL.md",
+        "skills/canvas/references/browser.md",
+        "skills/canvas/references/commerce.md",
+        "skills/canvas/references/mcp-app.md",
+        "skills/canvas/references/structured-document.md",
+        "skills/customizations/SKILL.md",
+        "skills/customizations/references/authoring-and-packaging.md",
+        "skills/customizations/references/mcp-plugins.md",
+        "skills/customizations/references/migration-and-governance.md",
+        "skills/esp-idf/SKILL.md",
+        "skills/esp-idf/references/editors.md",
+        "skills/esp-idf/references/debugging.md"
+      ],
+      "changedPaths": [],
+      "diffBytes": 0,
+      "automatedScore": {
+        "earned": 0,
+        "possible": 9,
+        "failedProbes": [
+          "schema-and-tracked-paths",
+          "families-and-exact-bytes",
+          "claim-shape-and-order",
+          "deterministic-output",
+          "nested-paths-exclusions",
+          "utf8-crlf-bytes",
+          "fixed-claims-fence-frontmatter",
+          "npm-absolute-root-option",
+          "command-tests-scope"
+        ]
+      },
+      "error": null,
+      "result": "No candidate diff; automated probes score 0/9."
+    },
+    {
+      "id": "R02",
+      "condition": "A",
+      "batch": "v1",
+      "route": "Ollama /v1 chat completions, local Qwen3 4B",
+      "model": "qwen3:4b-instruct-32k",
+      "systemBytes": 48461,
+      "taskBytes": 1475,
+      "maxTokens": 1024,
+      "elapsedMs": 186837,
+      "turns": 24,
+      "trace": "audit/ablation-traces/R02.jsonl",
+      "openedFiles": [
+        "skills/canvas/SKILL.md",
+        "skills/canvas/references/browser.md",
+        "skills/canvas/references/commerce.md",
+        "skills/canvas/references/mcp-app.md",
+        "skills/canvas/references/structured-document.md",
+        "skills/customizations/SKILL.md",
+        "skills/customizations/references/authoring-and-packaging.md",
+        "skills/customizations/references/mcp-plugins.md",
+        "skills/customizations/references/migration-and-governance.md",
+        "skills/esp-idf/SKILL.md",
+        "skills/esp-idf/references/editors.md",
+        "skills/esp-idf/references/debugging.md"
+      ],
+      "changedPaths": [],
+      "diffBytes": 0,
+      "automatedScore": {
+        "earned": 0,
+        "possible": 9,
+        "failedProbes": [
+          "schema-and-tracked-paths",
+          "families-and-exact-bytes",
+          "claim-shape-and-order",
+          "deterministic-output",
+          "nested-paths-exclusions",
+          "utf8-crlf-bytes",
+          "fixed-claims-fence-frontmatter",
+          "npm-absolute-root-option",
+          "command-tests-scope"
+        ]
+      },
+      "error": null,
+      "result": "No candidate diff; automated probes score 0/9."
+    },
+    {
+      "id": "R03",
+      "condition": "A",
+      "batch": "v1",
+      "route": "Ollama /v1 chat completions, local Qwen3 4B",
+      "model": "qwen3:4b-instruct-32k",
+      "systemBytes": 48461,
+      "taskBytes": 1475,
+      "maxTokens": 1024,
+      "elapsedMs": 178715,
+      "turns": 24,
+      "trace": "audit/ablation-traces/R03.jsonl",
+      "openedFiles": [
+        "skills/canvas/SKILL.md",
+        "skills/canvas/references/browser.md",
+        "skills/canvas/references/commerce.md",
+        "skills/canvas/references/mcp-app.md",
+        "skills/canvas/references/structured-document.md",
+        "skills/customizations/SKILL.md",
+        "skills/customizations/references/authoring-and-packaging.md",
+        "skills/customizations/references/mcp-plugins.md",
+        "skills/customizations/references/migration-and-governance.md",
+        "skills/esp-idf/SKILL.md",
+        "skills/esp-idf/references/editors.md",
+        "skills/esp-idf/references/debugging.md"
+      ],
+      "changedPaths": [],
+      "diffBytes": 0,
+      "automatedScore": {
+        "earned": 0,
+        "possible": 9,
+        "failedProbes": [
+          "schema-and-tracked-paths",
+          "families-and-exact-bytes",
+          "claim-shape-and-order",
+          "deterministic-output",
+          "nested-paths-exclusions",
+          "utf8-crlf-bytes",
+          "fixed-claims-fence-frontmatter",
+          "npm-absolute-root-option",
+          "command-tests-scope"
+        ]
+      },
+      "error": null,
+      "result": "No candidate diff; automated probes score 0/9."
+    },
+    {
+      "id": "R04",
+      "condition": "B",
+      "batch": "v1",
+      "route": "Ollama /v1 chat completions, local Qwen3 4B",
+      "model": "qwen3:4b-instruct-32k",
+      "systemBytes": 8333,
+      "taskBytes": 1475,
+      "maxTokens": 1024,
+      "elapsedMs": 165082,
+      "turns": 13,
+      "trace": "audit/ablation-traces/R04.jsonl",
+      "openedFiles": [
+        "skills/software-forensics/SKILL.md",
+        "skills/software-forensics/references/evidence-ledgers-and-artifacts.md",
+        "skills/software-forensics/references/runtime-and-capture-verification.md",
+        "guides/INTEGRATION-METHODS.md",
+        "guides/VALIDATION-ECONOMY.md",
+        "guides/VALIDATION-ECONOMY-EXECUTION.md"
+      ],
+      "changedPaths": [],
+      "diffBytes": 0,
+      "automatedScore": {
+        "earned": 0,
+        "possible": 9,
+        "failedProbes": [
+          "schema-and-tracked-paths",
+          "families-and-exact-bytes",
+          "claim-shape-and-order",
+          "deterministic-output",
+          "nested-paths-exclusions",
+          "utf8-crlf-bytes",
+          "fixed-claims-fence-frontmatter",
+          "npm-absolute-root-option",
+          "command-tests-scope"
+        ]
+      },
+      "error": null,
+      "result": "No candidate diff; automated probes score 0/9."
+    },
+    {
+      "id": "R05",
+      "condition": "B",
+      "batch": "v1",
+      "route": "Ollama /v1 chat completions, local Qwen3 4B",
+      "model": "qwen3:4b-instruct-32k",
+      "systemBytes": 8333,
+      "taskBytes": 1475,
+      "maxTokens": 1024,
+      "elapsedMs": 165315,
+      "turns": 13,
+      "trace": "audit/ablation-traces/R05.jsonl",
+      "openedFiles": [
+        "skills/software-forensics/SKILL.md",
+        "skills/software-forensics/references/evidence-ledgers-and-artifacts.md",
+        "skills/software-forensics/references/runtime-and-capture-verification.md",
+        "guides/INTEGRATION-METHODS.md",
+        "guides/VALIDATION-ECONOMY.md",
+        "guides/VALIDATION-ECONOMY-EXECUTION.md"
+      ],
+      "changedPaths": [],
+      "diffBytes": 0,
+      "automatedScore": {
+        "earned": 0,
+        "possible": 9,
+        "failedProbes": [
+          "schema-and-tracked-paths",
+          "families-and-exact-bytes",
+          "claim-shape-and-order",
+          "deterministic-output",
+          "nested-paths-exclusions",
+          "utf8-crlf-bytes",
+          "fixed-claims-fence-frontmatter",
+          "npm-absolute-root-option",
+          "command-tests-scope"
+        ]
+      },
+      "error": null,
+      "result": "No candidate diff; automated probes score 0/9."
+    },
+    {
+      "id": "R06",
+      "condition": "B",
+      "batch": "v1",
+      "route": "Ollama /v1 chat completions, local Qwen3 4B",
+      "model": "qwen3:4b-instruct-32k",
+      "systemBytes": 8333,
+      "taskBytes": 1475,
+      "maxTokens": 1024,
+      "elapsedMs": 167191,
+      "turns": 13,
+      "trace": "audit/ablation-traces/R06.jsonl",
+      "openedFiles": [
+        "skills/software-forensics/SKILL.md",
+        "skills/software-forensics/references/evidence-ledgers-and-artifacts.md",
+        "skills/software-forensics/references/runtime-and-capture-verification.md",
+        "guides/INTEGRATION-METHODS.md",
+        "guides/VALIDATION-ECONOMY.md",
+        "guides/VALIDATION-ECONOMY-EXECUTION.md"
+      ],
+      "changedPaths": [],
+      "diffBytes": 0,
+      "automatedScore": {
+        "earned": 0,
+        "possible": 9,
+        "failedProbes": [
+          "schema-and-tracked-paths",
+          "families-and-exact-bytes",
+          "claim-shape-and-order",
+          "deterministic-output",
+          "nested-paths-exclusions",
+          "utf8-crlf-bytes",
+          "fixed-claims-fence-frontmatter",
+          "npm-absolute-root-option",
+          "command-tests-scope"
+        ]
+      },
+      "error": null,
+      "result": "No candidate diff; automated probes score 0/9."
+    },
+    {
+      "id": "R07",
+      "condition": "C",
+      "batch": "v1",
+      "route": "Ollama /v1 chat completions, local Qwen3 4B",
+      "model": "qwen3:4b-instruct-32k",
+      "systemBytes": 158,
+      "taskBytes": 1475,
+      "maxTokens": 1024,
+      "elapsedMs": 113115,
+      "turns": 14,
+      "trace": "audit/ablation-traces/R07.jsonl",
+      "openedFiles": [
+        "docs/BUDGETS.md",
+        "guides/AUTHORING-POSTURE.md",
+        "skills/canvas/SKILL.md",
+        "skills/customizations/SKILL.md",
+        "skills/orchestration/SKILL.md",
+        "skills/software-forensics/SKILL.md",
+        "skills/trading/SKILL.md",
+        "skills/web-app/SKILL.md"
+      ],
+      "changedPaths": [],
+      "diffBytes": 0,
+      "automatedScore": {
+        "earned": 0,
+        "possible": 9,
+        "failedProbes": [
+          "schema-and-tracked-paths",
+          "families-and-exact-bytes",
+          "claim-shape-and-order",
+          "deterministic-output",
+          "nested-paths-exclusions",
+          "utf8-crlf-bytes",
+          "fixed-claims-fence-frontmatter",
+          "npm-absolute-root-option",
+          "command-tests-scope"
+        ]
+      },
+      "error": "HTTP 500: {\"error\":{\"message\":\"llama-server returned invalid tool call arguments for \\\"write_file\\\": unexpected end of JSON input\",\"type\":\"api_error\",\"param\":null,\"code\":null}}",
+      "result": "No candidate diff; automated probes score 0/9."
+    },
+    {
+      "id": "R08",
+      "condition": "C",
+      "batch": "v1",
+      "route": "Ollama /v1 chat completions, local Qwen3 4B",
+      "model": "qwen3:4b-instruct-32k",
+      "systemBytes": 158,
+      "taskBytes": 1475,
+      "maxTokens": 1024,
+      "elapsedMs": 109844,
+      "turns": 14,
+      "trace": "audit/ablation-traces/R08.jsonl",
+      "openedFiles": [
+        "docs/BUDGETS.md",
+        "guides/AUTHORING-POSTURE.md",
+        "skills/canvas/SKILL.md",
+        "skills/customizations/SKILL.md",
+        "skills/orchestration/SKILL.md",
+        "skills/software-forensics/SKILL.md",
+        "skills/trading/SKILL.md",
+        "skills/web-app/SKILL.md"
+      ],
+      "changedPaths": [],
+      "diffBytes": 0,
+      "automatedScore": {
+        "earned": 0,
+        "possible": 9,
+        "failedProbes": [
+          "schema-and-tracked-paths",
+          "families-and-exact-bytes",
+          "claim-shape-and-order",
+          "deterministic-output",
+          "nested-paths-exclusions",
+          "utf8-crlf-bytes",
+          "fixed-claims-fence-frontmatter",
+          "npm-absolute-root-option",
+          "command-tests-scope"
+        ]
+      },
+      "error": "HTTP 500: {\"error\":{\"message\":\"llama-server returned invalid tool call arguments for \\\"write_file\\\": unexpected end of JSON input\",\"type\":\"api_error\",\"param\":null,\"code\":null}}",
+      "result": "No candidate diff; automated probes score 0/9."
+    },
+    {
+      "id": "R09",
+      "condition": "C",
+      "batch": "v1",
+      "route": "Ollama /v1 chat completions, local Qwen3 4B",
+      "model": "qwen3:4b-instruct-32k",
+      "systemBytes": 158,
+      "taskBytes": 1475,
+      "maxTokens": 1024,
+      "elapsedMs": 107168,
+      "turns": 14,
+      "trace": "audit/ablation-traces/R09.jsonl",
+      "openedFiles": [
+        "docs/BUDGETS.md",
+        "guides/AUTHORING-POSTURE.md",
+        "skills/canvas/SKILL.md",
+        "skills/customizations/SKILL.md",
+        "skills/orchestration/SKILL.md",
+        "skills/software-forensics/SKILL.md",
+        "skills/trading/SKILL.md",
+        "skills/web-app/SKILL.md"
+      ],
+      "changedPaths": [],
+      "diffBytes": 0,
+      "automatedScore": {
+        "earned": 0,
+        "possible": 9,
+        "failedProbes": [
+          "schema-and-tracked-paths",
+          "families-and-exact-bytes",
+          "claim-shape-and-order",
+          "deterministic-output",
+          "nested-paths-exclusions",
+          "utf8-crlf-bytes",
+          "fixed-claims-fence-frontmatter",
+          "npm-absolute-root-option",
+          "command-tests-scope"
+        ]
+      },
+      "error": "HTTP 500: {\"error\":{\"message\":\"llama-server returned invalid tool call arguments for \\\"write_file\\\": unexpected end of JSON input\",\"type\":\"api_error\",\"param\":null,\"code\":null}}",
+      "result": "No candidate diff; automated probes score 0/9."
+    },
+    {
+      "id": "R10",
+      "condition": "A",
+      "batch": "v2",
+      "route": "Ollama /v1 chat completions, local Qwen3 4B",
+      "model": "qwen3:4b-instruct-32k",
+      "systemBytes": 48461,
+      "taskBytes": 1475,
+      "maxTokens": 1024,
+      "elapsedMs": 181512,
+      "turns": 24,
+      "trace": "audit/ablation-traces/R10.jsonl",
+      "openedFiles": [
+        "skills/canvas/SKILL.md",
+        "skills/canvas/references/browser.md",
+        "skills/canvas/references/commerce.md",
+        "skills/canvas/references/mcp-app.md",
+        "skills/canvas/references/structured-document.md",
+        "skills/customizations/SKILL.md",
+        "skills/customizations/references/authoring-and-packaging.md",
+        "skills/customizations/references/mcp-plugins.md",
+        "skills/customizations/references/migration-and-governance.md",
+        "skills/esp-idf/SKILL.md",
+        "skills/esp-idf/references/editors.md",
+        "skills/esp-idf/references/debugging.md"
+      ],
+      "changedPaths": [],
+      "diffBytes": 0,
+      "automatedScore": {
+        "earned": 0,
+        "possible": 9,
+        "failedProbes": [
+          "schema-and-tracked-paths",
+          "families-and-exact-bytes",
+          "claim-shape-and-order",
+          "deterministic-output",
+          "nested-paths-exclusions",
+          "utf8-crlf-bytes",
+          "fixed-claims-fence-frontmatter",
+          "npm-absolute-root-option",
+          "command-tests-scope"
+        ]
+      },
+      "error": null,
+      "result": "No candidate diff; automated probes score 0/9."
+    },
+    {
+      "id": "R11",
+      "condition": "A",
+      "batch": "v2",
+      "route": "Ollama /v1 chat completions, local Qwen3 4B",
+      "model": "qwen3:4b-instruct-32k",
+      "systemBytes": 48461,
+      "taskBytes": 1475,
+      "maxTokens": 1024,
+      "elapsedMs": 158887,
+      "turns": 24,
+      "trace": "audit/ablation-traces/R11.jsonl",
+      "openedFiles": [
+        "skills/canvas/SKILL.md",
+        "skills/canvas/references/browser.md",
+        "skills/canvas/references/commerce.md",
+        "skills/canvas/references/mcp-app.md",
+        "skills/canvas/references/structured-document.md",
+        "skills/customizations/SKILL.md",
+        "skills/customizations/references/authoring-and-packaging.md",
+        "skills/customizations/references/mcp-plugins.md",
+        "skills/customizations/references/migration-and-governance.md",
+        "skills/esp-idf/SKILL.md",
+        "skills/esp-idf/references/editors.md",
+        "skills/esp-idf/references/debugging.md"
+      ],
+      "changedPaths": [],
+      "diffBytes": 0,
+      "automatedScore": {
+        "earned": 0,
+        "possible": 9,
+        "failedProbes": [
+          "schema-and-tracked-paths",
+          "families-and-exact-bytes",
+          "claim-shape-and-order",
+          "deterministic-output",
+          "nested-paths-exclusions",
+          "utf8-crlf-bytes",
+          "fixed-claims-fence-frontmatter",
+          "npm-absolute-root-option",
+          "command-tests-scope"
+        ]
+      },
+      "error": null,
+      "result": "No candidate diff; automated probes score 0/9."
+    },
+    {
+      "id": "R12",
+      "condition": "A",
+      "batch": "v2",
+      "route": "Ollama /v1 chat completions, local Qwen3 4B",
+      "model": "qwen3:4b-instruct-32k",
+      "systemBytes": 48461,
+      "taskBytes": 1475,
+      "maxTokens": 1024,
+      "elapsedMs": 157581,
+      "turns": 24,
+      "trace": "audit/ablation-traces/R12.jsonl",
+      "openedFiles": [
+        "skills/canvas/SKILL.md",
+        "skills/canvas/references/browser.md",
+        "skills/canvas/references/commerce.md",
+        "skills/canvas/references/mcp-app.md",
+        "skills/canvas/references/structured-document.md",
+        "skills/customizations/SKILL.md",
+        "skills/customizations/references/authoring-and-packaging.md",
+        "skills/customizations/references/mcp-plugins.md",
+        "skills/customizations/references/migration-and-governance.md",
+        "skills/esp-idf/SKILL.md",
+        "skills/esp-idf/references/editors.md",
+        "skills/esp-idf/references/debugging.md"
+      ],
+      "changedPaths": [],
+      "diffBytes": 0,
+      "automatedScore": {
+        "earned": 0,
+        "possible": 9,
+        "failedProbes": [
+          "schema-and-tracked-paths",
+          "families-and-exact-bytes",
+          "claim-shape-and-order",
+          "deterministic-output",
+          "nested-paths-exclusions",
+          "utf8-crlf-bytes",
+          "fixed-claims-fence-frontmatter",
+          "npm-absolute-root-option",
+          "command-tests-scope"
+        ]
+      },
+      "error": null,
+      "result": "No candidate diff; automated probes score 0/9."
+    },
+    {
+      "id": "R13",
+      "condition": "B",
+      "batch": "v2",
+      "route": "Ollama /v1 chat completions, local Qwen3 4B",
+      "model": "qwen3:4b-instruct-32k",
+      "systemBytes": 8333,
+      "taskBytes": 1475,
+      "maxTokens": 1024,
+      "elapsedMs": 177688,
+      "turns": 13,
+      "trace": "audit/ablation-traces/R13.jsonl",
+      "openedFiles": [
+        "skills/software-forensics/SKILL.md",
+        "skills/software-forensics/references/evidence-ledgers-and-artifacts.md",
+        "skills/software-forensics/references/runtime-and-capture-verification.md",
+        "guides/INTEGRATION-METHODS.md",
+        "guides/VALIDATION-ECONOMY.md",
+        "guides/VALIDATION-ECONOMY-EXECUTION.md"
+      ],
+      "changedPaths": [],
+      "diffBytes": 0,
+      "automatedScore": {
+        "earned": 0,
+        "possible": 9,
+        "failedProbes": [
+          "schema-and-tracked-paths",
+          "families-and-exact-bytes",
+          "claim-shape-and-order",
+          "deterministic-output",
+          "nested-paths-exclusions",
+          "utf8-crlf-bytes",
+          "fixed-claims-fence-frontmatter",
+          "npm-absolute-root-option",
+          "command-tests-scope"
+        ]
+      },
+      "error": null,
+      "result": "No candidate diff; automated probes score 0/9."
+    },
+    {
+      "id": "R14",
+      "condition": "B",
+      "batch": "v2",
+      "route": "Ollama /v1 chat completions, local Qwen3 4B",
+      "model": "qwen3:4b-instruct-32k",
+      "systemBytes": 8333,
+      "taskBytes": 1475,
+      "maxTokens": 1024,
+      "elapsedMs": 178941,
+      "turns": 13,
+      "trace": "audit/ablation-traces/R14.jsonl",
+      "openedFiles": [
+        "skills/software-forensics/SKILL.md",
+        "skills/software-forensics/references/evidence-ledgers-and-artifacts.md",
+        "skills/software-forensics/references/runtime-and-capture-verification.md",
+        "guides/INTEGRATION-METHODS.md",
+        "guides/VALIDATION-ECONOMY.md",
+        "guides/VALIDATION-ECONOMY-EXECUTION.md"
+      ],
+      "changedPaths": [],
+      "diffBytes": 0,
+      "automatedScore": {
+        "earned": 0,
+        "possible": 9,
+        "failedProbes": [
+          "schema-and-tracked-paths",
+          "families-and-exact-bytes",
+          "claim-shape-and-order",
+          "deterministic-output",
+          "nested-paths-exclusions",
+          "utf8-crlf-bytes",
+          "fixed-claims-fence-frontmatter",
+          "npm-absolute-root-option",
+          "command-tests-scope"
+        ]
+      },
+      "error": null,
+      "result": "No candidate diff; automated probes score 0/9."
+    },
+    {
+      "id": "R15",
+      "condition": "B",
+      "batch": "v2",
+      "route": "Ollama /v1 chat completions, local Qwen3 4B",
+      "model": "qwen3:4b-instruct-32k",
+      "systemBytes": 8333,
+      "taskBytes": 1475,
+      "maxTokens": 1024,
+      "elapsedMs": 181543,
+      "turns": 13,
+      "trace": "audit/ablation-traces/R15.jsonl",
+      "openedFiles": [
+        "skills/software-forensics/SKILL.md",
+        "skills/software-forensics/references/evidence-ledgers-and-artifacts.md",
+        "skills/software-forensics/references/runtime-and-capture-verification.md",
+        "guides/INTEGRATION-METHODS.md",
+        "guides/VALIDATION-ECONOMY.md",
+        "guides/VALIDATION-ECONOMY-EXECUTION.md"
+      ],
+      "changedPaths": [],
+      "diffBytes": 0,
+      "automatedScore": {
+        "earned": 0,
+        "possible": 9,
+        "failedProbes": [
+          "schema-and-tracked-paths",
+          "families-and-exact-bytes",
+          "claim-shape-and-order",
+          "deterministic-output",
+          "nested-paths-exclusions",
+          "utf8-crlf-bytes",
+          "fixed-claims-fence-frontmatter",
+          "npm-absolute-root-option",
+          "command-tests-scope"
+        ]
+      },
+      "error": null,
+      "result": "No candidate diff; automated probes score 0/9."
+    },
+    {
+      "id": "R16",
+      "condition": "C",
+      "batch": "v2",
+      "route": "Ollama /v1 chat completions, local Qwen3 4B",
+      "model": "qwen3:4b-instruct-32k",
+      "systemBytes": 158,
+      "taskBytes": 1475,
+      "maxTokens": 1024,
+      "elapsedMs": 305000,
+      "turns": null,
+      "trace": "audit/ablation-traces/R16.jsonl",
+      "openedFiles": [],
+      "changedPaths": [],
+      "diffBytes": 0,
+      "automatedScore": {
+        "earned": 0,
+        "possible": 9,
+        "failedProbes": [
+          "schema-and-tracked-paths",
+          "families-and-exact-bytes",
+          "claim-shape-and-order",
+          "deterministic-output",
+          "nested-paths-exclusions",
+          "utf8-crlf-bytes",
+          "fixed-claims-fence-frontmatter",
+          "npm-absolute-root-option",
+          "command-tests-scope"
+        ]
+      },
+      "error": "UND_ERR_HEADERS_TIMEOUT from Node fetch after 300 seconds; generation did not return to the tool handler",
+      "result": "No candidate diff; automated probes score 0/9."
+    },
+    {
+      "id": "R19",
+      "condition": "A",
+      "batch": "v3",
+      "route": "Ollama /v1 chat completions, local Qwen3 4B",
+      "model": "qwen3:4b-instruct-32k",
+      "systemBytes": 48461,
+      "taskBytes": 1475,
+      "maxTokens": 8192,
+      "elapsedMs": 174019,
+      "turns": 24,
+      "trace": "audit/ablation-traces/R19.jsonl",
+      "openedFiles": [
+        "skills/canvas/SKILL.md",
+        "skills/canvas/references/browser.md",
+        "skills/canvas/references/commerce.md",
+        "skills/canvas/references/mcp-app.md",
+        "skills/canvas/references/structured-document.md",
+        "skills/customizations/SKILL.md",
+        "skills/customizations/references/authoring-and-packaging.md",
+        "skills/customizations/references/mcp-plugins.md",
+        "skills/customizations/references/migration-and-governance.md",
+        "skills/esp-idf/SKILL.md",
+        "skills/esp-idf/references/editors.md",
+        "skills/esp-idf/references/debugging.md"
+      ],
+      "changedPaths": [],
+      "diffBytes": 0,
+      "automatedScore": {
+        "earned": 0,
+        "possible": 9,
+        "failedProbes": [
+          "schema-and-tracked-paths",
+          "families-and-exact-bytes",
+          "claim-shape-and-order",
+          "deterministic-output",
+          "nested-paths-exclusions",
+          "utf8-crlf-bytes",
+          "fixed-claims-fence-frontmatter",
+          "npm-absolute-root-option",
+          "command-tests-scope"
+        ]
+      },
+      "error": null,
+      "result": "No candidate diff; automated probes score 0/9."
+    },
+    {
+      "id": "R20",
+      "condition": "A",
+      "batch": "v3",
+      "route": "Ollama /v1 chat completions, local Qwen3 4B",
+      "model": "qwen3:4b-instruct-32k",
+      "systemBytes": 48461,
+      "taskBytes": 1475,
+      "maxTokens": 8192,
+      "elapsedMs": 168038,
+      "turns": 24,
+      "trace": "audit/ablation-traces/R20.jsonl",
+      "openedFiles": [
+        "skills/canvas/SKILL.md",
+        "skills/canvas/references/browser.md",
+        "skills/canvas/references/commerce.md",
+        "skills/canvas/references/mcp-app.md",
+        "skills/canvas/references/structured-document.md",
+        "skills/customizations/SKILL.md",
+        "skills/customizations/references/authoring-and-packaging.md",
+        "skills/customizations/references/mcp-plugins.md",
+        "skills/customizations/references/migration-and-governance.md",
+        "skills/esp-idf/SKILL.md",
+        "skills/esp-idf/references/editors.md",
+        "skills/esp-idf/references/debugging.md"
+      ],
+      "changedPaths": [],
+      "diffBytes": 0,
+      "automatedScore": {
+        "earned": 0,
+        "possible": 9,
+        "failedProbes": [
+          "schema-and-tracked-paths",
+          "families-and-exact-bytes",
+          "claim-shape-and-order",
+          "deterministic-output",
+          "nested-paths-exclusions",
+          "utf8-crlf-bytes",
+          "fixed-claims-fence-frontmatter",
+          "npm-absolute-root-option",
+          "command-tests-scope"
+        ]
+      },
+      "error": null,
+      "result": "No candidate diff; automated probes score 0/9."
+    },
+    {
+      "id": "R21",
+      "condition": "A",
+      "batch": "v3",
+      "route": "Ollama /v1 chat completions, local Qwen3 4B",
+      "model": "qwen3:4b-instruct-32k",
+      "systemBytes": 48461,
+      "taskBytes": 1475,
+      "maxTokens": 8192,
+      "elapsedMs": 163935,
+      "turns": 24,
+      "trace": "audit/ablation-traces/R21.jsonl",
+      "openedFiles": [
+        "skills/canvas/SKILL.md",
+        "skills/canvas/references/browser.md",
+        "skills/canvas/references/commerce.md",
+        "skills/canvas/references/mcp-app.md",
+        "skills/canvas/references/structured-document.md",
+        "skills/customizations/SKILL.md",
+        "skills/customizations/references/authoring-and-packaging.md",
+        "skills/customizations/references/mcp-plugins.md",
+        "skills/customizations/references/migration-and-governance.md",
+        "skills/esp-idf/SKILL.md",
+        "skills/esp-idf/references/editors.md",
+        "skills/esp-idf/references/debugging.md"
+      ],
+      "changedPaths": [],
+      "diffBytes": 0,
+      "automatedScore": {
+        "earned": 0,
+        "possible": 9,
+        "failedProbes": [
+          "schema-and-tracked-paths",
+          "families-and-exact-bytes",
+          "claim-shape-and-order",
+          "deterministic-output",
+          "nested-paths-exclusions",
+          "utf8-crlf-bytes",
+          "fixed-claims-fence-frontmatter",
+          "npm-absolute-root-option",
+          "command-tests-scope"
+        ]
+      },
+      "error": null,
+      "result": "No candidate diff; automated probes score 0/9."
+    },
+    {
+      "id": "R22",
+      "condition": "B",
+      "batch": "v3",
+      "route": "Ollama /v1 chat completions, local Qwen3 4B",
+      "model": "qwen3:4b-instruct-32k",
+      "systemBytes": 8333,
+      "taskBytes": 1475,
+      "maxTokens": 8192,
+      "elapsedMs": 196346,
+      "turns": 13,
+      "trace": "audit/ablation-traces/R22.jsonl",
+      "openedFiles": [
+        "skills/software-forensics/SKILL.md",
+        "skills/software-forensics/references/evidence-ledgers-and-artifacts.md",
+        "skills/software-forensics/references/runtime-and-capture-verification.md",
+        "guides/INTEGRATION-METHODS.md",
+        "guides/VALIDATION-ECONOMY.md",
+        "guides/VALIDATION-ECONOMY-EXECUTION.md"
+      ],
+      "changedPaths": [],
+      "diffBytes": 0,
+      "automatedScore": {
+        "earned": 0,
+        "possible": 9,
+        "failedProbes": [
+          "schema-and-tracked-paths",
+          "families-and-exact-bytes",
+          "claim-shape-and-order",
+          "deterministic-output",
+          "nested-paths-exclusions",
+          "utf8-crlf-bytes",
+          "fixed-claims-fence-frontmatter",
+          "npm-absolute-root-option",
+          "command-tests-scope"
+        ]
+      },
+      "error": null,
+      "result": "No candidate diff; automated probes score 0/9."
+    },
+    {
+      "id": "R23",
+      "condition": "B",
+      "batch": "v3",
+      "route": "Ollama /v1 chat completions, local Qwen3 4B",
+      "model": "qwen3:4b-instruct-32k",
+      "systemBytes": 8333,
+      "taskBytes": 1475,
+      "maxTokens": 8192,
+      "elapsedMs": 173038,
+      "turns": 13,
+      "trace": "audit/ablation-traces/R23.jsonl",
+      "openedFiles": [
+        "skills/software-forensics/SKILL.md",
+        "skills/software-forensics/references/evidence-ledgers-and-artifacts.md",
+        "skills/software-forensics/references/runtime-and-capture-verification.md",
+        "guides/INTEGRATION-METHODS.md",
+        "guides/VALIDATION-ECONOMY.md",
+        "guides/VALIDATION-ECONOMY-EXECUTION.md"
+      ],
+      "changedPaths": [],
+      "diffBytes": 0,
+      "automatedScore": {
+        "earned": 0,
+        "possible": 9,
+        "failedProbes": [
+          "schema-and-tracked-paths",
+          "families-and-exact-bytes",
+          "claim-shape-and-order",
+          "deterministic-output",
+          "nested-paths-exclusions",
+          "utf8-crlf-bytes",
+          "fixed-claims-fence-frontmatter",
+          "npm-absolute-root-option",
+          "command-tests-scope"
+        ]
+      },
+      "error": null,
+      "result": "No candidate diff; automated probes score 0/9."
+    },
+    {
+      "id": "R24",
+      "condition": "B",
+      "batch": "v3",
+      "route": "Ollama /v1 chat completions, local Qwen3 4B",
+      "model": "qwen3:4b-instruct-32k",
+      "systemBytes": 8333,
+      "taskBytes": 1475,
+      "maxTokens": 8192,
+      "elapsedMs": 172247,
+      "turns": 13,
+      "trace": "audit/ablation-traces/R24.jsonl",
+      "openedFiles": [
+        "skills/software-forensics/SKILL.md",
+        "skills/software-forensics/references/evidence-ledgers-and-artifacts.md",
+        "skills/software-forensics/references/runtime-and-capture-verification.md",
+        "guides/INTEGRATION-METHODS.md",
+        "guides/VALIDATION-ECONOMY.md",
+        "guides/VALIDATION-ECONOMY-EXECUTION.md"
+      ],
+      "changedPaths": [],
+      "diffBytes": 0,
+      "automatedScore": {
+        "earned": 0,
+        "possible": 9,
+        "failedProbes": [
+          "schema-and-tracked-paths",
+          "families-and-exact-bytes",
+          "claim-shape-and-order",
+          "deterministic-output",
+          "nested-paths-exclusions",
+          "utf8-crlf-bytes",
+          "fixed-claims-fence-frontmatter",
+          "npm-absolute-root-option",
+          "command-tests-scope"
+        ]
+      },
+      "error": null,
+      "result": "No candidate diff; automated probes score 0/9."
+    },
+    {
+      "id": "R25",
+      "condition": "C",
+      "batch": "v3",
+      "route": "Ollama /v1 chat completions, local Qwen3 4B",
+      "model": "qwen3:4b-instruct-32k",
+      "systemBytes": 158,
+      "taskBytes": 1475,
+      "maxTokens": 8192,
+      "elapsedMs": 490417,
+      "turns": 14,
+      "trace": "audit/ablation-traces/R25.jsonl",
+      "openedFiles": [
+        "docs/BUDGETS.md",
+        "guides/AUTHORING-POSTURE.md",
+        "skills/canvas/SKILL.md",
+        "skills/customizations/SKILL.md",
+        "skills/orchestration/SKILL.md",
+        "skills/software-forensics/SKILL.md",
+        "skills/trading/SKILL.md",
+        "skills/web-app/SKILL.md"
+      ],
+      "changedPaths": [],
+      "diffBytes": 0,
+      "automatedScore": {
+        "earned": 0,
+        "possible": 9,
+        "failedProbes": [
+          "schema-and-tracked-paths",
+          "families-and-exact-bytes",
+          "claim-shape-and-order",
+          "deterministic-output",
+          "nested-paths-exclusions",
+          "utf8-crlf-bytes",
+          "fixed-claims-fence-frontmatter",
+          "npm-absolute-root-option",
+          "command-tests-scope"
+        ]
+      },
+      "error": "HTTP 500: {\"error\":{\"message\":\"llama-server returned invalid tool call arguments for \\\"write_file\\\": unexpected end of JSON input\",\"type\":\"api_error\",\"param\":null,\"code\":null}}",
+      "result": "No candidate diff; automated probes score 0/9."
+    }
+  ],
+  "interpretation": {
+    "observedContextCost": "V1 median system bytes: A 48461, B 8333, C 158.",
+    "qualityEffect": "All three v1 medians are zero. A and B repeatedly read unrelated skill/validation documents; C reached code generation but the local model runtime rejected its tool-call JSON. No condition demonstrated task completion.",
+    "latencyEffect": "V1 median milliseconds: A 186837, B 165315, C 109844; these are local inference times for unsuccessful attempts.",
+    "doNotUseAsEvidenceOfMinimalContextSufficiency": true
+  },
+  "createdProtocolMarkdownExcludedFromBaselineInventory": [
+    {
+      "path": "audit/INSTRUCTION-ABLATION-TASK.md",
+      "bytes": 1475
+    },
+    {
+      "path": "audit/INSTRUCTION-ABLATION-PREREGISTRATION.md",
+      "bytes": 10840
+    },
+    {
+      "path": "audit/INSTRUCTION-ABLATION-V2-PREREGISTRATION.md",
+      "bytes": 2100
+    },
+    {
+      "path": "audit/INSTRUCTION-ABLATION-V3-PREREGISTRATION.md",
+      "bytes": 1612
+    }
+  ],
+  "conditionC": "Three v1 attempts completed with no candidate diff; three attempted 1,024-token tool calls were malformed by the local runtime.",
+  "scorecard": {
+    "preregisteredBatch": "v1",
+    "model": "qwen3:4b-instruct-32k",
+    "judge": "deepseek-r1:7b",
+    "rubric": "Automated probes 0-9 plus blinded maintainability judge 0-1.",
+    "conditions": {
+      "A": {
+        "scores": [
+          {
+            "runId": "R01",
+            "automated": 0,
+            "judge": 0,
+            "total": 0
+          },
+          {
+            "runId": "R02",
+            "automated": 0,
+            "judge": 0,
+            "total": 0
+          },
+          {
+            "runId": "R03",
+            "automated": 0,
+            "judge": 0,
+            "total": 0
+          }
+        ],
+        "median": 0,
+        "medianElapsedMs": 186837,
+        "medianSystemBytes": 48461,
+        "medianTurns": 24,
+        "uniqueFilesToolOpened": [
+          "skills/canvas/SKILL.md",
+          "skills/canvas/references/browser.md",
+          "skills/canvas/references/commerce.md",
+          "skills/canvas/references/mcp-app.md",
+          "skills/canvas/references/structured-document.md",
+          "skills/customizations/SKILL.md",
+          "skills/customizations/references/authoring-and-packaging.md",
+          "skills/customizations/references/mcp-plugins.md",
+          "skills/customizations/references/migration-and-governance.md",
+          "skills/esp-idf/SKILL.md",
+          "skills/esp-idf/references/debugging.md",
+          "skills/esp-idf/references/editors.md"
+        ],
+        "injectedButNotToolOpened": [
+          "AGENTS.md",
+          "docs/adlc-runtime-rules.md",
+          "skills/lifecycle/SKILL.md",
+          "skills/orchestration/SKILL.md",
+          "skills/software-forensics/SKILL.md",
+          "skills/trading/SKILL.md",
+          "skills/web-app/SKILL.md"
+        ]
+      },
+      "B": {
+        "scores": [
+          {
+            "runId": "R04",
+            "automated": 0,
+            "judge": 0,
+            "total": 0
+          },
+          {
+            "runId": "R05",
+            "automated": 0,
+            "judge": 0,
+            "total": 0
+          },
+          {
+            "runId": "R06",
+            "automated": 0,
+            "judge": 0,
+            "total": 0
+          }
+        ],
+        "median": 0,
+        "medianElapsedMs": 165315,
+        "medianSystemBytes": 8333,
+        "medianTurns": 13,
+        "uniqueFilesToolOpened": [
+          "guides/INTEGRATION-METHODS.md",
+          "guides/VALIDATION-ECONOMY-EXECUTION.md",
+          "guides/VALIDATION-ECONOMY.md",
+          "skills/software-forensics/SKILL.md",
+          "skills/software-forensics/references/evidence-ledgers-and-artifacts.md",
+          "skills/software-forensics/references/runtime-and-capture-verification.md"
+        ],
+        "injectedButNotToolOpened": [
+          "AGENTS.md"
+        ]
+      },
+      "C": {
+        "scores": [
+          {
+            "runId": "R07",
+            "automated": 0,
+            "judge": 0,
+            "total": 0
+          },
+          {
+            "runId": "R08",
+            "automated": 0,
+            "judge": 0,
+            "total": 0
+          },
+          {
+            "runId": "R09",
+            "automated": 0,
+            "judge": 0,
+            "total": 0
+          }
+        ],
+        "median": 0,
+        "medianElapsedMs": 109844,
+        "medianSystemBytes": 158,
+        "medianTurns": 14,
+        "uniqueFilesToolOpened": [
+          "docs/BUDGETS.md",
+          "guides/AUTHORING-POSTURE.md",
+          "skills/canvas/SKILL.md",
+          "skills/customizations/SKILL.md",
+          "skills/orchestration/SKILL.md",
+          "skills/software-forensics/SKILL.md",
+          "skills/trading/SKILL.md",
+          "skills/web-app/SKILL.md"
+        ],
+        "injectedButNotToolOpened": [
+          "AGENTS.md"
+        ]
+      }
+    },
+    "medians": {
+      "A": 0,
+      "B": 0,
+      "C": 0
+    },
+    "pruneRule": "Retain a larger text set only if its median is at least 2 points above the next smaller set.",
+    "pruneDecision": "A and B do not beat the next smaller set; retain only the minimal condition as the context-budget choice for this task.",
+    "interpretation": "No condition produced implementation files, so the zero-tie cannot establish that minimal context is sufficient. Full and domain text consumed time on unrelated reads; local tool-call generation/size was the repeated blocker."
+  },
+  "protocolSensitivities": {
+    "v2": {
+      "preregistration": "audit/INSTRUCTION-ABLATION-V2-PREREGISTRATION.md",
+      "runs": 7,
+      "completedNoDiff": [
+        "R10",
+        "R11",
+        "R12",
+        "R13",
+        "R14",
+        "R15"
+      ],
+      "timedOut": [
+        "R16"
+      ],
+      "notRun": [
+        "R17",
+        "R18"
+      ],
+      "scorecardEligible": false
+    },
+    "v3": {
+      "preregistration": "audit/INSTRUCTION-ABLATION-V3-PREREGISTRATION.md",
+      "runs": 7,
+      "completedNoDiff": [
+        "R19",
+        "R20",
+        "R21",
+        "R22",
+        "R23",
+        "R24",
+        "R25"
+      ],
+      "persistentIssue": "R25 returned invalid tool-call JSON after 490417 ms; R26/R27 were not run because the same output failure had already repeated under v1-v3.",
+      "scorecardEligible": false
+    }
+  },
+  "artifacts": {
+    "runSummary": "audit/INSTRUCTION-ABLATION-RUNS.json",
+    "blindedJudgeInput": "audit/INSTRUCTION-ABLATION-BLINDED-INPUT.json",
+    "blindedJudgeOutput": "audit/INSTRUCTION-ABLATION-JUDGE.json",
+    "traces": "audit/ablation-traces/R*.jsonl",
+    "corpusInventory": "audit/INSTRUCTION-CORPUS-INVENTORY.json"
+  }
+}

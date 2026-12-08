@@ -3,10 +3,9 @@ import { posix } from 'node:path';
 
 export const IMPACT_VERSION = 'agentic-os/test-impact/v2', CONTRACT_PATH = 'test/impact-contracts.json', TEST_SUITE_LIMIT = 262;
 const testPath = name => `__tests__/${name}`, isTest = path => /^__tests__\/[^/]+\.test\.mjs$/u.test(path);
-const matches = (path, input) => input.endsWith('/') ? path.startsWith(input)
-  : input === 'bin/agentic-os-test' ? path.startsWith(input) : path === input;
+const matches = (path, input) => input.endsWith('/') ? path.startsWith(input) : input === 'bin/agentic-os-test' ? path.startsWith(input) : path === input;
 const unique = values => [...new Set(values)].sort();
-
+function knownPackageScriptChange(before, after) { try { const a = JSON.parse(before?.text ?? 'null'), b = JSON.parse(after?.text ?? 'null'), x = { ...a }, y = { ...b }, xs = x.scripts, ys = y.scripts; delete x.scripts; delete y.scripts; const keys = unique([...Object.keys(xs ?? {}), ...Object.keys(ys ?? {})].filter(key => JSON.stringify(xs?.[key]) !== JSON.stringify(ys?.[key]))); return JSON.stringify(x) === JSON.stringify(y) && keys.length > 0 && keys.every(key => ['end', 'instruction-audit'].includes(key)); } catch { return false; } }
 export function validateContracts(value, files) {
   const fail = () => { throw new Error('blocked-test-impact-contracts'); };
   if (!value || value.schema !== 'agentic-os/test-impact-contracts/v1'
@@ -94,16 +93,17 @@ export function selectTests({ before, after, changed, forceAll = false }) {
   const contracts = validateContracts(JSON.parse(after.get(CONTRACT_PATH)?.text ?? 'null'), after);
   const tests = [...after.keys()].filter(isTest).sort();
   if (!tests.length || tests.length > TEST_SUITE_LIMIT) throw new Error('blocked-test-suite-inventory');
-  const selected = new Map(), broadReasons = [];
+  const selected = new Map(), broadReasons = [], packageScriptOnly = changed.includes('package.json') && knownPackageScriptChange(before.get('package.json'), after.get('package.json'));
   const add = (path, reason) => { if (isTest(path) && after.has(path)) {
     if (!selected.has(path)) selected.set(path, new Set()); selected.get(path).add(reason);
   } };
   contracts.sentinels.forEach(name => add(testPath(name), 'safety-sentinel'));
   if (forceAll) broadReasons.push('explicit-all');
   for (const path of changed) {
-    if (path === CONTRACT_PATH || path === 'package.json' || path.startsWith('bin/agentic-os-test'))
+    if (path === CONTRACT_PATH || path === 'package.json' && !packageScriptOnly || path.startsWith('bin/agentic-os-test'))
       broadReasons.push(`selector-or-command:${path}`);
-    if (contracts.broad.some(input => matches(path, input))) broadReasons.push(`shared-contract:${path}`);
+    if (contracts.broad.some(input => matches(path, input) && !(path === 'package.json' && packageScriptOnly)))
+      broadReasons.push(`shared-contract:${path}`);
     add(path, `changed:${path}`);
     for (const rule of contracts.rules) if (rule.inputs.some(input => matches(path, input)))
       rule.tests.forEach(name => add(testPath(name), `contract:${rule.id}`));

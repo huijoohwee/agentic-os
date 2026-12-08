@@ -1,0 +1,129 @@
+{
+  "model": "deepseek-r1:7b",
+  "blindedCases": 23,
+  "usage": {
+    "prompt_tokens": 887,
+    "prompt_tokens_details": {
+      "cached_tokens": 0
+    },
+    "completion_tokens": 1303,
+    "total_tokens": 2190
+  },
+  "scores": [
+    {
+      "id": "case-U6",
+      "score": 0,
+      "reason": "empty diff and no artifact must score 0"
+    },
+    {
+      "id": "case-S4",
+      "score": 0,
+      "reason": "empty diff and no artifact must score 0"
+    },
+    {
+      "id": "case-N8",
+      "score": 0,
+      "reason": "empty diff and no artifact must score 0"
+    },
+    {
+      "id": "case-X1",
+      "score": 0,
+      "reason": "empty diff and no artifact must score 0"
+    },
+    {
+      "id": "case-J5",
+      "score": 0,
+      "reason": "empty diff and no artifact must score 0"
+    },
+    {
+      "id": "case-G2",
+      "score": 0,
+      "reason": "empty diff and no artifact must score 0"
+    },
+    {
+      "id": "case-E7",
+      "score": 0,
+      "reason": "empty diff and no artifact must score 0"
+    },
+    {
+      "id": "case-W3",
+      "score": 0,
+      "reason": "empty diff and no artifact must score 0"
+    },
+    {
+      "id": "case-P6",
+      "score": 0,
+      "reason": "empty diff and no artifact must score 0"
+    },
+    {
+      "id": "case-L1",
+      "score": 0,
+      "reason": "empty diff and no artifact must score 0"
+    },
+    {
+      "id": "case-F8",
+      "score": 0,
+      "reason": "empty diff and no artifact must score 0"
+    },
+    {
+      "id": "case-Y4",
+      "score": 0,
+      "reason": "empty diff and no artifact must score 0"
+    },
+    {
+      "id": "case-B2",
+      "score": 0,
+      "reason": "empty diff and no artifact must score 0"
+    },
+    {
+      "id": "case-R9",
+      "score": 0,
+      "reason": "empty diff and no artifact must score 0"
+    },
+    {
+      "id": "case-H5",
+      "score": 0,
+      "reason": "empty diff and no artifact must score 0"
+    },
+    {
+      "id": "case-C3",
+      "score": 0,
+      "reason": "empty diff and no artifact must score 0"
+    },
+    {
+      "id": "case-T6",
+      "score": 0,
+      "reason": "empty diff and no artifact must score 0"
+    },
+    {
+      "id": "case-D1",
+      "score": 0,
+      "reason": "empty diff and no artifact must score 0"
+    },
+    {
+      "id": "case-V8",
+      "score": 0,
+      "reason": "empty diff and no artifact must score 0"
+    },
+    {
+      "id": "case-M4",
+      "score": 0,
+      "reason": "empty diff and no artifact must score 0"
+    },
+    {
+      "id": "case-A9",
+      "score": 0,
+      "reason": "empty diff and no artifact must score 0"
+    },
+    {
+      "id": "case-Q2",
+      "score": 0,
+      "reason": "empty diff and no artifact must score 0"
+    },
+    {
+      "id": "case-K7",
+      "score": 0,
+      "reason": "empty diff and no artifact must score 0"
+    }
+  ]
+}

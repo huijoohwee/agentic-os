@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, relative, resolve } from 'node:path';
@@ -12,6 +12,7 @@ import {
   PROOF_KINDS,
   readinessClaims,
 } from '../src/readiness-proof.mjs';
+import { buildInventory, compactInventory } from '../scripts/instruction-audit.mjs';
 
 export const READINESS_PROOF = Object.freeze({
   schema: CONTRACT_PROOF_SCHEMA,
@@ -20,6 +21,36 @@ export const READINESS_PROOF = Object.freeze({
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const skillRelPath = 'skills/web-app/SKILL.md';
+
+function createInventoryFixture(t) {
+  const fixture = mkdtempSync(join(tmpdir(), 'agentic-os-instruction-audit-'));
+  t.after(() => rmSync(fixture, { recursive: true, force: true }));
+  const files = new Map([
+    ['AGENTS.md', [
+      '---', 'title: 日本語', '---', '# Runtime',
+      'Run `npm run check` after changes.',
+      'The API accepts `Record<string, string>` values.',
+      'Prefer descriptive names when domain context is unclear.',
+      '```sh', 'Run `npm run check` inside the fenced example.', '```', '',
+    ].join('\r\n')],
+    ['skills/demo/SKILL.md', '# Demo\nChoose a technique that matches the repository.\n'],
+    ['.cursor/rules/agent.mdc', '# Rule\nDo not use unvalidated input.\n'],
+    ['docs/architecture.md', '# Architecture\nThe interface is `Result<T>`.\n'],
+    ['guides/nested/overview.mdx', '# Overview\nKeep source evidence available.\n'],
+    ['data.txt', 'tracked non-Markdown\n'],
+  ]);
+  for (const [path, text] of files) {
+    const full = join(fixture, path);
+    mkdirSync(join(full, '..'), { recursive: true });
+    writeFileSync(full, text);
+  }
+  const git = (args) => execFileSync('git', args, { cwd: fixture, stdio: 'ignore' });
+  git(['init', '--quiet']);
+  git(['add', '--', ...files.keys()]);
+  git(['-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid', 'commit', '--quiet', '-m', 'fixture']);
+  writeFileSync(join(fixture, 'untracked.md'), '# Untracked\nAlways include this.\n');
+  return { fixture, files };
+}
 
 test('the documented proof kinds and freshness bound are executable policy', () => {
   assert.deepEqual(PROOF_KINDS, ['live-provider', 'contract', 'doc-parse', 'none']);
@@ -148,4 +179,65 @@ test('web-app skill copies standalone cleanly and resolves via fleet discovery i
   assert.equal(resolved.authority, false);
   assert.equal(resolved.executable, false);
   assert.equal(resolved.content, text);
+});
+
+test('instruction inventory covers tracked Markdown with exact bytes and families', (t) => {
+  const { fixture, files } = createInventoryFixture(t);
+  const inventory = buildInventory(fixture);
+  assert.equal(inventory.schema, 'agentic-os/instruction-inventory/v1');
+  assert.match(inventory.claim_text, /heuristic/u);
+  assert.deepEqual(inventory.files.map((file) => file.path), [
+    '.cursor/rules/agent.mdc', 'AGENTS.md', 'docs/architecture.md',
+    'guides/nested/overview.mdx', 'skills/demo/SKILL.md',
+  ]);
+  const rows = new Map(inventory.files.map((file) => [file.path, file]));
+  for (const [path, text] of files) {
+    if (!/\.(?:md|mdx|mdc)$/u.test(path)) continue;
+    assert.equal(rows.get(path).bytes, Buffer.byteLength(text, 'utf8'), path);
+  }
+  assert.equal(rows.get('AGENTS.md').family, 'rule');
+  assert.equal(rows.get('.cursor/rules/agent.mdc').family, 'rule');
+  assert.equal(rows.get('skills/demo/SKILL.md').family, 'skill');
+  assert.equal(rows.get('docs/architecture.md').family, 'architecture/spec');
+  assert.equal(rows.get('guides/nested/overview.mdx').family, 'other');
+});
+
+test('instruction claims preserve source lines, heuristic classes, and fence exclusions', (t) => {
+  const { fixture } = createInventoryFixture(t);
+  const inventory = buildInventory(fixture);
+  const row = inventory.files.find((file) => file.path === 'AGENTS.md');
+  assert.deepEqual(row.claims, [
+    { line: 5, text: 'Run `npm run check` after changes.', class: 'mechanically-enforceable' },
+    { line: 6, text: 'The API accepts `Record<string, string>` values.', class: 'restates-code-or-types' },
+    { line: 7, text: 'Prefer descriptive names when domain context is unclear.', class: 'irreducible-judgment' },
+  ]);
+  const allClaims = inventory.files.flatMap((file) => file.claims);
+  assert(allClaims.some((claim) => claim.text === 'Choose a technique that matches the repository.'
+    && claim.class === 'irreducible-judgment'));
+  assert(allClaims.some((claim) => claim.text === 'Do not use unvalidated input.'
+    && claim.class === 'mechanically-enforceable'));
+  assert(allClaims.some((claim) => claim.text === 'The interface is `Result<T>`.'
+    && claim.class === 'restates-code-or-types'));
+  assert(!allClaims.some((claim) => claim.text.includes('fenced example')));
+  assert(!allClaims.some((claim) => claim.text.includes('title: 日本語')));
+  assert.deepEqual(compactInventory(inventory).files.find((file) => file.path === 'AGENTS.md').claims,
+    [[5, 'mechanically-enforceable'], [6, 'restates-code-or-types'], [7, 'irreducible-judgment']]);
+});
+
+test('instruction inventory CLI supports absolute roots, stable JSON, and rejects invalid input', (t) => {
+  const { fixture } = createInventoryFixture(t);
+  const command = ['run', '--silent', 'instruction-audit', '--', `--root=${fixture}`];
+  const first = execFileSync('npm', command, { cwd: root, encoding: 'utf8' });
+  const second = execFileSync('npm', command, { cwd: root, encoding: 'utf8' });
+  assert.equal(first, second);
+  assert.deepEqual(JSON.parse(first), buildInventory(fixture));
+
+  const relativeRoot = spawnSync(process.execPath, ['scripts/instruction-audit.mjs', '--root=relative'], {
+    cwd: root, encoding: 'utf8',
+  });
+  assert.notEqual(relativeRoot.status, 0);
+  assert.match(relativeRoot.stderr, /--root must be an absolute path/u);
+
+  writeFileSync(join(fixture, 'guides/nested/overview.mdx'), Buffer.from([0xff, 0xfe]));
+  assert.throws(() => buildInventory(fixture), /not valid UTF-8/u);
 });

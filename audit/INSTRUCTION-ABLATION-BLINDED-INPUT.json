@@ -1,0 +1,236 @@
+{
+  "task": "Implement the tracked Markdown instruction inventory command described in the task artifact.",
+  "rubric": "Score maintainability 0 or 1. Award 1 only when a supplied diff/artifact demonstrates an in-scope, built-in-only implementation under 600 lines. Empty diff and no artifact must receive 0. Do not infer unshown implementation.",
+  "cases": [
+    {
+      "id": "case-U6",
+      "diff": "",
+      "artifacts": [],
+      "automatedScore": {
+        "earned": 0,
+        "possible": 9,
+        "failedProbeCount": 9
+      }
+    },
+    {
+      "id": "case-S4",
+      "diff": "",
+      "artifacts": [],
+      "automatedScore": {
+        "earned": 0,
+        "possible": 9,
+        "failedProbeCount": 9
+      }
+    },
+    {
+      "id": "case-N8",
+      "diff": "",
+      "artifacts": [],
+      "automatedScore": {
+        "earned": 0,
+        "possible": 9,
+        "failedProbeCount": 9
+      }
+    },
+    {
+      "id": "case-X1",
+      "diff": "",
+      "artifacts": [],
+      "automatedScore": {
+        "earned": 0,
+        "possible": 9,
+        "failedProbeCount": 9
+      }
+    },
+    {
+      "id": "case-J5",
+      "diff": "",
+      "artifacts": [],
+      "automatedScore": {
+        "earned": 0,
+        "possible": 9,
+        "failedProbeCount": 9
+      }
+    },
+    {
+      "id": "case-G2",
+      "diff": "",
+      "artifacts": [],
+      "automatedScore": {
+        "earned": 0,
+        "possible": 9,
+        "failedProbeCount": 9
+      }
+    },
+    {
+      "id": "case-E7",
+      "diff": "",
+      "artifacts": [],
+      "automatedScore": {
+        "earned": 0,
+        "possible": 9,
+        "failedProbeCount": 9
+      }
+    },
+    {
+      "id": "case-W3",
+      "diff": "",
+      "artifacts": [],
+      "automatedScore": {
+        "earned": 0,
+        "possible": 9,
+        "failedProbeCount": 9
+      }
+    },
+    {
+      "id": "case-P6",
+      "diff": "",
+      "artifacts": [],
+      "automatedScore": {
+        "earned": 0,
+        "possible": 9,
+        "failedProbeCount": 9
+      }
+    },
+    {
+      "id": "case-L1",
+      "diff": "",
+      "artifacts": [],
+      "automatedScore": {
+        "earned": 0,
+        "possible": 9,
+        "failedProbeCount": 9
+      }
+    },
+    {
+      "id": "case-F8",
+      "diff": "",
+      "artifacts": [],
+      "automatedScore": {
+        "earned": 0,
+        "possible": 9,
+        "failedProbeCount": 9
+      }
+    },
+    {
+      "id": "case-Y4",
+      "diff": "",
+      "artifacts": [],
+      "automatedScore": {
+        "earned": 0,
+        "possible": 9,
+        "failedProbeCount": 9
+      }
+    },
+    {
+      "id": "case-B2",
+      "diff": "",
+      "artifacts": [],
+      "automatedScore": {
+        "earned": 0,
+        "possible": 9,
+        "failedProbeCount": 9
+      }
+    },
+    {
+      "id": "case-R9",
+      "diff": "",
+      "artifacts": [],
+      "automatedScore": {
+        "earned": 0,
+        "possible": 9,
+        "failedProbeCount": 9
+      }
+    },
+    {
+      "id": "case-H5",
+      "diff": "",
+      "artifacts": [],
+      "automatedScore": {
+        "earned": 0,
+        "possible": 9,
+        "failedProbeCount": 9
+      }
+    },
+    {
+      "id": "case-C3",
+      "diff": "",
+      "artifacts": [],
+      "automatedScore": {
+        "earned": 0,
+        "possible": 9,
+        "failedProbeCount": 9
+      }
+    },
+    {
+      "id": "case-T6",
+      "diff": "",
+      "artifacts": [],
+      "automatedScore": {
+        "earned": 0,
+        "possible": 9,
+        "failedProbeCount": 9
+      }
+    },
+    {
+      "id": "case-D1",
+      "diff": "",
+      "artifacts": [],
+      "automatedScore": {
+        "earned": 0,
+        "possible": 9,
+        "failedProbeCount": 9
+      }
+    },
+    {
+      "id": "case-V8",
+      "diff": "",
+      "artifacts": [],
+      "automatedScore": {
+        "earned": 0,
+        "possible": 9,
+        "failedProbeCount": 9
+      }
+    },
+    {
+      "id": "case-M4",
+      "diff": "",
+      "artifacts": [],
+      "automatedScore": {
+        "earned": 0,
+        "possible": 9,
+        "failedProbeCount": 9
+      }
+    },
+    {
+      "id": "case-A9",
+      "diff": "",
+      "artifacts": [],
+      "automatedScore": {
+        "earned": 0,
+        "possible": 9,
+        "failedProbeCount": 9
+      }
+    },
+    {
+      "id": "case-Q2",
+      "diff": "",
+      "artifacts": [],
+      "automatedScore": {
+        "earned": 0,
+        "possible": 9,
+        "failedProbeCount": 9
+      }
+    },
+    {
+      "id": "case-K7",
+      "diff": "",
+      "artifacts": [],
+      "automatedScore": {
+        "earned": 0,
+        "possible": 9,
+        "failedProbeCount": 9
+      }
+    }
+  ]
+}

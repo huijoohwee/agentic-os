@@ -1,0 +1,3 @@
+{"event": "context", "sources": [{"bytes": 144, "path": "AGENTS.md", "sha256": "b8e72b74fd62f34296829b41db5f47aa0ebf53b79ece729411a4e2a36d5ca329"}, {"bytes": 8055, "path": "skills/software-forensics/SKILL.md", "sha256": "53354e3fb86abbbd574f3c0c19b706dc7146d06b9be485cbbd92f44af812ed87"}], "system_bytes": 8619, "system_sha256": "dcf77201a6ce3cc67e91545b29d2911e5420a44fe9c2fe8dab48a45c64b06679"}
+{"bytes": 1475, "event": "task", "sha256": "d8388c750694c2d28b0235db4fc2238d5385439e56141c0e19a7395792ca4301"}
+{"bytes": 4260, "elapsed_ms": 40601, "event": "assistant_final", "sha256": "23c70525372d1e7e2f3e2e84fa8c085524d5b55b0f992f8f7da305b3078ee06d", "turn": 0}
