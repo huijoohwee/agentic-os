@@ -130,7 +130,7 @@ never register a proposed artifact before it exists or assign planning authority
 
 ## Bounded verification and completion
 
-Ownership inspection covers at most 15 explicit roots, 2,048 files, 500,000 bytes per file, 32 MB total and ten seconds. It runs locally and stops on a conflict or exceeded bound. Repair the named owning source before trying again.
+Ownership inspection is bounded by `OWNERSHIP_LIMITS` (`bin/agentic-os-fleet.mjs`: roots, files, bytes and time). It runs locally and stops on a conflict or exceeded bound. Repair the named owning source before trying again.
 
 The required integration job checks its committed candidate with `--ownership-root=<checkout> --repository=<registered-id> --revision=<sha>`. This mode verifies the selected repository’s planning joins, historical digests and responsibility paths. Run the all-roots join before publication to detect cross-repository conflicts.
 
@@ -177,25 +177,16 @@ npm run fleet:check -- --input=/absolute/path/to/registry-snapshot.json
 
 Installed consumers run `node node_modules/agentic-os/bin/agentic-os-fleet.mjs --input=<path>` from
 their pinned package. The command is read-only, uses no network or external dependencies, and exits
-nonzero for malformed, incomplete or conflicting allocation. It reads at most 500,000 bytes.
+nonzero for malformed, incomplete or conflicting allocation.
 
-The snapshot has exactly these fields; unknown fields are rejected:
+The snapshot schema `agentic-os/fleet-allocation/v1` is validated by `evaluateFleetAllocation`
+(`bin/agentic-os-fleet.mjs`, `exact(...)` calls); unknown fields, globs, local paths and Git transport
+URLs are rejected (`__tests__/fleet.test.mjs`, malformed-input test). `source` identifies the selected
+registry document at an exact Git object ID. `requirements` are copied for this check from the selected
+source scope. `contextRef` identifies the existing board row or immutable planning record. Normalize
+transport aliases to the lowercase host-qualified repository identity before export.
 
-| Field | Meaning |
-|---|---|
-| `schema` | `agentic-os/fleet-allocation/v1` |
-| `source` | `{repository, revision, path}` identifying the selected registry document at an exact Git object ID. |
-| `requirements` | Nonempty array of `{id, acceptance}` copied for this check from the selected source scope. |
-| `tasks` | Nonempty array of the task records below. |
-
-Each task has exactly `{id, owner, scope, contextRef, requirements, writes, dependsOn}`. `owner` has
-exactly `{subject, device}`. `requirements` and `dependsOn` are ID arrays. `writes` is an array of
-`{repository, paths}`; `paths` contains literal relative file or directory boundaries, never globs.
-`contextRef` identifies the existing board row or immutable planning record. `scope` uses `#kebab-case`.
-Repositories use lowercase host-qualified profile identities such as `github.com/owner/repository`.
-Normalize transport aliases to that identity before export. Local paths and Git transport URLs are rejected.
-
-The check bounds input to 128 tasks, 256 criteria and 2,048 total write paths. It conservatively treats
+The check bounds input by `FLEET_LIMITS` in the same file. It conservatively treats
 case and Unicode-normalization path aliases as overlapping for portable work. It does not resolve
 symlinks, inspect repositories, authenticate identities or verify source freshness; admission must do so.
 Reports bind the canonical input digest, declared source, proposed waves and required handoffs.

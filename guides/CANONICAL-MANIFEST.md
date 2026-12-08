@@ -6,10 +6,9 @@ format and bytes. Larger projections use `agentic-os-canonical-sync-quarantine/v
 `manifest.json`, plus ordered `manifest-chunk-<index>.json` files. This changes representation,
 not source ownership, ignored-path policy, retirement authority, or content verification.
 
-Every index and chunk stays within 500,000 bytes. At most 31 chunks plus one index are permitted;
-their combined size, including the index, must not exceed 16,000,000 bytes. These independent
-ceilings are checked during projection planning before recovery, quarantine allocation, or source
-effects. No compression or decompression is used. A single unfit entry, oversized index, excess
+Every index and chunk, the chunk count and the combined size are bounded by `CANONICAL_SYNC_LIMITS`
+(`src/canonical-sync.mjs`). These independent ceilings are checked during projection planning before
+recovery, quarantine allocation, or source effects. No compression or decompression is used. A single unfit entry, oversized index, excess
 chunk count, or aggregate overflow refuses the operation without weakening another budget.
 
 Each chunk retains original entry fields and global slot numbers. The index binds the plan and
@@ -29,9 +28,9 @@ integration, production readiness, or deployment authority.
 
 ## Incremental canonical synchronization
 
-Canonical sync audits the complete tracked checkout with a separate 512 MiB aggregate inspection
-ceiling and the existing 32 MiB per-file ceiling. Clean source quarantine and target installation
-retain their independent 128 MiB aggregate ceilings. Unchanged entries with identical Git object,
+Canonical sync audits the complete tracked checkout under the separate aggregate inspection and
+per-file ceilings in `CANONICAL_SYNC_LIMITS`. Clean source quarantine and target installation
+retain their independent aggregate ceilings. Unchanged entries with identical Git object,
 mode and type stay in place; only changed or deleted source entries are quarantined, and only changed
 or added target entries are staged. The recovery commit still retains the complete prior tree.
 
