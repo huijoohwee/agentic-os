@@ -76,8 +76,8 @@ uses expected-OID compare-and-delete, and writes a per-ref receipt recording Git
 Objects and reflogs remain; no GC. Adapters cannot self-promote or map legacy deletion to `retire`.
 
 Provider-policy capabilities are explicit per consumer: pull-request integration, merge-queue ordering,
-strict checks, squash-only or squash-preferred integration, and linear history. Merge-queue ordering and
-strict checks conflict. Check names and canonical refs come from the profile. Unknown names are rejected;
+strict checks, squash-only or squash-preferred integration, and linear history.
+Check names and canonical refs come from the profile. Unknown names are rejected;
 new semantics need a contract revision. Provider-bound capabilities and required checks need a selected
 provider adapter.
 

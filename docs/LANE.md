@@ -19,9 +19,6 @@ Lane records are non-authoritative hints stored as immutable Git blobs behind th
 authority. The sole accepted legacy projection is the retired nonnegative `ejections` count; other malformed
 or unknown shapes fail closed.
 
-Lane survey inventory is bounded to 256 local `refs/heads/agent/*` branches. At the first overflow it
-refuses before classifying or retiring anything; recovery must first partition retained refs.
-
 ## States
 
 | State | Meaning | Terminal |
