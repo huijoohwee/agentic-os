@@ -3,6 +3,7 @@
 import { snapshotBoundedJson } from './catalog-input.mjs';
 import { createHash } from 'node:crypto';
 import { existsSync, realpathSync } from 'node:fs';
+import { homedir } from 'node:os';
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import {
   currentBranch, decodeNulFields, headSha, isAncestor, observeGit, worktreePreservationEntries,
@@ -350,7 +351,14 @@ const contains = (parent, child) => {
 /** Registered, detached and retained missing task checkouts all consume local capacity. */
 export function assertCheckoutPlacement(path, inventory, { canonical, creating = false } = {}) {
   const paths = [...new Set([...inventory.map(row => physicalPath(row.path)), physicalPath(path)])];
+  const codexHomes = new Set([join(homedir(), '.codex'),
+    ...(process.env.CODEX_HOME ? [resolve(process.env.CODEX_HOME)] : [])]);
+  const forbiddenRoots = [...codexHomes].map(home => physicalPath(join(home, 'worktrees')));
   for (const [index, target] of paths.entries()) {
+    const forbiddenRoot = forbiddenRoots.find(root => contains(root, target));
+    if (forbiddenRoot) throw Object.assign(
+      new Error(`AOS worktrees must stay outside Codex home worktrees: ${target} is under ${forbiddenRoot}`),
+      { reason: 'blocked-codex-worktree-root' });
     for (const other of paths.slice(index + 1)) {
       if (contains(target, other) || contains(other, target)) throw Object.assign(
         new Error(`nested checkouts are forbidden: ${target} and ${other}`), { reason: 'blocked-nested-checkout' });
