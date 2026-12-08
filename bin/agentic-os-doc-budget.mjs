@@ -8,8 +8,10 @@ import { existsSync, readFileSync, readdirSync, realpathSync, statSync } from 'n
 import { join, relative, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { TextDecoder } from 'node:util';
-import { readBoundedFile } from '../src/catalog-input.mjs';
+import { FRONTMATTER_LIMITS, readBoundedFile } from '../src/catalog-input.mjs';
 import { workflowMergeGroupChecks } from '../src/protected-workflows.mjs';
+import { COLLAB_LIMITS } from './agentic-os-collaboration.mjs';
+import { GENERATION_LIMITS } from './agentic-os-generation.mjs';
 const HERE = fileURLToPath(new URL('.', import.meta.url));
 export const ROOT = join(HERE, '..');
 
@@ -81,6 +83,39 @@ export function ciBudgetsJobIsExact(document) {
 
 const contractFailure = (kind, path, measured, expected, hint) =>
   ({ kind, path, measured, expected, hint });
+
+const formattedLimit = (value) => value.toLocaleString('en-US');
+const wordLimit = (value) => ({ 2: 'two', 10: 'ten' })[value] ?? String(value);
+const MIB = 1024 * 1024, MAX_LAZY_DOC_BYTES = 500_000;
+// Check only limits backed by exported constants; inline literals remain outside this contract.
+const DOCUMENTED_LIMITS = [
+  ['guides/FRONTMATTER.md', `The envelope allows ${formattedLimit(FRONTMATTER_LIMITS.documentBytes)} document bytes, depth ${FRONTMATTER_LIMITS.maxDepth}, `
+    + `${formattedLimit(FRONTMATTER_LIMITS.maxNodes)} nodes, ${formattedLimit(FRONTMATTER_LIMITS.maxStringBytes)} bytes per string, `
+    + `${formattedLimit(FRONTMATTER_LIMITS.maxAggregateStringBytes)} aggregate key/value string bytes, `
+    + `${formattedLimit(FRONTMATTER_LIMITS.maxArrayLength)} array entries and ${FRONTMATTER_LIMITS.maxObjectKeys} mapping keys.`],
+  ['guides/GENERATION.md', `Defaults: ${formattedLimit(GENERATION_LIMITS.maxEntries)} entries, `
+    + `${GENERATION_LIMITS.maxBytes / MIB} MiB aggregate input, ${GENERATION_LIMITS.maxFileBytes / MIB} MiB per input file, `
+    + `depth ${GENERATION_LIMITS.maxDepth}, ${GENERATION_LIMITS.timeoutMs / 1000} seconds, `
+    + `${formattedLimit(GENERATION_LIMITS.maxOutputBytes)} output bytes`],
+  ['guides/COLLABORATION.md', `Bounds: ${COLLAB_LIMITS.bytes / 1024} KiB board, ${COLLAB_LIMITS.tasks} retained tasks, **${wordLimit(COLLAB_LIMITS.active)} active claims across the shared board**`],
+  ['guides/COLLABORATION.md', `Renewal extends a claim by at most ${wordLimit(COLLAB_LIMITS.leaseMs / 60_000)} minutes`],
+];
+
+export function documentedLimitViolations(root = ROOT) {
+  return DOCUMENTED_LIMITS.flatMap(([path, sentence]) => {
+    let document;
+    try {
+      document = new TextDecoder('utf-8', { fatal: true }).decode(readBoundedFile(
+        join(root, path), MAX_LAZY_DOC_BYTES, 'lazy limit documentation'));
+    } catch {
+      return [contractFailure('documented-limit-unreadable', path, 'unreadable',
+        'bounded regular UTF-8 file', 'restore the bounded limit documentation')];
+    }
+    if (document.replace(/\s+/gu, ' ').includes(sentence)) return [];
+    return [contractFailure('documented-limit-drift', path, 'expected sentence is missing',
+      sentence, 'edit the documented number or point to its code constant')];
+  });
+}
 
 export function runtimeContractViolations(root = ROOT) {
   const found = [];
@@ -231,7 +266,8 @@ export function documentationBudgetViolations(root = ROOT) {
 
 export function violations(root = ROOT) {
   const { entries, total } = measure(root);
-  const found = [...runtimeContractViolations(root), ...documentationBudgetViolations(root)];
+  const found = [...runtimeContractViolations(root), ...documentationBudgetViolations(root),
+    ...documentedLimitViolations(root)];
 
   for (const entry of entries) {
     const cap = entry.path === 'AGENTS.md' ? BUDGET.agentsFileBytes : BUDGET.perDocBytes;
