@@ -247,12 +247,12 @@ export async function runCoreCloseout({ root, argv, policy, profile, integrate, 
         let receipt;
         if (!(await observe()).mounted) { const [{ applyUserCleanup }, { resolveCloseoutCleanupPolicy }] = await Promise.all([import('./agentic-os-cleanup-user.mjs'), import('./agentic-os-release-common-complete.mjs')]);
           const plan = journal.read('cleanup-plan'); if (!plan) fail('blocked-closeout-cleanup-receipt', 'No retained native cleanup plan; use recovery');
-          if (plan.head !== expectedHead || plan.branch !== ref) fail('blocked-closeout-head-drift', 'Retained cleanup plan differs from selection');
+          if (plan.head !== expectedHead || plan.branch !== ref || (plan.cleanupDisposition ?? null) !== (option(argv, 'cleanup-disposition') ?? null)) fail('blocked-closeout-head-drift', 'Retained cleanup plan differs from selection or disposition');
           receipt = applyUserCleanup(plan, { cwd: root, authorization: `agentic-os:user-cleanup:${plan.planDigest}`, stopped: true,
             resolvePolicy: (cwd, mode) => { const selected = resolveCloseoutCleanupPolicy(root, profile, { allowUntrackedCanonical: true }); if (cwd !== root || mode !== selected.mode) fail('blocked-closeout-policy', 'Cleanup binding changed'); return selected; } });
           return { code: 0, receipt };
         }
-        const complete = await import('./agentic-os-release-common-complete.mjs'), code = await complete.runReleaseCommonLocalCleanup({ root, ref, profile, err, allowUntrackedCanonical: true, out: capture(value => {
+        const complete = await import('./agentic-os-release-common-complete.mjs'), code = await complete.runReleaseCommonLocalCleanup({ root, ref, profile, err, allowUntrackedCanonical: true, cleanupDisposition: option(argv, 'cleanup-disposition') ?? undefined, out: capture(value => {
           if (value.schema === 'agentic-os/user-cleanup-plan/v1') {
             if (value.head !== expectedHead || value.branch !== ref) fail('blocked-closeout-head-drift', 'Native cleanup plan differs from selection');
             journal.save('cleanup-plan', value);
