@@ -58,10 +58,10 @@ test('this repository is inside its own documentation budget', (t) => {
   assert.deepEqual(DOC_BUDGET, {
     agentsFileBytes: 4 * 1024,
     perDocBytes: 12 * 1024,
-    alwaysLoadBytes: 40 * 1024,
+    alwaysLoadBytes: 36 * 1024,
     maxLineChars: 120,
   });
-  assert.equal(total, 36238, 'update this exact cost to expose every always-load byte delta');
+  assert.equal(total, 36237, 'update this exact cost to expose every always-load byte delta');
   assert.ok(total <= DOC_BUDGET.alwaysLoadBytes);
   assert.equal(alwaysLoadFiles(root).includes(join(root, 'guides/AUTONOMOUS-GOAL-PURSUIT.md')), false);
   const fixture = mkdtempSync(join(tmpdir(), 'agentic-os-lazy-load-'));

@@ -13,11 +13,11 @@ for readable diffs and reviews.
 |---|---|---|
 | `AGENTS.md` | 4 KB | `bin/agentic-os-doc-budget.mjs` |
 | Any single file in `docs/` | 12 KB | `bin/agentic-os-doc-budget.mjs` |
-| Always-load set (`AGENTS.md` + `docs/`) | 40 KB | `bin/agentic-os-doc-budget.mjs` |
+| Always-load set (`AGENTS.md` + `docs/`) | 36 KB | `bin/agentic-os-doc-budget.mjs` |
 | Any authored line | 120 characters | `bin/agentic-os-doc-budget.mjs` |
 | Universal runtime prompt | 1,000 UTF-8 bytes | `bin/agentic-os-doc-budget.mjs` |
 
-40 KB (~10k tokens) bounds fixed session overhead instead of spending context on per-scenario prose. Any directive
+36 KB (~9k tokens) bounds fixed session overhead instead of spending context on per-scenario prose. Any directive
 adding always-load guidance states its projected byte delta and fits the configured budget; otherwise replace
 lower-value text or lazy-load it. Code-point count is secondary; token estimates are advisory because tokenizers vary by
 model and provider.
