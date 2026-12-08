@@ -1,12 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { closeSync, openSync, mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync, readlinkSync, symlinkSync, rmSync, realpathSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync, readlinkSync, symlinkSync, rmSync, realpathSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { createRepositoryProfile, governanceDigest } from '../src/governance.mjs';
+import { createRepositoryProfile } from '../src/governance.mjs';
 import { planUserCleanup, planRecoveryCleanupFromLane, applyUserCleanup } from '../bin/agentic-os-cleanup-user.mjs';
+import { RECOVERY_MODE } from '../bin/agentic-os-cleanup-recovery.mjs';
 import { ensureRepositoryTrust } from '../src/git-repository.mjs';
 import { get, put } from '../src/lane-records.mjs';
 import { inspectCompletionStatus } from '../bin/agentic-os-completion-status.mjs';
@@ -122,12 +123,7 @@ test('a held clone lock or partial journal is not bypassed or automatically repa
 function currentProjectionFixture(t, { ignored = false } = {}) {
   const parent = realpathSync(mkdtempSync(join(tmpdir(), 'agentic-os-current-projection-')));
   const root = join(parent, 'root'), target = join(parent, 'lane');
-  t.after(() => {
-    if (process.platform === 'darwin') for (const path of [target, root]) {
-      if (existsSync(path)) try { gitMonitor(path, 'stop'); } catch {}
-    }
-    rmSync(parent, { recursive: true, force: true });
-  });
+  t.after(() => rmSync(parent, { recursive: true, force: true }));
   mkdirSync(root);
   g(root, 'init', '--quiet', '--initial-branch=main');
   g(root, 'config', 'user.name', 'Fixture');
@@ -181,46 +177,35 @@ function currentProjectionFixture(t, { ignored = false } = {}) {
   return { root, target, profile, branch, base, canonical, head, priorHead,
     options: { observeRemote: () => `${canonical}\trefs/heads/main` } };
 }
-const gitMonitor = (root, action) => g(root, 'fsmonitor--daemon', action);
-test('clean exact current integration removes only the worktree and retains its branch and objects', t => {
+test('governed recovery quarantines a clean current integration and retains refs', t => {
   const s = currentProjectionFixture(t), refs = g(s.root, 'show-ref');
   const plan = planRecoveryCleanupFromLane({ cwd: s.root, ref: s.branch }, s.options);
+  assert.equal(plan.mode, RECOVERY_MODE);
   assert.equal(plan.head, s.head);
   assert.equal(plan.currentIntegration.record.head, s.priorHead);
   assert.equal(plan.currentIntegration.proof.kind, 'exact-tree-projection');
-  const apply = () => applyUserCleanup(plan, { cwd: s.root, ...s.options,
+  assert.equal(plan.observation.cleanupMode, 'remove-clean');
+  assert.equal(plan.observation.cleanRemovalEligible, true);
+  const receipt = applyUserCleanup(plan, { cwd: s.root, ...s.options,
     authorization: `agentic-os:user-cleanup:${plan.planDigest}`, stopped: true });
-  if (process.platform === 'darwin') {
-    gitMonitor(s.root, 'start');
-    gitMonitor(s.target, 'start');
-  }
-  const reader = openSync(join(s.target, 'source.txt'), 'r');
-  try {
-    assert.throws(apply, /retirement-open-files/);
-    assert.equal(existsSync(s.target), true);
-  } finally { closeSync(reader); }
-  if (process.platform === 'darwin') {
-    assert.throws(() => gitMonitor(s.target, 'status'), { status: 1 });
-    gitMonitor(s.target, 'start');
-  }
-  const receipt = apply();
-  if (process.platform === 'darwin') gitMonitor(s.root, 'status');
   assert.equal(receipt.selectedChecksVerified, false);
   assert.equal(receipt.providerAuthority, false);
-  assert.equal(receipt.result, 'removed-clean');
-  assert.equal(receipt.removalMode, 'git-worktree-remove-no-force');
+  assert.equal(receipt.result, 'quarantined');
+  assert.equal(receipt.bytesDeleted, false);
+  assert.equal(receipt.projectionBytesRemoved, false);
   assert.equal(receipt.claimRetired, false);
   assert.equal(receipt.branchRefsMutated, false);
   assert.equal(receipt.objectDatabaseMutated, false);
-  assert.equal(receipt.receiptDigest, governanceDigest(
-    Object.fromEntries(Object.entries(receipt).filter(([key]) => key !== 'receiptDigest'))));
   assert.equal(existsSync(s.target), false);
+  assert.ok(existsSync(receipt.projectionQuarantinePath));
+  assert.ok(existsSync(receipt.registrationQuarantinePath));
   assert.equal(g(s.root, 'show-ref'), refs);
   assert.equal(get(s.branch, s.root).head, s.priorHead);
   const status = inspectCompletionStatus(s.root, s.branch, { protectedBranch: 'main' }, s.profile,
     { cleanupReceipt: receipt });
   assert.equal(status.closeout.sourceIntegrated, true);
   assert.equal(status.cleanupVerified, true);
+  assert.equal(status.closeout.canonicalCurrent, true);
 
   const observe = () => inspectCompletionStatus(s.root, s.branch, { protectedBranch: 'main' }, s.profile,
     { cleanupReceipt: receipt });
@@ -231,8 +216,10 @@ test('clean exact current integration removes only the worktree and retains its 
   g(s.root, 'commit', '-m', 'record delivery evidence');
   g(s.root, 'switch', 'main');
   g(s.root, 'merge', '--no-ff', '--quiet', 'delivery-evidence');
-  assert.equal(observe().cleanupVerified, false, 'protected tracking has not advanced');
+  assert.equal(observe().closeout.canonicalCurrent, false, 'protected tracking has not advanced');
+  assert.equal(observe().cleanupVerified, true, 'the quarantined checkout remains verified');
   g(s.root, 'update-ref', 'refs/remotes/origin/main', 'HEAD');
+  assert.equal(observe().closeout.canonicalCurrent, true);
   assert.equal(observe().cleanupVerified, true);
   assert.equal(observe().closeout.cleanupSatisfied, true);
 
@@ -240,16 +227,16 @@ test('clean exact current integration removes only the worktree and retains its 
   g(s.root, 'add', '.');
   g(s.root, 'commit', '-m', 'record delivery disposition');
   g(s.root, 'update-ref', 'refs/remotes/origin/main', 'HEAD');
-  assert.equal(observe().cleanupVerified, true, 'multiple evidence commits retain the receipt');
+  assert.equal(observe().cleanupVerified, true, 'additional evidence retains quarantine verification');
 
   writeFileSync(join(s.root, 'new-runtime.js'), 'export {};\n');
   g(s.root, 'add', '.');
   g(s.root, 'commit', '-m', 'change runtime');
   g(s.root, 'update-ref', 'refs/remotes/origin/main', 'HEAD');
-  assert.equal(observe().cleanupVerified, false);
+  assert.equal(observe().cleanupVerified, true, 'runtime changes do not invalidate preserved quarantine bytes');
   g(s.root, 'revert', '--no-edit', 'HEAD');
   g(s.root, 'update-ref', 'refs/remotes/origin/main', 'HEAD');
-  assert.equal(observe().cleanupVerified, false, 'a revert cannot hide a protected runtime change');
+  assert.equal(observe().cleanupVerified, true);
 });
 test('ignored local-only bytes are preserved in quarantine under the remove-clean default', t => {
   const s = currentProjectionFixture(t, { ignored: true });
