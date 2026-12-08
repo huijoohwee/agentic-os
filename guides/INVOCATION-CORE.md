@@ -23,9 +23,8 @@ the core has no dependency on product repositories.
 ## Contracts
 
 - `parseInvocationToken(token)` returns prefix, kind, canonical token and opaque argument, or an error.
-  Names use lowercase ASCII letters, digits, dots and hyphens, up to 128 characters. Only `@` accepts
-  an argument, up to 1,024 characters. Empty arguments are valid dictionary declarations; callers own
-  execution requirements.
+  Name and argument rules are the parser in `src/invocation.mjs` and `__tests__/invocation-core.test.mjs`.
+  Empty arguments are valid dictionary declarations; callers own execution requirements.
 - `malformedInvocationRuleFor(token)` retains the dictionary validator's error vocabulary.
 - `canonicalInvocationToken(token)` removes an argument from `@name:value`, yielding `@name:`.
   Canonicalization is not validation or authorization.

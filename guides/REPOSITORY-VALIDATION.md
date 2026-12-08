@@ -195,10 +195,9 @@ way to hide failed evidence. CI always runs fresh.
 
 Source identity is streamed through 256 KiB buffers, including binary files and
 symlink bytes without following targets. Repeated observations inside one invocation
-reuse only matching inode/mode/size/mtime/ctime identities. Bounds are 50,000 files,
-64 MiB per file, 512 MiB aggregate, 128 checks, 15 minutes per command and one hour
-per run. Logs retain at most 480,000 bytes; over 16 MiB of command output fails.
-Receipts remain at most 128,000 bytes and always carry `authority: false`.
+reuse only matching inode/mode/size/mtime/ctime identities. File, byte, check, command and run
+bounds are `CONSUMER_LIMITS` (`bin/agentic-os-validation-inputs.mjs`); log, output and receipt
+bounds are `LIMITS` (`bin/agentic-os-test-inputs.mjs`). Receipts always carry `authority: false`.
 
 Decision: extend the existing input/receipt/process owners and add four lazy CLI
 modules; no runtime dependency, infrastructure, new provider, source-core module,

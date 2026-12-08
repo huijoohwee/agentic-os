@@ -129,9 +129,8 @@ deduplicating observed device/inode identities across rows. Shared inodes are ch
 visited. APFS clone sharing/compression and underlying filesystem accounting can make allocation differ
 from exclusive physical usage or space freed by deletion. The common directory's own inode is excluded.
 
-Defaults: 2,000 ms, 20,000 visited nodes, at most 256 roots and depth 64. Explicit maxima are 60,000 ms
-and 200,000 roots/nodes. `--max-roots` raises root discovery only for an explicit run; the default
-remains 256. The deadline includes bounded Git location discovery and is checked between filesystem
+Defaults and explicit maxima are `REPORT_LIMITS` (`bin/agentic-os-storage-report.mjs`).
+`--max-roots` raises root discovery only for an explicit run. The deadline includes bounded Git location discovery and is checked between filesystem
 calls; a blocked filesystem call cannot be preempted. `cost` records elapsed time, stat/directory calls,
 entries and zero content bytes read. No persistent cache is written. Partial results still return JSON
 and exit zero; invalid arguments and failed repository resolution exit nonzero.
@@ -149,7 +148,7 @@ node /absolute/path/to/agentic-os/bin/agentic-os-storage.mjs report \
 `--lane-cache` resolves the clone's configured workspace root and selects only its exact
 `.local/lane-cache/<clone-digest>` directory. The report gives cumulative logical and allocated bytes
 for observed files; it does not read payloads or prove a consistent snapshot. `status=partial` means
-the total is unknown. Raise explicit bounds only as needed, up to 200,000 roots/nodes and 60 seconds.
+the total is unknown. Raise explicit bounds only as needed, up to the `REPORT_LIMITS` maxima.
 The live Git index names current immutable records, but an unreferenced file may still support an
 older index revision or recovery; never infer it is disposable or delete it manually.
 

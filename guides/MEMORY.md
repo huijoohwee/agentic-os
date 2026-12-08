@@ -116,9 +116,8 @@ Include the existing required frontmatter (`schema`, `agent`, `device`, `period`
 `append_policy`, `source_contract`) and unique ascending `## @mem-YYYYMMDDTHHmmssZ` headings.
 `refs` uses a nonempty comma-separated bracket list; quoted commas and multiline values are unsupported.
 
-The configuration is at most 4 KiB, tree output 64 KiB, each shard 64 KiB, source total 256 KiB,
-32 shards, 512 entries, 16 references per entry, 1024 bytes per reference/summary, and 480,000 bytes
-per cache. Exceeding a bound is an explicit failure, never silent truncation. Select a reviewed,
+Size, shard, entry and cache bounds are `LIMIT` and the `refs-budget` check in `bin/agentic-os-memory.mjs`.
+Exceeding a bound is an explicit failure, never silent truncation. Select a reviewed,
 bounded corpus at the source; do not delete historical records merely to pass a reader limit.
 There is no embedding, full-history scan or automatic archive deletion. Optional session polling
 is composed by the [workspace runtime](WORKSPACE.md), using the same accepted index and source lock.

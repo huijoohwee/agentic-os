@@ -157,7 +157,7 @@ agentic-os workspace watch
 ```
 
 Watch defaults to a 30-second interval and an eight-hour session, stopping on SIGINT/SIGTERM.
-`--interval-ms` accepts 1000–300000; `--duration-ms` accepts 1–43200000. Choose a longer interval
+Out-of-range `--interval-ms` or `--duration-ms` fails `watch-budget`. Choose a longer interval
 for an idle session. An unchanged remote advertisement reuses the cache without fetching objects.
 Only changed revision/config/freshness receipts are printed; no heartbeat files or commits are made.
 Offline errors use the accepted cache and exponential backoff capped at five minutes. SIGHUP or

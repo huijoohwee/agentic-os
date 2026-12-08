@@ -24,8 +24,8 @@ first, then supply that digest for the same immutable document snapshot.
 Reject all returned failures before using entries. Metadata validation proves
 content consistency, not provenance, execution success, or approval.
 
-The parser reads exactly three known keys and caps each text at 96 KiB UTF-8
-and 800 lines, with at most 512 catalog entries. I/O adapters must enforce the
+The parser reads exactly three known keys and caps size, lines and entries by
+`DICTIONARY_LIMITS` (`src/invocation.mjs`). I/O adapters must enforce the
 same byte limit before buffering, plus their existing deadline and cancellation.
 Parsing has no cache, global result state, filesystem, network, or model calls.
 If a consumer caches metadata, bind its bounded cache to upstream revision and

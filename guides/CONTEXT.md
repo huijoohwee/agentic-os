@@ -98,8 +98,7 @@ For layered application and native-binary analysis, load the on-demand
 an available local source-graph adapter and keeps live UI observations separate from source evidence.
 It adds no always-loaded prompt context, source scanner, service, or runtime dependency to this package.
 
-Bounds: 512 inventory paths, 128 KiB per file, 4 MiB selected source, 128 facts per file,
-256 query bytes, 20 result files, 80 read lines and 16 KiB serialized output. Limits fail visibly;
+Bounds are `CONTEXT_LIMITS` (`bin/agentic-os-context-index.mjs`). Limits fail visibly;
 narrow the scope or page the response. The scan checks a 10-second cooperative processing budget;
 it is not a hard deadline for filesystem or Git I/O. No source is silently truncated.
 
