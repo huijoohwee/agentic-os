@@ -57,9 +57,9 @@ No runtime readiness or production deployment follows from these source checks.
 ## Validation diagnostics
 
 Readiness proof failures retain the invalid-artifact verdict and identify the failed
-native tests without replaying them. Diagnostics include at most eight test names
-(256 characters each) and failure types (64 characters each), with control characters
+native tests without replaying them. Diagnostics are bounded by `FAILURE_LIMIT` and the
+`diagnosticText` lengths in `src/readiness-proof.mjs`, with control characters
 removed. Raw assertion values, stack traces and child stderr are not published.
-The existing 30-second execution deadline and 256 KiB child-output limit remain.
+The existing execution deadline and child-output limit in that file remain.
 A diagnostic distinguishes runner, deadline, output-limit, assertion and proof-binding
 failures; it grants no readiness or release authority.

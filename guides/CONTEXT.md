@@ -56,8 +56,8 @@ These fields consume the existing [CID/RAO/SVO authoring seam](PRD-TAD-ADR-MVP-G
 The three browser/edge-safe modules in `runtime/` are independent of the Node governance harness.
 They use JavaScript and Web Crypto, have no network calls, model adapters, storage, or host imports,
 and load only through explicit package subpaths. The package root and always-load documents gain
-zero context imports/bytes. The migrated runtime is capped by tests at three modules, 32 KiB total,
-and fewer than 400 lines per file; the existing 46-module harness cap stays unchanged.
+zero context imports/bytes. The migrated runtime's module set, byte and per-file line caps are pinned by
+`__tests__/context-runtime.test.mjs`; the harness module cap is `BUDGET` (`bin/agentic-os-module-budget.mjs`).
 Two lazy CLI modules add source discovery without a daemon, cache directory, or new dependency.
 
 ### Source discovery
@@ -148,10 +148,9 @@ counts, the combined UTF-8 byte length of retained serialized stable prefixes, a
 count excludes JavaScript object, map and runtime overhead, so it is a reproducible payload measure
 rather than an RSS estimate. Input aliases are copied; cycles, accessors, sparse arrays and invalid JSON fail.
 
-Retention defaults to 32 entries, hard maximum 128. Stable prefixes have a configurable character
-ceiling up to 200,000 and a 200,000 UTF-8 byte ceiling; dynamic tails have the same byte ceiling.
-Identifiers are bounded to 512 characters and reject controls. The shared JSON snapshot has limits
-of depth 32, 50,000 nodes and one million aggregate characters. These limits apply before hashing.
+Retention, stable-prefix, dynamic-tail and identifier bounds are the `DEFAULT_*` constants and range checks in
+`runtime/cache-context.mjs`; identifiers also reject controls. The shared JSON snapshot limits are
+`JSON_LIMITS` (`runtime/json-contract.mjs`). These limits apply before hashing.
 Concurrent identical registrations share digest work; distinct pending work is bounded by capacity.
 The latest admitted revision wins per namespace. An older slow hash cannot overwrite a newer entry;
 a later explicit registration may reuse an old revision name. Eviction is least-recently-used.
@@ -184,8 +183,8 @@ and invariant fingerprints, never hidden reasoning text or transcripts.
 | Abort | Release active turn without advancing response ID or invariant fingerprint |
 
 One active turn per thread; active turns are never evicted. Defaults: 32 threads, 64 completed turns
-per thread. Hard ceilings: 128 threads, 4,096 turns, 32 invariant items/field, 2,000 characters/item,
-512-character identifiers. Invalidate or explicitly abort when required; no implicit retry loop.
+per thread. Hard ceilings for threads, turns, invariant items/field, characters/item and identifiers are the
+constants and range checks in `runtime/reasoning-continuity.mjs`. Invalidate or explicitly abort when required; no implicit retry loop.
 Provider confirmation requires matching effective response metadata. Adapters must verify actual
 capabilities; these field names are not a claim that any particular current model supports them.
 
