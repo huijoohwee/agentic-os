@@ -359,6 +359,13 @@ export function runPublishedLaneSuccessor({ cwd, predecessorRef: boundRef, scope
   }
   return finishOperationLock(lock, { label: 'successor', result, error, artifacts });
 }
+/** Early warning only: dirty paths outside this lane's reservation. Commit and land still refuse. */
+export function outsideReservation(cwd) {
+  const ref = currentBranch(cwd), record = isLaneRef(ref) ? laneRecords.get(ref, cwd) : null;
+  if (!record?.writePaths?.length) return [];
+  const reserved = record.writePaths.flatMap((path) => parseWritePaths(path)), risks = worktreeCleanupRisks(cwd, { includeIgnored: false });
+  return [...new Set([...risks.tracked, ...risks.owned, ...risks.hidden])].filter((path) => !pathIsReserved(path, reserved)).sort();
+}
 export function commitReservedChanges({ cwd, writePaths, message }) {
   if (typeof message !== 'string' || message.trim().length === 0 || message.length > 500)
     throw writeScopeError('blocked-invalid-commit-message', '--message must contain 1-500 characters');
