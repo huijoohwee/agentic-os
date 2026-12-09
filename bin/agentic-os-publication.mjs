@@ -275,6 +275,7 @@ export function cmdLand(cwd, argv, profile, policy, { out, err, projectCache, ef
     pr: handed.pr?.number ?? null, handoff: handed }, root);
   out(handed.pr?.url ? `projected exact review: ${handed.pr.url}` : 'projected exact review');
   out(`after green checks and exact-head review: npm run end -- --ref=${ref} --stopped${promotion.escalates ? ` --authority-head=${laneHeadSha}` : ''}`);
-  out(`candidate class ${promotion.class} at ${laneHeadSha}; if outside the standing grant, add --authority-head=${laneHeadSha}; END does not deploy Production`);
+  out(promotion.escalates ? 'END closes source only; no Production deployment'
+    : `If END reports an out-of-grant candidate, rerun with --authority-head=${laneHeadSha}; no Production deployment`);
   return 0;
 }
