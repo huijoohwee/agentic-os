@@ -46,7 +46,7 @@ export const BUDGET = Object.freeze({
   // 2026-10-07 reservation release: +131 source and +14 CLI lines in existing owners; no module/dependency.
   // 2026-10-07 cleanup batching (+33) and lane recovery (+183 existing-owner lines): exact local refs/dirty bytes, no provider authority, module or dependency increase.
   binModules: 115,
-  binLines: 25944, // +36-line headroom for exported lazy-doc checks in docs:check.
+  binLines: 25951, // +7 lines: docs:check reads every BUDGETS.md module cap from this object, replacing three test copies.
   runtimeModules: 98,
   runtimeLines: 23389,
 });

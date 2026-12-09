@@ -12,6 +12,7 @@ import { FRONTMATTER_LIMITS, readBoundedFile } from '../src/catalog-input.mjs';
 import { workflowMergeGroupChecks } from '../src/protected-workflows.mjs';
 import { COLLAB_LIMITS } from './agentic-os-collaboration.mjs';
 import { GENERATION_LIMITS } from './agentic-os-generation.mjs';
+import { BUDGET as MODULE_BUDGET } from './agentic-os-module-budget.mjs';
 const HERE = fileURLToPath(new URL('.', import.meta.url));
 export const ROOT = join(HERE, '..');
 
@@ -238,8 +239,10 @@ export function documentationBudgetViolations(root = ROOT) {
   try {
     document = new TextDecoder('utf-8', { fatal: true }).decode(readBoundedFile(join(root, path), BUDGET.perDocBytes, 'budget documentation'));
   } catch { return [contractFailure('budget-doc-unreadable', path, 'unreadable', 'bounded regular UTF-8 file', 'restore the code-owned budget table')]; }
-  const section = document.slice(document.indexOf('## Documentation budget\n')).split('\n## ')[0];
-  const table = section.split('\n').filter((line) => line.startsWith('|') && line.endsWith('|'))
+  const sections = ['## Documentation budget\n', '## Module budget\n']
+    .map((heading) => document.slice(document.indexOf(heading)).split('\n## ')[0]);
+  const section = sections[0];
+  const table = sections.join('\n').split('\n').filter((line) => line.startsWith('|') && line.endsWith('|'))
     .map((line) => line.slice(1, -1).split('|').map((cell) => cell.trim()));
   if (!table.some(([scope, cap]) => scope === 'Scope' && cap === 'Cap')) return [contractFailure(
     'budget-doc-table', path, 'missing documentation budget table', 'Scope | Cap', 'restore the code-owned budget table')];
@@ -249,6 +252,10 @@ export function documentationBudgetViolations(root = ROOT) {
     ['Always-load set (`AGENTS.md` + `docs/`)', formatBudgetBytes(BUDGET.alwaysLoadBytes)],
     ['Any authored line', `${BUDGET.maxLineChars} characters`],
     ['Universal runtime prompt', `${RUNTIME_PROMPT_CONTRACT.maxBytes.toLocaleString('en-US')} UTF-8 bytes`],
+    ...[['Modules in `src/`', 'modules'], ['Authored lines in `src/`', 'totalLines'], ['CLI modules in `bin/`', 'binModules'],
+      ['Authored lines in `bin/`', 'binLines'], ['Runtime modules in `runtime/`', 'runtimeModules'],
+      ['Authored lines in `runtime/`', 'runtimeLines'], ['Lines in one module', 'perModuleLines'],
+    ].map(([scope, key]) => [scope, formattedLimit(MODULE_BUDGET[key])]),
   ];
   const found = expected.flatMap(([scope, cap]) => {
     const matches = table.filter((cells) => cells[0] === scope);

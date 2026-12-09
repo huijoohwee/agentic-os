@@ -11,6 +11,7 @@ import {
   BUDGET as DOC_BUDGET,
   alwaysLoadFiles,
   ciBudgetsJobIsExact,
+  documentationBudgetViolations,
   documentedLimitViolations,
   runtimeContractViolations,
   violations as docViolations,
@@ -56,12 +57,6 @@ test('this repository is inside its own documentation budget', (t) => {
   const root = fileURLToPath(new URL('..', import.meta.url));
   const { found, total } = docViolations();
   assert.deepEqual(found, [], `doc budget violations: ${JSON.stringify(found, null, 2)}`);
-  assert.deepEqual(DOC_BUDGET, {
-    agentsFileBytes: 4 * 1024,
-    perDocBytes: 12 * 1024,
-    alwaysLoadBytes: 36 * 1024,
-    maxLineChars: 120,
-  });
   assert.equal(total, 36381, 'update this exact cost to expose every always-load byte delta');
   assert.ok(total <= DOC_BUDGET.alwaysLoadBytes);
   assert.equal(alwaysLoadFiles(root).includes(join(root, 'guides/AUTONOMOUS-GOAL-PURSUIT.md')), false);
@@ -76,6 +71,33 @@ test('this repository is inside its own documentation budget', (t) => {
   const guidePath = join(fixture, 'guides/FRONTMATTER.md');
   writeFileSync(guidePath, readFileSync(guidePath, 'utf8').replace('4,096 nodes', '4,097 nodes'));
   assert.ok(docViolations(fixture).found.some((item) => item.kind === 'documented-limit-drift'));
+});
+
+test('documented budget caps are read from code and a stale table row fails with its fix', (t) => {
+  const root = fileURLToPath(new URL('..', import.meta.url));
+  const fixture = mkdtempSync(join(tmpdir(), 'agentic-os-budget-table-'));
+  t.after(() => rmSync(fixture, { recursive: true, force: true }));
+  mkdirSync(join(fixture, 'docs'));
+  const file = join(fixture, 'docs/BUDGETS.md'), text = readFileSync(join(root, 'docs/BUDGETS.md'), 'utf8');
+  writeFileSync(file, text);
+  assert.deepEqual(documentationBudgetViolations(fixture), []);
+  const row = (scope, cap) => `| ${scope} | ${cap} |`;
+  for (const [scope, cap, stale] of [
+    ['Any single file in `docs/`', `${DOC_BUDGET.perDocBytes / 1024} KB`, '13 KB'],
+    ['Any authored line', `${DOC_BUDGET.maxLineChars} characters`, '121 characters'],
+    ['Modules in `src/`', String(MODULE_BUDGET.modules), '55'],
+    ['Authored lines in `bin/`', MODULE_BUDGET.binLines.toLocaleString('en-US'), '25,999'],
+    ['Authored lines in `runtime/`', MODULE_BUDGET.runtimeLines.toLocaleString('en-US'), '23,390'],
+    ['Lines in one module', String(MODULE_BUDGET.perModuleLines), '451'],
+  ]) {
+    assert.ok(text.includes(row(scope, cap)), `${scope} row states its code cap`);
+    writeFileSync(file, text.replace(row(scope, cap), row(scope, stale)));
+    const [failure, ...rest] = documentationBudgetViolations(fixture);
+    assert.equal(rest.length, 0, scope);
+    assert.equal(failure.kind, 'budget-doc-cap', scope);
+    assert.equal(failure.path, 'docs/BUDGETS.md');
+    assert.equal(failure.expected, `${scope}: ${cap}`);
+  }
 });
 
 test('lazy-doc numbers that restate exported code limits match the code', (t) => {
@@ -197,13 +219,6 @@ test('ADLC binds lean time-to-production, budgets, and diff-only integration at 
       'If scope, owner, or authority is unclear, pause the dependent effect',
     ]],
     ['docs/BUDGETS.md', [
-      'Modules in `src/` | 54',
-      'Authored lines in `src/` | 16,971',
-      'CLI modules in `bin/` | 115',
-      'Authored lines in `bin/` | 25,944',
-      'Runtime modules in `runtime/` | 98',
-      'Authored lines in `runtime/` | 23,389',
-      'Lines in one module | 450',
       'Universal runtime prompt | 1,000 UTF-8 bytes | `bin/agentic-os-doc-budget.mjs`',
       'states its projected byte delta and fits the configured budget',
       'module pattern states its per-scenario multiplier and projected module delta',
@@ -375,10 +390,6 @@ test('root-owned runtime evaluation fails closed on installed prompt or binding 
 test('this repository is inside its own module budget', () => {
   const { found, entries, total, surfaces } = moduleViolations();
   assert.deepEqual(found, [], `module budget violations: ${JSON.stringify(found, null, 2)}`);
-  assert.deepEqual(MODULE_BUDGET, {
-    modules: 54, totalLines: 16_971, perModuleLines: 450,
-    binModules: 115, binLines: 25_944, runtimeModules: 98, runtimeLines: 23_389,
-  });
   assert.ok(entries.length >= 51 && entries.length <= MODULE_BUDGET.modules);
   const retirement = entries.find((entry) => entry.path === 'src/branch-retirement.mjs');
   assert.ok(retirement);
