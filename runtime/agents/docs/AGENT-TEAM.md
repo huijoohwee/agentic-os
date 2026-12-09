@@ -141,7 +141,7 @@ The effective value is the lowest of the source, caller, application, provider, 
 
 ## Deterministic Mock Proof
 
-`npm run agent-team:check` is model-free. Its deterministic fixture validates exact document projections, owner and state tables, bounds, dependency and reference-name guards, line ceilings, and fail-closed mutations with `tokens: 0` and `costUsd: 0`.
+`agent-team:check (source repo script)` is model-free. Its deterministic fixture validates exact document projections, owner and state tables, bounds, dependency and reference-name guards, line ceilings, and fail-closed mutations with `tokens: 0` and `costUsd: 0`.
 
 A matching agentic-graph deterministic runtime proof must use exact fake source digests, fixed Agent Definition revisions, a fixed Agent Orchestration workflow, an injected response table, and a temporary durable-state adapter. It must prove plan idempotency, start fencing, manager-owned delegate synthesis, target-owned handoff, private-output suppression, checkpoint recovery, stale-version rejection, replay rejection, cancellation precedence, human-review continuation, every hard bound, the four wire tools, and durable restart behavior before promoting a verified runtime. Neither proof makes a provider, production, or deployment readiness claim.
 
@@ -166,7 +166,7 @@ tuple through canonical stdio, executes both specialists plus manager
 synthesis through a loopback fake model endpoint, reports zero cost, suppresses
 private outputs, and proves idempotent replay makes no additional model call.
 Separate pending/completed local effect receipts block uncertain restart
-repetition. `npm run agent-team:check` also covers exact reference drift,
+repetition. `agent-team:check (source repo script)` also covers exact reference drift,
 review receipt expiry, control authorization, bounds, cancellation,
 checkpoint/event integrity, and the clean-room dependency guard.
 
@@ -185,4 +185,4 @@ The automated clean-room check is a dependency and reference-name guard, not a s
 - Given a delegate, when the target settles, then its result stays private and the source owner synthesizes the only public answer.
 - Given a handoff, when the target succeeds, then conversation and final-answer ownership move together; failure changes neither.
 - Given any hard bound, cancellation, stale state version, replay, missing review receipt, or unreported remaining budget, when continuation is considered, then no new agent or tool call starts.
-- Given the default repository, when `npm run agent-team:check` and `npm run docs:check` run, then validation is deterministic, zero-model, dependency-free, below document line ceilings, and makes no Prod or Cloudflare mutation.
+- Given the default repository, when `agent-team:check (source repo script)` and `npm run docs:check` run, then validation is deterministic, zero-model, dependency-free, below document line ceilings, and makes no Prod or Cloudflare mutation.

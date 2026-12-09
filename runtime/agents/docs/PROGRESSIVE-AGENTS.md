@@ -100,7 +100,7 @@ false and provider execution `unverified`.
 - Missing owners, extra run fields, stale definitions, model mismatch, tool denial, invalid output, and workflow ownership conflicts fail closed.
 - Readiness is sanitized, no external SDK dependency is added, and no offline fixture is promoted to provider proof.
 
-VCC: run `npm run progressive-agents:check`, the affected composition,
+VCC: run `progressive-agents:check (source repo script)`, the affected composition,
 Function Calling, orchestration, app, and Worker tests, plus
 `npm run docs:check`; require zero failures, exact source and revision evidence,
 one real local Function Calling gateway invocation, explicit final-answer

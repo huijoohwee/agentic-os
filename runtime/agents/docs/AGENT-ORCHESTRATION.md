@@ -108,4 +108,4 @@ Readiness exposes only configuration, modes, ownership authorities, limits, and 
 - Given an unconfigured Worker, when readiness is read, then the contract and explicit ownership policy remain visible while live provider execution stays unverified.
 - Given the bounded live proof, when all three provider calls complete, then delegation remains manager-owned, handoff becomes specialist-owned, and only hashed continuation plus returned usage crosses the proof boundary.
 
-VCC: run `npm run agent-orchestration:check` plus the affected app and Worker tests; require zero failures, explicit ownership on every branch, no delegate intermediate in public output, honest costs, no copied artifacts, no paid call, no Prod mirror mutation, and no Cloudflare action.
+VCC: run `agent-orchestration:check (source repo script)` plus the affected app and Worker tests; require zero failures, explicit ownership on every branch, no delegate intermediate in public output, honest costs, no copied artifacts, no paid call, no Prod mirror mutation, and no Cloudflare action.

@@ -231,6 +231,6 @@ External documentation and projects inform capability shape only. This repositor
 | Selection is bounded | One selected owner supplies the needed workflow and shallow references. |
 | Routes stay canonical | Invocation entries resolve through the three dictionaries. |
 | Promotion is honest | Runtime claims link current executable proof and cost state. |
-| Default context stays lean | `npm run instruction-audit:check` passes its budgets and duplicate checks. |
-| Task quality stays observable | `npm run instruction-quality:check` validates the suite and scorer; a named candidate passes only through explicit final-answer evaluation. |
+| Default context stays lean | `instruction-audit:check (source repo script)` passes its budgets and duplicate checks. |
+| Task quality stays observable | `instruction-quality:check (source repo script)` validates the suite and scorer; a named candidate passes only through explicit final-answer evaluation. |
 | Deployment stays closed | Audit and catalog validation make no Prod mirror or Cloudflare mutation. |
