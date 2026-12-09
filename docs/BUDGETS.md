@@ -27,7 +27,7 @@ model and provider.
 | Scope | Cap | Enforced by |
 |---|---|---|
 | Modules in `src/` | 54 | `bin/agentic-os-module-budget.mjs` |
-| Authored lines in `src/` | 16,971 | `bin/agentic-os-module-budget.mjs` |
+| Authored lines in `src/` | 17,002 | `bin/agentic-os-module-budget.mjs` |
 | CLI modules in `bin/` | 115 | `bin/agentic-os-module-budget.mjs` |
 | Authored lines in `bin/` | 25,951 | `bin/agentic-os-module-budget.mjs` |
 | Runtime modules in `runtime/` | 98 | `bin/agentic-os-module-budget.mjs` |
