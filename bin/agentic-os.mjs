@@ -13,6 +13,7 @@ import { isBoundLane } from '../src/guard-main.mjs';
 import { providerKind } from '../lib/consumer-release-enforcement.mjs';
 import * as report from './agentic-os-report.mjs';
 import { REPOSITORY_PROFILE_FILENAME } from '../src/git-repository.mjs';
+import { startProblems } from '../src/start-preflight.mjs';
 import { validateCommandArguments, cmdHelp, flag, option, positional, parseReapRefBatch } from './agentic-os-argv.mjs';
 const out = (text) => process.stdout.write(`${text}\n`);
 const err = (text) => process.stderr.write(`${text}\n`);
@@ -347,7 +348,7 @@ export async function main(allowedCommands = null) {
   const cwd = process.cwd(); let root;
   try { root = repoRoot(cwd); } catch { err('not inside a git repository.'); return 1; }
   if (command === 'start') {
-    const found = (await import('../src/start-preflight.mjs')).startProblems(root, (await import('./agentic-os-auxiliary.mjs')).trustedRepositoryProfile);
+    const found = startProblems(root, (await import('./agentic-os-auxiliary.mjs')).trustedRepositoryProfile);
     if (found.length > 1) { err(`blocked-start-refusals: ${found.length} start refusals, nothing was created:\n- ${found.join('\n- ')}`); return 1; }
   }
   if (command === 'profile') return (await import('./agentic-os-profile.mjs')).runProfileInit(root, argv, out);

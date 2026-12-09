@@ -30,8 +30,7 @@ export const BUDGET = Object.freeze({
   // 2026-11-05 CORE-DEFAULT: +64 src/+256 bin ceiling for native END composition, exact-head PR updates, and metadata-only preservation.
   // CLEAN-WORKTREE-REMOVE: one focused adapter (+1 module/+79 src lines) isolates the no-force Git effect and its receipt; no dependencies added.
   // Per-file and always-loaded ceilings stay fixed; all other cleanup policy remains in its existing owners.
-  // ADOPTABLE-PIPELINE-001: one local provider and one lazy CLI owner, zero runtime dependencies.
-  // 2026-12-09 LANE-START-COLLECT: +31 src lines (one read-only preflight module, +1 module) list every safely detectable start refusal in one message; no untrusted profile read, no dependency.
+  // ADOPTABLE-PIPELINE-001: one local provider and one lazy CLI owner, zero runtime dependencies. 2026-12-09 LANE-START-COLLECT: +31 src lines (one read-only preflight module) list every safely detectable start refusal in one message; no untrusted profile read, no dependency.
   modules: 54,
   totalLines: 17002,
   perModuleLines: 450,
