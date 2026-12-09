@@ -23,7 +23,10 @@ Merge requires green checks, [candidate review](../guides/REVIEW-PREVIEW.md) and
 provider effects. Owners enable autonomous END merges with `docs-only` or `behavioral` in
 `.agentic-os/autonomous-merge` on protected `main`. END verifies the profile, exact PR head, reserved
 paths, fetched base and live PR protection with fresh-base checks enforced for admins. GitHub enforces
-required reviews. Use `--authority-head=<sha>` for changes outside the grant.
+required reviews. For a change outside the grant, authorize the same reviewed head in END:
+`npm run end -- --ref=<lane> --stopped --authority-head=<sha>`. This one END call handles merge, sync,
+and cleanup; no separate `release-common promote plan/apply` step is needed for normal lane closeout.
+Production delivery remains separate.
 
 Reuse covered grants; rerun after interruption. Exit `2` names a wait or
 uncovered effect; receipts grant no authority. Merge, sync, recoverable cleanup

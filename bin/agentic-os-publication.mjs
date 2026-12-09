@@ -274,9 +274,7 @@ export function cmdLand(cwd, argv, profile, policy, { out, err, projectCache, ef
   projectCache({ ref, state: 'published', head: laneHeadSha,
     pr: handed.pr?.number ?? null, handoff: handed }, root);
   out(handed.pr?.url ? `projected exact review: ${handed.pr.url}` : 'projected exact review');
-  out(promotion.escalates
-    ? 'authority-controlling candidate: external promotion authority required'
-    : 'candidate retained as published; protected integration requires external authority');
-  out('exact protected integration proof is still required');
+  out(`after green checks and exact-head review: npm run end -- --ref=${ref} --stopped${promotion.escalates ? ` --authority-head=${laneHeadSha}` : ''}`);
+  out(`candidate class ${promotion.class} at ${laneHeadSha}; if outside the standing grant, add --authority-head=${laneHeadSha}; END does not deploy Production`);
   return 0;
 }
