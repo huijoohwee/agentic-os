@@ -8,8 +8,8 @@ import { createWorkflowEffectGuard } from './agentic-os-workflow.mjs';
 import { checkInputResolver, IMPACT_VERSION, selectTests } from './agentic-os-test-impact.mjs';
 import { hash, LIMITS, manifestDigest, snapshotReader } from './agentic-os-test-inputs.mjs';
 import { executeCommand, lockReceipts, receiptDirectory, previousCheck, writeCheck, writeReceipt } from './agentic-os-test-receipt.mjs';
-
 import { ciBudgetsJobIsExact } from './agentic-os-doc-budget.mjs';
+import { outsideReservation } from '../src/worktree.mjs';
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const FAST = ['lane-state.test.mjs', 'governance-contract.test.mjs', 'completion.test.mjs', 'authority-evidence.test.mjs'];
 const WORKFLOW_INPUTS = new Set(['.agentic-os.json', 'bin/agentic-os-workflow.mjs',
@@ -130,7 +130,7 @@ export async function runTests(argv, { root = ROOT, out = console.log, ci = fals
   if (ci && (!options.committed || !options.fresh || options.mode !== 'affected')) throw Error('blocked-test-ci-options');
   root = realpathSync(root);
   const assertWorkflowCurrent = workflowGuard(root, options.mode);
-  assertWorkflowCurrent();
+  assertWorkflowCurrent(); if (!ci) for (const path of outsideReservation(root)) process.stderr.write(`warning: ${path} is outside this lane's --write reservation; commit and land will refuse. Fix: widen --write at lane start.\n`);
   if (['fast', 'git'].includes(options.mode)) {
     const release = lockReceipts(receiptDirectory(root));
     try {
