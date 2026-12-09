@@ -14,7 +14,7 @@
    npm run end -- --ref=<lane> --stopped
    ```
 
-   END binds the published lane head and selects merge, sync, and cleanup; `--stopped` acknowledges cleanup.
+   One command binds the published lane head for merge, sync, and cleanup; `--stopped` acknowledges cleanup.
    To pin the selection, use `--expected-head=<sha> --effects=merge,sync,cleanup --stopped`.
    Add `--timings` to emit one JSON line per measured stage to stderr; `stageInvocations` counts phase calls,
    and `providerFacing` marks stages that may contact an external provider. Timings never enter receipts.
