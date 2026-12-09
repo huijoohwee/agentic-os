@@ -8,7 +8,8 @@
    Use successors after publish. Preflight base, active PRs and workflow SHA before CI.
    Once CI passes on a clean lane HEAD, `npm run check -- --ci-run=<run id>` replaces the local rerun
    (not with `--committed` or `--fresh`).
-3. END once from canonical; one invocation handles the lane's covered merge, sync, and cleanup:
+3. END from canonical selects only caller-authorized effects:
+   One command runs covered phases:
 
    ```sh
    npm run end -- --ref=<lane> --stopped
