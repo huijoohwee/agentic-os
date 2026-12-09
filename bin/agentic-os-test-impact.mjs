@@ -9,7 +9,7 @@ function knownPackageScriptChange(before, after) { try { const a = JSON.parse(be
 export function validateContracts(value, files) {
   const fail = () => { throw new Error('blocked-test-impact-contracts'); };
   if (!value || value.schema !== 'agentic-os/test-impact-contracts/v1'
-    || !/^broad,(?:deferred,)?dependencies,(?:inert,)?(?:isolated,)?packaging,rules,schema,sentinels$/u.test(Object.keys(value).sort().join())) fail();
+    || !/^broad,(?:closed,)?(?:deferred,)?dependencies,(?:inert,)?(?:isolated,)?packaging,rules,schema,sentinels$/u.test(Object.keys(value).sort().join())) fail();
   const paths = list => Array.isArray(list) && list.length <= 256 && list.every(path =>
     typeof path === 'string' && path.length > 0 && path.length <= 256 && !/[\\\x00-\x1f]/u.test(path)
     && !path.startsWith('/') && !path.split('/').includes('..')) && new Set(list).size === list.length;
@@ -32,6 +32,14 @@ export function validateContracts(value, files) {
     || Array.isArray(edge) || Object.keys(edge).sort().join() !== 'dependency,importer,tests' || !files.has(edge.importer)
     || !files.has(edge.dependency) || !tests(edge.tests) || !edge.tests.length
     || !references(edge.importer, files.get(edge.importer).text, files).lazyDependencies.has(edge.dependency))) fail();
+  // Closed static imports replace an importer's transitive fan-out with named suites.
+  const closed = value.closed ?? [];
+  if (!Array.isArray(closed) || closed.length > 32 || closed.some(edge => !edge || typeof edge !== 'object'
+    || Array.isArray(edge) || Object.keys(edge).sort().join() !== 'dependency,importer,tests' || !files.has(edge.importer)
+    || !files.has(edge.dependency) || !tests(edge.tests) || !edge.tests.length
+    || !references(edge.importer, files.get(edge.importer).text, files).dependencies.has(edge.dependency)
+    || references(edge.importer, files.get(edge.importer).text, files).lazyDependencies.has(edge.dependency)
+    || deferred.some(route => route.importer === edge.importer && route.dependency === edge.dependency))) fail();
   return value;
 }
 
@@ -80,10 +88,14 @@ function reverseGraph(files, contracts) {
   for (const [path, file] of files) {
     if (!path.endsWith('.mjs')) continue;
     const found = references(path, file.text, files, exports);
-    for (const dependency of found.dependencies) if (!contracts.inert?.[path]?.includes(dependency) && !contracts.deferred?.some(edge => edge.importer === path && edge.dependency === dependency && found.lazyDependencies.has(dependency))) link(dependency, path);
+    // Deferred and closed import contracts attach only their declared suites below.
+    for (const dependency of found.dependencies) if (!contracts.inert?.[path]?.includes(dependency)
+      && !contracts.deferred?.some(edge => edge.importer === path && edge.dependency === dependency && found.lazyDependencies.has(dependency))
+      && !contracts.closed?.some(edge => edge.importer === path && edge.dependency === dependency)) link(dependency, path);
     if (found.unresolved.length && !Object.hasOwn(contracts.dependencies, path)) opaque.add(path);
   }
   for (const edge of contracts.deferred ?? []) for (const name of edge.tests) link(edge.dependency, testPath(name));
+  for (const edge of contracts.closed ?? []) for (const name of edge.tests) link(edge.dependency, testPath(name));
   for (const [consumer, inputs] of Object.entries(contracts.dependencies))
     for (const path of files.keys()) if (inputs.some(input => matches(path, input)) && path !== consumer) link(path, consumer);
   return { graph, opaque };
