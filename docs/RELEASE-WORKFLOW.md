@@ -20,7 +20,7 @@
    Add `--timings` to emit one JSON line per measured stage to stderr; `stageInvocations` counts phase calls,
    and `providerFacing` marks stages that may contact an external provider. Timings never enter receipts.
 
-Merge requires green checks, [candidate review](../guides/REVIEW-PREVIEW.md), and verified zero-cost
+Merge requires green checks, [candidate review](../guides/REVIEW-PREVIEW.md) and verified zero-cost
 provider effects. Autonomous END merge requires `docs-only` or `behavioral` in
 `.agentic-os/autonomous-merge` on protected `main`; END verifies the exact PR head, reserved paths,
 base, profile, and live protection. For source promotion outside the current grant, get owner approval
@@ -28,7 +28,7 @@ of the exact head and pass `--authority-head=<sha>`.
 
 If END exits `2`, resolve the named wait and rerun the same command; valid grants are reused.
 Receipts prove effects but grant no authority. Merge, sync, cleanup, and allocation release each
-keep their own proof. Refs, objects, and unrelated bytes stay. For clean lanes merged into current
+keep their own proof. Refs, objects, and unrelated bytes stay. For a clean lane merged into current
 main, use `cleanup auto --target=<worktree>`. See [cleanup policy](../guides/CLEANUP-RESIDUE-DEFAULT.md)
 and [recovery](../guides/USER-CLEANUP.md). Tracked edits, collisions, or identity drift require recovery.
 Batch: `agentic-os complete-adlc --worktrees=<registered-root>`.
