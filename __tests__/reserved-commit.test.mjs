@@ -55,3 +55,12 @@ test('outsideReservation warns about stray paths while commit still refuses', (t
   assert.deepEqual(outsideReservation(cwd), ['stray.txt']);
   assert.throws(() => commitReservedChanges({ cwd, writePaths: ['docs'], message: 'm' }), { reason: 'blocked-write-outside-reservation' });
 });
+
+test('outsideReservation skips the warning when the lane cache is unreadable', (t) => {
+  const { cwd, run } = fixture(t), ref = laneRef('warn-scope', 'device-0123456789ab');
+  run(['checkout', '--quiet', '-b', ref]);
+  mkdirSync(join(cwd, '.git/agentic-os'), { recursive: true }); writeFileSync(laneRecords.storePath(cwd), '{not json');
+  assert.throws(() => laneRecords.get(ref, cwd), { reason: 'blocked-lane-cache-invalid' });
+  writeFileSync(join(cwd, 'stray.txt'), 'x\n');
+  assert.deepEqual(outsideReservation(cwd), []);
+});
