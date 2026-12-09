@@ -313,9 +313,10 @@ test('completion-close declares its computed inputs: unrelated docs skip it and 
 test('README.md is inert in the authority-cli fixture: its fake tree entries stop pulling in fixture consumers, real readers and packaging stay', () => {
   const root = fileURLToPath(new URL('..', import.meta.url)), s = snapshot({ root, base: 'HEAD' });
   const FIXTURE = '__tests__/fixtures/authority-cli-fixture.mjs', contracts = JSON.parse(s.after.get('test/impact-contracts.json').text);
+  const budgetPath = 'bin/agentic-os-doc-budget.mjs', authorityPaths = 'src/autonomy-class.mjs';
   const select = changed => selectTests({ before: s.after, after: s.after, changed }).suites.map(suite => suite.path);
   // The edge is a real quoted path in the fixture (fake git tree entries); a stale declaration must fail loud.
-  assert.deepEqual(contracts.inert, { [FIXTURE]: ['README.md'] });
+  assert.deepEqual(contracts.inert, { [FIXTURE]: ['README.md'], [authorityPaths]: ['AGENTS.md', budgetPath] });
   assert.ok(references(FIXTURE, s.after.get(FIXTURE).text, s.after).dependencies.has('README.md'));
   assert.throws(() => validateContracts({ ...contracts, inert: { [FIXTURE]: ['AGENTS.md'] } }, s.after), /contracts/);
   assert.throws(() => validateContracts({ ...contracts, inert: [] }, s.after), /contracts/);
@@ -330,7 +331,18 @@ test('README.md is inert in the authority-cli fixture: its fake tree entries sto
   const hub = select([FIXTURE]);
   for (const name of ['authority-cli', 'hook-runtime-trust', 'packed-setup', 'admission-economy'])
     assert.ok(hub.includes(`__tests__/${name}.test.mjs`), `${name} must stay selected by the fixture`);
-  // Hubs that are not narrowed keep their reach.
-  for (const [input, floor] of [['AGENTS.md', 100], ['bin/agentic-os-doc-budget.mjs', 100], ['src/cleanup.mjs', 100]])
-    assert.ok(select([input]).length >= floor, `${input} must keep selecting at least ${floor} suites`);
+  // Closed input and import contracts bound documentation checks while opaque
+  // suites and unrelated broad source hubs retain their conservative coverage.
+  assert.deepEqual(contracts.closed, [{ importer: 'bin/agentic-os-tests.mjs', dependency: budgetPath,
+    tests: ['command-resource-observation.test.mjs', 'test-inputs.test.mjs', 'test-runner.test.mjs'] }]);
+  const promptSuites = select(['AGENTS.md']), budgetSuites = select([budgetPath]);
+  assert.ok(promptSuites.length < 30, 'AGENTS.md must stay inside its closed suite set');
+  assert.ok(budgetSuites.length < 30, `${budgetPath} must stay inside its closed suite set`);
+  for (const name of ['evidence-doc', 'runtime-budgets', 'space-path-entrypoints', 'test-impact',
+    'command-resource-observation', 'test-inputs', 'test-runner'])
+    assert.ok(promptSuites.includes(`__tests__/${name}.test.mjs`), `${name} must stay selected for AGENTS.md`);
+  for (const name of ['runtime-budgets', 'readiness-proof', 'space-path-entrypoints', 'test-impact',
+    'command-resource-observation', 'test-inputs', 'test-runner'])
+    assert.ok(budgetSuites.includes(`__tests__/${name}.test.mjs`), `${name} must stay selected for ${budgetPath}`);
+  assert.ok(select(['src/cleanup.mjs']).length >= 100, 'unbounded source hubs must retain broad coverage');
 });

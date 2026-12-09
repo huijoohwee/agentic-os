@@ -87,8 +87,20 @@
       ]
     }
   ],
+  "closed": [
+    {
+      "importer": "bin/agentic-os-tests.mjs",
+      "dependency": "bin/agentic-os-doc-budget.mjs",
+      "tests": [
+        "command-resource-observation.test.mjs",
+        "test-inputs.test.mjs",
+        "test-runner.test.mjs"
+      ]
+    }
+  ],
   "inert": {
-    "__tests__/fixtures/authority-cli-fixture.mjs": ["README.md"]
+    "__tests__/fixtures/authority-cli-fixture.mjs": ["README.md"],
+    "src/autonomy-class.mjs": ["AGENTS.md", "bin/agentic-os-doc-budget.mjs"]
   },
   "dependencies": {
     "__tests__/lib/alignment-audit-fast-check.mjs": ["package.json", "package-lock.json"],
