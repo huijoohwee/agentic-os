@@ -588,3 +588,18 @@ test('doctor --local separates local health from offline gh while default doctor
   });
   assert.doesNotMatch(pinHelp.stderr, /blocked-invalid-arguments/u);
 });
+
+test('START lists every refusal it can detect without reading an untrusted profile, and still creates nothing', (t) => {
+  const start = (root) => spawnSync(process.execPath, [CLI, 'start', 'probe', '--write=base.txt'], { cwd: root, encoding: 'utf8' });
+  const untrusted = fixture(t, { profile: false, directory: 'wrongname' });
+  untrusted.run(['remote', 'add', 'origin', 'https://github.com/example/repo.git']);
+  const before = untrusted.run(['for-each-ref']), result = start(untrusted.root);
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /blocked-start-refusals: 2[^]*blocked-repository-trust-missing[^]*blocked-repository-checkout-name/u);
+  assert.equal(untrusted.run(['for-each-ref']), before);
+  const single = fixture(t, { profile: false, directory: 'repo' });
+  assert.match(start(single.root).stderr, /^agentic-os: blocked-repository-trust-missing: /u);
+  const misnamed = fixture(t, { directory: 'wrongname', profile: false });
+  commitProfile(misnamed.run, misnamed.root);
+  assert.match(start(misnamed.root).stderr, /^agentic-os: blocked-repository-checkout-name: START needs canonical repo; found wrongname \(mismatch\)\n$/u);
+});

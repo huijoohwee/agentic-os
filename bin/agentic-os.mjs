@@ -345,11 +345,10 @@ export async function main(allowedCommands = null) {
   if (command === 'workspace' && argv[0] === 'check')
     return (await import('./agentic-os-workspace-check.mjs')).runWorkspaceCheck(argv, out);
   const cwd = process.cwd(); let root;
-  try {
-    root = repoRoot(cwd);
-  } catch {
-    err('not inside a git repository.');
-    return 1;
+  try { root = repoRoot(cwd); } catch { err('not inside a git repository.'); return 1; }
+  if (command === 'start') {
+    const found = (await import('../src/start-preflight.mjs')).startProblems(root, (await import('./agentic-os-auxiliary.mjs')).trustedRepositoryProfile);
+    if (found.length > 1) { err(`blocked-start-refusals: ${found.length} start refusals, nothing was created:\n- ${found.join('\n- ')}`); return 1; }
   }
   if (command === 'profile') return (await import('./agentic-os-profile.mjs')).runProfileInit(root, argv, out);
   if (command === 'cleanup-user') return (await import('./agentic-os-cleanup-user.mjs')).runUserCleanup(root, argv, out);
