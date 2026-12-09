@@ -171,35 +171,48 @@ function readEconomyRepository(t, prefix) {
   invalidateGitReadMemo();
   return cwd;
 }
-/** Rewrite local configuration with no Git invocation, so only invalidation can reveal it. */
+/** Rewrite local configuration with no Git invocation, so only a fresh spawn can reveal it. */
 function rewriteProbe(cwd, value) {
   const file = join(trackedGit(['rev-parse', '--path-format=absolute', '--git-dir'], { cwd }), 'config');
   writeFileSync(file, readFileSync(file, 'utf8').replace(/probe = \S+/u, `probe = ${value}`), 'utf8');
 }
+/** Commit one probe file and return its tree object id. */
+function probeTree(cwd) {
+  writeFileSync(join(cwd, 'probe.txt'), 'one', 'utf8');
+  trackedGit(['add', 'probe.txt'], { cwd, env: READ_ENV });
+  trackedGit(['commit', '--quiet', '-m', 'probe one'], { cwd, env: READ_ENV });
+  return observeGit(['rev-parse', `${observeGit(['rev-parse', 'HEAD'], { cwd })}^{tree}`], { cwd });
+}
+/** Remove the loose object, so only a memo hit can still answer a content-addressed read. */
+function dropLooseObject(cwd, oid) {
+  const gitDir = trackedGit(['rev-parse', '--path-format=absolute', '--git-dir'], { cwd });
+  rmSync(join(gitDir, 'objects', oid.slice(0, 2), oid.slice(2)));
+}
 
-test('a memoized local configuration read does not spawn again inside one process', t => {
+test('a memoized content-addressed read does not spawn again inside one process', t => {
   const cwd = readEconomyRepository(t, 'read-economy-memo-');
-  assert.equal(observeGit(['config', '--local', '--get', 'agentic-os.probe'], { cwd }), 'one');
-  rewriteProbe(cwd, 'two');
-  assert.equal(observeGit(['config', '--local', '--get', 'agentic-os.probe'], { cwd }), 'one');
+  const tree = probeTree(cwd), listed = observeGit(['ls-tree', tree], { cwd });
+  dropLooseObject(cwd, tree);
+  assert.equal(observeGit(['ls-tree', tree], { cwd }), listed);
 });
 
 test('a non-read invocation through the wrapper clears the memo before it runs', t => {
   const cwd = readEconomyRepository(t, 'read-economy-invalidate-');
-  assert.equal(observeGit(['config', '--local', '--get', 'agentic-os.probe'], { cwd }), 'one');
-  rewriteProbe(cwd, 'two');
+  const tree = probeTree(cwd);
+  assert.ok(observeGit(['ls-tree', tree], { cwd }));
+  dropLooseObject(cwd, tree);
   trackedGit(['hash-object', '-w', '--stdin'], { cwd, input: 'probe\n', env: READ_ENV });
-  assert.equal(observeGit(['config', '--local', '--get', 'agentic-os.probe'], { cwd }), 'two');
+  assert.throws(() => observeGit(['ls-tree', tree], { cwd }));
 });
 
-test('worktree-dependent and bypassed reads are never memoized', t => {
+test('worktree-dependent and repository-state reads are never memoized', t => {
   const cwd = readEconomyRepository(t, 'read-economy-bypass-');
   const before = observeGit(['ls-files', '--others', '--exclude-standard'], { cwd });
   writeFileSync(join(cwd, 'untracked-probe.txt'), 'probe', 'utf8');
   assert.notEqual(observeGit(['ls-files', '--others', '--exclude-standard'], { cwd }), before);
   rewriteProbe(cwd, 'three');
-  assert.equal(observeGit(['config', '--local', '--get', 'agentic-os.probe'],
-    { cwd, allowFail: true }), 'three');
+  assert.equal(observeGit(['config', '--local', '--get', 'agentic-os.probe'], { cwd }), 'three');
+  assert.equal(observeGit(['rev-parse', '--show-toplevel'], { cwd }), cwd);
 });
 
 test('a moved HEAD stays visible while a complete object id stays immutable', t => {

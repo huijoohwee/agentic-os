@@ -90,8 +90,6 @@ function observationEnvironment(extra = null, repositoryContext = null) {
 }
 const READ_MEMO = new Map(), READ_MEMO_LIMIT = 512;
 const OID_ONLY = /^[0-9a-f]{40}(?:[0-9a-f]{24})?$/u, OID_TREE = /^[0-9a-f]{40}(?:[0-9a-f]{24})?\^\{tree\}$/u;
-const PATH_FORMS = new Set(['--show-toplevel', '--path-format=absolute --git-dir',
-  '--path-format=absolute --git-common-dir']);
 const READ_ONLY_VERBS = new Set(['cat-file', 'diff', 'for-each-ref', 'hash-object', 'log', 'ls-files',
   'ls-tree', 'merge-base', 'rev-list', 'rev-parse', 'show-ref', 'status']);
 /** Process-scoped only, never persisted: quarantine renames and any non-read invocation clear it. */
@@ -104,7 +102,7 @@ function readOnlyGitInvocation(args) {
   if (verb === 'hash-object') return !rest.includes('-w');
   return READ_ONLY_VERBS.has(verb);
 }
-/** Memoize only forms whose bytes cannot change without an observed Git mutation or a rename. */
+/** Memoize only content-addressed forms: a lock-integrity proof observes repository-state reads inside its lock. */
 function readMemoKey(args, options) {
   if (options.input !== undefined || options.env || options.allowFail || options.binary === true
     || localTransport.getStore()) return null;
@@ -113,18 +111,10 @@ function readMemoKey(args, options) {
   const shape = options.raw === true ? 'r' : 't';
   const head = [options.cwd ?? process.cwd(), binding, shape].join('|');
   const positional = args.slice(1).filter((arg) => !arg.startsWith('-'));
-  if (args[0] === 'rev-parse') {
-    const form = args.slice(1).join(' ');
-    if (PATH_FORMS.has(form)) return `path|${head}|${form}`;
-    if (args.length === 2 && (OID_ONLY.test(args[1]) || OID_TREE.test(args[1])))
-      return `oid|${head}|${args[1]}`;
-    return null;
-  }
+  if (args[0] === 'rev-parse' && args.length === 2 && (OID_ONLY.test(args[1]) || OID_TREE.test(args[1])))
+    return `oid|${head}|${args[1]}`;
   if (args[0] === 'ls-tree' && positional.length > 0 && OID_ONLY.test(positional[0]))
     return `tree|${head}|${JSON.stringify(args)}`;
-  if (args[0] === 'config' && args.includes('--local') && readOnlyGitInvocation(args)
-    && positional.length > 0 && positional.every((value) => /^(?:\^)?agentic-os[.\\]/u.test(value)))
-    return `config|${head}|${JSON.stringify(args)}`;
   return null;
 }
 /** Execute a Git mutation with inherited repository redirection removed. */

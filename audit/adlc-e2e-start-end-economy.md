@@ -214,9 +214,12 @@ Follow-up lane `read-economy` (2026-12-09) implemented proposals 1 and 7, with o
 Proposal 1 excludes the lane-cache `symbolic-ref` reads: `src/lane-records.mjs:208-219` reads
 `refs/agentic-os/cache/lanes-v1` before and after hydration on purpose, so memoizing it would delete a
 concurrent-writer race check rather than save one. What is memoized is process-scoped and confined to
-forms that cannot change without an observed Git mutation or a quarantine rename: the three `rev-parse`
-directory forms, complete-object-id `rev-parse`/`ls-tree` reads, and `config --local` reads of
-`agentic-os.*` keys. Any invocation that is not provably read-only clears the whole memo before it runs.
+content-addressed forms, whose bytes cannot change at all: complete-object-id `rev-parse`, its `^{tree}`
+peel, and `ls-tree` of a complete object id. Repository-path and `config --local` reads stay observable
+because a lock-integrity proof depends on Git being invoked inside its own lock
+(`__tests__/operation-lock-integrity.test.mjs:381`); memoizing them silenced that proof in CI, where
+temporary paths are already canonical, while macOS `/var` aliasing kept it green locally. Any invocation
+that is not provably read-only clears the whole memo before it runs.
 Proposal 7 names the drifted bound input (`reuse-ineligible: environmentDigest`) without changing what
 the environment digest hashes; narrowing that digest would trade legibility for stale reuse after a
 toolchain change. Collapsing the repeated LAND and END observations was investigated and rejected:

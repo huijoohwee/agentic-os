@@ -31,10 +31,10 @@ export const BUDGET = Object.freeze({
   // CLEAN-WORKTREE-REMOVE: one focused adapter (+1 module/+79 src lines) isolates the no-force Git effect and its receipt; no dependencies added.
   // Per-file and always-loaded ceilings stay fixed; all other cleanup policy remains in its existing owners.
   // ADOPTABLE-PIPELINE-001: one local provider and one lazy CLI owner, zero runtime dependencies. 2026-12-09 LANE-START-COLLECT: +31 src lines (one read-only preflight module) list every safely detectable start refusal in one message; no untrusted profile read, no dependency.
-  // 2026-12-09 user-authorized READ-ECONOMY: +49 src lines memoize process-scoped read-only Git forms at the
-  // existing choke point; +23 bin lines name the bound input that made local reuse ineligible. No new module.
+  // 2026-12-09 user-authorized READ-ECONOMY: +39 src lines memoize process-scoped content-addressed Git reads at
+  // the existing choke point; +23 bin lines name the bound input that made local reuse ineligible. No new module.
   modules: 54,
-  totalLines: 17051,
+  totalLines: 17041,
   perModuleLines: 450,
   // 2026-09-22 user-authorized ADLC-EXEC-001: two lazy native owners; no runtime dependencies.
   // 2026-09-22 user-authorized ADLC-EXEC-002: raise bin cap to 23100 for the
