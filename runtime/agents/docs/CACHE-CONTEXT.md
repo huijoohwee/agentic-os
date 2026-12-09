@@ -45,7 +45,7 @@ one authored implementation upstream. No product deployment topology changes.
 
 ## Validation
 
-Run `npm run cache-context:check` for Canvas application injection and readiness.
+Run `cache-context:check (source repo script)` for Canvas application injection and readiness.
 The migrated behavior suite is packaged in OS; run its `npm run context:check`.
 Run Canvas `npm run check` for all local suites, web build and document/line budgets.
 Worker bundle validation establishes platform compatibility only. Provider cache

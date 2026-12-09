@@ -22,7 +22,7 @@
     },
     {
       "id": "packaged-runtime",
-      "inputs": ["templates/", ".githooks/", "bin/agentic-os-hooks.mjs", "bin/agentic-os-hook-runtime.mjs", "bin/agentic-os-config.mjs", "bin/agentic-os-profile.mjs", "bin/agentic-os-pin.mjs", "__tests__/fixtures/"],
+      "inputs": ["README.md", "templates/", ".githooks/", "bin/agentic-os-hooks.mjs", "bin/agentic-os-hook-runtime.mjs", "bin/agentic-os-config.mjs", "bin/agentic-os-profile.mjs", "bin/agentic-os-pin.mjs", "__tests__/fixtures/"],
       "tests": ["clonability.test.mjs", "packed-setup.test.mjs", "space-path-entrypoints.test.mjs", "setup-trust-ordering.test.mjs", "public-api.test.mjs", "hook-runtime-trust.test.mjs"]
     },
     {
@@ -87,6 +87,9 @@
       ]
     }
   ],
+  "inert": {
+    "__tests__/fixtures/authority-cli-fixture.mjs": ["README.md"]
+  },
   "dependencies": {
     "__tests__/lib/alignment-audit-fast-check.mjs": ["package.json", "package-lock.json"],
     "bin/alignment-audit/guideline-lines.mjs": ["bin/alignment-audit/guideline-lines.mjs"],

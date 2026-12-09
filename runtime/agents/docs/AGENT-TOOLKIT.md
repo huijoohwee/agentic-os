@@ -231,9 +231,9 @@ packages, services, model endpoints, or runtime names.
 ## Verification
 
 ```sh
-npm run agent-toolkit:check
+# agent-toolkit:check: script in the source repo
 npm test
-npm run web:build
+# web:build: script in the source repo
 npm run docs:check
 ```
 
