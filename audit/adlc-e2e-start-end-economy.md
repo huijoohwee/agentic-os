@@ -210,6 +210,20 @@ Cost and evidence are the problem, not the command count:
 7. Report reuse eligibility explicitly. When the environment digest differs, the runner should say which
    input drifted instead of silently reporting `0 reusable checks` and paying a full rerun.
 
+Follow-up lane `read-economy` (2026-12-09) implemented proposals 1 and 7, with one correction each.
+Proposal 1 excludes the lane-cache `symbolic-ref` reads: `src/lane-records.mjs:208-219` reads
+`refs/agentic-os/cache/lanes-v1` before and after hydration on purpose, so memoizing it would delete a
+concurrent-writer race check rather than save one. What is memoized is process-scoped and confined to
+forms that cannot change without an observed Git mutation or a quarantine rename: the three `rev-parse`
+directory forms, complete-object-id `rev-parse`/`ls-tree` reads, and `config --local` reads of
+`agentic-os.*` keys. Any invocation that is not provably read-only clears the whole memo before it runs.
+Proposal 7 names the drifted bound input (`reuse-ineligible: environmentDigest`) without changing what
+the environment digest hashes; narrowing that digest would trade legibility for stale reuse after a
+toolchain change. Collapsing the repeated LAND and END observations was investigated and rejected:
+one `queue.observe` pass already issues each provider read exactly once
+(`src/queue.mjs:53-113`), and LAND's three passes at `bin/agentic-os-publication.mjs:118,178,207` are
+current-proof reads around the push and enqueue effects, cross-checked by `remoteUrlDigest`.
+
 ## 8. Unknown and out of scope
 
 - No merge, sync, cleanup, deployment or production effect was performed or authorized by this audit.
