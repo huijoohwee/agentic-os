@@ -86,4 +86,4 @@ Every hosted turn must report `model`, `prompt_tokens`, `completion_tokens`, `ca
 - Given an unconfigured Worker, when `/api/ready` is read, then the contract is visible as ready while execution and provider context isolation remain explicitly unverified.
 - Given a task-shape packet, when route selection runs, then only predictable multi-call structured reductions select programmatic execution; all authorization, semantic, citation, native-artifact, or single-call cases stay direct.
 
-VCC: run `npm run programmatic-tool-calling:check` and the affected app and Worker tests; require zero failures, no generated code in returned results, no Prod mirror mutation, and no Cloudflare action.
+VCC: run `programmatic-tool-calling:check (source repo script)` and the affected app and Worker tests; require zero failures, no generated code in returned results, no Prod mirror mutation, and no Cloudflare action.
