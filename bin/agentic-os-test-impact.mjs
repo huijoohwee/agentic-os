@@ -9,12 +9,12 @@ function knownPackageScriptChange(before, after) { try { const a = JSON.parse(be
 export function validateContracts(value, files) {
   const fail = () => { throw new Error('blocked-test-impact-contracts'); };
   if (!value || value.schema !== 'agentic-os/test-impact-contracts/v1'
-    || !/^broad,(?:deferred,)?dependencies,(?:isolated,)?packaging,rules,schema,sentinels$/u.test(Object.keys(value).sort().join())) fail();
+    || !/^broad,(?:deferred,)?dependencies,(?:inert,)?(?:isolated,)?packaging,rules,schema,sentinels$/u.test(Object.keys(value).sort().join())) fail();
   const paths = list => Array.isArray(list) && list.length <= 256 && list.every(path =>
     typeof path === 'string' && path.length > 0 && path.length <= 256 && !/[\\\x00-\x1f]/u.test(path)
     && !path.startsWith('/') && !path.split('/').includes('..')) && new Set(list).size === list.length;
   const tests = list => paths(list) && list.every(name => isTest(testPath(name)) && files.has(testPath(name)));
-  if (value.isolated !== undefined && !tests(value.isolated)) fail();
+  if (value.isolated !== undefined && !tests(value.isolated)) fail(); if (value.inert !== undefined && (Array.isArray(value.inert) || Object.entries(value.inert).some(([path, list]) => !files.has(path) || !list.length || !paths(list) || !list.every(input => references(path, files.get(path).text, files).dependencies.has(input))))) fail(); // inert: quoted paths that are data, not reads
   if (!tests(value.sentinels) || !value.sentinels.length || !tests(value.packaging)
     || !paths(value.broad) || !Array.isArray(value.rules) || value.rules.length > 64
     || new Set(value.rules.map(rule => rule.id)).size !== value.rules.length) fail();
@@ -80,7 +80,7 @@ function reverseGraph(files, contracts) {
   for (const [path, file] of files) {
     if (!path.endsWith('.mjs')) continue;
     const found = references(path, file.text, files, exports);
-    for (const dependency of found.dependencies) if (!contracts.deferred?.some(edge => edge.importer === path && edge.dependency === dependency && found.lazyDependencies.has(dependency))) link(dependency, path);
+    for (const dependency of found.dependencies) if (!contracts.inert?.[path]?.includes(dependency) && !contracts.deferred?.some(edge => edge.importer === path && edge.dependency === dependency && found.lazyDependencies.has(dependency))) link(dependency, path);
     if (found.unresolved.length && !Object.hasOwn(contracts.dependencies, path)) opaque.add(path);
   }
   for (const edge of contracts.deferred ?? []) for (const name of edge.tests) link(edge.dependency, testPath(name));
