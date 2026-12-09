@@ -146,4 +146,4 @@ Local readiness proves configuration and selection only. It does not establish p
 - Given environment configuration, every neutral field is explicit, unsafe endpoints fail, provider-specific aliases do not configure the runtime, and secret values never enter returned metadata.
 - Given Agent Definition preparation, its `providerId` and `modelId` can be passed directly into resolution without duplicating protocol or transport ownership.
 
-VCC: run `npm run model-providers:check` plus the affected Agent Definitions, app, and Worker tests; require zero failures, exact precedence, revision fencing, feature and transport matching, sanitized readiness, no copied artifacts, no paid provider call, no Prod mirror mutation, and no Cloudflare action.
+VCC: run `model-providers:check (source repo script)` plus the affected Agent Definitions, app, and Worker tests; require zero failures, exact precedence, revision fencing, feature and transport matching, sanitized readiness, no copied artifacts, no paid provider call, no Prod mirror mutation, and no Cloudflare action.

@@ -85,4 +85,4 @@ The default Worker may inject the OpenAI Responses step adapter only through the
 - Default app and Worker readiness expose the connected resolver and runner while configuration and provider execution remain false or `unverified`.
 - The bounded live proof permits at most three provider attempts, confirms specialist-manager-specialist order and answer ownership, and links only hashed prior-response evidence.
 
-VCC: run `npm run agent-runtime-composition:check`, the definition, provider, Running Agents, orchestration, app, and Worker tests, plus `npm run docs:check`; require zero failures, exact source and revision evidence, deterministic owner transitions, no copied artifacts, no paid call, no Prod mirror mutation, and no Cloudflare action.
+VCC: run `agent-runtime-composition:check (source repo script)`, the definition, provider, Running Agents, orchestration, app, and Worker tests, plus `npm run docs:check`; require zero failures, exact source and revision evidence, deterministic owner transitions, no copied artifacts, no paid call, no Prod mirror mutation, and no Cloudflare action.

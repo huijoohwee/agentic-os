@@ -102,7 +102,7 @@ Run and conversation identities are hashed with the authenticated principal befo
 Run the network-free proof:
 
 ```bash
-npm run autonomous-runtime:check
+# autonomous-runtime:check: script in the source repo
 ```
 
 The focused suite proves all-gate admission, source digest mismatch, spend refusal, model mismatch, provider-call bounds, secret redaction, authenticated Worker routing, caller-control rejection, per-principal continuation isolation, exact previous-response continuation, returned usage cost, and zero provider requests while unconfigured.

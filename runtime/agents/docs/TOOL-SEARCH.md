@@ -94,4 +94,4 @@ reduction.
 - Given a programmatic caller, when it attempts search before a top-level load, then no adapter runs; after a model-owned search loads an eligible tool, normal programmatic caller policy applies.
 - Given absent capabilities, missing adapter, namespace overflow, duplicate event, invalid result, timeout, or closed session, when the controller evaluates the request, then it fails closed inside configured bounds.
 
-VCC: run `npm run tool-search:check` and the affected app and Worker tests; require zero failures, immutable initial context, no unselected schema disclosure, no Prod mirror mutation, and no Cloudflare action.
+VCC: run `tool-search:check (source repo script)` and the affected app and Worker tests; require zero failures, immutable initial context, no unselected schema disclosure, no Prod mirror mutation, and no Cloudflare action.

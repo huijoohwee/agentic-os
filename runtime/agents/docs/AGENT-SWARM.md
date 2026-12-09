@@ -181,7 +181,7 @@ The cited Kimi pages are capability inspiration only. This repository does not c
 Run:
 
 ```bash
-npm run agent-swarm:check
+# agent-swarm:check: script in the source repo
 ```
 
 The generic runtime and its regression suite are owned by
