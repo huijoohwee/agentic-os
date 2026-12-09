@@ -309,3 +309,28 @@ test('completion-close declares its computed inputs: unrelated docs skip it and 
   const unrelated = select(['docs/LANE.md']);
   for (const path of opaque) assert.ok(unrelated.includes(path), `${path} must stay selected`);
 });
+
+test('README.md is inert in the authority-cli fixture: its fake tree entries stop pulling in fixture consumers, real readers and packaging stay', () => {
+  const root = fileURLToPath(new URL('..', import.meta.url)), s = snapshot({ root, base: 'HEAD' });
+  const FIXTURE = '__tests__/fixtures/authority-cli-fixture.mjs', contracts = JSON.parse(s.after.get('test/impact-contracts.json').text);
+  const select = changed => selectTests({ before: s.after, after: s.after, changed }).suites.map(suite => suite.path);
+  // The edge is a real quoted path in the fixture (fake git tree entries); a stale declaration must fail loud.
+  assert.deepEqual(contracts.inert, { [FIXTURE]: ['README.md'] });
+  assert.ok(references(FIXTURE, s.after.get(FIXTURE).text, s.after).dependencies.has('README.md'));
+  assert.throws(() => validateContracts({ ...contracts, inert: { [FIXTURE]: ['AGENTS.md'] } }, s.after), /contracts/);
+  assert.throws(() => validateContracts({ ...contracts, inert: [] }, s.after), /contracts/);
+  // The fixture does not read the file, so README.md edits skip fixture-only consumers.
+  const readme = select(['README.md']);
+  for (const name of ['authority-cli', 'admission-economy', 'cleanup', 'lane-alignment'])
+    assert.ok(!readme.includes(`__tests__/${name}.test.mjs`), `${name} must not depend on README.md`);
+  // Packaged README, direct readers and opaque suites still run.
+  for (const name of ['packed-setup', 'clonability', 'public-api', 'runtime-budgets', 'readiness-proof', 'published-surface', 'storage'])
+    assert.ok(readme.includes(`__tests__/${name}.test.mjs`), `${name} must stay selected by README.md`);
+  // The hub itself is untouched: editing the fixture still selects every consumer.
+  const hub = select([FIXTURE]);
+  for (const name of ['authority-cli', 'hook-runtime-trust', 'packed-setup', 'admission-economy'])
+    assert.ok(hub.includes(`__tests__/${name}.test.mjs`), `${name} must stay selected by the fixture`);
+  // Hubs that are not narrowed keep their reach.
+  for (const [input, floor] of [['AGENTS.md', 100], ['bin/agentic-os-doc-budget.mjs', 100], ['src/cleanup.mjs', 100]])
+    assert.ok(select([input]).length >= floor, `${input} must keep selecting at least ${floor} suites`);
+});
