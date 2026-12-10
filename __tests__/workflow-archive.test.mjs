@@ -47,6 +47,15 @@ test('next-context advice is source-bound, inert and reads no span-page bodies',
  assert.equal(advice.recommendations[0].evidence.evidenceDigest,manifest.phases[0].digest);
  assert.deepEqual(advice.context,manifest.context);assert.equal(advice.savingsClaim,null);
 });
+test('local repository advice uses the hashed identity while binding the exact source revision',()=>{
+ const local={...source,repository:'file:///workspace/local-git/example.git'}, {manifest,read,files}=fixture(1,undefined,local);
+ const advice=readArchive(manifest,read,{adviceOnly:true});
+ assert.equal(advice.source.repository,`local:sha256:${hash(local.repository)}`);
+ assert(!JSON.stringify(advice).includes('/workspace/local-git'));
+ const tampered=JSON.parse(files.get('recommendations.json'));tampered.source.revision='c'.repeat(40);
+ const bytes=JSON.stringify(tampered);files.set('recommendations.json',bytes);manifest.archive.recommendations.digest=hash(bytes);
+ assert.throws(()=>readArchive(manifest,read,{adviceOnly:true}),/advice-binding/);
+});
 test('native model usage preserves known zero and source evidence without payloads or cash claims',()=>{
  const {manifest,read}=fixture(1,nativeTrace());const page=readArchive(manifest,read,{now:1000});
  const row=page.spans.find(s=>s.kind==='model');assert.equal(row.model,'local-model');assert.equal(row.resources.cpuMs,20);assert.equal(row.links[0].kind,'dependency');assert.equal(row.resources.tokens,175);
