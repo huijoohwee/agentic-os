@@ -161,7 +161,7 @@ Baselines come from [Baseline observations](#baseline-observations--reference-im
 
 ### Overview
 
-Seven additions to existing owners and no new controller: a first-profile generator, a host-free provider adapter, an approval record, an adoption check with fixtures, a pipeline read view, a narrowed publishable surface, and a one-step upgrade path. The state machine, records, hooks and cleanup are reused unchanged.
+Seven additions to existing owners and no new controller: a first-profile generator, a host-free provider adapter, an approval record, an adoption check with fixtures, a pipeline read view, a narrowed publishable surface, and a one-step upgrade path. The state machine, records, hooks and cleanup are reused unchanged. Workflow observations accept hosted repository slugs or canonical local file identities; local identities carry no provider authority, and exported profiles replace the filesystem path with its SHA-256 identity.
 
 ### Pipeline contract
 
