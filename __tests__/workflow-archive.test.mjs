@@ -52,6 +52,11 @@ test('local repository advice uses the hashed identity while binding the exact s
  const advice=readArchive(manifest,read,{adviceOnly:true});
  assert.equal(advice.source.repository,`local:sha256:${hash(local.repository)}`);
  assert(!JSON.stringify(advice).includes('/workspace/local-git'));
+ const legacy=JSON.parse(files.get('recommendations.json'));legacy.source.repository=local.repository;
+ const legacyBytes=JSON.stringify(legacy);files.set('recommendations.json',legacyBytes);manifest.archive.recommendations.digest=hash(legacyBytes);
+ const legacyAdvice=readArchive(manifest,read,{adviceOnly:true});
+ assert.equal(legacyAdvice.source.repository,`local:sha256:${hash(local.repository)}`);
+ assert(!JSON.stringify(legacyAdvice).includes('/workspace/local-git'));
  const tampered=JSON.parse(files.get('recommendations.json'));tampered.source.revision='c'.repeat(40);
  const bytes=JSON.stringify(tampered);files.set('recommendations.json',bytes);manifest.archive.recommendations.digest=hash(bytes);
  assert.throws(()=>readArchive(manifest,read,{adviceOnly:true}),/advice-binding/);
