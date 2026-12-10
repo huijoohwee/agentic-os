@@ -152,6 +152,7 @@ export function runLocal({ root, command, argv, profile, out, projectCache }, di
       return 0
     }
     const complete = command === 'release-common' && argv[0] === 'complete' && argv.length === 2;
+    const localEnd = command === 'release-common' && argv[0] === 'complete-adlc' && flag(argv, 'apply');
     if (['approve', 'integrate'].includes(command) || complete) {
       const ref = option(argv, 'ref'), lane = getLane(ref, root), head = complete ? lane?.head : option(argv, 'expected-head');
       const receipt = await approveOrIntegrate({ root, profile, ref, lane, head, approval: command === 'approve',
@@ -160,6 +161,7 @@ export function runLocal({ root, command, argv, profile, out, projectCache }, di
       out(JSON.stringify(receipt));
       return 0;
     }
+    if (localEnd) return dispatch();
     if (command === 'start' || command === 'release-common' && argv[0] === 'start') {
       if (worktrees(root)[0]?.path !== root || !option(argv, 'write')) fail('admission', 'start in the primary checkout with declared write paths');
     }

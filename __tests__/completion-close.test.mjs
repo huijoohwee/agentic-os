@@ -12,7 +12,8 @@ import { classifyWriteSet } from '../src/autonomy-class.mjs';
 import { integrationDraft, predecessorIssuance } from './lib/github-transition-fixture.mjs';
 import { validateCompletionCloseArguments, validateCompletionCloseBundle,
   applyCompletionClose, completionCloseBundleDigest,
-  materializeCompletionCloseBundle, deriveCompletionBundleFields, runAuthorizedCloseout } from '../bin/agentic-os-completion-close.mjs';
+  materializeCompletionCloseBundle, deriveCompletionBundleFields, runAuthorizedCloseout,
+  runCoreCloseout } from '../bin/agentic-os-completion-close.mjs';
 import { validateCommandArguments } from '../bin/agentic-os-argv.mjs';
 import { buildCompletionBundleScaffold, validateCompletionScaffoldArguments } from '../bin/agentic-os-completion-scaffold.mjs';
 
@@ -479,6 +480,33 @@ test('empty integrated source retains its existing closeout action', () => {
   Object.assign(observed.closeout, { sourceState: 'source_complete', sourceIntegrated: true,
     adlcState: 'cleanup_pending', nextAction: { id: 'workspace-cleanup' } });
   assert.equal(projectProgressiveCloseout(target, observed, record).nextAction.id, 'workspace-cleanup');
+});
+
+test('local END consumes exact approval, syncs canonical, and records retained workspace', async t => {
+  const { execFileSync } = await import('node:child_process'), { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } = await import('node:fs');
+  const { tmpdir } = await import('node:os'), { join } = await import('node:path'), { pathToFileURL } = await import('node:url');
+  const git = (cwd, ...args) => execFileSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
+  const parent = realpathSync(mkdtempSync(join(tmpdir(), 'agentic-os-local-end-'))), root = join(parent, 'root'), lanePath = join(parent, 'lane'), remote = join(parent, 'remote.git'), ref = 'agent/fixture/local-end';
+  t.after(() => rmSync(parent, { recursive: true, force: true })); mkdirSync(root); git(parent, 'init', '--bare', '--quiet', '--initial-branch=main', remote);
+  git(root, 'init', '--quiet', '--initial-branch=main'); git(root, 'config', 'user.name', 'Fixture'); git(root, 'config', 'user.email', 'fixture@example.invalid'); git(root, 'remote', 'add', 'origin', remote);
+  const { createRepositoryProfile } = await import('../src/governance.mjs'), { newRecord, put, get } = await import('../src/lane-records.mjs');
+  const profile = createRepositoryProfile({ repository: pathToFileURL(remote).href, canonical: { localRef: 'refs/heads/main', remoteRef: 'refs/remotes/origin/main' }, adapters: { repository: { id: 'git', version: '1' }, provider: { id: 'local', version: '1' } }, requiredChecks: ['check'], gates: ['approve'], capabilities: ['retain-all-cleanup'], cleanup: Object.fromEntries(['localBranch', 'remoteBranch', 'remoteTrackingRef', 'unreachableObjects', 'worktreeProjection', 'worktreeRegistration'].map(key => [key, 'retain'])) });
+  writeFileSync(join(root, '.agentic-os.json'), JSON.stringify(profile)); writeFileSync(join(root, 'product.txt'), 'base\n'); git(root, 'add', '.'); git(root, 'commit', '--quiet', '-m', 'base');
+  const base = git(root, 'rev-parse', 'HEAD'); git(root, 'push', '--quiet', 'origin', 'main'); git(root, 'fetch', '--quiet', 'origin');
+  git(root, 'worktree', 'add', '--quiet', '-b', ref, lanePath, base); writeFileSync(join(lanePath, 'product.txt'), 'candidate\n'); git(lanePath, 'commit', '--quiet', '-am', 'candidate');
+  const head = git(lanePath, 'rev-parse', 'HEAD'); git(lanePath, 'push', '--quiet', 'origin', ref);
+  const lane = { ...newRecord({ ref, device: 'fixture', scope: 'local-end', base: 'refs/remotes/origin/main', baseSha: base, worktree: lanePath }), state: 'published', head, writePaths: ['product.txt'] }; put(lane, root);
+  const { candidateBinding, recordChecks, approveOrIntegrate } = await import('../src/local-provider.mjs'), binding = candidateBinding(profile, ref, base, head, lane.writePaths);
+  recordChecks(remote, profile, binding);
+  const { runLocal } = await import('../bin/agentic-os-local.mjs'), { providerPolicy } = await import('../src/lane-state.mjs'), events = [], args = ['--apply', `--ref=${ref}`, `--expected-head=${head}`, '--effects=merge,sync,cleanup', '--stopped'];
+  const runEnd = () => runLocal({ root, command: 'release-common', argv: ['complete-adlc', ...args], profile, projectCache: row => put(row, root), out: line => events.push(JSON.parse(line)) },
+    () => runCoreCloseout({ root, argv: args, policy: providerPolicy(profile), profile, integrate: async () => 0, out: line => events.push(JSON.parse(line)) }));
+  await assert.rejects(runEnd()); assert.equal(git(remote, 'rev-parse', 'refs/heads/main'), base);
+  await approveOrIntegrate({ root, profile, ref, head, lane, approval: true, integrate: false });
+  const code = await runEnd();
+  assert.equal(code, 0); assert.equal(get(ref, root).state, 'integrated'); assert.equal(git(root, 'rev-parse', 'HEAD'), head);
+  assert.equal(git(remote, 'rev-parse', 'refs/heads/main'), head); assert.equal(git(lanePath, 'rev-parse', 'HEAD'), head);
+  assert.equal(events.at(-1).receipt.schema, 'agentic-os/local-end-adlc-receipt/v1'); assert.equal(events.at(-1).receipt.workspaceDisposition, 'retained');
 });
 
 test('finish-and-publish requires exact admitted identity and observable current source', () => {

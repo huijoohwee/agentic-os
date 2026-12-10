@@ -3,7 +3,7 @@ import { realpathSync } from 'node:fs';
 import { createInterface } from 'node:readline';
 import { isAbsolute, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { atomicAdvanceRef, currentBranch, git, headSha, isAncestor, observeGit, remoteTransport, worktrees } from './git.mjs';
+import { atomicAdvanceRef, currentBranch, fetch as gitFetch, git, headSha, isAncestor, observeGit, remoteTransport, worktreeInventory, worktrees } from './git.mjs';
 import { canonicalJson, governanceDigest } from './governance.mjs';
 import { isLaneRef } from './lane-id.mjs';
 import { transition } from './lane-state.mjs';
@@ -147,4 +147,94 @@ export async function approveOrIntegrate({ root, profile, ref, head, lane, appro
     integrationProof: isAncestor(head, headSha(canonical, directory), directory) ? 'ancestor' : null,
   }).ok) fail('integration-proof', 'verify the retained canonical ref');
   return { ...binding, actor: record.actor, approval: approvalOid, checks: checkOid, state: integrate ? 'integrated' : 'published' };
+}
+
+export async function completeRetainedLocalLane({ root, profile, ref, head, lane, policy, effects, finish, saveEvidence, readEvidence, projectCache }) {
+  if (profile.adapters.provider.id !== 'local' || !profile.gates?.includes('approve'))
+    fail('end-profile', 'Local END requires the local provider and exact-head approve gate');
+  if (!Object.values(profile.cleanup ?? {}).every(value => value === 'retain'))
+    fail('end-cleanup-policy', 'Local END currently supports retain-all cleanup only');
+  const remote = profile.canonical.remoteRef.match(/^refs\/remotes\/([^/]+)\//u)?.[1];
+  if (!remote) fail('end-remote', 'Canonical remote is missing');
+  if (!lane || !['published', 'integrated'].includes(lane.state) || lane.head !== head
+    || headSha(`refs/heads/${ref}`, root) !== head) fail('end-head', 'Local lane record and ref must match the exact selected head');
+  const target = worktreeInventory(root).find(row => row.path === lane.worktree && row.branch === ref);
+  if (!target || target.locked || target.prunable || target.head !== head)
+    fail('end-worktree', 'Exact registered worktree is missing, locked, prunable, or at another head');
+  if (observeGit(['status', '--porcelain', '--untracked-files=all'], { cwd: root })
+    || observeGit(['status', '--porcelain', '--untracked-files=all'], { cwd: lane.worktree }))
+    fail('end-dirty', 'Canonical and lane worktrees must be clean before local END');
+
+  const { directory } = bindLocalRemote(root, profile);
+  gitFetch(remote, root);
+  const approval = await approveOrIntegrate({ root, profile, ref, head, lane, approval: false, integrate: false });
+  let protectedHead = headSha(profile.canonical.localRef, directory);
+  if (!protectedHead) fail('end-protected-ref', 'Local protected ref is unavailable');
+  let integrated = isAncestor(head, protectedHead, directory);
+  if (!integrated) {
+    if (!effects.includes('merge')) return localEndProgress(ref, head, effects, [], false, 'authorize-merge');
+    const receipt = await approveOrIntegrate({ root, profile, ref, head, lane, approval: false, integrate: true });
+    protectedHead = headSha(profile.canonical.localRef, directory);
+    integrated = receipt.state === 'integrated' && isAncestor(head, protectedHead, directory);
+    if (!integrated) fail('end-integration', 'Local protected ref did not retain the exact candidate');
+    projectCache?.({ ...lane, state: 'integrated' }, root);
+    saveEvidence?.('merge', localIntegrationProof(ref, head, receipt.approval, receipt.checks, protectedHead));
+  } else {
+    const proof = observeLocalIntegration(root, profile, lane, protectedHead, directory);
+    saveEvidence?.('merge', localIntegrationProof(ref, head, proof.approval, proof.checks, protectedHead));
+    projectCache?.({ ...lane, state: 'integrated' }, root);
+  }
+
+  gitFetch(remote, root);
+  const { planCanonicalSync, applyCanonicalSync } = await import('./canonical-sync.mjs');
+  const syncPlan = planCanonicalSync({ cwd: root, branch: policy.protectedBranch,
+    targetRef: profile.canonical.remoteRef, preserveUntracked: true, fastForwardClean: true });
+  if (syncPlan.inventory.length) fail('end-dirty-canonical', 'Canonical authored bytes require the recovery workflow');
+  let canonicalHead = headSha(profile.canonical.localRef, root), trackingHead = headSha(profile.canonical.remoteRef, root);
+  let syncReceipt = readEvidence?.('sync') ?? null;
+  if (canonicalHead !== trackingHead) {
+    if (!effects.includes('sync')) return localEndProgress(ref, head, effects, ['merge'], false, 'authorize-sync');
+    if (syncPlan.relation !== 'behind-fast-forwardable') fail('end-sync-plan', `Canonical sync is ${syncPlan.relation}; refresh the exact plan`);
+    syncReceipt = applyCanonicalSync(syncPlan, { cwd: root, authorization: syncPlan.authorization, exclusive: syncPlan.exclusiveAuthorization });
+  }
+  canonicalHead = headSha(profile.canonical.localRef, root);
+  trackingHead = headSha(profile.canonical.remoteRef, root);
+  if (canonicalHead !== head || trackingHead !== head) fail('end-sync', 'Canonical and protected refs must equal the exact approved candidate');
+  const syncProof = { schema: 'agentic-os/local-canonical-sync-proof/v1', ref, head,
+    planDigest: syncReceipt?.planDigest ?? syncPlan.planDigest, canonicalRevision: canonicalHead, protectedRevision: trackingHead };
+  saveEvidence?.('sync', syncProof);
+  if (typeof finish === 'function' && await finish() !== 0)
+    fail('end-finish', 'The existing finish verifier refused exact local integration');
+  const finalTarget = worktreeInventory(root).find(row => row.path === lane.worktree && row.branch === ref);
+  if (!finalTarget || finalTarget.head !== head || finalTarget.locked || finalTarget.prunable
+    || observeGit(['status', '--porcelain', '--untracked-files=all'], { cwd: lane.worktree }))
+    fail('end-finish', 'The retained lane changed during closeout');
+  if (!effects.includes('cleanup')) return localEndProgress(ref, head, effects, ['merge', 'sync'], true, 'authorize-cleanup');
+
+  const retention = { schema: 'agentic-os/local-retained-workspace/v1', ref, head,
+    worktree: lane.worktree, projection: 'retained', registration: 'retained', clean: true, bytesDeleted: false };
+  saveEvidence?.('cleanup', retention);
+  const finishReceipt = { schema: 'agentic-os/sprint-finish/v1', ref, laneHead: head,
+    integratedRevision: canonicalHead, worktree: lane.worktree, worktreeRemoved: false, branchRetained: true,
+    grantsAuthority: false, profileDigest: profile.profileDigest, cleanupDisposition: 'retained' };
+  const receipt = { schema: 'agentic-os/local-end-adlc-receipt/v1', authority: false, repository: profile.repository,
+    profileDigest: profile.profileDigest, ref, base: lane.baseSha, head, completedEffects: ['merge', 'sync', 'cleanup'],
+    integration: { approval: approval.approval, checks: approval.checks, protectedRevision: protectedHead },
+    canonicalSync: { revision: canonicalHead, planDigest: syncPlan.planDigest }, finish: finishReceipt,
+    cleanup: retention, sourceComplete: true, workspaceDisposition: 'retained', deliverySeparate: true };
+  const receiptPath = saveEvidence?.('closeout', receipt);
+  return { code: 0, summary: { schema: 'agentic-os/progressive-completion/v2', authority: false,
+    event: 'summary', ref, head, selectedEffects: effects, completedEffects: ['merge', 'sync', 'cleanup'],
+    sourceComplete: true, workspaceClosed: false, workspaceRetained: true, deliveryState: 'not-required',
+    receipt, receiptDigest: governanceDigest(receipt), ...(receiptPath ? { receiptPath } : {}), nextAction: null } };
+}
+
+function localIntegrationProof(ref, head, approval, checks, protectedRevision) {
+  return { schema: 'agentic-os/local-integration-proof/v1', ref, head, approval, checks, integratedRevision: protectedRevision };
+}
+
+function localEndProgress(ref, head, selectedEffects, completedEffects, sourceComplete, nextAction) {
+  return { code: 2, summary: { schema: 'agentic-os/progressive-completion/v2', authority: false,
+    event: 'summary', ref, head, selectedEffects, completedEffects, sourceComplete,
+    workspaceClosed: false, workspaceRetained: true, deliveryState: 'not-required', nextAction } };
 }
