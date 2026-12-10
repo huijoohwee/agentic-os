@@ -21,6 +21,20 @@ test('workflow receipt coverage never becomes release authority or invented dura
   assert.equal(result.profile.workflow.receiptAuthorityVerified, false);
   assert(!JSON.stringify(result).includes('do-not-export')); assert(!JSON.stringify(result).includes('/private/path'));
 });
+test('canonical local repository identities export only a stable digest', () => {
+  const localRepository = 'file:///Users/huijoohwee/agentic-os%20repo';
+  const { manifest, read } = setup(); manifest.source = { ...source, repository: localRepository };
+  const result = workflowObservation(manifest, read, 1000);
+  assert.equal(result.profile.workflow.source.repository, 'local:sha256:' + digest(localRepository));
+  assert(!JSON.stringify(result).includes(localRepository));
+});
+test('local repository identities reject noncanonical and unsafe file URLs', () => {
+  for (const repository of ['file://host/tmp/repo', 'file:///tmp/../repo', 'file:///tmp/%2e%2e/repo',
+    'file:///tmp//repo', 'file:///tmp/repo/', 'file:///tmp/repo?query', 'file:///tmp/repo#fragment']) {
+    const { manifest, read } = setup(); manifest.source = { ...source, repository };
+    assert.throws(() => workflowObservation(manifest, read, 1000), /blocked-workflow-observation-source/);
+  }
+});
 test('missing phases remain visible and prevent complete workflow status', () => {
   const { manifest, read } = setup(undefined, ['preparation', 'integration', 'runtime']);
   const result = workflowObservation(manifest, read, 1000);

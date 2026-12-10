@@ -6,6 +6,8 @@ const digestPattern = /^[a-f0-9]{64}$/u, revisionPattern = /^[a-f0-9]{40}$/u;
 const identifier = value => typeof value === 'string' && /^[a-z][a-z0-9.-]{0,63}$/u.test(value);
 const number = value => typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : null;
 const time = value => typeof value === 'string' ? number(Date.parse(value)) : number(value);
+function repositoryIdentity(value) { if (typeof value !== 'string' || /[\\\x00-\x1f\x7f]/u.test(value)) return false; if (/^github\.com\/[a-z0-9._-]+\/[a-z0-9._-]+$/iu.test(value)) return !value.split('/').some(part => part === '.' || part === '..'); if (!value.startsWith('file:///')) return false;
+  try { const url = new URL(value), path = decodeURIComponent(url.pathname); return !url.search && !url.hash && url.href === value && path.split('/').slice(1).every(part => part && part !== '.' && part !== '..'); } catch { return false; } }
 const fail = reason => { throw Error(`blocked-workflow-observation-${reason}`); };
 const requireFact = (value, reason) => { if (!value) fail(reason); };
 const blankResources = () => ({ cpuMs: null, peakMemoryBytes: null, tokens: null, costUsd: null });
@@ -99,9 +101,7 @@ function pipelineReceipt(events, phase, source, observedAt) {
 export function workflowObservation(manifest, read, exportedAt = Date.now(), { all = false } = {}) {
   requireFact(manifest?.schema === SCHEMA && identifier(manifest.id) && number(exportedAt) !== null, 'manifest');
   const source = { repository: manifest.source?.repository, revision: manifest.source?.revision, tree: manifest.source?.tree };
-  requireFact(/^github\.com\/[a-z0-9._-]+\/[a-z0-9._-]+$/iu.test(source?.repository)
-    && !source.repository.split('/').some(part => part === '.' || part === '..')
-    && revisionPattern.test(source.revision) && revisionPattern.test(source.tree), 'source');
+  requireFact(repositoryIdentity(source?.repository) && revisionPattern.test(source.revision) && revisionPattern.test(source.tree), 'source');
   requireFact(Array.isArray(manifest.expected) && manifest.expected.length > 0 && manifest.expected.length <= 16
     && manifest.expected.every(identifier) && new Set(manifest.expected).size === manifest.expected.length, 'expected');
   requireFact(Array.isArray(manifest.phases) && manifest.phases.length <= 16, 'phases');
@@ -149,7 +149,7 @@ export function workflowObservation(manifest, read, exportedAt = Date.now(), { a
       reasonCode: 'receipt coverage only; no release or payment authority', evidence: { id: manifest.id, digest: candidate.digest } } };
   const output = { schema: 'agent-toolkit-run/v1', authority: false, importedObservation: true, runId: `workflow-${manifest.id}`,
     status, subjectDigest: candidate.digest, candidate, cohortId: manifest.id, context: null,
-    profile: { workflow: { source, expected: manifest.expected, missing,
+    profile: { workflow: { source: source.repository.startsWith('file:///') ? {...source, repository: 'local:sha256:' + hash(source.repository)} : source, expected: manifest.expected, missing,
       phases: phases.map(({ id, digest, revision, schema, feedback }) => ({ id, digest, revision, schema, feedback })),
       receiptAuthorityVerified: false, measurementScope: 'individual phases; nested values must not be summed' } },
     evaluation: root.evaluation, observedAt: exportedAt, expiresAt: exportedAt + 60000,
