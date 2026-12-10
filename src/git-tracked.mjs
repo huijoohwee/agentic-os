@@ -88,10 +88,40 @@ function observationEnvironment(extra = null, repositoryContext = null) {
   }
   return environment;
 }
+const READ_MEMO = new Map(), READ_MEMO_LIMIT = 512;
+const OID_ONLY = /^[0-9a-f]{40}(?:[0-9a-f]{24})?$/u, OID_TREE = /^[0-9a-f]{40}(?:[0-9a-f]{24})?\^\{tree\}$/u;
+const READ_ONLY_VERBS = new Set(['cat-file', 'diff', 'for-each-ref', 'hash-object', 'log', 'ls-files',
+  'ls-tree', 'merge-base', 'rev-list', 'rev-parse', 'show-ref', 'status']);
+/** Process-scoped only, never persisted: quarantine renames and any non-read invocation clear it. */
+export function invalidateGitReadMemo() { READ_MEMO.clear(); }
+function readOnlyGitInvocation(args) {
+  const [verb, ...rest] = args, positional = rest.filter((arg) => !arg.startsWith('-'));
+  if (verb === '--version') return true;
+  if (verb === 'config') return rest.some((flag) => flag === '--list' || flag.startsWith('--get'));
+  if (verb === 'symbolic-ref') return positional.length <= 1;
+  if (verb === 'hash-object') return !rest.includes('-w');
+  return READ_ONLY_VERBS.has(verb);
+}
+/** Memoize only content-addressed forms: a lock-integrity proof observes repository-state reads inside its lock. */
+function readMemoKey(args, options) {
+  if (options.input !== undefined || options.env || options.allowFail || options.binary === true
+    || localTransport.getStore()) return null;
+  const context = options.repositoryContext ?? null, binding = context === null ? ''
+    : [context.commonDirectory, context.gitDirectory, context.worktree, context.indexFile ?? ''].join('|');
+  const shape = options.raw === true ? 'r' : 't';
+  const head = [options.cwd ?? process.cwd(), binding, shape].join('|');
+  const positional = args.slice(1).filter((arg) => !arg.startsWith('-'));
+  if (args[0] === 'rev-parse' && args.length === 2 && (OID_ONLY.test(args[1]) || OID_TREE.test(args[1])))
+    return `oid|${head}|${args[1]}`;
+  if (args[0] === 'ls-tree' && positional.length > 0 && OID_ONLY.test(positional[0]))
+    return `tree|${head}|${JSON.stringify(args)}`;
+  return null;
+}
 /** Execute a Git mutation with inherited repository redirection removed. */
 export function git(args, { cwd = process.cwd(), allowFail = false, input, env,
   raw = false, binary = false, maxBuffer = 64 * 1024 * 1024, replaceEnv = false,
   preserveGlobalConfig = false, remoteReadTimeoutMs = REMOTE_READ_TIMEOUT_MS } = {}) {
+  if (!readOnlyGitInvocation(args)) invalidateGitReadMemo();
   try {
     const options = {
       cwd, input, env: replaceEnv ? env : mutationEnvironment(env, { preserveGlobalConfig }),
@@ -122,8 +152,14 @@ export function git(args, { cwd = process.cwd(), allowFail = false, input, env,
 export function observeGit(args, options = {}) {
   const safeArgs = args[0] === 'diff'
     ? ['diff', '--no-ext-diff', '--no-textconv', ...args.slice(1)] : args;
-  return git(safeArgs, { ...options, env: observationEnvironment(options.env,
+  const read = () => git(safeArgs, { ...options, env: observationEnvironment(options.env,
     options.repositoryContext ?? null), replaceEnv: true });
+  const key = readMemoKey(safeArgs, options);
+  if (key === null) return read();
+  if (READ_MEMO.has(key)) return READ_MEMO.get(key);
+  const value = read();
+  if (READ_MEMO.size >= READ_MEMO_LIMIT) READ_MEMO.clear();
+  READ_MEMO.set(key, value); return value;
 }
 function outputLines(result) {
   return result === null || result === '' ? [] : result.split('\n').filter((line) => line !== '');

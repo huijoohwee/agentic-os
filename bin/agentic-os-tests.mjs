@@ -124,6 +124,26 @@ export function ciEvaluatorAllocation(workflow, environment, revision) {
     revision, runId: e.GITHUB_RUN_ID, runAttempt: e.GITHUB_RUN_ATTEMPT, status: 'not-observed' };
 }
 
+/** Previous run identity, read before this run overwrites the receipt. Malformed means unknown. */
+export function readPreviousIdentity(directory) {
+  try {
+    const receipt = JSON.parse(readFileSync(join(directory, 'last.json'), 'utf8'));
+    return receipt?.schema === 'agentic-os/test-receipt/v2' && receipt.identity
+      && typeof receipt.identity === 'object' ? receipt.identity : null;
+  } catch { return null; }
+}
+
+/** Diagnostic only: names the bound input that moved. It grants no reuse and changes no fingerprint. */
+export function reuseRefusal({ canReuse, options, ci, coverage, previous, identity }) {
+  if (!canReuse) return ['reuse-disabled', ...[options.mode !== 'affected' ? `mode=${options.mode}` : null,
+    options.fresh ? '--fresh' : null, options.committed ? '--committed' : null,
+    ci ? 'ci-environment' : null, coverage ? 'bound-ci-coverage' : null].filter(Boolean)];
+  if (previous === null) return ['no-prior-receipt'];
+  const drifted = Object.keys(identity)
+    .filter((key) => JSON.stringify(previous[key]) !== JSON.stringify(identity[key]));
+  return drifted.length > 0 ? drifted : ['check-inputs'];
+}
+
 export async function runTests(argv, { root = ROOT, out = console.log, ci = false, ciObservation } = {}) {
   const options = parseArguments(argv);
   if ((ci || process.env.CI || process.env.GITHUB_ACTIONS) && options.concurrency !== 4) throw Error('blocked-test-ci-concurrency');
@@ -150,6 +170,7 @@ export async function runTests(argv, { root = ROOT, out = console.log, ci = fals
     process.env, observed.identity.headRevision)] : [];
   const directory = receiptDirectory(root), checks = validationChecks(observed, plan)
     .filter(check => !ci || check.stage !== 'evaluators');
+  const previousIdentity = readPreviousIdentity(directory);
   const ciRun = options['ci-run'] ?? (/^[1-9][0-9]{0,15}$/u.test(process.env.AGENTIC_OS_CI_RUN ?? '')
     ? process.env.AGENTIC_OS_CI_RUN : null);
   let coverage = null;
@@ -191,6 +212,9 @@ export async function runTests(argv, { root = ROOT, out = console.log, ci = fals
     writeReceipt(directory, 'last.json', receipt);
     out(`${plan.mode}: ${plan.suites.length}/${plan.available} suites; ${plan.changed.length} changed paths; ${summary.skipped} skipped`);
     out(`cost: ~${(summary.estimatedCommandMs / 1000).toFixed(1)} command-seconds, ${summary.reused} reusable checks; concurrency ${summary.concurrency}; budget ${summary.timeBudgetMs / 1000}s`);
+    if (summary.reused < preview.length) out(`reuse-ineligible: ${reuseRefusal({ canReuse, options,
+      ci: Boolean(process.env.CI || process.env.GITHUB_ACTIONS), coverage,
+      previous: previousIdentity, identity: observed.identity }).join(', ')}`);
     if (plan.reasons.length) out(`coverage reasons: ${plan.reasons.join(', ')}`);
     for (const suite of plan.suites) out(`selected ${suite.path}: ${suite.reasons.join(', ')}`);
     if (coverage) {

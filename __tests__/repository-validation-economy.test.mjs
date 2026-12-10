@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, writeFileSync, rmSync, symlinkSync, realpathSync, mkdirSync, existsSync } from 'node:fs';
+import { mkdtempSync, writeFileSync, readFileSync, rmSync, symlinkSync, realpathSync, mkdirSync, existsSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { receiptDirectory, lockReceipts } from '../bin/agentic-os-test-receipt.mjs';
 import { tmpdir } from 'node:os';
@@ -9,6 +9,8 @@ import { startWorkflow } from '../bin/agentic-os-workflow.mjs';
 import { runRepositoryValidation } from '../bin/agentic-os-validation.mjs';
 import { ECONOMY_FILE, economyContext, readEconomy, observeCost, costOrderedChecks,
   resourcePlan, economyFeedback, recordEconomy } from '../bin/agentic-os-validation-economy.mjs';
+import { git as trackedGit, invalidateGitReadMemo, observeGit } from '../src/git-tracked.mjs';
+import { readPreviousIdentity, reuseRefusal } from '../bin/agentic-os-tests.mjs';
 const check = (name, requires = [], mandatory = false) => ({ name, requires,
   reasons: mandatory ? ['mandatory'] : ['input:source'], command: 'node', args: [name], timeoutMs: 900000 });
 const state = checks => ({ schema: 'agentic-os/validation-economy/v1', authority: false,
@@ -156,4 +158,101 @@ for (const readiness of [false, true]) test(`declared validation ${readiness ? '
   assert.equal(await runRepositoryValidation(['plan', `--root=${root}`], { out: text => output.push(text) }), 0);
   assert.equal(JSON.parse(output[0]).selectedChecks, 1);
   assert.equal(existsSync(join(root, 'executed')), false);
+});
+
+/** Read economy: process-scoped Git read memoization plus reuse-refusal naming. */
+const READ_ENV = { GIT_AUTHOR_NAME: 'probe', GIT_AUTHOR_EMAIL: 'probe@example.invalid',
+  GIT_COMMITTER_NAME: 'probe', GIT_COMMITTER_EMAIL: 'probe@example.invalid', GIT_TERMINAL_PROMPT: '0' };
+function readEconomyRepository(t, prefix) {
+  const cwd = realpathSync(mkdtempSync(join(tmpdir(), prefix)));
+  t.after(() => { invalidateGitReadMemo(); rmSync(cwd, { recursive: true, force: true }); });
+  trackedGit(['init', '--quiet', '--initial-branch=main', '.'], { cwd, env: READ_ENV });
+  trackedGit(['config', '--local', 'agentic-os.probe', 'one'], { cwd, env: READ_ENV });
+  invalidateGitReadMemo();
+  return cwd;
+}
+/** Rewrite local configuration with no Git invocation, so only a fresh spawn can reveal it. */
+function rewriteProbe(cwd, value) {
+  const file = join(trackedGit(['rev-parse', '--path-format=absolute', '--git-dir'], { cwd }), 'config');
+  writeFileSync(file, readFileSync(file, 'utf8').replace(/probe = \S+/u, `probe = ${value}`), 'utf8');
+}
+/** Commit one probe file and return its tree object id. */
+function probeTree(cwd) {
+  writeFileSync(join(cwd, 'probe.txt'), 'one', 'utf8');
+  trackedGit(['add', 'probe.txt'], { cwd, env: READ_ENV });
+  trackedGit(['commit', '--quiet', '-m', 'probe one'], { cwd, env: READ_ENV });
+  return observeGit(['rev-parse', `${observeGit(['rev-parse', 'HEAD'], { cwd })}^{tree}`], { cwd });
+}
+/** Remove the loose object, so only a memo hit can still answer a content-addressed read. */
+function dropLooseObject(cwd, oid) {
+  const gitDir = trackedGit(['rev-parse', '--path-format=absolute', '--git-dir'], { cwd });
+  rmSync(join(gitDir, 'objects', oid.slice(0, 2), oid.slice(2)));
+}
+
+test('a memoized content-addressed read does not spawn again inside one process', t => {
+  const cwd = readEconomyRepository(t, 'read-economy-memo-');
+  const tree = probeTree(cwd), listed = observeGit(['ls-tree', tree], { cwd });
+  dropLooseObject(cwd, tree);
+  assert.equal(observeGit(['ls-tree', tree], { cwd }), listed);
+});
+
+test('a non-read invocation through the wrapper clears the memo before it runs', t => {
+  const cwd = readEconomyRepository(t, 'read-economy-invalidate-');
+  const tree = probeTree(cwd);
+  assert.ok(observeGit(['ls-tree', tree], { cwd }));
+  dropLooseObject(cwd, tree);
+  trackedGit(['hash-object', '-w', '--stdin'], { cwd, input: 'probe\n', env: READ_ENV });
+  assert.throws(() => observeGit(['ls-tree', tree], { cwd }));
+});
+
+test('worktree-dependent and repository-state reads are never memoized', t => {
+  const cwd = readEconomyRepository(t, 'read-economy-bypass-');
+  const before = observeGit(['ls-files', '--others', '--exclude-standard'], { cwd });
+  writeFileSync(join(cwd, 'untracked-probe.txt'), 'probe', 'utf8');
+  assert.notEqual(observeGit(['ls-files', '--others', '--exclude-standard'], { cwd }), before);
+  rewriteProbe(cwd, 'three');
+  assert.equal(observeGit(['config', '--local', '--get', 'agentic-os.probe'], { cwd }), 'three');
+  assert.equal(observeGit(['rev-parse', '--show-toplevel'], { cwd }), cwd);
+});
+
+test('a moved HEAD stays visible while a complete object id stays immutable', t => {
+  const cwd = readEconomyRepository(t, 'read-economy-head-');
+  writeFileSync(join(cwd, 'probe.txt'), 'one', 'utf8');
+  trackedGit(['add', 'probe.txt'], { cwd, env: READ_ENV });
+  trackedGit(['commit', '--quiet', '-m', 'probe one'], { cwd, env: READ_ENV });
+  const first = observeGit(['rev-parse', 'HEAD'], { cwd });
+  const tree = observeGit(['rev-parse', `${first}^{tree}`], { cwd });
+  writeFileSync(join(cwd, 'probe.txt'), 'two', 'utf8');
+  trackedGit(['commit', '--quiet', '-a', '-m', 'probe two'], { cwd, env: READ_ENV });
+  assert.notEqual(observeGit(['rev-parse', 'HEAD'], { cwd }), first);
+  assert.equal(observeGit(['rev-parse', `${first}^{tree}`], { cwd }), tree);
+});
+
+test('reuse refusal names the drifted bound input', () => {
+  const identity = { headRevision: 'a', environmentDigest: 'e', sourceDigest: 's' };
+  const refusal = fields => reuseRefusal({ canReuse: true, options: { mode: 'affected' },
+    ci: false, coverage: null, identity, ...fields });
+  assert.deepEqual(refusal({ previous: { ...identity } }), ['check-inputs']);
+  assert.deepEqual(refusal({ previous: { ...identity, environmentDigest: 'other' } }),
+    ['environmentDigest']);
+  assert.deepEqual(refusal({ previous: null }), ['no-prior-receipt']);
+  assert.deepEqual(reuseRefusal({ canReuse: false, options: { mode: 'affected', fresh: true },
+    ci: false, coverage: null, previous: null, identity }), ['reuse-disabled', '--fresh']);
+  assert.deepEqual(reuseRefusal({ canReuse: false, options: { mode: 'all' }, ci: true,
+    coverage: { runId: 1 }, previous: null, identity }),
+  ['reuse-disabled', 'mode=all', 'ci-environment', 'bound-ci-coverage']);
+});
+
+test('previous identity is read only from an exact validation receipt', t => {
+  const directory = realpathSync(mkdtempSync(join(tmpdir(), 'read-economy-receipt-')));
+  t.after(() => rmSync(directory, { recursive: true, force: true }));
+  assert.equal(readPreviousIdentity(directory), null);
+  writeFileSync(join(directory, 'last.json'), '{ not json', 'utf8');
+  assert.equal(readPreviousIdentity(directory), null);
+  writeFileSync(join(directory, 'last.json'), JSON.stringify({ schema: 'agentic-os/test-receipt/v2',
+    authority: false, identity: { headRevision: 'a' } }), 'utf8');
+  assert.deepEqual(readPreviousIdentity(directory), { headRevision: 'a' });
+  writeFileSync(join(directory, 'last.json'), JSON.stringify({ schema: 'other/v1',
+    identity: { headRevision: 'a' } }), 'utf8');
+  assert.equal(readPreviousIdentity(directory), null);
 });
