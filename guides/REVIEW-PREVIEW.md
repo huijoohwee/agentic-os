@@ -19,7 +19,15 @@ GitHub source promotion waits for required checks and requires the current revie
 [END](../docs/RELEASE-WORKFLOW.md) reuses a protected repository grant for covered candidates.
 For uncovered candidates, obtain exact-head authorization after checks pass and pass
 `--authority-head=<full SHA>`. On the local provider, the exact-head `approve` command
-checks the review record and writes the native approval.
+checks the candidate and required checks, then writes the native approval. Canonical local END consumes
+that approval; it never creates approval implicitly. For retain-all profiles, run from canonical:
+
+```sh
+npm run end -- --ref=<lane> --expected-head=<sha> --effects=merge,sync,cleanup --stopped
+```
+
+END syncs the protected ref, verifies `finish`, and records retained-workspace proof. Dirty worktrees and
+other cleanup policies refuse.
 A review record carries no merge authority. Source, comparison base or preview drift
 requires refreshed evidence. Canonical Dev release also requires canonical sync,
 protected push CI and served SHA readback. Production delivery uses its own receipts.

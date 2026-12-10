@@ -169,6 +169,8 @@ export async function runCoreCloseout({ root, argv, policy, profile, integrate, 
   const ref = option(argv, 'ref'), expectedHead = option(argv, 'expected-head') ?? get(ref, root)?.head, selectedEffects = option(argv, 'effects') ?? 'end', effects = selectedEffects === 'end' ? ['merge', 'sync', 'cleanup'] : selectedEffects.split(',');
   if (!isLaneRef(ref) || !sha(expectedHead) || currentBranch(root) !== policy.protectedBranch)
     fail('blocked-closeout-selection', 'END requires canonical source, one lane, and its exact head');
+  if (profile.adapters.provider.id === 'local')
+    return runLocalRetainedCloseout({ root, argv, ref, expectedHead, effects, policy, profile, integrate, out, err });
   if (!profile.repository.startsWith('github.com/')) fail('blocked-closeout-provider', 'No default closeout adapter is registered for this provider');
   const lock = acquireOperationLock('agentic-os-closeout', root); if (!lock) fail('blocked-closeout-concurrent', 'Another closeout owns this clone');
   let result, error;
@@ -268,6 +270,23 @@ export async function runCoreCloseout({ root, argv, policy, profile, integrate, 
         return releaseWorkflowAllocation(root, profile.repository, ref);
       },
     });
+  } catch (caught) { error = caught; }
+  return finishOperationLock(lock, { label: 'closeout', result, error });
+}
+
+async function runLocalRetainedCloseout({ root, argv, ref, expectedHead, effects, policy, profile, integrate, out, err }) {
+  const lock = acquireOperationLock('agentic-os-closeout', root);
+  if (!lock) fail('blocked-closeout-concurrent', 'Another closeout owns this clone');
+  let result, error;
+  try {
+    const journal = closeoutEvidence(root, ref, expectedHead);
+    const { completeRetainedLocalLane } = await import('../src/local-provider.mjs');
+    const { project } = await import('../src/lane-records.mjs');
+    const outcome = await completeRetainedLocalLane({ root, profile, ref, head: expectedHead,
+      lane: get(ref, root), policy, effects, finish: integrate,
+      saveEvidence: journal.save, readEvidence: journal.read, projectCache: project });
+    result = outcome.code;
+    out(JSON.stringify(outcome.summary));
   } catch (caught) { error = caught; }
   return finishOperationLock(lock, { label: 'closeout', result, error });
 }
