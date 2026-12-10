@@ -9,6 +9,7 @@ import { loadRepositoryTrust, observeRepositoryProfileAtRef, resolveRepositoryRo
 import { validateAuthenticatedTransitionOperationReceipt } from './completion.mjs';
 import { collectRecoveryInventory } from './recovery-inventory.mjs';
 import { commonDir, isAncestor, observeGit, worktreeInventory } from './git.mjs';
+import { invalidateGitReadMemo } from './git-tracked.mjs';
 import { isLaneRef } from './lane-id.mjs';
 import { boundedDirectoryEntries, observeQuarantineManifest, readBoundedStableFile, sameCleanupNode as sameNode, strictCleanupStat as strictStat } from './cleanup-manifest.mjs';
 import { freezeCleanupRecord as frozen, validateCurrentQuarantineReconciliation,
@@ -383,6 +384,7 @@ export function quarantineWorktreeTarget(plan, before, {
       || !absent(registrationPath, 'cleanup-quarantine-collision'))
       fail('blocked-cleanup-quarantine-collision', 'cleanup quarantine destination exists');
     renameSync(plan.targetPath, projectionPath);
+    invalidateGitReadMemo();
     artifacts.projectionQuarantined = true;
     if (!absent(plan.targetPath, 'target-detachment'))
       fail('blocked-clean-detachment-unproven', 'target projection remained after quarantine');
@@ -397,6 +399,7 @@ export function quarantineWorktreeTarget(plan, before, {
     if (admin.id !== before.worktreeId || !same(liveRegistration, before.registrationManifest))
       fail('blocked-worktree-admin-backlink', 'worktree admin identity changed before quarantine');
     renameSync(admin.adminPath, registrationPath);
+    invalidateGitReadMemo();
     artifacts.registrationQuarantined = true;
     const afterEntries = worktreeInventory(controller);
     const shared = sharedState(common, afterEntries, null, plan);
