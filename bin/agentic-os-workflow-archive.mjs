@@ -201,8 +201,8 @@ export function readArchive(manifest, read, { offset=0, now=Date.now(), adviceOn
   // Validate index coverage without loading every page for a small next-turn read.
   archive.pages.forEach((ref,i)=>requireFact(ref.offset===i*32 && ref.count===Math.min(32,archive.total-i*32)
     && ref.file===`spans-${i*32}.json` && /^[a-f0-9]{64}$/u.test(ref.digest),'page-index'));
-  const advice=verified(archive.recommendations), sourceMatches=JSON.stringify(advice.source)===JSON.stringify(adviceSource(manifest.source));
-  requireFact(advice.schema==='agentic-os/workflow-recommendations/v1' && advice.authority===false && sourceMatches,'advice-binding');
+  const advice=verified(archive.recommendations), expectedSource=adviceSource(manifest.source), legacySource=JSON.stringify(advice.source)===JSON.stringify(manifest.source); if(legacySource&&manifest.source.repository.startsWith('file:///'))advice.source=expectedSource;
+  requireFact(advice.schema==='agentic-os/workflow-recommendations/v1' && advice.authority===false && JSON.stringify(advice.source)===JSON.stringify(expectedSource),'advice-binding');
   if(adviceOnly)return advice;
   const page=verified(archive.pages[offset/32]);
   requireFact(page.schema==='agentic-os/workflow-spans/v1' && page.offset===offset && page.total===archive.total
