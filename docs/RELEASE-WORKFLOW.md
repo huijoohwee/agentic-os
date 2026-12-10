@@ -19,16 +19,6 @@
    Add `--timings` to emit one JSON line per measured stage to stderr; `stageInvocations` counts phase calls,
    and `providerFacing` marks stages that may contact an external provider. Timings never enter receipts.
 
-   For local `approve` + retain-all profiles, record exact-head approval, then run from canonical:
-
-   ```sh
-   node <agentic-os>/bin/agentic-os.mjs complete-adlc --apply \
-     --ref=<lane> --expected-head=<sha> --effects=merge,sync,cleanup --stopped
-   ```
-
-   END consumes approval/checks, integrates and syncs the protected ref, verifies `finish`, and retains the lane.
-   Dirty worktrees or other cleanup policies refuse.
-
 Merge requires green checks, [candidate review](../guides/REVIEW-PREVIEW.md) and verified zero-cost
 provider effects. Owners enable autonomous END merges with `docs-only` or `behavioral` in
 `.agentic-os/autonomous-merge` on protected `main`. END verifies the profile, exact PR head, reserved
