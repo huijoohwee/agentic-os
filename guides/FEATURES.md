@@ -27,6 +27,8 @@ The composition-level feature list for the seven-repository system: what users c
 
 This is a derived navigation and acceptance index, not a complete independent PRD. [TECH-STACK.md](./TECH-STACK.md) owns architecture and embedded decisions; [PRD/TAD/ADR Guidelines](https://github.com/huijoohwee/huijoohwee.github.io/blob/main/guidelines/prd-tad-adr-mvp-gtm-guidelines.md), [templates](https://github.com/huijoohwee/huijoohwee.github.io/blob/main/guidelines/prd-tad-adr-mvp-gtm-templates.md) and [CID/RAO/SVO](https://github.com/huijoohwee/huijoohwee.github.io/blob/main/guidelines/cid-guidelines.md#shared-field-contract) own authoring; the [lean startup](https://github.com/huijoohwee/huijoohwee.github.io/blob/main/guidelines/lean-startup-guidelines.md) and venture projection guidelines own learning and audience records. [catalog/features.json](../catalog/features.json) remains the machine-readable commercial-candidate input. The [feature roadmap register](../catalog/feature-roadmap.json) holds only source references, lifecycle disposition and the next action; product requirements and evidence stay with their named owners.
 
+For task-first discovery of a registered shared capability, use the [single-owner action-first capability index](./prd-tad-adr-mvp-gtm-single-owner-action-first-capability-index.md). This feature view stays portfolio-oriented; the action-first index maps task phrases to a registered owner source without changing lifecycle status, readiness or effect authority.
+
 ## Central feature roadmap
 
 The register begins with OS scoped lanes and Graph's Python workspace, Source
