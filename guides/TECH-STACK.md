@@ -1,8 +1,8 @@
 ---
 title: "Reference Implementation — Technology Stack and Composition Architecture"
 doc_type: "PRD-TAD-ADR-MVP-GTM"
-version: "1.6.4"
-date: "2026-11-16"
+version: "1.6.6"
+date: "2026-12-11"
 lang: "en-US"
 frontmatter_contract: "required"
 owner: "Solo Founder / AI Orchestrator"
@@ -11,9 +11,9 @@ delivered_rung: "undocumented"
 lane: "authoring"
 universal_scope: false
 continuity_id: "TAD-COMPOSE-ARCH-001"
-prd_revision: "1.6.4"
-tad_revision: "1.6.4"
-adr_revision: "1.6.4"
+prd_revision: "1.6.6"
+tad_revision: "1.6.6"
+adr_revision: "1.6.6"
 source_input_digest: "sha256:5e646e3afce86c05415c3f2545282603f3e58d77440382c6ab3fb5dc78e39418"
 amendment_input_digest: "sha256:4abee8d5d6aafcc71919d95e222b2d3dea6ebd4fe3cd6d115a361d32009b7a7e"
 execution_gate: "static-source-observation-authorized"
@@ -28,15 +28,14 @@ agent_id: "codex:agentic_geo_implementation"
 guideline_revision: "2.7.0"
 guideline_source: "https://github.com/huijoohwee/huijoohwee.github.io/blob/e8d2a10a8d3e5735c43edf350a22523df05fdf91/guidelines/prd-tad-adr-mvp-gtm-guidelines.md"
 reviewed_source_revision: "817c1da8dac21d688d7c531b234482c64ee4340b"
-mvp_revision: "1.6.4"
-gtm_revision: "1.6.4"
+mvp_revision: "1.6.6"
+gtm_revision: "1.6.6"
 ---
 
 # Reference implementation — Technology Stack and Composition Architecture
 
 Current composition identities and accepted product revisions live in
-[`catalog/composition-source-lock.json`](../catalog/composition-source-lock.json).
-Revision-qualified links and grounding tables below record historical evidence, not current pins.
+[`catalog/composition-source-lock.json`](../catalog/composition-source-lock.json). Revision-qualified links and grounding tables below record historical evidence, not current pins.
 Use `composition:runtime:check` with exact owner roots and `agentic-os pin --consumer=<root>`
 for current observations; refreshing a pin does not refresh historical verification evidence.
 
@@ -211,6 +210,7 @@ Constraints → argumentation → outranking selects reuse of an existing qualif
 | Option | Constraint and tradeoff | Decision |
 |---|---|---|
 | Existing free edge hosting | Keep only workloads whose required APIs and enforced quotas fit the actual Free plan; local success does not prove host compatibility | Retain eligible Workers/Pages contracts; verify configuration before deployment |
+| Agentic Gateway runtime | Use a dedicated Cloudflare Worker on the Workers Free plan for the browser, MCP, health, and WhatsApp webhook surfaces | The candidate is locally runtime-ready and its Cloudflare build passed with seven JavaScript chunks (largest 419,021 bytes). It is not production-verified: no `agentic-gateway` Worker exists, billing-read access is denied, and account Free-plan/$0 hard-quota proof is unavailable. Workers Paid/Standard, Cloudflare Containers, GCP, and Cloud Run are forbidden for this workload. Deploy only after the selected account proves Free-plan hard quota rejection, $0 billing, exact Worker identity, and rollback version. |
 | Already-owned device with FOSS runtime | Podman provides isolated execution without a hosted container subscription; uptime, network transport, recovery and resource limits still need owner evidence | Reuse the implemented runner; Workers-to-Podman transport, rollout migration and independent evaluator remain unfinished |
 | Newly provisioned infrastructure or paid hybrid | Subscription, usage or operational cost is unknown/nonzero; extra ownership increases maintenance | Excluded from this increment; no new infrastructure or dependencies |
 
