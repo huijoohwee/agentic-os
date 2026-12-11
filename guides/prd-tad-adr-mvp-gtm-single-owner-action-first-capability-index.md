@@ -1,18 +1,18 @@
 ---
 title: "Single-Owner Action-First Capability Index"
 doc_type: "PRD-TAD-ADR-MVP-GTM"
-version: "0.1.0"
-revision: "0.1.0"
+version: "0.1.1"
+revision: "0.1.1"
 date: "2026-12-11"
 lang: "en-US"
 frontmatter_contract: "required"
 owner: "Lifecycle governance"
 continuity_id: "single-owner-action-first-capability-index"
-prd_revision: "0.1.0"
-tad_revision: "0.1.0"
-adr_revision: "0.1.0"
-mvp_revision: "0.1.0"
-gtm_revision: "0.1.0"
+prd_revision: "0.1.1"
+tad_revision: "0.1.1"
+adr_revision: "0.1.1"
+mvp_revision: "0.1.1"
+gtm_revision: "0.1.1"
 local_rung: "spec-complete"
 delivered_rung: "undocumented"
 lifecycle_status: "proposed"
@@ -42,13 +42,13 @@ source_docs:
   - "agentic-os@d70a38fa12fd08cd3a27e240c26cfd10b2f9a391:DOCUMENTS.md"
   - "agentic-os@d70a38fa12fd08cd3a27e240c26cfd10b2f9a391:guides/FEATURES.md"
   - "agentic-os@d70a38fa12fd08cd3a27e240c26cfd10b2f9a391:catalog/feature-roadmap.json"
-  - "agentic-os@d70a38fa12fd08cd3a27e240c26cfd10b2f9a391:catalog/dictionaries/DICTIONARY-COMMAND.md"
+  - "agentic-os@a04065f7611e63450f1a0ff1ca37ca65d69a5a1f:catalog/dictionaries/DICTIONARY-COMMAND.md"
   - "huijoohwee.github.io@f924c1f9a6cfb371f9a34fa89bafdd25e8f1bde7:guidelines/prd-tad-adr-mvp-gtm-guidelines.md"
 ---
 
 # Single-Owner Action-First Capability Index
 
-One on-demand, owner-linked view for finding a registered capability by what a user wants to do. This document joins PRD, TAD, ADR, MVP and GTM at `single-owner-action-first-capability-index@0.1.0`. The 43-row reference inventory is a navigation projection of the AOS fleet registry; the registry and each owner's source remain authoritative. The frontmatter local rung describes this authored index/spec only; it does not claim owner runtime or delivered behavior.
+One on-demand, owner-linked view for finding a registered capability by what a user wants to do. This document joins PRD, TAD, ADR, MVP and GTM at `single-owner-action-first-capability-index@0.1.1`. The 43-row reference inventory is a navigation projection of the AOS fleet registry; the registry and each owner's source remain authoritative. The frontmatter local rung describes this authored index/spec only; it does not claim owner runtime or delivered behavior.
 
 ## Scope and continuity
 
@@ -394,13 +394,13 @@ Rows below are a derived view of the fleet registry at AOS `d70a38fa12fd08cd3a27
 | Route commerce controls | `commerce-control-plane` | [agentic-commerce-os / `wrangler.edge.jsonc`](https://github.com/huijoohwee/agentic-commerce-os/blob/4c6345e366cab69e240b69a15f661883c63b6891/wrangler.edge.jsonc) |
 | Serve MSME commerce tools | `commerce-msme-mcp` | [agentic-commerce-os / `packages/agentic-msme-mcp/cli.mjs`](https://github.com/huijoohwee/agentic-commerce-os/blob/4c6345e366cab69e240b69a15f661883c63b6891/packages/agentic-msme-mcp/cli.mjs) |
 | Serve OS MCP tools | `os-mcp-server` | [agentic-os / `src/mcp-server.mjs`](https://github.com/huijoohwee/agentic-os/blob/d70a38fa12fd08cd3a27e240c26cfd10b2f9a391/src/mcp-server.mjs) |
-| Serve Gateway MCP tools | `gateway-mcp-server` | [agentic-gateway / `mcp/server.mjs`](https://github.com/huijoohwee/agentic-gateway/blob/0d3abf7b79979e7e5a208661730d75dd80cd6c7f/mcp/server.mjs) |
+| Serve Gateway MCP tools | `gateway-mcp-server` | [agentic-gateway / `mcp/server.mjs`](https://github.com/huijoohwee/agentic-gateway/blob/a2ceec4834c85722104fae76e712caa6e6b6caf4/mcp/server.mjs) |
 
 #### Define and guide
 
 | Action / object | Registry ID | Pinned owner source |
 |---|---|---|
-| Define invocation dictionaries | `invocation-dictionaries` | [agentic-os / `catalog/dictionaries/DICTIONARY-COMMAND.md`](https://github.com/huijoohwee/agentic-os/blob/d70a38fa12fd08cd3a27e240c26cfd10b2f9a391/catalog/dictionaries/DICTIONARY-COMMAND.md) |
+| Define invocation dictionaries | `invocation-dictionaries` | [agentic-os / `catalog/dictionaries/DICTIONARY-COMMAND.md`](https://github.com/huijoohwee/agentic-os/blob/a04065f7611e63450f1a0ff1ca37ca65d69a5a1f/catalog/dictionaries/DICTIONARY-COMMAND.md) |
 | Author planning guidelines | `planning-guidelines` | [huijoohwee.github.io / PRD-TAD-ADR-MVP-GTM guidelines](https://github.com/huijoohwee/huijoohwee.github.io/blob/f924c1f9a6cfb371f9a34fa89bafdd25e8f1bde7/guidelines/prd-tad-adr-mvp-gtm-guidelines.md) |
 | Prompt ADLC sessions | `adlc-prompt` | [agentic-os / `guides/SYSTEM-PROMPT-RUNTIME.md`](https://github.com/huijoohwee/agentic-os/blob/d70a38fa12fd08cd3a27e240c26cfd10b2f9a391/guides/SYSTEM-PROMPT-RUNTIME.md) |
 | Catalog reusable skills | `skills-catalog` | [agentic-os / `runtime/agents/docs/SKILLS.md`](https://github.com/huijoohwee/agentic-os/blob/d70a38fa12fd08cd3a27e240c26cfd10b2f9a391/runtime/agents/docs/SKILLS.md) |
@@ -411,7 +411,7 @@ Rows below are a derived view of the fleet registry at AOS `d70a38fa12fd08cd3a27
 | Investigate software behavior | `software-forensics-skill` | [agentic-os / `skills/software-forensics/SKILL.md`](https://github.com/huijoohwee/agentic-os/blob/d70a38fa12fd08cd3a27e240c26cfd10b2f9a391/skills/software-forensics/SKILL.md) |
 | Orchestrate workflows | `orchestration-skill` | [agentic-os / `skills/orchestration/SKILL.md`](https://github.com/huijoohwee/agentic-os/blob/d70a38fa12fd08cd3a27e240c26cfd10b2f9a391/skills/orchestration/SKILL.md) |
 | Configure agent hosts | `customizations-skill` | [agentic-os / `skills/customizations/SKILL.md`](https://github.com/huijoohwee/agentic-os/blob/d70a38fa12fd08cd3a27e240c26cfd10b2f9a391/skills/customizations/SKILL.md) |
-| Guide web app integration | `web-app-skill` | [agentic-os / `skills/web-app/SKILL.md`](https://github.com/huijoohwee/agentic-os/blob/d70a38fa12fd08cd3a27e240c26cfd10b2f9a391/skills/web-app/SKILL.md) |
+| Guide web app integration | `web-app-skill` | [agentic-os / `skills/web-app/SKILL.md`](https://github.com/huijoohwee/agentic-os/blob/a04065f7611e63450f1a0ff1ca37ca65d69a5a1f/skills/web-app/SKILL.md) |
 | Select chat prompt presets | `chat-prompt-presets` | [agentic-gateway / `catalog/PROMPT-PRESETS.md`](https://github.com/huijoohwee/agentic-gateway/blob/0d3abf7b79979e7e5a208661730d75dd80cd6c7f/catalog/PROMPT-PRESETS.md) |
 | Adapt progressive agents | `agent-facade` | [agentic-os / `runtime/adapters/progressive-agents.js`](https://github.com/huijoohwee/agentic-os/blob/d70a38fa12fd08cd3a27e240c26cfd10b2f9a391/runtime/adapters/progressive-agents.js) |
 
@@ -503,7 +503,7 @@ No actual reader-time savings or commercial return is claimed.
 
 ## MVP
 
-**Projects:** CI-F1 to CI-F6 · CI-C1 to CI-C4 · ADR-CI-1 at `single-owner-action-first-capability-index@0.1.0`.
+**Projects:** CI-F1 to CI-F6 · CI-C1 to CI-C4 · ADR-CI-1 at `single-owner-action-first-capability-index@0.1.1`.
 
 | Feature | VCC | Evidence Reference | Local rung | Delivered rung |
 |---|---|---|---|---|
@@ -522,7 +522,7 @@ No actual reader-time savings or commercial return is claimed.
 
 ### Roadmap
 
-**Owner and join:** one AOS-owned document at `single-owner-action-first-capability-index@0.1.0`; product roadmaps remain with each product owner.
+**Owner and join:** one AOS-owned document at `single-owner-action-first-capability-index@0.1.1`; product roadmaps remain with each product owner.
 
 | Phase / outcome | Pain evidence / rank | Reuse / new delta / owner | Prerequisite / exit VCC | Bounds / wait condition | Stop, recovery / next check |
 |---|---|---|---|---|---|
@@ -541,6 +541,7 @@ No actual reader-time savings or commercial return is claimed.
 | PRD-TAD-ADR-MVP-GTM | CID | RAO | Updated Date |
 |---|---|---|---|
 | `single-owner-action-first-capability-index@0.1.0` | C: registered capability sources are discoverable only through owner-oriented catalogs · I: find one owner from a task · D: present unique verb-object labels linked to exact owner source records | R: Lifecycle governance · A: Index author links each registered responsibility to its owner path · O: one read-only navigation view · check: 43-ID registry comparison and owner-object preflight | 2026-12-11 |
+| `single-owner-action-first-capability-index@0.1.1` | C: owner links and local draft copies drift across repositories · I: find the correct owner without duplicating its plans · D: refresh changed source pins and record the tracked-document map plus exact-copy cleanup | R: Lifecycle governance · A: Index author verifies 43 registry IDs and pinned paths; local cleanup retires only copies tied to merged PRs with no live lane · O: one current action-first view and zero byte-identical draft groups · check: 123 tracked-document rows in the map candidate, 12 exact-copy drafts retired, unique drafts retained, and the current local-plan scan found zero duplicate groups | 2026-12-11 |
 
 ## GTM
 
@@ -559,26 +560,26 @@ No actual reader-time savings or commercial return is claimed.
 
 ### From-0-to-1 Coverage Record
 
-Every row joins `single-owner-action-first-capability-index@0.1.0`; source section and revision are named once per disposition.
+Every row joins `single-owner-action-first-capability-index@0.1.1`; source section and revision are named once per disposition.
 
 | ID | Domain | Disposition | Owner / source @ revision | Evidence, gap and next check |
 |---|---|---|---|---|
-| C01 | Purpose, customer and pain | covered | PRD@0.1.0 / contributor discovery | User request is qualitative; validate frequency with one timed lookup |
-| C02 | Market and timing | not-applicable | GTM@0.1.0 / internal navigation view | Reviewer: Lifecycle governance; no external market offer; reopen only if a payer hypothesis is proposed |
-| C03 | Offer and alternatives | not-applicable | ADR-CI-1@0.1.0 | Reviewer: Lifecycle governance; no commercial offer; compare do-nothing and manual search only |
-| C04 | Product and experience | covered | PRD/TAD@0.1.0 / this Markdown view | Mobile/offline is static file access; accessibility trial remains open |
-| C05 | Architecture and data | covered | TAD@0.1.0 / AOS registry and owner links | No new data store; check source drift at refresh |
-| C06 | Quality, security and AI | covered | TAD@0.1.0 / read-only boundary | No AI, credentials or provider call; review every newly added surface |
-| C07 | Decisions and tradeoffs | covered | ADR-CI-1@0.1.0 | Decision is proposed; accept or revise during source review |
-| C08 | Smallest validated slice | deferred | MVP@0.1.0 / index review | Reason: no user trial; dependency: source review; owner: Product owner; revisit: timed lookup after acceptance |
-| C09 | Acquisition through retention | not-applicable | GTM@0.1.0 | Reviewer: Lifecycle governance; no standalone offer; reopen only with payer evidence |
-| C10 | Business operations | covered | TAD@0.1.0 / lifecycle governance | Manual refresh owner named; measure effort at next revision |
-| C11 | Organization and obligations | not-applicable | TAD@0.1.0 | Reviewer: Lifecycle governance; no new entity, contract, data processing or hiring scope |
-| C12 | Financial viability | not-applicable | ADR-CI-1@0.1.0 | Reviewer: Lifecycle governance; no service spend; do not infer internal time savings as revenue |
-| C13 | Capital and milestones | not-applicable | GTM@0.1.0 | Reviewer: Lifecycle governance; bootstrap at $0 incremental spend; no funding ask |
-| C14 | ADLC execution | covered | TAD@0.1.0 / AOS START/RELEASE/DEPLOY workflows | This artifact is authoring only; release and deployment remain separate |
-| C15 | Audience projections | not-applicable | GTM@0.1.0 | Reviewer: Lifecycle governance; no pitch deck, business plan or financial model needed |
-| C16 | Learning and next increment | deferred | GTM@0.1.0 / successor context | Reason: no lookup outcome yet; dependency: Phase 1; owner: Product owner; revisit after a timed lookup |
+| C01 | Purpose, customer and pain | covered | PRD@0.1.1 / contributor discovery | User request is qualitative; validate frequency with one timed lookup |
+| C02 | Market and timing | not-applicable | GTM@0.1.1 / internal navigation view | Reviewer: Lifecycle governance; no external market offer; reopen only if a payer hypothesis is proposed |
+| C03 | Offer and alternatives | not-applicable | ADR-CI-1@0.1.1 | Reviewer: Lifecycle governance; no commercial offer; compare do-nothing and manual search only |
+| C04 | Product and experience | covered | PRD/TAD@0.1.1 / this Markdown view | Mobile/offline is static file access; accessibility trial remains open |
+| C05 | Architecture and data | covered | TAD@0.1.1 / AOS registry and owner links | No new data store; check source drift at refresh |
+| C06 | Quality, security and AI | covered | TAD@0.1.1 / read-only boundary | No AI, credentials or provider call; review every newly added surface |
+| C07 | Decisions and tradeoffs | covered | ADR-CI-1@0.1.1 | Decision is proposed; accept or revise during source review |
+| C08 | Smallest validated slice | deferred | MVP@0.1.1 / index review | Reason: no user trial; dependency: source review; owner: Product owner; revisit: timed lookup after acceptance |
+| C09 | Acquisition through retention | not-applicable | GTM@0.1.1 | Reviewer: Lifecycle governance; no standalone offer; reopen only with payer evidence |
+| C10 | Business operations | covered | TAD@0.1.1 / lifecycle governance | Manual refresh owner named; measure effort at next revision |
+| C11 | Organization and obligations | not-applicable | TAD@0.1.1 | Reviewer: Lifecycle governance; no new entity, contract, data processing or hiring scope |
+| C12 | Financial viability | not-applicable | ADR-CI-1@0.1.1 | Reviewer: Lifecycle governance; no service spend; do not infer internal time savings as revenue |
+| C13 | Capital and milestones | not-applicable | GTM@0.1.1 | Reviewer: Lifecycle governance; bootstrap at $0 incremental spend; no funding ask |
+| C14 | ADLC execution | covered | TAD@0.1.1 / AOS START/RELEASE/DEPLOY workflows | This artifact is authoring only; release and deployment remain separate |
+| C15 | Audience projections | not-applicable | GTM@0.1.1 | Reviewer: Lifecycle governance; no pitch deck, business plan or financial model needed |
+| C16 | Learning and next increment | deferred | GTM@0.1.1 / successor context | Reason: no lookup outcome yet; dependency: Phase 1; owner: Product owner; revisit after a timed lookup |
 
 ### Monetization
 
@@ -589,6 +590,7 @@ No monetization mechanism or payer is proposed. Demand and willingness to pay ar
 - `CI-E1` — local owner-object preflight, 2026-12-11: 43 of 43 registry source paths exist as Git objects at their sampled owner `HEAD`; authoring surface. This does not validate symbols, named behavior checks or runtime.
 - `CI-E2` — AOS ownership registry snapshot: commit `d70a38fa12fd08cd3a27e240c26cfd10b2f9a391`, SHA-256 `0eb4b7d02807debac85b04d1deed9ec9b2e34557b9b1f0b971be52c4ed0b62bc`.
 - `CI-E3` — planning guideline snapshot: commit `f924c1f9a6cfb371f9a34fa89bafdd25e8f1bde7`, version `3.5.2`, SHA-256 `0404413d4953b546e12c72ffaf15f10e59afa8afb89ae7968899031d28ecfe1a`.
-- `CI-E4` — document conformance: AOS `npm run check` passed on the lane candidate; the source and relative links were reviewed. Diagram projection is not claimed because no graph-canvas surface is declared.
+- `CI-E4` — document conformance: AOS `npm run check` and `npm run docs:check` passed on revision `0.1.1`; the source and relative links were reviewed. Diagram projection is not claimed because no graph-canvas surface is declared.
+- `CI-E5` — cleanup and pin refresh, 2026-12-11: 12 byte-identical `.local-plans` copies tied to merged PRs and absent lane worktrees were retired; Geo's owner-side POI draft and unique drafts were preserved. A current scan of 16 workspace repository roots found 103 local Markdown drafts and zero exact-duplicate groups. The unpublished document-map candidate at AOS `b185b88510b42ff13673534bc8e3ab41aa78421a` lists 123 tracked PRD/TAD documents and excludes local drafts. Changed Gateway MCP server and AOS dictionary/web-app skill paths now point at their published current owner commits.
 - Dirty local checkouts were observed for Base, Canvas, Design System, Geo, Sheets and the production mirror. Their links above point to committed `HEAD` only, not working-tree changes. The website checkout had an unrelated untracked `.local-plans/` directory; the guideline file itself was clean. No changed owner source bytes were imported.
 - No protected integration, production release, deployment, runtime behavior, buyer validation or payment receipt was observed for this new index.
