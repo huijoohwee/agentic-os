@@ -1,18 +1,18 @@
 ---
 title: "Single-Owner Action-First Capability Index"
 doc_type: "PRD-TAD-ADR-MVP-GTM"
-version: "0.1.2"
-revision: "0.1.2"
+version: "0.1.3"
+revision: "0.1.3"
 date: "2026-12-11"
 lang: "en-US"
 frontmatter_contract: "required"
 owner: "Lifecycle governance"
 continuity_id: "single-owner-action-first-capability-index"
-prd_revision: "0.1.2"
-tad_revision: "0.1.2"
-adr_revision: "0.1.2"
-mvp_revision: "0.1.2"
-gtm_revision: "0.1.2"
+prd_revision: "0.1.3"
+tad_revision: "0.1.3"
+adr_revision: "0.1.3"
+mvp_revision: "0.1.3"
+gtm_revision: "0.1.3"
 local_rung: "spec-complete"
 delivered_rung: "undocumented"
 lifecycle_status: "proposed"
@@ -48,7 +48,7 @@ source_docs:
 
 # Single-Owner Action-First Capability Index
 
-One on-demand, owner-linked view for finding a registered capability by what a user wants to do. This document joins PRD, TAD, ADR, MVP and GTM at `single-owner-action-first-capability-index@0.1.2`. The 43-row reference inventory is a navigation projection of the AOS fleet registry; the registry and each owner's source remain authoritative. The frontmatter local rung describes this authored index/spec only; it does not claim owner runtime or delivered behavior.
+One on-demand, owner-linked view for finding a registered capability by what a user wants to do. This document joins PRD, TAD, ADR, MVP and GTM at `single-owner-action-first-capability-index@0.1.3`. The 43-row reference inventory is a navigation projection of the AOS fleet registry; the registry and each owner's source remain authoritative. The frontmatter local rung describes this authored index/spec only; it does not claim owner runtime or delivered behavior.
 
 ## Scope and continuity
 
@@ -372,80 +372,75 @@ The counts above describe authored source only. The diagram canvas-render contra
 
 ### 43 registered capabilities — action/object navigation
 
-Rows below are a derived view of the fleet registry at AOS `d70a38fa12fd08cd3a27e240c26cfd10b2f9a391`. Each owner link pins the registered source path to that repository's sampled full `HEAD` on 2026-12-11. All 43 Git objects and paths resolved in the local-owner preflight. This verifies navigation targets only; no symbol semantics, named check, live delivery, readiness, demand or runtime behavior is claimed. A mutable local worktree is excluded from these pinned links.
+Rows below are a derived view of the fleet registry at AOS `d70a38fa12fd08cd3a27e240c26cfd10b2f9a391`. Each owner link pins the registered source path to that repository's sampled full `HEAD` on 2026-12-11. All 43 Git objects and paths resolved in the local-owner preflight. This verifies navigation targets only; no symbol semantics, named check result, live delivery, readiness, demand or runtime behavior is claimed. A mutable local worktree is excluded from these pinned links. Owner-check links below point to an exact `package.json` script definition at the same pinned owner revision. They identify entrypoints only: no command was run, and no pass or behavior-coverage claim is made. `—` means no suitable exact named check was verified for that responsibility.
 
 #### Discover and resolve
 
-| Action / object | Registry ID | Pinned owner source |
-|---|---|---|
-| Resolve gateway capabilities | `gateway-resolution` | [agentic-gateway / `resolver.mjs`](https://github.com/huijoohwee/agentic-gateway/blob/0d3abf7b79979e7e5a208661730d75dd80cd6c7f/resolver.mjs) |
-| Resolve pinned owner references | `gateway-references` | [agentic-gateway / `references.mjs`](https://github.com/huijoohwee/agentic-gateway/blob/0d3abf7b79979e7e5a208661730d75dd80cd6c7f/references.mjs) |
-| Find local points of interest | `geo-local-poi` | [agentic-geo / `src/local-poi.mjs`](https://github.com/huijoohwee/agentic-geo/blob/0c4dd24cff59ad2dc27833896d0a7b58868ad4f8/src/local-poi.mjs) |
-
+| Action / object | Registry ID | Pinned owner source | Owner check definition (not run) |
+|---|---|---|---|---|
+| Resolve gateway capabilities | `gateway-resolution` | [agentic-gateway / `resolver.mjs`](https://github.com/huijoohwee/agentic-gateway/blob/0d3abf7b79979e7e5a208661730d75dd80cd6c7f/resolver.mjs) | — |
+| Resolve pinned owner references | `gateway-references` | [agentic-gateway / `references.mjs`](https://github.com/huijoohwee/agentic-gateway/blob/0d3abf7b79979e7e5a208661730d75dd80cd6c7f/references.mjs) | [`npm run references:check` @ `0d3abf7b79979e7e5a208661730d75dd80cd6c7f`](https://github.com/huijoohwee/agentic-gateway/blob/0d3abf7b79979e7e5a208661730d75dd80cd6c7f/package.json#L323) |
+| Find local points of interest | `geo-local-poi` | [agentic-geo / `src/local-poi.mjs`](https://github.com/huijoohwee/agentic-geo/blob/0c4dd24cff59ad2dc27833896d0a7b58868ad4f8/src/local-poi.mjs) | [`npm run check` @ `0c4dd24cff59ad2dc27833896d0a7b58868ad4f8`](https://github.com/huijoohwee/agentic-geo/blob/0c4dd24cff59ad2dc27833896d0a7b58868ad4f8/package.json#L20) |
 #### Route and connect
 
-| Action / object | Registry ID | Pinned owner source |
-|---|---|---|
-| Route hosted MCP profiles | `hosted-mcp-profiles` | [agentic-gateway / `provider-profiles.mjs`](https://github.com/huijoohwee/agentic-gateway/blob/0d3abf7b79979e7e5a208661730d75dd80cd6c7f/provider-profiles.mjs) |
-| Connect Google Maps MCP | `google-maps-mcp-connector` | [agentic-gateway / `connectors/google-maps-mcp.mjs`](https://github.com/huijoohwee/agentic-gateway/blob/0d3abf7b79979e7e5a208661730d75dd80cd6c7f/connectors/google-maps-mcp.mjs) |
-| Connect GitHub MCP | `github-mcp-connector` | [agentic-gateway / `connectors/github-mcp.mjs`](https://github.com/huijoohwee/agentic-gateway/blob/0d3abf7b79979e7e5a208661730d75dd80cd6c7f/connectors/github-mcp.mjs) |
-| Transfer browser files | `gateway-browser-transfer` | [agentic-gateway / `transfer/browser-files.mjs`](https://github.com/huijoohwee/agentic-gateway/blob/0d3abf7b79979e7e5a208661730d75dd80cd6c7f/transfer/browser-files.mjs) |
-| Describe web app capabilities | `gateway-web-app` | [agentic-gateway / `connectors/web-app-manifest.mjs`](https://github.com/huijoohwee/agentic-gateway/blob/0d3abf7b79979e7e5a208661730d75dd80cd6c7f/connectors/web-app-manifest.mjs) |
-| Route commerce controls | `commerce-control-plane` | [agentic-commerce-os / `wrangler.edge.jsonc`](https://github.com/huijoohwee/agentic-commerce-os/blob/4c6345e366cab69e240b69a15f661883c63b6891/wrangler.edge.jsonc) |
-| Serve MSME commerce tools | `commerce-msme-mcp` | [agentic-commerce-os / `packages/agentic-msme-mcp/cli.mjs`](https://github.com/huijoohwee/agentic-commerce-os/blob/4c6345e366cab69e240b69a15f661883c63b6891/packages/agentic-msme-mcp/cli.mjs) |
-| Serve OS MCP tools | `os-mcp-server` | [agentic-os / `src/mcp-server.mjs`](https://github.com/huijoohwee/agentic-os/blob/d70a38fa12fd08cd3a27e240c26cfd10b2f9a391/src/mcp-server.mjs) |
-| Serve Gateway MCP tools | `gateway-mcp-server` | [agentic-gateway / `mcp/server.mjs`](https://github.com/huijoohwee/agentic-gateway/blob/a2ceec4834c85722104fae76e712caa6e6b6caf4/mcp/server.mjs) |
-
+| Action / object | Registry ID | Pinned owner source | Owner check definition (not run) |
+|---|---|---|---|
+| Route hosted MCP profiles | `hosted-mcp-profiles` | [agentic-gateway / `provider-profiles.mjs`](https://github.com/huijoohwee/agentic-gateway/blob/0d3abf7b79979e7e5a208661730d75dd80cd6c7f/provider-profiles.mjs) | — |
+| Connect Google Maps MCP | `google-maps-mcp-connector` | [agentic-gateway / `connectors/google-maps-mcp.mjs`](https://github.com/huijoohwee/agentic-gateway/blob/0d3abf7b79979e7e5a208661730d75dd80cd6c7f/connectors/google-maps-mcp.mjs) | — |
+| Connect GitHub MCP | `github-mcp-connector` | [agentic-gateway / `connectors/github-mcp.mjs`](https://github.com/huijoohwee/agentic-gateway/blob/0d3abf7b79979e7e5a208661730d75dd80cd6c7f/connectors/github-mcp.mjs) | — |
+| Transfer browser files | `gateway-browser-transfer` | [agentic-gateway / `transfer/browser-files.mjs`](https://github.com/huijoohwee/agentic-gateway/blob/0d3abf7b79979e7e5a208661730d75dd80cd6c7f/transfer/browser-files.mjs) | — |
+| Describe web app capabilities | `gateway-web-app` | [agentic-gateway / `connectors/web-app-manifest.mjs`](https://github.com/huijoohwee/agentic-gateway/blob/0d3abf7b79979e7e5a208661730d75dd80cd6c7f/connectors/web-app-manifest.mjs) | — |
+| Route commerce controls | `commerce-control-plane` | [agentic-commerce-os / `wrangler.edge.jsonc`](https://github.com/huijoohwee/agentic-commerce-os/blob/4c6345e366cab69e240b69a15f661883c63b6891/wrangler.edge.jsonc) | [`npm run check:deploy-boundary` @ `4c6345e366cab69e240b69a15f661883c63b6891`](https://github.com/huijoohwee/agentic-commerce-os/blob/4c6345e366cab69e240b69a15f661883c63b6891/package.json#L37) |
+| Serve MSME commerce tools | `commerce-msme-mcp` | [agentic-commerce-os / `packages/agentic-msme-mcp/cli.mjs`](https://github.com/huijoohwee/agentic-commerce-os/blob/4c6345e366cab69e240b69a15f661883c63b6891/packages/agentic-msme-mcp/cli.mjs) | [`npm run check` @ `4c6345e366cab69e240b69a15f661883c63b6891`](https://github.com/huijoohwee/agentic-commerce-os/blob/4c6345e366cab69e240b69a15f661883c63b6891/package.json#L68) |
+| Serve OS MCP tools | `os-mcp-server` | [agentic-os / `src/mcp-server.mjs`](https://github.com/huijoohwee/agentic-os/blob/d70a38fa12fd08cd3a27e240c26cfd10b2f9a391/src/mcp-server.mjs) | [`npm run check` @ `d70a38fa12fd08cd3a27e240c26cfd10b2f9a391`](https://github.com/huijoohwee/agentic-os/blob/d70a38fa12fd08cd3a27e240c26cfd10b2f9a391/package.json#L306) |
+| Serve Gateway MCP tools | `gateway-mcp-server` | [agentic-gateway / `mcp/server.mjs`](https://github.com/huijoohwee/agentic-gateway/blob/a2ceec4834c85722104fae76e712caa6e6b6caf4/mcp/server.mjs) | — |
 #### Define and guide
 
-| Action / object | Registry ID | Pinned owner source |
-|---|---|---|
-| Define invocation dictionaries | `invocation-dictionaries` | [agentic-os / `catalog/dictionaries/DICTIONARY-COMMAND.md`](https://github.com/huijoohwee/agentic-os/blob/a04065f7611e63450f1a0ff1ca37ca65d69a5a1f/catalog/dictionaries/DICTIONARY-COMMAND.md) |
-| Author planning guidelines | `planning-guidelines` | [Gateway reference index / `guideline/prd-tad-adr-mvp-gtm`](https://github.com/huijoohwee/agentic-gateway/blob/b7f09173f7d6178327ed4797a86166ede7559ad1/references/README.md#guidelineprd-tad-adr-mvp-gtm) |
-| Prompt ADLC sessions | `adlc-prompt` | [agentic-os / `guides/SYSTEM-PROMPT-RUNTIME.md`](https://github.com/huijoohwee/agentic-os/blob/d70a38fa12fd08cd3a27e240c26cfd10b2f9a391/guides/SYSTEM-PROMPT-RUNTIME.md) |
-| Catalog reusable skills | `skills-catalog` | [agentic-os / `runtime/agents/docs/SKILLS.md`](https://github.com/huijoohwee/agentic-os/blob/d70a38fa12fd08cd3a27e240c26cfd10b2f9a391/runtime/agents/docs/SKILLS.md) |
-| Guide Canvas workflows | `canvas-skill` | [agentic-os / `skills/canvas/SKILL.md`](https://github.com/huijoohwee/agentic-os/blob/d70a38fa12fd08cd3a27e240c26cfd10b2f9a391/skills/canvas/SKILL.md) |
-| Guide ESP-IDF firmware | `esp-idf-skill` | [agentic-os / `skills/esp-idf/SKILL.md`](https://github.com/huijoohwee/agentic-os/blob/d70a38fa12fd08cd3a27e240c26cfd10b2f9a391/skills/esp-idf/SKILL.md) |
-| Store shared task memory | `shared-task-memory` | [agentic-os / `guides/MEMORY.md`](https://github.com/huijoohwee/agentic-os/blob/d70a38fa12fd08cd3a27e240c26cfd10b2f9a391/guides/MEMORY.md) |
-| Guide trading workflows | `trading-skill` | [agentic-os / `skills/trading/SKILL.md`](https://github.com/huijoohwee/agentic-os/blob/d70a38fa12fd08cd3a27e240c26cfd10b2f9a391/skills/trading/SKILL.md) |
-| Investigate software behavior | `software-forensics-skill` | [agentic-os / `skills/software-forensics/SKILL.md`](https://github.com/huijoohwee/agentic-os/blob/d70a38fa12fd08cd3a27e240c26cfd10b2f9a391/skills/software-forensics/SKILL.md) |
-| Orchestrate workflows | `orchestration-skill` | [agentic-os / `skills/orchestration/SKILL.md`](https://github.com/huijoohwee/agentic-os/blob/d70a38fa12fd08cd3a27e240c26cfd10b2f9a391/skills/orchestration/SKILL.md) |
-| Configure agent hosts | `customizations-skill` | [agentic-os / `skills/customizations/SKILL.md`](https://github.com/huijoohwee/agentic-os/blob/d70a38fa12fd08cd3a27e240c26cfd10b2f9a391/skills/customizations/SKILL.md) |
-| Guide web app integration | `web-app-skill` | [agentic-os / `skills/web-app/SKILL.md`](https://github.com/huijoohwee/agentic-os/blob/a04065f7611e63450f1a0ff1ca37ca65d69a5a1f/skills/web-app/SKILL.md) |
-| Select chat prompt presets | `chat-prompt-presets` | [agentic-gateway / `catalog/PROMPT-PRESETS.md`](https://github.com/huijoohwee/agentic-gateway/blob/0d3abf7b79979e7e5a208661730d75dd80cd6c7f/catalog/PROMPT-PRESETS.md) |
-| Adapt progressive agents | `agent-facade` | [agentic-os / `runtime/adapters/progressive-agents.js`](https://github.com/huijoohwee/agentic-os/blob/d70a38fa12fd08cd3a27e240c26cfd10b2f9a391/runtime/adapters/progressive-agents.js) |
-
+| Action / object | Registry ID | Pinned owner source | Owner check definition (not run) |
+|---|---|---|---|
+| Define invocation dictionaries | `invocation-dictionaries` | [agentic-os / `catalog/dictionaries/DICTIONARY-COMMAND.md`](https://github.com/huijoohwee/agentic-os/blob/a04065f7611e63450f1a0ff1ca37ca65d69a5a1f/catalog/dictionaries/DICTIONARY-COMMAND.md) | [`npm run docs:check` @ `a04065f7611e63450f1a0ff1ca37ca65d69a5a1f`](https://github.com/huijoohwee/agentic-os/blob/a04065f7611e63450f1a0ff1ca37ca65d69a5a1f/package.json#L299) |
+| Author planning guidelines | `planning-guidelines` | [Gateway reference index / `guideline/prd-tad-adr-mvp-gtm`](https://github.com/huijoohwee/agentic-gateway/blob/b7f09173f7d6178327ed4797a86166ede7559ad1/references/README.md#guidelineprd-tad-adr-mvp-gtm) | [`npm run references:check` @ `b7f09173f7d6178327ed4797a86166ede7559ad1`](https://github.com/huijoohwee/agentic-gateway/blob/b7f09173f7d6178327ed4797a86166ede7559ad1/package.json#L276) |
+| Prompt ADLC sessions | `adlc-prompt` | [agentic-os / `guides/SYSTEM-PROMPT-RUNTIME.md`](https://github.com/huijoohwee/agentic-os/blob/d70a38fa12fd08cd3a27e240c26cfd10b2f9a391/guides/SYSTEM-PROMPT-RUNTIME.md) | [`npm run docs:check` @ `d70a38fa12fd08cd3a27e240c26cfd10b2f9a391`](https://github.com/huijoohwee/agentic-os/blob/d70a38fa12fd08cd3a27e240c26cfd10b2f9a391/package.json#L299) |
+| Catalog reusable skills | `skills-catalog` | [agentic-os / `runtime/agents/docs/SKILLS.md`](https://github.com/huijoohwee/agentic-os/blob/d70a38fa12fd08cd3a27e240c26cfd10b2f9a391/runtime/agents/docs/SKILLS.md) | [`npm run docs:check` @ `d70a38fa12fd08cd3a27e240c26cfd10b2f9a391`](https://github.com/huijoohwee/agentic-os/blob/d70a38fa12fd08cd3a27e240c26cfd10b2f9a391/package.json#L299) |
+| Guide Canvas workflows | `canvas-skill` | [agentic-os / `skills/canvas/SKILL.md`](https://github.com/huijoohwee/agentic-os/blob/d70a38fa12fd08cd3a27e240c26cfd10b2f9a391/skills/canvas/SKILL.md) | [`npm run docs:check` @ `d70a38fa12fd08cd3a27e240c26cfd10b2f9a391`](https://github.com/huijoohwee/agentic-os/blob/d70a38fa12fd08cd3a27e240c26cfd10b2f9a391/package.json#L299) |
+| Guide ESP-IDF firmware | `esp-idf-skill` | [agentic-os / `skills/esp-idf/SKILL.md`](https://github.com/huijoohwee/agentic-os/blob/d70a38fa12fd08cd3a27e240c26cfd10b2f9a391/skills/esp-idf/SKILL.md) | [`npm run docs:check` @ `d70a38fa12fd08cd3a27e240c26cfd10b2f9a391`](https://github.com/huijoohwee/agentic-os/blob/d70a38fa12fd08cd3a27e240c26cfd10b2f9a391/package.json#L299) |
+| Store shared task memory | `shared-task-memory` | [agentic-os / `guides/MEMORY.md`](https://github.com/huijoohwee/agentic-os/blob/d70a38fa12fd08cd3a27e240c26cfd10b2f9a391/guides/MEMORY.md) | [`npm run docs:check` @ `d70a38fa12fd08cd3a27e240c26cfd10b2f9a391`](https://github.com/huijoohwee/agentic-os/blob/d70a38fa12fd08cd3a27e240c26cfd10b2f9a391/package.json#L299) |
+| Guide trading workflows | `trading-skill` | [agentic-os / `skills/trading/SKILL.md`](https://github.com/huijoohwee/agentic-os/blob/d70a38fa12fd08cd3a27e240c26cfd10b2f9a391/skills/trading/SKILL.md) | [`npm run docs:check` @ `d70a38fa12fd08cd3a27e240c26cfd10b2f9a391`](https://github.com/huijoohwee/agentic-os/blob/d70a38fa12fd08cd3a27e240c26cfd10b2f9a391/package.json#L299) |
+| Investigate software behavior | `software-forensics-skill` | [agentic-os / `skills/software-forensics/SKILL.md`](https://github.com/huijoohwee/agentic-os/blob/d70a38fa12fd08cd3a27e240c26cfd10b2f9a391/skills/software-forensics/SKILL.md) | [`npm run docs:check` @ `d70a38fa12fd08cd3a27e240c26cfd10b2f9a391`](https://github.com/huijoohwee/agentic-os/blob/d70a38fa12fd08cd3a27e240c26cfd10b2f9a391/package.json#L299) |
+| Orchestrate workflows | `orchestration-skill` | [agentic-os / `skills/orchestration/SKILL.md`](https://github.com/huijoohwee/agentic-os/blob/d70a38fa12fd08cd3a27e240c26cfd10b2f9a391/skills/orchestration/SKILL.md) | [`npm run docs:check` @ `d70a38fa12fd08cd3a27e240c26cfd10b2f9a391`](https://github.com/huijoohwee/agentic-os/blob/d70a38fa12fd08cd3a27e240c26cfd10b2f9a391/package.json#L299) |
+| Configure agent hosts | `customizations-skill` | [agentic-os / `skills/customizations/SKILL.md`](https://github.com/huijoohwee/agentic-os/blob/d70a38fa12fd08cd3a27e240c26cfd10b2f9a391/skills/customizations/SKILL.md) | [`npm run docs:check` @ `d70a38fa12fd08cd3a27e240c26cfd10b2f9a391`](https://github.com/huijoohwee/agentic-os/blob/d70a38fa12fd08cd3a27e240c26cfd10b2f9a391/package.json#L299) |
+| Guide web app integration | `web-app-skill` | [agentic-os / `skills/web-app/SKILL.md`](https://github.com/huijoohwee/agentic-os/blob/a04065f7611e63450f1a0ff1ca37ca65d69a5a1f/skills/web-app/SKILL.md) | [`npm run docs:check` @ `a04065f7611e63450f1a0ff1ca37ca65d69a5a1f`](https://github.com/huijoohwee/agentic-os/blob/a04065f7611e63450f1a0ff1ca37ca65d69a5a1f/package.json#L299) |
+| Select chat prompt presets | `chat-prompt-presets` | [agentic-gateway / `catalog/PROMPT-PRESETS.md`](https://github.com/huijoohwee/agentic-gateway/blob/0d3abf7b79979e7e5a208661730d75dd80cd6c7f/catalog/PROMPT-PRESETS.md) | [`npm run presets:check` @ `0d3abf7b79979e7e5a208661730d75dd80cd6c7f`](https://github.com/huijoohwee/agentic-gateway/blob/0d3abf7b79979e7e5a208661730d75dd80cd6c7f/package.json#L320) |
+| Adapt progressive agents | `agent-facade` | [agentic-os / `runtime/adapters/progressive-agents.js`](https://github.com/huijoohwee/agentic-os/blob/d70a38fa12fd08cd3a27e240c26cfd10b2f9a391/runtime/adapters/progressive-agents.js) | [`npm run check` @ `d70a38fa12fd08cd3a27e240c26cfd10b2f9a391`](https://github.com/huijoohwee/agentic-os/blob/d70a38fa12fd08cd3a27e240c26cfd10b2f9a391/package.json#L306) |
 #### Compose and govern
 
-| Action / object | Registry ID | Pinned owner source |
-|---|---|---|
-| Run lifecycle governance | `lifecycle-governance` | [agentic-os / `bin/agentic-os.mjs`](https://github.com/huijoohwee/agentic-os/blob/d70a38fa12fd08cd3a27e240c26cfd10b2f9a391/bin/agentic-os.mjs) |
-| Compose invocation surfaces | `invocation-control-surface` | [agentic-canvas-os / `docs/PRD-TAD-ADR-MVP-GTM.md`](https://github.com/huijoohwee/agentic-canvas-os/blob/f6c10c7b0fc4ae047685273267742f341f4dc51a/docs/PRD-TAD-ADR-MVP-GTM.md) |
-| Plan Launch Copilot | `launch-copilot-plan` | [agentic-graph / `docs/documents/launch-copilot-prd-tad-adr-mvp-gtm.md`](https://github.com/huijoohwee/agentic-graph/blob/e5467c8b1b85413e896499e9db24a87b272aaaea/docs/documents/launch-copilot-prd-tad-adr-mvp-gtm.md) |
-| Operate Launch Copilot runtime | `launch-copilot-runtime` | [agentic-graph / `docs/launch-copilot.md`](https://github.com/huijoohwee/agentic-graph/blob/e5467c8b1b85413e896499e9db24a87b272aaaea/docs/launch-copilot.md) |
-| Track trading provider coverage | `trading-provider-coverage` | [agentic-trading-platform / `src/provider-coverage.mjs`](https://github.com/huijoohwee/agentic-trading-platform/blob/125a79d0d4d7dc2a0d8ca105e79327879e8e1c18/src/provider-coverage.mjs) |
-
+| Action / object | Registry ID | Pinned owner source | Owner check definition (not run) |
+|---|---|---|---|
+| Run lifecycle governance | `lifecycle-governance` | [agentic-os / `bin/agentic-os.mjs`](https://github.com/huijoohwee/agentic-os/blob/d70a38fa12fd08cd3a27e240c26cfd10b2f9a391/bin/agentic-os.mjs) | [`npm run check` @ `d70a38fa12fd08cd3a27e240c26cfd10b2f9a391`](https://github.com/huijoohwee/agentic-os/blob/d70a38fa12fd08cd3a27e240c26cfd10b2f9a391/package.json#L306) |
+| Compose invocation surfaces | `invocation-control-surface` | [agentic-canvas-os / `docs/PRD-TAD-ADR-MVP-GTM.md`](https://github.com/huijoohwee/agentic-canvas-os/blob/f6c10c7b0fc4ae047685273267742f341f4dc51a/docs/PRD-TAD-ADR-MVP-GTM.md) | [`npm run xr-invocation-contract:check` @ `f6c10c7b0fc4ae047685273267742f341f4dc51a`](https://github.com/huijoohwee/agentic-canvas-os/blob/f6c10c7b0fc4ae047685273267742f341f4dc51a/package.json#L34) |
+| Plan Launch Copilot | `launch-copilot-plan` | [agentic-graph / `docs/documents/launch-copilot-prd-tad-adr-mvp-gtm.md`](https://github.com/huijoohwee/agentic-graph/blob/e5467c8b1b85413e896499e9db24a87b272aaaea/docs/documents/launch-copilot-prd-tad-adr-mvp-gtm.md) | [`npm run check` @ `e5467c8b1b85413e896499e9db24a87b272aaaea`](https://github.com/huijoohwee/agentic-graph/blob/e5467c8b1b85413e896499e9db24a87b272aaaea/package.json#L252) |
+| Operate Launch Copilot runtime | `launch-copilot-runtime` | [agentic-graph / `docs/launch-copilot.md`](https://github.com/huijoohwee/agentic-graph/blob/e5467c8b1b85413e896499e9db24a87b272aaaea/docs/launch-copilot.md) | [`npm run runtime:check` @ `e5467c8b1b85413e896499e9db24a87b272aaaea`](https://github.com/huijoohwee/agentic-graph/blob/e5467c8b1b85413e896499e9db24a87b272aaaea/package.json#L144) |
+| Track trading provider coverage | `trading-provider-coverage` | [agentic-trading-platform / `src/provider-coverage.mjs`](https://github.com/huijoohwee/agentic-trading-platform/blob/125a79d0d4d7dc2a0d8ca105e79327879e8e1c18/src/provider-coverage.mjs) | [`npm run check` @ `125a79d0d4d7dc2a0d8ca105e79327879e8e1c18`](https://github.com/huijoohwee/agentic-trading-platform/blob/125a79d0d4d7dc2a0d8ca105e79327879e8e1c18/package.json#L21) |
 #### Calculate and map
 
-| Action / object | Registry ID | Pinned owner source |
-|---|---|---|
-| Target browser annotations | `annotation-targets` | [agentic-design-system / `site/annotation-targets.js`](https://github.com/huijoohwee/agentic-design-system/blob/d449aaeef5aed019b480b6f73eb64c70c928f503/site/annotation-targets.js) |
-| Apply shared UI profiles | `shared-ui-profile` | [agentic-design-system / `site/tokens/shared-ui-profile.json`](https://github.com/huijoohwee/agentic-design-system/blob/d449aaeef5aed019b480b6f73eb64c70c928f503/site/tokens/shared-ui-profile.json) |
-| Calculate workbook formulas | `workbook-calculation` | [agentic-sheets / `sheets/formula.mjs`](https://github.com/huijoohwee/agentic-sheets/blob/ee5cb182be1024178945181522c8e518ebb749b0/sheets/formula.mjs) |
-| Operate base records | `base-record-engine` | [agentic-base / `src/engine.mjs`](https://github.com/huijoohwee/agentic-base/blob/cef5851df13f1b9df233a10f9ed3933ab203ffdc/src/engine.mjs) |
-| Normalize longitude | `geo-longitude-core` | [agentic-geo / `src/core.mjs`](https://github.com/huijoohwee/agentic-geo/blob/0c4dd24cff59ad2dc27833896d0a7b58868ad4f8/src/core.mjs) |
-| Decode route polylines | `geo-route-polylines` | [agentic-geo / `src/routes.mjs`](https://github.com/huijoohwee/agentic-geo/blob/0c4dd24cff59ad2dc27833896d0a7b58868ad4f8/src/routes.mjs) |
-| Project maps MCP data | `geo-maps-mcp` | [agentic-geo / `src/maps-mcp.mjs`](https://github.com/huijoohwee/agentic-geo/blob/0c4dd24cff59ad2dc27833896d0a7b58868ad4f8/src/maps-mcp.mjs) |
-| Load Singapore planning boundaries | `geo-sg-planning-areas` | [agentic-geo / `data/sg/planning-areas/manifest.json`](https://github.com/huijoohwee/agentic-geo/blob/0c4dd24cff59ad2dc27833896d0a7b58868ad4f8/data/sg/planning-areas/manifest.json) |
-| Run Graph import and query runtime | `graph-runtime` | [agentic-graph / `mcp/agent-graph/runtime.mjs`](https://github.com/huijoohwee/agentic-graph/blob/e5467c8b1b85413e896499e9db24a87b272aaaea/mcp/agent-graph/runtime.mjs) |
-| Use shared spatial core | `spatial-shared-core` | [agentic-graph / `Package.swift`](https://github.com/huijoohwee/agentic-graph/blob/e5467c8b1b85413e896499e9db24a87b272aaaea/Package.swift) |
-| Run GameXR frontend | `gamexr-frontend` | [GameXR / `src/runtime/GameRuntime.ts`](https://github.com/huijoohwee/gamexr/blob/ec74e74ac5081536a022165057ba1b006acc6815/src/runtime/GameRuntime.ts) |
-
+| Action / object | Registry ID | Pinned owner source | Owner check definition (not run) |
+|---|---|---|---|
+| Target browser annotations | `annotation-targets` | [agentic-design-system / `site/annotation-targets.js`](https://github.com/huijoohwee/agentic-design-system/blob/d449aaeef5aed019b480b6f73eb64c70c928f503/site/annotation-targets.js) | [`npm run check:design-system` @ `d449aaeef5aed019b480b6f73eb64c70c928f503`](https://github.com/huijoohwee/agentic-design-system/blob/d449aaeef5aed019b480b6f73eb64c70c928f503/package.json#L156) |
+| Apply shared UI profiles | `shared-ui-profile` | [agentic-design-system / `site/tokens/shared-ui-profile.json`](https://github.com/huijoohwee/agentic-design-system/blob/d449aaeef5aed019b480b6f73eb64c70c928f503/site/tokens/shared-ui-profile.json) | [`npm run check:design-system` @ `d449aaeef5aed019b480b6f73eb64c70c928f503`](https://github.com/huijoohwee/agentic-design-system/blob/d449aaeef5aed019b480b6f73eb64c70c928f503/package.json#L156) |
+| Calculate workbook formulas | `workbook-calculation` | [agentic-sheets / `sheets/formula.mjs`](https://github.com/huijoohwee/agentic-sheets/blob/ee5cb182be1024178945181522c8e518ebb749b0/sheets/formula.mjs) | [`npm run check:sheets` @ `ee5cb182be1024178945181522c8e518ebb749b0`](https://github.com/huijoohwee/agentic-sheets/blob/ee5cb182be1024178945181522c8e518ebb749b0/package.json#L24) |
+| Operate base records | `base-record-engine` | [agentic-base / `src/engine.mjs`](https://github.com/huijoohwee/agentic-base/blob/cef5851df13f1b9df233a10f9ed3933ab203ffdc/src/engine.mjs) | [`npm run check` @ `cef5851df13f1b9df233a10f9ed3933ab203ffdc`](https://github.com/huijoohwee/agentic-base/blob/cef5851df13f1b9df233a10f9ed3933ab203ffdc/package.json#L41) |
+| Normalize longitude | `geo-longitude-core` | [agentic-geo / `src/core.mjs`](https://github.com/huijoohwee/agentic-geo/blob/0c4dd24cff59ad2dc27833896d0a7b58868ad4f8/src/core.mjs) | [`npm run check` @ `0c4dd24cff59ad2dc27833896d0a7b58868ad4f8`](https://github.com/huijoohwee/agentic-geo/blob/0c4dd24cff59ad2dc27833896d0a7b58868ad4f8/package.json#L20) |
+| Decode route polylines | `geo-route-polylines` | [agentic-geo / `src/routes.mjs`](https://github.com/huijoohwee/agentic-geo/blob/0c4dd24cff59ad2dc27833896d0a7b58868ad4f8/src/routes.mjs) | [`npm run check` @ `0c4dd24cff59ad2dc27833896d0a7b58868ad4f8`](https://github.com/huijoohwee/agentic-geo/blob/0c4dd24cff59ad2dc27833896d0a7b58868ad4f8/package.json#L20) |
+| Project maps MCP data | `geo-maps-mcp` | [agentic-geo / `src/maps-mcp.mjs`](https://github.com/huijoohwee/agentic-geo/blob/0c4dd24cff59ad2dc27833896d0a7b58868ad4f8/src/maps-mcp.mjs) | [`npm run check` @ `0c4dd24cff59ad2dc27833896d0a7b58868ad4f8`](https://github.com/huijoohwee/agentic-geo/blob/0c4dd24cff59ad2dc27833896d0a7b58868ad4f8/package.json#L20) |
+| Load Singapore planning boundaries | `geo-sg-planning-areas` | [agentic-geo / `data/sg/planning-areas/manifest.json`](https://github.com/huijoohwee/agentic-geo/blob/0c4dd24cff59ad2dc27833896d0a7b58868ad4f8/data/sg/planning-areas/manifest.json) | [`npm run check` @ `0c4dd24cff59ad2dc27833896d0a7b58868ad4f8`](https://github.com/huijoohwee/agentic-geo/blob/0c4dd24cff59ad2dc27833896d0a7b58868ad4f8/package.json#L20) |
+| Run Graph import and query runtime | `graph-runtime` | [agentic-graph / `mcp/agent-graph/runtime.mjs`](https://github.com/huijoohwee/agentic-graph/blob/e5467c8b1b85413e896499e9db24a87b272aaaea/mcp/agent-graph/runtime.mjs) | [`npm run runtime:check` @ `e5467c8b1b85413e896499e9db24a87b272aaaea`](https://github.com/huijoohwee/agentic-graph/blob/e5467c8b1b85413e896499e9db24a87b272aaaea/package.json#L144) |
+| Use shared spatial core | `spatial-shared-core` | [agentic-graph / `Package.swift`](https://github.com/huijoohwee/agentic-graph/blob/e5467c8b1b85413e896499e9db24a87b272aaaea/Package.swift) | — |
+| Run GameXR frontend | `gamexr-frontend` | [GameXR / `src/runtime/GameRuntime.ts`](https://github.com/huijoohwee/gamexr/blob/ec74e74ac5081536a022165057ba1b006acc6815/src/runtime/GameRuntime.ts) | [`npm run typecheck` @ `ec74e74ac5081536a022165057ba1b006acc6815`](https://github.com/huijoohwee/gamexr/blob/ec74e74ac5081536a022165057ba1b006acc6815/package.json#L16) |
 #### Mirror and expose
 
-| Action / object | Registry ID | Pinned owner source |
-|---|---|---|
-| Mirror production routes | `production-mirror` | [huijoohwee / `_routes.json`](https://github.com/huijoohwee/huijoohwee/blob/edbd282aa83f20b03d2822e85eb736a3eac03f12/_routes.json) |
+| Action / object | Registry ID | Pinned owner source | Owner check definition (not run) |
+|---|---|---|---|
+| Mirror production routes | `production-mirror` | [huijoohwee / `_routes.json`](https://github.com/huijoohwee/huijoohwee/blob/edbd282aa83f20b03d2822e85eb736a3eac03f12/_routes.json) | [`npm run commerce:mirror:check` @ `edbd282aa83f20b03d2822e85eb736a3eac03f12`](https://github.com/huijoohwee/huijoohwee/blob/edbd282aa83f20b03d2822e85eb736a3eac03f12/package.json#L10) |
 
 The registry contains 43 responsibilities; this first view groups them by task verb. If an ID appears under two useful labels later, retain one row and add a cross-reference rather than duplicating its owner record. Product-local features not registered in the fleet catalog remain in their own product inventories and roadmap records.
 
@@ -530,9 +525,15 @@ No actual reader-time savings or commercial return is claimed.
 | 2. Measure lookup time | Hypothesis that task-first labels reduce navigation steps | Static index / one uncoached timed trial / Product owner | Phase 1 accepted / record elapsed time and path correctness | One session; no user data collection; wait for a reviewer; recheck on reply | Stop if no user is available; do not assign an ETA to external wait |
 | 3. Consider automated refresh | Repeated drift not established | Existing registry checker / no implementation until justified | Two concrete consumers and measured repeated drift / new ADR and owner check | No added spend or always-load bytes; lazy-load any future tool | Stop if existing check or manual refresh is sufficient |
 
-**Reuse rollout:** owner source and checks remain where they are. No compatibility shim or migration is needed.\
-**Deferred ideas:** search UI, generated index, plan deduplication and owner enforcement; each lacks a measured need in this increment.\
-**Milestones:** documentation is the only current milestone. Source integration, publication, deployment, runtime, first collection and repeat demand each require separate owner evidence and authority.
+**Reuse rollout:** owner source and checks remain where they are; no compatibility shim or migration is needed. **Deferred ideas:** search UI, generated index, plan deduplication and owner enforcement lack measured need. **Milestones:** documentation is current; source integration, publication, deployment, runtime, first collection and repeat demand need separate owner evidence and authority.
+
+### Recommended Next Steps
+
+| Order | Next step | State | Owner | Why now | Exit signal |
+|---|---|---|---|---|---|
+| 1 | Run one bounded uncoached lookup trial against the merged index | Pending: a valid uncoached result needs a participant who has not already inspected this index; the author has read the answer and cannot supply that observation | Product owner | The source integration is complete, but lookup-time improvement is still a hypothesis | Record elapsed time, wrong-owner selections, and whether the contributor reaches the intended pinned source in one session |
+| 2 | Add owner-check links only where an exact named check and revision can be verified | Completed for verified definitions: 35 rows link to pinned check entrypoints; 8 remain explicitly blank. Definitions were inspected, not run | Each registered source owner | The index already routes to the right owner; the next useful increment is stronger verification hints without copying owner evidence | Each populated row links to the exact script definition at the owner revision; blank rows make no check claim |
+| 3 | Revisit generated refresh only if drift is repeated and at least two consumers need it | Deferred: current evidence does not establish either trigger | Lifecycle governance | Manual refresh and the merged tracked-document map are sufficient for now | Two concrete consumers plus measured repeated drift justify a new ADR and owner check |
 
 ### Planning Record
 
@@ -543,6 +544,7 @@ No actual reader-time savings or commercial return is claimed.
 | `single-owner-action-first-capability-index@0.1.0` | C: registered capability sources are discoverable only through owner-oriented catalogs · I: find one owner from a task · D: present unique verb-object labels linked to exact owner source records | R: Lifecycle governance · A: Index author links each registered responsibility to its owner path · O: one read-only navigation view · check: 43-ID registry comparison and owner-object preflight | 2026-12-11 |
 | `single-owner-action-first-capability-index@0.1.1` | C: owner links and local draft copies drift across repositories · I: find the correct owner without duplicating its plans · D: refresh changed source pins and record the tracked-document map plus exact-copy cleanup | R: Lifecycle governance · A: Index author verifies 43 registry IDs and pinned paths; local cleanup retires only copies tied to merged PRs with no live lane · O: one current action-first view and zero byte-identical draft groups · check: 123 tracked-document rows in the map candidate, 12 exact-copy drafts retired, unique drafts retained, and the current local-plan scan found zero duplicate groups | 2026-12-11 |
 | `single-owner-action-first-capability-index@0.1.2` | C: the tracked-document map remained unpublished while the action-first index and cleanup evidence pointed to it · I: publish one central tracked-document map without creating a competing owner registry · D: surface the tracked PRD/TAD document map in `DOCUMENTS.md` and keep local drafts excluded | R: Lifecycle governance · A: Index author reuses the document-map cleanup lane, preserves owner links, and keeps zero exact-duplicate local draft groups in the current related-repo scan · O: one published owner-routing page, one action-first index, and no conflicting local-draft authority | 2026-12-11 |
+| `single-owner-action-first-capability-index@0.1.3` | C: the index and tracked-document map are merged, but the next operator action is still implicit · I: recommend the smallest post-merge follow-up without inventing demand or automation need · D: record merged evidence and explicit next steps owned by the existing lifecycle and product owners | R: Lifecycle governance · A: Index author updates merged-source evidence and names the bounded next actions; O: one merged static index with explicit post-merge follow-up guidance | 2026-12-11 |
 
 ## GTM
 
@@ -561,26 +563,26 @@ No actual reader-time savings or commercial return is claimed.
 
 ### From-0-to-1 Coverage Record
 
-Every row joins `single-owner-action-first-capability-index@0.1.2`; source section and revision are named once per disposition.
+Every row joins `single-owner-action-first-capability-index@0.1.3`; source section and revision are named once per disposition.
 
 | ID | Domain | Disposition | Owner / source @ revision | Evidence, gap and next check |
 |---|---|---|---|---|
-| C01 | Purpose, customer and pain | covered | PRD@0.1.2 / contributor discovery | User request is qualitative; validate frequency with one timed lookup |
-| C02 | Market and timing | not-applicable | GTM@0.1.2 / internal navigation view | Reviewer: Lifecycle governance; no external market offer; reopen only if a payer hypothesis is proposed |
-| C03 | Offer and alternatives | not-applicable | ADR-CI-1@0.1.2 | Reviewer: Lifecycle governance; no commercial offer; compare do-nothing and manual search only |
-| C04 | Product and experience | covered | PRD/TAD@0.1.2 / this Markdown view | Mobile/offline is static file access; accessibility trial remains open |
-| C05 | Architecture and data | covered | TAD@0.1.2 / AOS registry and owner links | No new data store; check source drift at refresh |
-| C06 | Quality, security and AI | covered | TAD@0.1.2 / read-only boundary | No AI, credentials or provider call; review every newly added surface |
-| C07 | Decisions and tradeoffs | covered | ADR-CI-1@0.1.2 | Decision is proposed; accept or revise during source review |
-| C08 | Smallest validated slice | deferred | MVP@0.1.2 / index review | Reason: no user trial; dependency: source review; owner: Product owner; revisit: timed lookup after acceptance |
-| C09 | Acquisition through retention | not-applicable | GTM@0.1.2 | Reviewer: Lifecycle governance; no standalone offer; reopen only with payer evidence |
-| C10 | Business operations | covered | TAD@0.1.2 / lifecycle governance | Manual refresh owner named; measure effort at next revision |
-| C11 | Organization and obligations | not-applicable | TAD@0.1.2 | Reviewer: Lifecycle governance; no new entity, contract, data processing or hiring scope |
-| C12 | Financial viability | not-applicable | ADR-CI-1@0.1.2 | Reviewer: Lifecycle governance; no service spend; do not infer internal time savings as revenue |
-| C13 | Capital and milestones | not-applicable | GTM@0.1.2 | Reviewer: Lifecycle governance; bootstrap at $0 incremental spend; no funding ask |
-| C14 | ADLC execution | covered | TAD@0.1.2 / AOS START/RELEASE/DEPLOY workflows | This artifact is authoring only; release and deployment remain separate |
-| C15 | Audience projections | not-applicable | GTM@0.1.2 | Reviewer: Lifecycle governance; no pitch deck, business plan or financial model needed |
-| C16 | Learning and next increment | deferred | GTM@0.1.2 / successor context | Reason: no lookup outcome yet; dependency: Phase 1; owner: Product owner; revisit after a timed lookup |
+| C01 | Purpose, customer and pain | covered | PRD@0.1.3 / contributor discovery | User request is qualitative; validate frequency with one timed lookup |
+| C02 | Market and timing | not-applicable | GTM@0.1.3 / internal navigation view | Reviewer: Lifecycle governance; no external market offer; reopen only if a payer hypothesis is proposed |
+| C03 | Offer and alternatives | not-applicable | ADR-CI-1@0.1.3 | Reviewer: Lifecycle governance; no commercial offer; compare do-nothing and manual search only |
+| C04 | Product and experience | covered | PRD/TAD@0.1.3 / this Markdown view | Mobile/offline is static file access; accessibility trial remains open |
+| C05 | Architecture and data | covered | TAD@0.1.3 / AOS registry and owner links | No new data store; check source drift at refresh |
+| C06 | Quality, security and AI | covered | TAD@0.1.3 / read-only boundary | No AI, credentials or provider call; review every newly added surface |
+| C07 | Decisions and tradeoffs | covered | ADR-CI-1@0.1.3 | Decision is proposed; accept or revise during source review |
+| C08 | Smallest validated slice | deferred | MVP@0.1.3 / index review | Reason: no user trial; dependency: source review; owner: Product owner; revisit: timed lookup after acceptance |
+| C09 | Acquisition through retention | not-applicable | GTM@0.1.3 | Reviewer: Lifecycle governance; no standalone offer; reopen only with payer evidence |
+| C10 | Business operations | covered | TAD@0.1.3 / lifecycle governance | Manual refresh owner named; measure effort at next revision |
+| C11 | Organization and obligations | not-applicable | TAD@0.1.3 | Reviewer: Lifecycle governance; no new entity, contract, data processing or hiring scope |
+| C12 | Financial viability | not-applicable | ADR-CI-1@0.1.3 | Reviewer: Lifecycle governance; no service spend; do not infer internal time savings as revenue |
+| C13 | Capital and milestones | not-applicable | GTM@0.1.3 | Reviewer: Lifecycle governance; bootstrap at $0 incremental spend; no funding ask |
+| C14 | ADLC execution | covered | TAD@0.1.3 / AOS START/RELEASE/DEPLOY workflows | This artifact is authoring only; release and deployment remain separate |
+| C15 | Audience projections | not-applicable | GTM@0.1.3 | Reviewer: Lifecycle governance; no pitch deck, business plan or financial model needed |
+| C16 | Learning and next increment | deferred | GTM@0.1.3 / successor context | Reason: no lookup outcome yet; dependency: Phase 1; owner: Product owner; revisit after a timed lookup |
 
 ### Monetization
 
@@ -588,10 +590,9 @@ No monetization mechanism or payer is proposed. Demand and willingness to pay ar
 
 ### Evidence References and Status
 
-- `CI-E1` — local owner-object preflight, 2026-12-11: 43 of 43 registry source paths exist as Git objects at their sampled owner `HEAD`; authoring surface. This does not validate symbols, named behavior checks or runtime.
-- `CI-E2` — AOS ownership registry snapshot: commit `d70a38fa12fd08cd3a27e240c26cfd10b2f9a391`, SHA-256 `0eb4b7d02807debac85b04d1deed9ec9b2e34557b9b1f0b971be52c4ed0b62bc`.
-- `CI-E3` — planning guideline snapshot: commit `f924c1f9a6cfb371f9a34fa89bafdd25e8f1bde7`, version `3.5.2`, SHA-256 `0404413d4953b546e12c72ffaf15f10e59afa8afb89ae7968899031d28ecfe1a`.
-- `CI-E4` — document conformance: AOS `npm run docs:check` passed on revision `0.1.2`; the source and relative links were reviewed. Diagram projection is not claimed because no graph-canvas surface is declared.
-- `CI-E5` — cleanup and pin refresh, 2026-12-11: 12 byte-identical `.local-plans` copies tied to merged PRs and absent lane worktrees were retired; Geo's owner-side POI draft and unique drafts were preserved. A scan of all 15 registered repository roots found 102 local Markdown drafts across 12 `.local-plans` directories and zero exact-duplicate groups. The 123-row tracked PRD/TAD/ADR map is published for review in [PR #870](https://github.com/huijoohwee/agentic-os/pull/870) at `b185b88510b42ff13673534bc8e3ab41aa78421a`; it excludes local drafts and remains unmerged. Changed Gateway MCP server and AOS dictionary/web-app skill paths now point at their published current owner commits.
-- Dirty local checkouts were observed for Base, Canvas, Design System, Geo, Sheets and the production mirror. Their links above point to committed `HEAD` only, not working-tree changes. The website checkout had an unrelated untracked `.local-plans/` directory; the guideline file itself was clean. No changed owner source bytes were imported.
-- No protected integration, production release, deployment, runtime behavior, buyer validation or payment receipt was observed for this new index.
+- `CI-E1` — local owner-object preflight, 2026-12-11: 43 of 43 registry source paths exist as Git objects at their sampled owner `HEAD`; this verifies navigation targets only, not symbols, owner-check results, live delivery or runtime.
+- `CI-E2` — AOS registry snapshot: commit `d70a38fa12fd08cd3a27e240c26cfd10b2f9a391`, SHA-256 `0eb4b7d02807debac85b04d1deed9ec9b2e34557b9b1f0b971be52c4ed0b62bc`; `CI-E3` — planning guideline snapshot: commit `f924c1f9a6cfb371f9a34fa89bafdd25e8f1bde7`, version `3.5.2`, SHA-256 `0404413d4953b546e12c72ffaf15f10e59afa8afb89ae7968899031d28ecfe1a`.
+- `CI-E4` — historical document conformance: AOS `npm run docs:check` and affected `npm run check` passed on an earlier authored state of revision `0.1.3`, before the owner-check reference table was added. Those results do not cover the current working-tree bytes; rerun the affected checks before source promotion.
+- `CI-E5` — cleanup and pin refresh, 2026-12-11: 12 byte-identical `.local-plans` copies tied to merged PRs and absent lane worktrees were retired; Geo's owner-side POI draft and unique drafts were preserved. A scan of all 15 registered repository roots found 102 local Markdown drafts across 12 `.local-plans` directories and zero exact-duplicate groups. The 123-row tracked PRD/TAD/ADR map merged through [PR #870](https://github.com/huijoohwee/agentic-os/pull/870) as commit `174a24f87dec0dfc4801898926771172994bf1ad`; it excludes local drafts. The action-first index merged through PR #869 at commit `d1cdada628a4877a482ff948e6ff8d8604b90fd0`. Changed Gateway MCP server and AOS dictionary/web-app skill paths now point at their published current owner commits.
+- `CI-E6` — owner-check definition inventory, 2026-12-11: 35 responsibility rows link to an exact named package script at the same pinned owner commit; 8 rows remain blank because no suitable exact check was verified. The scripts were read from each pinned `package.json`; none was executed and no pass or capability-coverage claim is made.
+- Dirty local checkouts were observed for Base, Canvas, Design System, Geo, Sheets and the production mirror; links use committed `HEAD` only. Website had an unrelated untracked `.local-plans/` directory; its guideline was clean. No owner bytes were imported, and no protected integration, production release, deployment, runtime behavior, buyer validation or payment receipt was observed for this index.
