@@ -43,12 +43,7 @@ source_docs:
   - "agentic-os@d70a38fa12fd08cd3a27e240c26cfd10b2f9a391:guides/FEATURES.md"
   - "agentic-os@d70a38fa12fd08cd3a27e240c26cfd10b2f9a391:catalog/feature-roadmap.json"
   - "agentic-os@d70a38fa12fd08cd3a27e240c26cfd10b2f9a391:catalog/dictionaries/DICTIONARY-COMMAND.md"
-  - "agentic-gateway@0d3abf7b79979e7e5a208661730d75dd80cd6c7f:catalog/PROMPT-PRESETS.md"
   - "huijoohwee.github.io@f924c1f9a6cfb371f9a34fa89bafdd25e8f1bde7:guidelines/prd-tad-adr-mvp-gtm-guidelines.md"
-  - "huijoohwee.github.io@f924c1f9a6cfb371f9a34fa89bafdd25e8f1bde7:guidelines/prd-tad-adr-mvp-gtm-process-flows.md"
-  - "huijoohwee.github.io@f924c1f9a6cfb371f9a34fa89bafdd25e8f1bde7:guidelines/prd-tad-adr-mvp-gtm-diagram-guidelines.companion.md"
-  - "huijoohwee.github.io@f924c1f9a6cfb371f9a34fa89bafdd25e8f1bde7:guidelines/prd-tad-adr-mvp-gtm-diagram-templates.companion.md"
-  - "huijoohwee.github.io@f924c1f9a6cfb371f9a34fa89bafdd25e8f1bde7:guidelines/prd-tad-adr-mvp-gtm-diagram-canvas-render.companion.md"
 ---
 
 # Single-Owner Action-First Capability Index
