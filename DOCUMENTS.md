@@ -45,6 +45,7 @@ Use the [Gateway reference index][gateway] for pinned planning guidelines, the J
 | Trading and firmware skills | [Trading](skills/trading/SKILL.md), [ESP-IDF](skills/esp-idf/SKILL.md) |
 | Architecture and repository composition | [Technology and ownership decisions](guides/TECH-STACK.md) |
 | Implemented lifecycle features and specification | [Features](guides/FEATURES.md), [PRD/TAD/ADR](guides/PRD-TAD-ADR-MVP-GTM.md) |
+| Find a shared capability owner from a task phrase | [Single-owner action-first capability index](guides/prd-tad-adr-mvp-gtm-single-owner-action-first-capability-index.md) |
 | Past, current and future product features | [Central roadmap register](catalog/feature-roadmap.json), [derived views](guides/FEATURES.md) |
 | Feature cost and budget continuity | [Cost register](catalog/costs.json), [portfolio cost view](guides/COSTS.md), [`guideline/pd-bp-fm`][gateway] |
 | Validated learning and audience projections | [`guideline/lean-startup`][gateway], [`guideline/pitch-deck`][gateway], [`guideline/business-plan`][gateway] and [`guideline/financial-model`][gateway] |
@@ -56,6 +57,8 @@ The [repository check catalog](test/repositories.json) owns check-owner membersh
 references, `releaseCommon`, and declared `worktreeCleanup`. It does not store lane checkouts.
 The [composition source lock](catalog/composition-source-lock.json) owns accepted composition revisions.
 Follow those existing registries; this page does not repeat their inventories, commands, pins or verdicts.
+The action-first capability index is a read-only navigation view over the fleet registry; it maps task
+phrases to pinned owner sources without replacing the registry, owner plans or evidence.
 
 Planning is centralized in private `huijoohwee/.workspace/.todo`: the TODO contract owns immutable records and
 Kanban owns current task state. The website and Canvas retain migration routes, not writable copies.
