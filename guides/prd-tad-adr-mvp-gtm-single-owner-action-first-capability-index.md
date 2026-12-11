@@ -194,7 +194,7 @@ From a task phrase to an owner source: the reader follows this static view to a 
 
 ### User Journey Flow — Diagram CI-JRN-1
 
-**Diagram CI-JRN-1** · Class: Journey stage map · Notation: flowchart LR · Surface: static Markdown · Version: 1 — 2026-12-11  
+**Diagram CI-JRN-1** · Class: Journey stage map · Notation: flowchart LR · Surface: static Markdown · Version: 1 — 2026-12-11\
 **Caption:** The contributor moves from a task phrase to a pinned owner source; a stale target ends at an explicit gap.
 
 ~~~mermaid
@@ -231,7 +231,7 @@ flowchart LR
 
 ### Workflow Flow — Diagram CI-WFL-1
 
-**Trigger:** A contributor needs the owner of a capability.  
+**Trigger:** A contributor needs the owner of a capability.\
 **Actors:** Contributor, static index, registered owner source.
 
 **Happy path:**
@@ -245,7 +245,7 @@ flowchart LR
 
 **Postcondition:** The contributor has the exact owner source or an explicit unresolved gap; no product effect has run.
 
-**Diagram CI-WFL-1** · Class: User workflow · Notation: sequenceDiagram · Surface: static Markdown · Version: 1 — 2026-12-11  
+**Diagram CI-WFL-1** · Class: User workflow · Notation: sequenceDiagram · Surface: static Markdown · Version: 1 — 2026-12-11\
 **Caption:** The contributor receives a pinned owner path from the index and stops if the source cannot be resolved.
 
 ~~~mermaid
@@ -462,7 +462,7 @@ This view does not normalize transport-specific behaviors. HTTP, browser, MCP/We
 
 ### ADR-CI-1: Derive navigation from existing owners
 
-**Status:** Proposed  
+**Status:** Proposed\
 **Date:** 2026-12-11
 
 #### Context
@@ -535,8 +535,8 @@ No actual reader-time savings or commercial return is claimed.
 | 2. Measure lookup time | Hypothesis that task-first labels reduce navigation steps | Static index / one uncoached timed trial / Product owner | Phase 1 accepted / record elapsed time and path correctness | One session; no user data collection; wait for a reviewer; recheck on reply | Stop if no user is available; do not assign an ETA to external wait |
 | 3. Consider automated refresh | Repeated drift not established | Existing registry checker / no implementation until justified | Two concrete consumers and measured repeated drift / new ADR and owner check | No added spend or always-load bytes; lazy-load any future tool | Stop if existing check or manual refresh is sufficient |
 
-**Reuse rollout:** owner source and checks remain where they are. No compatibility shim or migration is needed.  
-**Deferred ideas:** search UI, generated index, plan deduplication and owner enforcement; each lacks a measured need in this increment.  
+**Reuse rollout:** owner source and checks remain where they are. No compatibility shim or migration is needed.\
+**Deferred ideas:** search UI, generated index, plan deduplication and owner enforcement; each lacks a measured need in this increment.\
 **Milestones:** documentation is the only current milestone. Source integration, publication, deployment, runtime, first collection and repeat demand each require separate owner evidence and authority.
 
 ### Planning Record
@@ -555,11 +555,11 @@ No actual reader-time savings or commercial return is claimed.
 |---|---|---|---|---|---|
 | Internal contributor navigation | Yes, contributors use the workspace | Not applicable; this is not an offer | Not applicable | Not validated as a paid product | None |
 
-**Learn loop:** completed lookup trial and owner-path correctness → successor context after observation.  
-**Learning records:** if an external offer is later proposed, record hypotheses and experiments in the Lean Startup owner; do not create a second learning register here.  
-**Execution-integrity VCCs:** document comparison and local Git object existence only; no runtime, payment, production or revenue VCC is claimed.  
-**Ecosystem dependency:** one source owner per capability from the AOS fleet registry; product pain and behavior stay at their product owner.  
-**Reuse outcome measurement:** compare uncoached time-to-owner and wrong-owner selections before/after, over one bounded trial; no savings or payment is presumed.  
+**Learn loop:** completed lookup trial and owner-path correctness → successor context after observation.\
+**Learning records:** if an external offer is later proposed, record hypotheses and experiments in the Lean Startup owner; do not create a second learning register here.\
+**Execution-integrity VCCs:** document comparison and local Git object existence only; no runtime, payment, production or revenue VCC is claimed.\
+**Ecosystem dependency:** one source owner per capability from the AOS fleet registry; product pain and behavior stay at their product owner.\
+**Reuse outcome measurement:** compare uncoached time-to-owner and wrong-owner selections before/after, over one bounded trial; no savings or payment is presumed.\
 **Roadmap join:** Phase 1 document acceptance; continue only if the owner links stay correct and users can find the right source.
 
 ### From-0-to-1 Coverage Record
