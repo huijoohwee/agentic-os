@@ -43,7 +43,7 @@ source_docs:
   - "agentic-os@d70a38fa12fd08cd3a27e240c26cfd10b2f9a391:guides/FEATURES.md"
   - "agentic-os@d70a38fa12fd08cd3a27e240c26cfd10b2f9a391:catalog/feature-roadmap.json"
   - "agentic-os@a04065f7611e63450f1a0ff1ca37ca65d69a5a1f:catalog/dictionaries/DICTIONARY-COMMAND.md"
-  - "huijoohwee.github.io@f924c1f9a6cfb371f9a34fa89bafdd25e8f1bde7:guidelines/prd-tad-adr-mvp-gtm-guidelines.md"
+  - "https://github.com/huijoohwee/agentic-gateway/blob/b7f09173f7d6178327ed4797a86166ede7559ad1/references/README.md#guidelineprd-tad-adr-mvp-gtm"
 ---
 
 # Single-Owner Action-First Capability Index
@@ -401,7 +401,7 @@ Rows below are a derived view of the fleet registry at AOS `d70a38fa12fd08cd3a27
 | Action / object | Registry ID | Pinned owner source |
 |---|---|---|
 | Define invocation dictionaries | `invocation-dictionaries` | [agentic-os / `catalog/dictionaries/DICTIONARY-COMMAND.md`](https://github.com/huijoohwee/agentic-os/blob/a04065f7611e63450f1a0ff1ca37ca65d69a5a1f/catalog/dictionaries/DICTIONARY-COMMAND.md) |
-| Author planning guidelines | `planning-guidelines` | [huijoohwee.github.io / PRD-TAD-ADR-MVP-GTM guidelines](https://github.com/huijoohwee/huijoohwee.github.io/blob/f924c1f9a6cfb371f9a34fa89bafdd25e8f1bde7/guidelines/prd-tad-adr-mvp-gtm-guidelines.md) |
+| Author planning guidelines | `planning-guidelines` | [Gateway reference index / `guideline/prd-tad-adr-mvp-gtm`](https://github.com/huijoohwee/agentic-gateway/blob/b7f09173f7d6178327ed4797a86166ede7559ad1/references/README.md#guidelineprd-tad-adr-mvp-gtm) |
 | Prompt ADLC sessions | `adlc-prompt` | [agentic-os / `guides/SYSTEM-PROMPT-RUNTIME.md`](https://github.com/huijoohwee/agentic-os/blob/d70a38fa12fd08cd3a27e240c26cfd10b2f9a391/guides/SYSTEM-PROMPT-RUNTIME.md) |
 | Catalog reusable skills | `skills-catalog` | [agentic-os / `runtime/agents/docs/SKILLS.md`](https://github.com/huijoohwee/agentic-os/blob/d70a38fa12fd08cd3a27e240c26cfd10b2f9a391/runtime/agents/docs/SKILLS.md) |
 | Guide Canvas workflows | `canvas-skill` | [agentic-os / `skills/canvas/SKILL.md`](https://github.com/huijoohwee/agentic-os/blob/d70a38fa12fd08cd3a27e240c26cfd10b2f9a391/skills/canvas/SKILL.md) |
