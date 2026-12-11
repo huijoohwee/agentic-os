@@ -114,7 +114,12 @@ exclusions; source review still resolves semantic overlap. Archive/publication s
 
 This is a navigation snapshot of files present in Git trees at the immutable owner commits linked below. Each editable plan stays in its repository; this page does not copy plan content. The repository role is the fleet registry's broad role. For a specific document, follow its declared owner and source references.
 
-Only Git-tracked files are listed. Local `.local-plans/`, `.tmp/`, `.artifacts/`, and worktree-only changes are drafts or workflow evidence; they are not canonical documents and do not establish ownership. Keep those local inputs separate from the tracked owner map. Missing frontmatter values are shown as `—`; do not infer them from filenames.
+Only Git-tracked files are listed. Local `.local-plans/`, `.tmp/`, `.artifacts/`, and worktree-only changes
+are drafts or workflow evidence; they are not canonical documents and do not establish ownership. Keep those
+local inputs separate from the tracked owner map. In the AOS clone, local plans belong in `.local-plans/` or
+an admitted lane; do not recreate the former ignored `undocumented-draft/` directory. A same-named tracked
+folder in a product repository remains that owner's source. Missing frontmatter values are shown as `—`; do
+not infer them from filenames.
 
 A repeated continuity ID can identify related documents or revisions. Use the exact repository, path, declared owner, and revision to distinguish records; the ID alone does not prove a conflict. The local AOS fleet ownership check on 2026-12-11 reported 15 registered repositories, 740 artifacts, 182 planning families, and zero findings (`authority: false`).
 
