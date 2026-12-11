@@ -377,7 +377,7 @@ Rows below are a derived view of the fleet registry at AOS `d70a38fa12fd08cd3a27
 #### Discover and resolve
 
 | Action / object | Registry ID | Pinned owner source | Owner check definition (not run) |
-|---|---|---|---|---|
+|---|---|---|---|
 | Resolve gateway capabilities | `gateway-resolution` | [agentic-gateway / `resolver.mjs`](https://github.com/huijoohwee/agentic-gateway/blob/0d3abf7b79979e7e5a208661730d75dd80cd6c7f/resolver.mjs) | [`npm test` @ `0d3abf7b79979e7e5a208661730d75dd80cd6c7f`](https://github.com/huijoohwee/agentic-gateway/blob/0d3abf7b79979e7e5a208661730d75dd80cd6c7f/package.json#L311) |
 | Resolve pinned owner references | `gateway-references` | [agentic-gateway / `references.mjs`](https://github.com/huijoohwee/agentic-gateway/blob/0d3abf7b79979e7e5a208661730d75dd80cd6c7f/references.mjs) | [`npm run references:check` @ `0d3abf7b79979e7e5a208661730d75dd80cd6c7f`](https://github.com/huijoohwee/agentic-gateway/blob/0d3abf7b79979e7e5a208661730d75dd80cd6c7f/package.json#L323) |
 | Find local points of interest | `geo-local-poi` | [agentic-geo / `src/local-poi.mjs`](https://github.com/huijoohwee/agentic-geo/blob/0c4dd24cff59ad2dc27833896d0a7b58868ad4f8/src/local-poi.mjs) | [`npm run check` @ `0c4dd24cff59ad2dc27833896d0a7b58868ad4f8`](https://github.com/huijoohwee/agentic-geo/blob/0c4dd24cff59ad2dc27833896d0a7b58868ad4f8/package.json#L20) |
