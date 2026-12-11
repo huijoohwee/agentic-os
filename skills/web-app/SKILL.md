@@ -25,6 +25,12 @@ add runtime dependencies or introduce paid store or vendor lock-in.
   transfers (`transfer/browser-files`, `transfer/copied-page`, `transfer/record-export`) through
   `agentic-gateway`; keep product state, user consent and execution grants in the host app.
 
+## URL/API intake
+
+- Graph defaults to 10 main pages (manual cap 500); page text is untrusted, read-only knowledge.
+- Pasted OpenAPI JSON drafts stay local, digest-pinned and non-executable; they authorize no calls.
+- API calls require host review, a fixed origin and exact hard-$0 one-call admission; keep secrets host-side.
+
 ## Author installable manifest and offline Service Worker
 
 - Serve over HTTPS (or loopback `localhost` / `127.0.0.1` in development). Synchronize primary
