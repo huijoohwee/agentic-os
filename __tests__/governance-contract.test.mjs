@@ -311,7 +311,7 @@ test('consumer release enforcement flags weak GitHub consumer profiles', (t) => 
   ]);
 });
 
-test('consumer release enforcement accepts a fully governed GitHub consumer profile', (t) => {
+test('consumer release enforcement accepts opted-in cleanup policies and requires one', (t) => {
   const root = consumerFixture(t, {
     doctor: 'agentic-os doctor',
     lane: 'agentic-os start',
@@ -319,27 +319,6 @@ test('consumer release enforcement accepts a fully governed GitHub consumer prof
     successor: 'agentic-os successor',
     'release:common': 'agentic-os release-common',
     'sync:canonical': 'agentic-os canonical-sync',
-  });
-  const profile = createRepositoryProfile({
-    repository: 'github.com/example/strong-consumer',
-    canonical: {
-      localRef: 'refs/heads/main',
-      remoteRef: 'refs/remotes/origin/main',
-    },
-    adapters: {
-      repository: { id: 'git', version: '1' },
-      provider: { id: 'github', version: '1' },
-    },
-    requiredChecks: ['Integration Gate'],
-    capabilities: ['protected-integration:pull-request'],
-    cleanup: {
-      localBranch: 'retain',
-      remoteBranch: 'retain',
-      remoteTrackingRef: 'retain',
-      unreachableObjects: 'retain',
-      worktreeProjection: 'remove-clean',
-      worktreeRegistration: 'remove-clean',
-    },
   });
   mkdirSync(join(root, '.github/workflows'), { recursive: true });
   writeFileSync(join(root, '.github/workflows/integration.yml'), `name: CI
@@ -351,8 +330,38 @@ jobs:
     steps:
       - run: true
 `);
-  const findings = consumerReleaseEnforcementFindings(root, profile, providerPolicy(profile));
-  assert.equal(findings.every((entry) => entry.ok), true);
+  for (const [worktreePolicy, accepted] of [
+    ['remove-clean', true], ['quarantine', true], ['retain', false],
+  ]) {
+    const profile = createRepositoryProfile({
+      repository: 'github.com/example/strong-consumer',
+      canonical: {
+        localRef: 'refs/heads/main',
+        remoteRef: 'refs/remotes/origin/main',
+      },
+      adapters: {
+        repository: { id: 'git', version: '1' },
+        provider: { id: 'github', version: '1' },
+      },
+      requiredChecks: ['Integration Gate'],
+      capabilities: ['protected-integration:pull-request'],
+      cleanup: {
+        localBranch: 'retain',
+        remoteBranch: 'retain',
+        remoteTrackingRef: 'retain',
+        unreachableObjects: 'retain',
+        worktreeProjection: worktreePolicy,
+        worktreeRegistration: worktreePolicy,
+      },
+    });
+    const findings = consumerReleaseEnforcementFindings(root, profile, providerPolicy(profile));
+    const cleanupFinding = findings.find((entry) => entry.id === 'consumer-cleanup-policy');
+    assert.equal(cleanupFinding.ok, accepted);
+    if (accepted) assert.equal(cleanupFinding.detail, worktreePolicy === 'quarantine'
+      ? 'clean worktrees are quarantined on closeout'
+      : 'clean worktrees are removed on closeout');
+    assert.equal(findings.filter((entry) => !entry.ok).length, accepted ? 0 : 1);
+  }
 });
 
 test('consumer release enforcement requires workflow jobs to match required checks', (t) => {
