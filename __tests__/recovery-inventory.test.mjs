@@ -5,6 +5,7 @@ import {
   chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, unlinkSync,
   writeFileSync, realpathSync, renameSync,
 } from 'node:fs';
+import { observeQuarantineManifest } from '../src/cleanup-manifest.mjs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
@@ -44,6 +45,27 @@ function inventory(root) {
   return collectRecoveryInventory({ cwd: root, canonicalRef: CANONICAL_REF });
 }
 
+test('short files after large ones hash only their own bytes in each inventory', t => {
+  const root = repository(t), dir = join(root, 'data');
+  mkdirSync(dir);
+  const big = join(dir, 'a'), small = join(dir, 'b');
+  writeFileSync(big, Buffer.alloc(65537, 65));
+  writeFileSync(join(root, '.gitignore'), 'data/b\n');
+  commit(root);
+  writeFileSync(small, 'x');
+  const manifest = () => observeQuarantineManifest(dir, { byteCeiling: 65538, entryCeiling: 3 });
+  const first = inventory(root), projection = manifest();
+  writeFileSync(big, Buffer.alloc(65537, 66));
+  const second = inventory(root);
+  assert.equal(second.ignoredRuntimeInventoryDigest, first.ignoredRuntimeInventoryDigest);
+  assert.notEqual(second.trackedInventoryDigest, first.trackedInventoryDigest);
+  assert.notEqual(manifest().digest, projection.digest);
+  writeFileSync(big, Buffer.alloc(65537, 65));
+  assert.deepEqual(manifest(), projection);
+  writeFileSync(small, 'y');
+  assert.notEqual(inventory(root).ignoredRuntimeInventoryDigest, first.ignoredRuntimeInventoryDigest);
+  assert.notEqual(manifest().digest, projection.digest);
+});
 test('explicit retained Git context inventories quarantine without rebinding or writing it', (t) => {
   const root = repository(t), lane = join(root, 'lane');
   writeFileSync(join(root, 'source.md'), 'retained source\n');
