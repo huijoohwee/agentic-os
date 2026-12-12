@@ -217,7 +217,8 @@
     "agentic-os-authority": "bin/agentic-os-authority.mjs",
     "agentic-os-transition": "bin/agentic-os-transition.mjs",
     "agentic-os-mcp": "bin/agentic-os-mcp.mjs",
-    "agentic-os-source-evidence": "bin/agentic-os-source-evidence.mjs"
+    "agentic-os-source-evidence": "bin/agentic-os-source-evidence.mjs",
+    "agentic-os-review": "bin/agentic-os-review.mjs"
   },
   "files": [
     ".agentic-os.json",
@@ -286,6 +287,7 @@
     "guard:install": "node bin/agentic-os.mjs guard-install",
     "guard:main": "node src/guard-main.mjs",
     "mcp": "node bin/agentic-os-mcp.mjs",
+    "review:local": "node bin/agentic-os-review.mjs",
     "feature:rank": "node src/rank.mjs",
     "autonomy:class": "node bin/agentic-os.mjs autonomy-class",
     "observe": "node bin/agentic-os.mjs observe",
