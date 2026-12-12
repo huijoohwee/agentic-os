@@ -1,20 +1,17 @@
 /** Lane worktree lifecycle with atomic branch binding and external byte isolation. */
 import { existsSync, lstatSync, mkdirSync } from 'node:fs';
-import { basename, dirname, join, resolve } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 import { acquireOperationLock, currentBranch, decodeNulFields, finishOperationLock, git, gitLines, headSha, isAncestor, observeGit, observeGitLines, refExists, remoteRefShas, remoteTransport, commonDir, untrackedPaths, worktrees, worktreeCleanupRisks } from './git.mjs';
 import { isLaneRef, laneDirName, laneRef, parseLaneRef } from './lane-id.mjs';
-import { desktopRoot, canonicalCheckoutRoot, assertCheckoutPlacement } from './canonical-resources.mjs';
+import { canonicalCheckoutRoot, assertCheckoutPlacement } from './canonical-resources.mjs';
 import { successorRecordPlan, transition } from './lane-state.mjs';
 import { assertPreservedSuccessorJoins } from './patch-identity.mjs';
 import * as laneRecords from './lane-records.mjs';
 export const LANE_BRANCH_LIMIT = 256;
 function layout(cwd, lane) {
   const root = canonicalCheckoutRoot(commonDir(cwd)), repo = basename(root);
-  const configured = process.env.AGENTIC_OS_WORKTREE_ROOT, desktop = desktopRoot();
-  const app = process.env.CODEX_APP_RUNTIME_GIT_PATH && process.env.CODEX_THREAD_ID && !process.env.NODE_TEST_CONTEXT;
-  const registry = configured ? resolve(configured) : app ? desktop : join(dirname(root), '.worktrees');
-  if (registry === desktop) return lane ? join(registry, lane, repo) : registry;
-  return lane ? join(registry, repo, lane) : join(registry, repo);
+  const registry = join(dirname(root), '.worktrees', repo);
+  return lane ? join(registry, lane) : registry;
 }
 export const worktreeRoot = (cwd = process.cwd()) => layout(cwd);
 export const lanePath = (scope, device, cwd = process.cwd()) => layout(cwd, laneDirName(scope, device));

@@ -6,7 +6,7 @@ import { basename, dirname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { git } from '../src/git.mjs';
 import { createRepositoryProfile } from '../src/governance.mjs';
-import { checkoutId } from '../src/canonical-resources.mjs';
+import { assertCheckoutPlacement, checkoutId } from '../src/canonical-resources.mjs';
 import { checkoutCapacity } from '../bin/agentic-os-admission.mjs';
 import { cleanupWorkflowContext } from '../src/cleanup.mjs';
 import { get, newRecord, put } from '../src/lane-records.mjs';
@@ -57,27 +57,16 @@ test('one registry parent isolates every repository and lane', (t) => {
   const sibling = join(parent, 'repository-two');
   mkdirSync(sibling);
   git(['init', '--quiet', '--initial-branch=main'], { cwd: sibling });
-  const prior = process.env.AGENTIC_OS_WORKTREE_ROOT, app = process.env.CODEX_APP_RUNTIME_GIT_PATH;
-  delete process.env.CODEX_APP_RUNTIME_GIT_PATH;
-  t.after(() => {
-    if (app !== undefined) process.env.CODEX_APP_RUNTIME_GIT_PATH = app;
-    if (prior === undefined) delete process.env.AGENTIC_OS_WORKTREE_ROOT;
-    else process.env.AGENTIC_OS_WORKTREE_ROOT = prior;
-  });
-
-  delete process.env.AGENTIC_OS_WORKTREE_ROOT;
+  const siblingRoot = realpathSync(sibling);
   assert.equal(worktreeRoot(root),
     join(dirname(canonicalRoot), '.worktrees', basename(canonicalRoot)));
-  const registry = join(parent, 'shared-worktree-registry');
-  process.env.AGENTIC_OS_WORKTREE_ROOT = registry;
-  assert.equal(worktreeRoot(root), join(registry, basename(root)));
-  assert.equal(worktreeRoot(sibling), join(registry, basename(sibling)));
+  assert.equal(worktreeRoot(sibling), join(dirname(siblingRoot), '.worktrees', basename(siblingRoot)));
   assert.notEqual(worktreeRoot(root), worktreeRoot(sibling));
   assert.equal(lanePath('focused-change', 'device', root),
-    join(registry, basename(root), 'device--focused-change'));
+    join(dirname(canonicalRoot), '.worktrees', basename(canonicalRoot), 'device--focused-change'));
 });
 
-test('Desktop lanes use the same identity through admission, discovery and END without sharing dependencies', t => {
+test('Desktop runtime uses the canonical sibling root and rejects legacy root overrides', t => {
   const { parent, root, run } = fixture(t), home = join(realpathSync(parent), 'desktop');
   const previous = { ...process.env };
   const env = { CODEX_HOME: home, CODEX_THREAD_ID: 'fixture', CODEX_APP_RUNTIME_GIT_PATH: 'git' };
@@ -91,24 +80,28 @@ test('Desktop lanes use the same identity through admission, discovery and END w
   delete process.env.NODE_TEST_CONTEXT;
   delete process.env.AGENTIC_OS_WORKTREE_ROOT;
   mkdirSync(join(root, 'node_modules'));
-  const registry = join(home, 'worktrees'), repository = 'repository-one';
+  const canonicalRoot = realpathSync(root), registry = join(dirname(canonicalRoot), '.worktrees'), repository = 'repository-one';
   const args = { ref: 'agent/device/first', scope: 'first', device: 'device', cwd: root };
   const first = provision({ ...args, baseSha: run(['rev-parse', 'HEAD']) });
-  assert.equal(first.path, join(registry, 'device--first', repository));
+  assert.equal(first.path, join(registry, repository, 'device--first'));
   assert.equal(existsSync(join(dirname(first.path), 'node_modules')), false);
   assert.equal(cleanupWorkflowContext(root, args.ref, repository).worktreeId, 'device--first');
   assert.throws(() => assertProvisionable(args), { reason: 'blocked-lane-already-exists' });
-  delete process.env.CODEX_THREAD_ID;
-  process.env.AGENTIC_OS_WORKTREE_ROOT = registry;
+  process.env.AGENTIC_OS_WORKTREE_ROOT = join(home, 'worktrees');
+  assert.throws(() => assertProvisionable({ ...args, scope: 'second', ref: 'agent/device/second' }),
+    { reason: 'blocked-worktree-root-override' });
+  assert.equal(existsSync(join(home, 'worktrees')), false);
+  delete process.env.AGENTIC_OS_WORKTREE_ROOT;
   const second = assertProvisionable({ ...args, scope: 'second', ref: 'agent/device/second' });
-  assert.equal(second.path, join(registry, 'device--second', repository));
+  assert.equal(second.path, join(registry, repository, 'device--second'));
   const ids = [first, second].map(row => checkoutId(row.path));
   assert.deepEqual(ids, ['device--first', 'device--second']);
+  assert.equal(checkoutId(join(home, 'worktrees', 'device--legacy', repository)), 'device--legacy');
+  assert.throws(() => assertCheckoutPlacement(join(home, 'worktrees', 'device--bad', repository), [],
+    { canonical: root, creating: true, lane: 'device--bad' }), { reason: 'blocked-worktree-root' });
   const members = ids.map(worktreeId => ({ child: { source: { repository }, context: { worktreeId } } }));
   assert.equal(checkoutCapacity({ members, manifest: {} }, repository, [first, second]).consumed, 2);
-  process.env.AGENTIC_OS_WORKTREE_ROOT = join(registry, 'extra');
-  assert.throws(() => assertProvisionable(args), { reason: 'blocked-codex-worktree-root' });
-  assert.equal(existsSync(join(registry, 'extra')), false);
+  assert.equal(existsSync(join(home, 'worktrees', 'device--bad', repository)), false);
 });
 
 test('lane inventory stays bounded while exact ref batches partition classification', (t) => {
@@ -177,21 +170,17 @@ test('five task registrations are allowed; detached and missing registrations co
   assert.equal(run(['branch', '--list', 'agent/device/next']), '');
 });
 
-test('nested registry overrides fail before writes, including other clones and symlink aliases', t => {
+test('nested placement is rejected, including other clones and symlink aliases', t => {
   const { root, parent, run } = fixture(t), task = join(parent, 'task'), other = join(parent, 'other');
   run(['worktree', 'add', '--detach', task, 'HEAD']);
   mkdirSync(other); git(['init', '--quiet'], { cwd: other });
   const alias = join(parent, 'alias'); symlinkSync(other, alias, 'dir');
-  const previous = process.env.AGENTIC_OS_WORKTREE_ROOT;
-  t.after(() => {
-    if (previous === undefined) delete process.env.AGENTIC_OS_WORKTREE_ROOT;
-    else process.env.AGENTIC_OS_WORKTREE_ROOT = previous;
-  });
   for (const owner of [root, task, other, alias]) {
-    process.env.AGENTIC_OS_WORKTREE_ROOT = join(owner, 'nested');
-    assert.throws(() => assertProvisionable({ ref: 'agent/device/next', scope: 'next', device: 'device', cwd: root }),
+    const candidate = join(owner, 'nested', 'repository-one', 'device--next');
+    assert.throws(() => assertCheckoutPlacement(candidate, [],
+      { canonical: root, creating: true, lane: 'device--next' }),
       { reason: 'blocked-nested-checkout' });
-    assert.equal(existsSync(join(owner, 'nested')), false);
+    assert.equal(existsSync(candidate), false);
   }
 });
 

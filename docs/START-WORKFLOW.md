@@ -3,8 +3,10 @@
 External artifacts alone need no Git lane or END. Reserve repo paths only.
 Run `npm run lane -- <scope> --write=<paths> [--plan=<PRD-path>]` from canonical.
 Edit only in the registered checkout printed by START. Keep its ref.
-Desktop uses `$CODEX_HOME/worktrees/<device>--<lane>/<repo>`. Elsewhere use `.worktrees/<repo>/<device>--<lane>`.
-`AGENTIC_OS_WORKTREE_ROOT` overrides the registry. Keep dependencies and writable fixtures lane-local.
+Every environment, including Desktop, uses the sibling `.worktrees/<repo>/<device>--<lane>` registry.
+For this workspace the registry root is `/Users/huijoohwee/Documents/GitHub/.worktrees`.
+`$CODEX_HOME/worktrees` and `AGENTIC_OS_WORKTREE_ROOT` are forbidden for new lanes. Existing legacy
+registrations remain readable for closeout. Keep dependencies and writable fixtures lane-local.
 Routine work needs no mission; navigation never enrolls a task.
 Resume an open, unqueued PR with history intact. Scope expansion is explicit.
 Follow [fleet rules](../guides/prd-tad-adr-mvp-gtm-fleet-registry.md#operator-rules).
