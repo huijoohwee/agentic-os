@@ -256,3 +256,36 @@ design remain unchanged. Fresh successor validation and protected checks own rel
 provider integration, retirement, recoverable cleanup and canonical sync retain separate
 receipts in workspace artifact `end-adlc-four-worktrees-20261004`. No Prod runtime binding
 or measured buyer outcome is introduced. This continuation adds zero runtime modules.
+
+## Instruction audit replay (ADLC-HARNESS-001@0.4.0)
+
+Recheck the exact rule text before skipping a previously audited claim. A passing behavior test
+can coexist with a stale source reference. In #881 the placement tests passed after a rewrite,
+but row 17 of `audit/instruction-audit.jsonl` still described the first commit.
+
+From a clone with both objects, run the following offline. Use the source commit as the candidate
+for the positive control. The later candidate below should return `reopen` and exit 1.
+
+```sh
+npm run --silent instruction-audit -- --replay=17 \
+  --source=9b3c060e79b8cb084850d0e5198a857d176ee258 \
+  --candidate=750eb7c86c7b7a8b516313619c719cc34b602865
+```
+
+Replay checks one unchanged log row and one contiguous Markdown range, including original line endings.
+Missing objects, edited rows, unsupported ranges and ambiguous text require review. A byte match alone
+grants no verification. Preserve older rows. After reviewing changed text, append a new source binding
+and reference its private check result. Flagged rules remain outside this pilot.
+
+Run `npm run --silent instruction-audit -- --tokens` for the file breakdown. The MIT-licensed
+`agentic-os/lexical/v1` tokenizer in `scripts/instruction-audit.mjs` counts lossless UTF-8 text per file.
+One token is a maximal ASCII word (letters, digits and underscores), a run of spaces and tabs,
+or one other Unicode code point. No normalization or separators are added. At `255beedb` the
+always-load list plus the runtime prompt measured 37,161 bytes and 13,194 tokens. The separate
+byte gates remain in force. This metric cannot estimate billed usage.
+
+The existing local and CI selectors run `node --test __tests__/evidence-doc.test.mjs` for these inputs.
+It checks the active placement row and the token ceiling even on shallow CI checkouts.
+In the reserved lane, run `npm run --silent instruction-audit -- --admit=adlc-harness-001-placement`
+to validate the task and scope before running its behavior check. Preserve stray files and request
+explicit readmission for any scope change. Admission never starts an agent or approves a release.

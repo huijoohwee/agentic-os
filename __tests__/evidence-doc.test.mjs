@@ -12,7 +12,8 @@ import {
   PROOF_KINDS,
   readinessClaims,
 } from '../src/readiness-proof.mjs';
-import { buildInventory, compactInventory } from '../scripts/instruction-audit.mjs';
+import { hash } from '../bin/agentic-os-test-inputs.mjs';
+import { buildInventory, compactInventory, checkInstruction, instructionBudget, replayInstruction, validateAuditTask } from '../scripts/instruction-audit.mjs';
 
 export const READINESS_PROOF = Object.freeze({
   schema: CONTRACT_PROOF_SCHEMA,
@@ -240,4 +241,96 @@ test('instruction inventory CLI supports absolute roots, stable JSON, and reject
 
   writeFileSync(join(fixture, 'guides/nested/overview.mdx'), Buffer.from([0xff, 0xfe]));
   assert.throws(() => buildInventory(fixture), /not valid UTF-8/u);
+});
+
+const pilot = 'adlc-harness-001-placement';
+const logPath = 'audit/instruction-audit.jsonl';
+const startPath = 'docs/START-WORKFLOW.md';
+
+test('the placement audit row still covers the exact instructions and the lexical cap holds', () => {
+  const proof = checkInstruction(root, pilot);
+  assert.equal(proof.locator, 'docs/START-WORKFLOW.md:6-9');
+  assert.equal(proof.tokenizer, 'agentic-os/lexical/v1');
+  assert.equal(proof.cap, 13194);
+  assert.ok(proof.tokens > 0 && proof.tokens <= proof.cap);
+});
+
+function auditFixture(t) {
+  const dir = realpathSync(mkdtempSync(join(tmpdir(), 'instruction-replay-')));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const run = (...args) => execFileSync('git', args, { cwd: dir, encoding: 'utf8' }).trim();
+  run('init', '-q', '-b', 'main');
+  run('config', 'core.autocrlf', 'false');
+  run('config', 'user.name', 'Audit Fixture');
+  run('config', 'user.email', 'audit@example.invalid');
+  const put = (path, text) => {
+    mkdirSync(join(dir, path, '..'), { recursive: true });
+    writeFileSync(join(dir, path), text);
+  };
+  const commit = () => {
+    run('add', '-A');
+    run('commit', '-qm', 'fixture');
+    return run('rev-parse', 'HEAD');
+  };
+  const text = 'Keep the lane local. 🧪\r\nSecond line.\n';
+  const row = { 'path:line': startPath + ':2-3', sha256: hash(text), verdict: 'ENFORCE',
+    evidence: 'Check placement', validation: '__tests__/worktree-inventory.test.mjs' };
+  put(logPath, JSON.stringify(row) + '\n');
+  put(startPath, '# Heading\n' + text);
+  put('AGENTS.md', 'Agent');
+  put('guides/SYSTEM-PROMPT-RUNTIME.md', 'Prompt');
+  const original = commit();
+  return { dir, run, put, commit, row, text, original };
+}
+
+test('offline replay binds the original log row and raw bytes, never an executor verdict', t => {
+  const { dir, put, commit, original, row, text } = auditFixture(t);
+  const replay = candidate => replayInstruction(dir, 1, original, candidate);
+  const match = replay(original);
+  assert.equal(match.status, 'matched');
+  assert.equal(match.verified, false);
+  assert.equal(match.receipt_id, null);
+  assert.equal(match.authority, false);
+  put(startPath, '# Heading\n' + text.replace('\r', ''));
+  const changed = commit();
+  const command = spawnSync(process.execPath, ['scripts/instruction-audit.mjs', `--root=${dir}`, '--replay=1',
+    `--source=${original}`, `--candidate=${changed}`], { cwd: root, encoding: 'utf8' });
+  assert.equal(command.status, 1);
+  assert.equal(JSON.parse(command.stdout).status, 'reopen');
+  assert.throws(() => replayInstruction(dir, 1, changed, original), /original digest unproven/u);
+  assert.throws(() => replay('main'), /exact local commit/u);
+  put(startPath, '# Heading\n' + text + text);
+  assert.equal(replay(commit()).status, 'reopen');
+  put(startPath, '# Heading\n');
+  assert.equal(replay(commit()).actual, null);
+  put(logPath, JSON.stringify({ ...row, verdict: 'KEEP' }) + '\n');
+  assert.throws(() => replay(commit()), /changed row/u);
+});
+
+test('audit budget accepts the exact cap and refuses one additional token or stale text', t => {
+  const { dir, put, row, text, original } = auditFixture(t);
+  const line = JSON.stringify({ ...row, sourceRevision: original, receipt_id: pilot }) + '\n';
+  put(logPath, line);
+  const { tokens, cap } = instructionBudget(dir);
+  const filler = '!'.repeat(cap - tokens);
+  put('AGENTS.md', 'Agent' + filler);
+  assert.equal(checkInstruction(dir, pilot).tokens, cap);
+  put('AGENTS.md', 'Agent' + filler + '!');
+  assert.throws(() => checkInstruction(dir, pilot), /13195 > 13194.*reduce instructions/u);
+  put(startPath, '# Heading\n' + text.replace('Keep', 'Move'));
+  assert.throws(() => checkInstruction(dir, pilot), /START-WORKFLOW.md:2-3.*re-evaluate/u);
+  put(logPath, line + line);
+  assert.throws(() => checkInstruction(dir, pilot), /exactly one row/u);
+});
+
+test('the pilot rejects incomplete tasks and scope drift before the named check', () => {
+  const task = { id: pilot, repository: 'repo', base: 'a'.repeat(40), accept: 'Check placement',
+    scope: ['docs'], check: '__tests__/worktree-inventory.test.mjs',
+    bounds: { attempts: 2, milliseconds: 1_800_000, tokens: 300_000 } };
+  validateAuditTask(task, [startPath]);
+  for (const key of Object.keys(task)) assert.throws(() => validateAuditTask({ ...task, [key]: undefined }, []));
+  for (const file of ['docs2/untracked.md', 'stray.md', 'src/staged.mjs'])
+    assert.throws(() => validateAuditTask(task, [startPath, file]), /outside task scope.*preserve/u);
+  assert.throws(() => validateAuditTask({ ...task, check: 'echo passed' }, []));
+  assert.throws(() => validateAuditTask({ ...task, bounds: { ...task.bounds, attempts: 3 } }, []));
 });

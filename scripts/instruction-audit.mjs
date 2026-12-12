@@ -1,10 +1,17 @@
 #!/usr/bin/env node
-/** Build a deterministic inventory of tracked Markdown instruction sources. */
+/** Inventory tracked instructions and replay their audit evidence offline. */
 import { execFileSync } from 'node:child_process';
-import { lstatSync, readFileSync } from 'node:fs';
-import { basename, isAbsolute, join, resolve } from 'node:path';
+import { lstatSync, readFileSync, realpathSync } from 'node:fs';
+import { isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { TextDecoder } from 'node:util';
+
+import { alwaysLoadFiles, RUNTIME_PROMPT_CONTRACT } from '../bin/agentic-os-doc-budget.mjs';
+import { hash, LIMITS, readGit, readRegular, safePath, snapshot } from '../bin/agentic-os-test-inputs.mjs';
+
+import { currentBranch } from '../src/git.mjs';
+import { get as getLane } from '../src/lane-records.mjs';
+import { isBoundLane } from '../src/guard-main.mjs';
 
 export const INVENTORY_SCHEMA = 'agentic-os/instruction-inventory/v1';
 export const CLASSIFICATION_NOTE = 'Claim classes are heuristic; read the source text at each path and line.';
@@ -151,7 +158,164 @@ export function compactInventory(inventory) {
   };
 }
 
+const AUDIT_LOG = 'audit/instruction-audit.jsonl';
+const REVISION = /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/u;
+const DIGEST = /^[0-9a-f]{64}$/u;
+const TASK_ID = /^[a-z0-9][a-z0-9-]{0,63}$/u;
+const TOKEN_CAP = 13194;
+const PLACEMENT = '__tests__/worktree-inventory.test.mjs';
+
+function requireAudit(ok, message) {
+  if (!ok) throw Error('instruction audit: ' + message);
+}
+
+// Lossless offline lexical measure, separate from model usage or cash cost.
+export function instructionBudget(root) {
+  root = realpathSync(root);
+  const paths = [...alwaysLoadFiles(root).map(file => relative(root, file).split(sep).join('/')), RUNTIME_PROMPT_CONTRACT.path];
+  const files = paths.map(path => {
+    const { text, digest } = readRegular(root, path);
+    requireAudit(hash(text) === digest, `${path}: use canonical UTF-8 without a BOM`);
+    return { path, bytes: Buffer.byteLength(text), tokens: text.match(/[a-zA-Z0-9_]+|[ \t]+|[^]/gu)?.length ?? 0 };
+  });
+  const total = field => files.reduce((sum, file) => sum + file[field], 0);
+  return { tokenizer: 'agentic-os/lexical/v1', files, bytes: total('bytes'), tokens: total('tokens'), cap: TOKEN_CAP };
+}
+
+function readClaim(row) {
+  const locator = row?.['path:line'] ?? row?.path;
+  const match = typeof locator === 'string' && locator.match(/^([a-zA-Z0-9_./-]+):([1-9]\d{0,5})(?:-([1-9]\d{0,5}))?$/u);
+  requireAudit(match && MARKDOWN.test(match[1]) && typeof row.sha256 === 'string' && DIGEST.test(row.sha256),
+    `${AUDIT_LOG}: require a Markdown path, inclusive line range and SHA-256`);
+  const first = Number(match[2]), last = Number(match[3] ?? match[2]);
+  requireAudit(last >= first, `${locator}: correct the line range`);
+  return { locator, path: safePath(match[1]), first, last, expected: row.sha256 };
+}
+
+// Keep line endings (including CRLF) and reject ambiguous repeated text.
+function fingerprint(text, { first, last }) {
+  const lines = text.match(/[^\n]*\n|[^\n]+$/gu) ?? [];
+  if (last > lines.length) return { digest: null, unique: false };
+  const block = lines.slice(first - 1, last).join('');
+  const framed = '\n' + text, needle = '\n' + block;
+  return { digest: hash(block), unique: framed.indexOf(needle) === framed.lastIndexOf(needle) };
+}
+
+function committedText(root, revision, path) {
+  requireAudit(typeof revision === 'string' && REVISION.test(revision)
+    && readGit(root, ['cat-file', '-t', revision]).trim() === 'commit', 'supply an exact local commit ID');
+  const entry = readGit(root, ['ls-tree', '-z', revision, '--', `:(literal)${path}`]);
+  const oid = entry.match(/^100(?:644|755) blob ([a-f0-9]+)\t/u)?.[1];
+  requireAudit(oid && Number(readGit(root, ['cat-file', '-s', oid])) <= LIMITS.fileBytes,
+    `${revision}:${path}: restore the bounded regular source or review it manually`);
+  const bytes = readGit(root, ['cat-file', 'blob', oid], { binary: true });
+  return new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes);
+}
+
+export function replayInstruction(root, line, source, candidate) {
+  requireAudit(Number.isSafeInteger(line) && line > 0, 'choose a positive audit row');
+  const at = revision => committedText(root, revision, AUDIT_LOG).split('\n')[line - 1];
+  const raw = at(source);
+  requireAudit(raw && raw === at(candidate), `${AUDIT_LOG}:${line}: missing or changed row, review the log`);
+  const row = JSON.parse(raw), claim = readClaim(row);
+  const original = fingerprint(committedText(root, source, claim.path), claim);
+  requireAudit(original.unique && original.digest === claim.expected,
+    `${claim.locator}: original digest unproven, locate the exact reviewed revision`);
+  const current = source === candidate ? original : fingerprint(committedText(root, candidate, claim.path), claim);
+  const matches = current.unique && current.digest === claim.expected;
+  return { line, source, candidate, locator: claim.locator, expected: claim.expected, actual: current.digest,
+    status: matches ? 'matched' : 'reopen', authority: false, verified: false,
+    receipt_id: row.receipt_id ?? null, next: matches ? 'Check the task receipt and independent result.'
+      : `${claim.locator}: review changed, missing or ambiguous text before reuse.` };
+}
+
+function pilotRow(root, id) {
+  requireAudit(typeof id === 'string' && TASK_ID.test(id), 'supply a valid receipt_id');
+  const rows = readRegular(root, AUDIT_LOG).text.trimEnd().split('\n').map(line => JSON.parse(line));
+  const matches = rows.filter(row => row.receipt_id === id);
+  requireAudit(matches.length === 1, `${AUDIT_LOG}: expected exactly one row for ${id}`);
+  const [row] = matches;
+  requireAudit(row.verdict === 'ENFORCE' && row.validation === PLACEMENT && typeof row.sourceRevision === 'string'
+    && REVISION.test(row.sourceRevision), `${AUDIT_LOG}: pin the reviewed placement rule and its check`);
+  return row;
+}
+
+export function checkInstruction(root, id) {
+  root = realpathSync(root);
+  const row = pilotRow(root, id), claim = readClaim(row);
+  requireAudit(claim.path === 'docs/START-WORKFLOW.md', 'placement check only covers docs/START-WORKFLOW.md');
+  const file = readRegular(root, claim.path), current = fingerprint(file.text, claim);
+  requireAudit(hash(file.text) === file.digest && current.unique && current.digest === claim.expected,
+    `${claim.locator}: instruction changed or ambiguous, re-evaluate the rule and append new evidence`);
+  const { tokenizer, bytes, tokens, cap } = instructionBudget(root);
+  requireAudit(tokens <= cap, `AGENTS.md + docs/ + runtime prompt: ${tokens} > ${cap} tokens, reduce instructions or load detail on demand`);
+  return { id, locator: claim.locator, sha256: current.digest, tokenizer, bytes, tokens, cap };
+}
+
+// Admission is local to one already reserved lane. The task cannot choose an executable.
+export function validateAuditTask(task, paths) {
+  const { id, repository, base, accept, scope, check, bounds } = task;
+  requireAudit(typeof id === 'string' && TASK_ID.test(id) && typeof repository === 'string' && repository.trim()
+    && typeof base === 'string' && REVISION.test(base) && typeof accept === 'string' && accept.trim()
+    && check === PLACEMENT && Array.isArray(scope) && scope.length && scope.every(path => safePath(path))
+    && bounds?.attempts === 2 && bounds?.milliseconds === 1_800_000 && bounds?.tokens === 300_000,
+    'bind id, repository, base, acceptance, exact check, write scope and limits before checking');
+  for (const file of paths) {
+    requireAudit(scope.some(path => file === path || file.startsWith(path + '/')),
+      `${file}: outside task scope, preserve the change and request explicit readmission`);
+  }
+}
+
+function admit(root, id) {
+  const ref = currentBranch(root);
+  requireAudit(isBoundLane(ref, root), 'run from the registered START lane');
+  const lane = getLane(ref, root), row = pilotRow(root, id);
+  requireAudit(['active', 'published'].includes(lane?.state) && lane.worktree === root
+    && lane.baseSha === row.sourceRevision, 'stale or missing lane, recheck the protected base and reservation');
+  const profile = JSON.parse(committedText(root, lane.baseSha, '.agentic-os.json'));
+  requireAudit(lane.base === profile.canonical.remoteRef, 'restore the original protected ref');
+  const task = { id, repository: profile.repository, base: lane.baseSha, accept: row.evidence,
+    scope: lane.writePaths, check: row.validation, bounds: { attempts: 2, milliseconds: 1_800_000, tokens: 300_000 } };
+  const { identity, changed, before, after } = snapshot({ root, base: lane.base });
+  requireAudit(identity.baseRevision === task.base && identity.requestedBase === task.base,
+    'protected base moved, refresh the lane and review the change');
+  const staged = readGit(root, ['diff', '--cached', '--no-renames', '--name-only', '-z', 'HEAD']).split('\0').filter(Boolean);
+  validateAuditTask(task, [...changed, ...staged]);
+  const rule = checkInstruction(root, id), source = before.get(readClaim(row).path);
+  requireAudit(source && fingerprint(source.text, readClaim(row)).digest === rule.sha256,
+    `${rule.locator}: original text differs from the pinned source, review it before checking`);
+  requireAudit(before.has(task.check) && before.get(task.check).digest === after.get(task.check)?.digest,
+    `${task.check}: missing or edited check, require both definitions and independent review`);
+  return { task, rule, ref, identity, changed };
+}
+
+function auditMode(args, cwd) {
+  const fields = new Map();
+  for (const arg of args) {
+    const m = arg.match(/^--(tokens|replay|source|candidate|root)(?:=(.+))?$/u);
+    requireAudit(m && !fields.has(m[1]) && (m[1] === 'tokens') === (m[2] === undefined),
+      `unknown or duplicate option: ${arg}`);
+    fields.set(m[1], m[2]);
+  }
+  const root = parseRootArgs(fields.has('root') ? [`--root=${fields.get('root')}`] : [], cwd);
+  fields.delete('root');
+  if (fields.size === 1 && fields.has('tokens')) return instructionBudget(root);
+  requireAudit(fields.size === 3 && /^[1-9]\d{0,5}$/u.test(fields.get('replay')),
+    'use --replay=<row> --source=<commit> --candidate=<commit>');
+  return replayInstruction(root, Number(fields.get('replay')), fields.get('source'), fields.get('candidate'));
+}
+
 export function main(args = process.argv.slice(2), cwd = process.cwd()) {
+  if (args.length === 1 && args[0].startsWith('--admit=')) {
+    const { task, rule, changed } = admit(realpathSync(cwd), args[0].slice(8));
+    process.stdout.write(JSON.stringify({ task, rule, changed, authority: false }) + '\n');
+    return 0;
+  }
+  if (args.some(arg => arg === '--tokens' || arg.startsWith('--replay='))) {
+    const report = auditMode(args, cwd);
+    process.stdout.write(JSON.stringify(report) + '\n');
+    return report.status === 'reopen' || report.tokens > report.cap ? 1 : 0;
+  }
   const options = parseOptions(args, cwd);
   const inventory = buildInventory(options.root);
   process.stdout.write(`${JSON.stringify(options.compact ? compactInventory(inventory) : inventory)}\n`);
