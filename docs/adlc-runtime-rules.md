@@ -2,7 +2,7 @@
 schema: agentic-os/adlc-guidelines/v1
 title: ADLC Runtime Rules
 doc_type: guidelines
-version: 1.4.8
+version: 1.4.9
 owner: agentic-os
 universal_scope: false
 supersedes: agentic-sdlc
@@ -16,24 +16,30 @@ lifecycle_status: active
 ---
 # ADLC Runtime Rules
 
-- Global repo/worktree: USD 0/effect/budget; FOSS/free; verified license; no paid/add-ons/overages/upgrades.
-- Each effect needs exact current provider proof: hard $0 cap or deny at quota exhaustion.
-  Free allowances/snapshots/alerts fail; unknown cost/headroom blocks. Emit actual/null cost fields per effect.
-- Core: START → finish authorized work → check → LAND/publish → END. Reuse one PR and exact current evidence.
-- Bind a Mission for material or coordinated work; routine scoped work stays standalone.
-- END uses [RELEASE](RELEASE-WORKFLOW.md); selected [DEPLOY](../guides/DEPLOY-WORKFLOW.md).
-- Changes require [review](../guides/REVIEW-PREVIEW.md); evaluator != implementer, no self-graded verdict.
-  Dev: protected push CI; served SHA is read back.
-- Minimize time-to-production: smallest useful diff; fix owners, remove replacements.
-- Reject forks and overrides per [fleet rules](../guides/prd-tad-adr-mvp-gtm-fleet-registry.md#operator-rules).
-- Sprint: TTP ETA+time/byte/module caps; refresh on drift. External: blocker/condition/recheck, no ETA.
-- One owner/candidate/effect; disjoint work; reuse proof/event waits.
-  Stale checks: `../guides/VALIDATION-ECONOMY-EXECUTION.md`.
-- Shared UI: [ownership](../guides/DESIGN-SYSTEM-OWNERSHIP.md).
-- Batch material PRD/TAD/ADR/MVP/GTM updates; no per-turn records. Shared owners: [DOCUMENTS](../DOCUMENTS.md).
-- Prompt: LF UTF-8 <=1KB; code points secondary; tokens advisory.
-- Declare always-load deltas; replace/lazy-load/reject.
-- Root/upstream `npm run evals` runs continuously in CI; consumers reference, never copy.
-- On demand: `../guides/AUTONOMOUS-GOAL-PURSUIT.md`.
-- Exact head; separate receipt per proof, retire, cleanup, sync, deploy and rollback. Current owner approves target.
-- Canonical read-only; disjoint paths; exact reserved diffs land by protected merge.
+## Start once
+
+- Fix the [owner](../guides/prd-tad-adr-mvp-gtm-fleet-registry.md#operator-rules). Minimize the diff.
+- Set ETA and time/byte/module caps. Refresh on drift. For waits give the blocker and recheck, no ETA.
+- [START](START-WORKFLOW.md) from canonical. Edit disjoint reserved paths only in the lane.
+- Bind a Mission for material or coordinated work. Routine work stays standalone.
+- Batch material [PRD/TAD/ADR/MVP/GTM](../DOCUMENTS.md) changes. Skip per-turn records.
+
+## Check and hand off
+
+- One owner per effect. Pin its protected revision. Remove replaced code. Reject forks and overrides.
+- Reuse [checks](../guides/VALIDATION-ECONOMY-EXECUTION.md) on exact inputs and scope. Check gaps once.
+- LAND one PR per scope. Get independent [review](../guides/REVIEW-PREVIEW.md) and green CI on the exact head.
+- [END](RELEASE-WORKFLOW.md) from canonical. Reuse valid grants. Ask only for uncovered effects.
+- Verify protected push CI and any served revision. Resume on events.
+- Pass ref, diff, checks, risk and next action. [Deploy](../guides/DEPLOY-WORKFLOW.md) separately.
+- Require authority and receipts per merge, sync, retirement, cleanup, deploy and rollback.
+
+## Limits
+
+- USD 0 per effect and budget. Verify FOSS licenses. No paid plans, upgrades, add-ons or overages.
+- Verify a hard $0 cap or deny at quota with current provider proof. Allowances, snapshots and alerts fail.
+- Unknown cost or headroom blocks. Record actual cost or null per effect.
+- Prompt ≤1,000 UTF-8 bytes, LF. Code points secondary, tokens advisory.
+- Declare always-load byte changes. Replace, defer or reject.
+- CI runs upstream `npm run evals`. Consumers reference it and never copy it.
+- Load [shared UI](../guides/DESIGN-SYSTEM-OWNERSHIP.md) and [autonomy](../guides/AUTONOMOUS-GOAL-PURSUIT.md) on demand.
