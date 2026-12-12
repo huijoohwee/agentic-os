@@ -12,7 +12,10 @@ import {
   PROOF_KINDS,
   readinessClaims,
 } from '../src/readiness-proof.mjs';
-import { buildInventory, compactInventory } from '../scripts/instruction-audit.mjs';
+import { newRecord, put as putLane } from '../src/lane-records.mjs';
+import { hash } from '../bin/agentic-os-test-inputs.mjs';
+import { buildInventory, compactInventory, checkInstruction, instructionBudget,
+  replayInstruction, validateAuditTask, placementProbe, auditTask } from '../scripts/instruction-audit.mjs';
 
 export const READINESS_PROOF = Object.freeze({
   schema: CONTRACT_PROOF_SCHEMA,
@@ -240,4 +243,189 @@ test('instruction inventory CLI supports absolute roots, stable JSON, and reject
 
   writeFileSync(join(fixture, 'guides/nested/overview.mdx'), Buffer.from([0xff, 0xfe]));
   assert.throws(() => buildInventory(fixture), /not valid UTF-8/u);
+});
+
+const pilot = 'adlc-harness-001-placement';
+const logPath = 'audit/instruction-audit.jsonl';
+const startPath = 'docs/START-WORKFLOW.md';
+
+test('the placement audit row still covers the exact instructions and the lexical cap holds', () => {
+  const proof = checkInstruction(root, pilot);
+  assert.equal(proof.locator, 'docs/START-WORKFLOW.md:6-9');
+  assert.equal(proof.tokenizer, 'agentic-os/lexical/v1');
+  assert.equal(proof.cap, 13194);
+  assert.ok(proof.tokens > 0 && proof.tokens <= proof.cap);
+});
+
+function auditFixture(t) {
+  const dir = realpathSync(mkdtempSync(join(tmpdir(), 'instruction-replay-')));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const run = (...args) => execFileSync('git', args, { cwd: dir, encoding: 'utf8' }).trim();
+  run('init', '-q', '-b', 'main');
+  run('config', 'core.autocrlf', 'false');
+  run('config', 'user.name', 'Audit Fixture');
+  run('config', 'user.email', 'audit@example.invalid');
+  const put = (path, text) => {
+    mkdirSync(join(dir, path, '..'), { recursive: true });
+    writeFileSync(join(dir, path), text);
+  };
+  const commit = () => {
+    run('add', '-A');
+    run('commit', '-qm', 'fixture');
+    return run('rev-parse', 'HEAD');
+  };
+  const text = 'Keep the lane local. 🧪\r\nSecond line.\n';
+  const row = { 'path:line': startPath + ':2-3', sha256: hash(text), verdict: 'ENFORCE',
+    evidence: 'Check placement', validation: '__tests__/worktree-inventory.test.mjs' };
+  put(logPath, JSON.stringify(row) + '\n');
+  put(startPath, '# Heading\n' + text);
+  put('AGENTS.md', 'Agent');
+  put('guides/SYSTEM-PROMPT-RUNTIME.md', 'Prompt');
+  const original = commit();
+  return { dir, run, put, commit, row, text, original };
+}
+
+test('offline replay binds the original log row and raw bytes, never an executor verdict', t => {
+  const { dir, put, commit, original, row, text } = auditFixture(t);
+  const replay = candidate => replayInstruction(dir, 1, original, candidate);
+  const match = replay(original);
+  assert.equal(match.status, 'matched');
+  assert.equal(match.verified, false);
+  assert.equal(match.receipt_id, null);
+  assert.equal(match.authority, false);
+  put(startPath, '# Heading\n' + text.replace('\r', ''));
+  const changed = commit();
+  const command = spawnSync(process.execPath, ['scripts/instruction-audit.mjs', `--root=${dir}`, '--replay=1',
+    `--source=${original}`, `--candidate=${changed}`], { cwd: root, encoding: 'utf8' });
+  assert.equal(command.status, 1);
+  assert.equal(JSON.parse(command.stdout).status, 'reopen');
+  assert.throws(() => replayInstruction(dir, 1, changed, original), /original digest unproven/u);
+  assert.throws(() => replay('main'), /exact local commit/u);
+  put(startPath, '# Heading\n' + text + text);
+  assert.equal(replay(commit()).status, 'reopen');
+  put(startPath, '# Heading\n');
+  assert.equal(replay(commit()).actual, null);
+  put(logPath, JSON.stringify({ ...row, verdict: 'KEEP' }) + '\n');
+  assert.throws(() => replay(commit()), /changed row/u);
+});
+
+test('audit budget accepts the exact cap and refuses one additional token or stale text', t => {
+  const { dir, put, row, text, original } = auditFixture(t);
+  const line = JSON.stringify({ ...row, sourceRevision: original, receipt_id: pilot }) + '\n';
+  put(logPath, line);
+  const { tokens, cap } = instructionBudget(dir);
+  const filler = '!'.repeat(cap - tokens);
+  put('AGENTS.md', 'Agent' + filler);
+  assert.equal(checkInstruction(dir, pilot).tokens, cap);
+  put('AGENTS.md', 'Agent' + filler + '!');
+  assert.throws(() => checkInstruction(dir, pilot), /13195 > 13194.*reduce instructions/u);
+  put(startPath, '# Heading\n' + text.replace('Keep', 'Move'));
+  assert.throws(() => checkInstruction(dir, pilot), /START-WORKFLOW.md:2-3.*re-evaluate/u);
+  put(logPath, line + line);
+  assert.throws(() => checkInstruction(dir, pilot), /exactly one row/u);
+});
+
+test('the pilot rejects incomplete tasks and scope drift before the named check', () => {
+  const task = { id: pilot, repository: 'repo', base: 'a'.repeat(40), accept: 'Check placement',
+    scope: ['docs'], check: '__tests__/worktree-inventory.test.mjs',
+    bounds: { attempts: 2, milliseconds: 1_800_000, turnsPerAttempt: 30, tokens: 300_000, spendUsd: 0 } };
+  validateAuditTask(task, [startPath]);
+  for (const key of Object.keys(task)) assert.throws(() => validateAuditTask({ ...task, [key]: undefined }, []));
+  for (const file of ['docs2/untracked.md', 'stray.md', 'src/staged.mjs'])
+    assert.throws(() => validateAuditTask(task, [startPath, file]), /outside task scope.*preserve/u);
+  assert.throws(() => validateAuditTask({ ...task, check: 'echo passed' }, []));
+  for (const key of Object.keys(task.bounds))
+    assert.throws(() => validateAuditTask({ ...task, bounds: { ...task.bounds, [key]: task.bounds[key] + 1 } }, []));
+});
+
+function taskLane(t, pass = true) {
+  const { dir, run, put, commit, row } = auditFixture(t);
+  const device = 'device-0123456789ab', scope = 'placement-audit';
+  const ref = `agent/${device}/${scope}`, base = 'refs/remotes/origin/main';
+  put('.agentic-os.json', JSON.stringify({ repository: 'fixture', canonical: { remoteRef: base } }));
+  put(row.validation, `import test from 'node:test';
+for (const name of ['one registry parent', 'Desktop runtime', 'linked worktrees resolve'])
+  test(name, () => { if (!${pass}) throw Error('seeded failure'); });\n`);
+  const baseSha = commit();
+  run('update-ref', base, baseSha);
+  const worktree = join(dir, '.worktrees', 'fixture', `${device}--${scope}`);
+  run('worktree', 'add', '-q', '-b', ref, worktree, baseSha);
+  const git = (...args) => run('-C', worktree, ...args);
+  const task = { ...row, sourceRevision: baseSha, receipt_id: pilot };
+  writeFileSync(join(worktree, logPath), JSON.stringify(task) + '\n');
+  git('add', '--', logPath);
+  git('commit', '-qm', 'Bind audit evidence', '-m', 'Task: ' + pilot);
+  putLane({ ...newRecord({ ref, device, scope, base, baseSha, worktree, writePaths: [logPath] }),
+    state: 'active' }, worktree);
+  const directory = join(git('rev-parse', '--absolute-git-dir'), 'agentic-os-tests');
+  return { worktree, git, directory, file: join(directory, `instruction-${pilot}.json`) };
+}
+
+test('same placement probe runs in the repository gate and refuses incomplete reports', async t => {
+  const result = await placementProbe(realpathSync(root), 25_000);
+  assert.equal(result.reason, null, result.output);
+  assert.equal(result.exitCode, 0, result.output);
+  const { dir, put, row } = auditFixture(t);
+  put(row.validation, "import test from 'node:test'; test('Desktop runtime', () => {});\n");
+  assert.equal((await placementProbe(dir, 10_000)).reason, 'incomplete-placement-tests');
+});
+
+test('placement handoff reads back a lost reply and rejects a missing or altered private proof', async t => {
+  const { worktree, directory, file, git } = taskLane(t);
+  const run = mode => auditTask(worktree, pilot, mode);
+  await assert.rejects(run('review'), /missing task receipt/u);
+  const stray = join(worktree, 'stray.md');
+  writeFileSync(stray, 'outside\n');
+  await assert.rejects(run('verify'), /outside task scope/u);
+  git('add', 'stray.md');
+  rmSync(stray);
+  await assert.rejects(run('verify'), /outside task scope/u);
+  git('restore', '--staged', '--', 'stray.md');
+  const check = join(worktree, '__tests__/worktree-inventory.test.mjs');
+  const definition = readFileSync(check);
+  writeFileSync(check, 'process.exit(0);\n');
+  await assert.rejects(run('verify'), /edited check.*independent review/u);
+  writeFileSync(check, definition);
+  assert.throws(() => readFileSync(file), { code: 'ENOENT' });
+  const record = await run('verify');
+  assert.equal(record.subject.candidate, git('rev-parse', 'HEAD'));
+  assert.equal(record.authority, false);
+  assert.equal(record.attempts.length, 1);
+  const [result] = record.attempts;
+  assert.equal(record.subject.checkDigest, hash(definition));
+  assert.equal(result.actualCostUsd, null);
+  assert.equal(result.tokens, null);
+  assert.equal(result.status, 'verified');
+  assert.deepEqual(await run('verify'), record);
+  assert.deepEqual(await run('review'), record);
+  const source = join(worktree, startPath), bytes = readFileSync(source);
+  writeFileSync(source, bytes.toString().replace('Keep', 'Move'));
+  await assert.rejects(run('review'), /outside task scope/u);
+  writeFileSync(source, bytes);
+  await assert.rejects(run('retry'), /confirmed failed check/u);
+  const original = readFileSync(file);
+  const modified = JSON.parse(original);
+  modified.record.attempts[0].tokens = 0;
+  writeFileSync(file, JSON.stringify(modified));
+  await assert.rejects(run('review'), /altered task receipt/u);
+  writeFileSync(file, original);
+  rmSync(file);
+  await assert.rejects(run('verify'), /orphaned check evidence/u);
+  writeFileSync(file, original);
+  const log = join(directory, result.check + '.log');
+  writeFileSync(log, 'forged\n');
+  await assert.rejects(run('verify'), /altered check evidence/u);
+  git('update-ref', 'refs/remotes/origin/main', 'HEAD');
+  await assert.rejects(run('review'), /protected base moved/u);
+});
+
+test('failed placement checks retain their attempts across resume and stop at two', async t => {
+  const { worktree } = taskLane(t, false);
+  const run = mode => auditTask(worktree, pilot, mode);
+  const first = await run('verify');
+  assert.equal(first.attempts[0].status, 'failed');
+  assert.deepEqual(await run('verify'), first);
+  const next = await run('retry');
+  assert.deepEqual(next.attempts.map(entry => entry.status), ['failed', 'failed']);
+  await assert.rejects(run('retry'), /task bound exhausted/u);
 });
