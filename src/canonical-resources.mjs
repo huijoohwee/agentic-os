@@ -3,7 +3,6 @@
 import { snapshotBoundedJson } from './catalog-input.mjs';
 import { createHash } from 'node:crypto';
 import { existsSync, realpathSync } from 'node:fs';
-import { homedir } from 'node:os';
 import { isLaneRef } from './lane-id.mjs';
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { currentBranch, decodeNulFields, headSha, isAncestor, observeGit, worktreePreservationEntries } from './git.mjs';
@@ -339,11 +338,13 @@ export function canonicalCheckoutRoot(common) {
   if (basename(common) !== '.git') throw new Error('checkout policy requires a canonical .git directory');
   return dirname(common);
 }
-export const desktopRoot = () => resolve(process.env.CODEX_HOME || join(homedir(), '.codex'), 'worktrees');
-/** Use the directory containing the repo on Desktop, including after a successor ref changes. */
+function laneDirectoryId(path) {
+  const candidate = basename(path);
+  return isLaneRef(`agent/${candidate.replace('--', '/')}`) ? candidate : null;
+}
+/** Recognize the active layout and legacy Desktop layout while old lanes finish closeout. */
 export function checkoutId(path) {
-  const parent = dirname(path), id = basename(parent);
-  return dirname(parent) === desktopRoot() && isLaneRef('agent/' + id.replace('--', '/')) ? id : basename(path);
+  return laneDirectoryId(path) ?? laneDirectoryId(dirname(path)) ?? basename(path);
 }
 function physicalPath(path) {
   const absolute = resolve(path);
@@ -356,9 +357,9 @@ const contains = (parent, child) => {
 /** Registered, detached and retained missing task checkouts all consume local capacity. */
 export function assertCheckoutPlacement(path, inventory, { canonical, creating = false, lane } = {}) {
   const candidate = physicalPath(path), paths = [...new Set([...inventory.map(row => physicalPath(row.path)), candidate])];
-  const desktop = creating && physicalPath(desktopRoot());
-  if (desktop && contains(desktop, candidate) && (!lane || candidate !== join(desktop, lane, basename(canonical)))) throw Object.assign(
-    new Error('Desktop checkout requires <device>--<scope>/<repo>'), { reason: 'blocked-codex-worktree-root' });
+  if (creating && process.env.AGENTIC_OS_WORKTREE_ROOT) throw Object.assign(
+    new Error('AGENTIC_OS_WORKTREE_ROOT is unsupported; use the canonical sibling .worktrees registry'),
+    { reason: 'blocked-worktree-root-override' });
   for (const [index, target] of paths.entries()) {
     for (const other of paths.slice(index + 1)) {
       if (contains(target, other) || contains(other, target)) throw Object.assign(
@@ -375,6 +376,11 @@ export function assertCheckoutPlacement(path, inventory, { canonical, creating =
     }
   }
   if (creating) {
+    const expected = canonical && lane
+      ? physicalPath(join(dirname(canonical), '.worktrees', basename(canonical), lane)) : null;
+    if (!expected || candidate !== expected) throw Object.assign(
+      new Error('New lanes must use the canonical sibling .worktrees/<repo>/<device>--<lane> path'),
+      { reason: 'blocked-worktree-root' });
     const owner = physicalPath(canonical), tasks = inventory.filter(row => physicalPath(row.path) !== owner);
     if (tasks.length >= MAX_TASK_CHECKOUTS) throw Object.assign(
       new Error(`repository task checkout limit ${MAX_TASK_CHECKOUTS} reached; complete an eligible lane`),
