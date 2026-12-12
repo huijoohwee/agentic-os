@@ -57,6 +57,18 @@ test('missing record bodies are cache misses and the prior index is retained bef
   assert.equal(git(root, 'rev-parse', `refs/agentic-os/cache/recovery/${priorOid}`), priorOid);
   assert.deepEqual(Object.keys(load(root).lanes), [nextRef]);
 });
+test('missing bodies do not hide invalid lane references in the workspace index', t => {
+  const { root, enroll, workspace } = fixture(t), ref = 'agent/device/valid';
+  enroll(); put(record(ref), root);
+  const priorOid = git(root, 'rev-parse', CACHE_REF), index = JSON.parse(git(root, 'cat-file', 'blob', CACHE_REF));
+  const body = index.records[ref];
+  rmSync(join(workspaceLaneCache(root).directory, `${body.digest}.json`));
+  delete index.records[ref]; index.records.invalid = body;
+  const path = join(workspace, 'invalid-index.json'); writeFileSync(path, JSON.stringify(index));
+  const invalidOid = git(root, 'hash-object', '-w', path);
+  git(root, 'update-ref', CACHE_REF, invalidOid, priorOid);
+  assert.throws(() => load(root), /lane cache workspace record reference is invalid/u);
+});
 test('concurrent publishers retain both records through the existing clone lock', async t => {
   const { root, enroll } = fixture(t); enroll();
   const module = new URL('../src/lane-records.mjs', import.meta.url).href;

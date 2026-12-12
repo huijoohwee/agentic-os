@@ -323,6 +323,7 @@ export function decodeWorkspaceLaneCache(index, cwd, schema, limits, { includeMi
     || typeof index.records !== 'object' || Object.keys(index.records).length > limits.lanes) cacheFail('index shape is invalid');
   const lanes = Object.create(null); let missing = false, total = 0;
   for (const [ref, entry] of Object.entries(index.records)) {
+    if (!isLaneRef(ref)) cacheFail('record reference is invalid');
     if (!entry || Object.keys(entry).sort().join(',') !== 'bytes,digest' || !/^[a-f0-9]{64}$/u.test(entry.digest)
       || !Number.isSafeInteger(entry.bytes) || entry.bytes < 1 || entry.bytes > limits.bytes) cacheFail('record reference is invalid');
     total += entry.bytes; if (total > TOTAL_BYTES) cacheFail('aggregate byte budget exceeded');
