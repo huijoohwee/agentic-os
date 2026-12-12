@@ -1,21 +1,26 @@
 /** Lane worktree lifecycle with atomic branch binding and external byte isolation. */
-import { existsSync, lstatSync, mkdirSync, symlinkSync } from 'node:fs';
+import { existsSync, lstatSync, mkdirSync } from 'node:fs';
 import { basename, dirname, join, resolve } from 'node:path';
 import { acquireOperationLock, currentBranch, decodeNulFields, finishOperationLock, git, gitLines, headSha, isAncestor, observeGit, observeGitLines, refExists, remoteRefShas, remoteTransport, commonDir, untrackedPaths, worktrees, worktreeCleanupRisks } from './git.mjs';
 import { isLaneRef, laneDirName, laneRef, parseLaneRef } from './lane-id.mjs';
-import { canonicalCheckoutRoot, assertCheckoutPlacement } from './canonical-resources.mjs';
+import { desktopRoot, canonicalCheckoutRoot, assertCheckoutPlacement } from './canonical-resources.mjs';
 import { successorRecordPlan, transition } from './lane-state.mjs';
 import { assertPreservedSuccessorJoins } from './patch-identity.mjs';
 import * as laneRecords from './lane-records.mjs';
 export const LANE_BRANCH_LIMIT = 256;
-export function worktreeRoot(cwd = process.cwd()) {
-  const override = process.env.AGENTIC_OS_WORKTREE_ROOT, root = canonicalCheckoutRoot(commonDir(cwd));
-  const registry = override ? resolve(override) : join(dirname(root), '.worktrees');
-  return join(registry, basename(root));
+function layout(cwd, lane) {
+  const root = canonicalCheckoutRoot(commonDir(cwd)), repo = basename(root);
+  const configured = process.env.AGENTIC_OS_WORKTREE_ROOT, desktop = desktopRoot();
+  const app = process.env.CODEX_APP_RUNTIME_GIT_PATH && process.env.CODEX_THREAD_ID && !process.env.NODE_TEST_CONTEXT;
+  const registry = configured ? resolve(configured) : app ? desktop : join(dirname(root), '.worktrees');
+  if (registry === desktop) return lane ? join(registry, lane, repo) : registry;
+  return lane ? join(registry, repo, lane) : join(registry, repo);
 }
-export const lanePath = (scope, device, cwd = process.cwd()) => join(worktreeRoot(cwd), laneDirName(scope, device));
+export const worktreeRoot = (cwd = process.cwd()) => layout(cwd);
+export const lanePath = (scope, device, cwd = process.cwd()) => layout(cwd, laneDirName(scope, device));
+const listLaneBranches = cwd => observeGitLines(['for-each-ref', '--format=%(refname:short)', 'refs/heads/agent', `--count=${LANE_BRANCH_LIMIT + 1}`], { cwd });
 export function laneBranches(cwd = process.cwd()) {
-  const branches = observeGitLines(['for-each-ref', '--format=%(refname:short)', 'refs/heads/agent', `--count=${LANE_BRANCH_LIMIT + 1}`], { cwd });
+  const branches = listLaneBranches(cwd);
   if (branches.length > LANE_BRANCH_LIMIT) {
     throw Object.assign(new Error(`lane branch inventory exceeds ${LANE_BRANCH_LIMIT}; preserve every ref and recover or partition it before survey`),
       { reason: 'blocked-lane-inventory-over-budget' });
@@ -23,7 +28,7 @@ export function laneBranches(cwd = process.cwd()) {
   return branches;
 }
 export function laneBranchSummary(cwd = process.cwd()) {
-  const branches = observeGitLines(['for-each-ref', '--format=%(refname:short)', 'refs/heads/agent', `--count=${LANE_BRANCH_LIMIT + 1}`], { cwd });
+  const branches = listLaneBranches(cwd);
   return Object.freeze({ count: branches.length, truncated: branches.length > LANE_BRANCH_LIMIT });
 }
 /** One exact lane selection bypasses only the unrelated global inventory count. */
@@ -40,7 +45,7 @@ export const staleWorktrees = (cwd = process.cwd(), entries = worktrees(cwd)) =>
 export function assertProvisionable({ ref, scope, device, cwd = process.cwd() }) {
   const path = lanePath(scope, device, cwd);
   const inventory = worktrees(cwd), registered = inventory.find((entry) => entry.branch === ref || entry.path === path);
-  assertCheckoutPlacement(path, inventory, { canonical: canonicalCheckoutRoot(commonDir(cwd)), creating: true });
+  assertCheckoutPlacement(path, inventory, { canonical: canonicalCheckoutRoot(commonDir(cwd)), creating: true, lane: laneDirName(scope, device) });
   let detail = null;
   if (existsSync(path)) detail = `lane worktree already exists: ${path}`;
   else if (refExists(`refs/heads/${ref}`, cwd)) detail = `lane branch already exists: ${ref}`;
@@ -84,12 +89,10 @@ function provisionArtifacts({ ref, path, baseSha, cwd, createdParents, worktreeA
   const artifacts = {
     effectsRetained: createdParents.length > 0 || branchSha !== null
       || registeredWorktree !== null || pathIdentity !== null,
-    operation: 'provision-worktree', ref, path, baseSha, worktreeAddReturned,
-    provisionCompleted,
+    operation: 'provision-worktree', ref, path, baseSha, worktreeAddReturned, provisionCompleted,
     createdParentPaths: createdParents.map((entry) => entry.path),
     createdParents: createdParents.map((entry) => Object.freeze({ ...entry })),
-    branchSha, branchObservationExact,
-    registeredWorktree, registrationObservationExact,
+    branchSha, branchObservationExact, registeredWorktree, registrationObservationExact,
     pathExists: pathIdentity !== null, pathIdentity, pathObservationExact,
     postconditionHead, postconditionBranch,
   };
@@ -105,8 +108,6 @@ export function provision({ ref, scope, device, baseSha, cwd = process.cwd() }) 
   let worktreeAddReturned = false, observed = null, branch = null;
   try {
     createWorktreeParents(path, createdParents);
-    const canon = canonicalCheckoutRoot(commonDir(cwd)), srcModules = join(canon, 'node_modules'), dstModules = join(dirname(path), 'node_modules');
-    if (directDirectory(srcModules) && !lstatSync(dstModules, { throwIfNoEntry: false })) try { symlinkSync(srcModules, dstModules, 'dir'); } catch {}
     git(['worktree', 'add', '-b', ref, path, baseSha], { cwd });
     worktreeAddReturned = true;
     observed = observeGit(['rev-parse', 'HEAD'], { cwd: path });
@@ -155,7 +156,7 @@ export function parseWritePaths(value) {
     if (!path || path.startsWith('/') || path.endsWith('/') || path.startsWith(':')
       || /[*?[]/u.test(path) || path.includes('\\') || path.includes('\0')
       || segments.some((part) => !part || part === '.' || part === '..'))
-      throw writeScopeError('blocked-invalid-write-scope', `invalid Git write scope: ${path}`);
+      throw writeScopeError('blocked-invalid-write-scope', 'invalid Git write scope. Use repo-relative paths. External artifacts alone need no START or END.');
   }
   return paths;
 }

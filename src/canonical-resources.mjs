@@ -4,10 +4,9 @@ import { snapshotBoundedJson } from './catalog-input.mjs';
 import { createHash } from 'node:crypto';
 import { existsSync, realpathSync } from 'node:fs';
 import { homedir } from 'node:os';
+import { isLaneRef } from './lane-id.mjs';
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
-import {
-  currentBranch, decodeNulFields, headSha, isAncestor, observeGit, worktreePreservationEntries,
-} from './git.mjs';
+import { currentBranch, decodeNulFields, headSha, isAncestor, observeGit, worktreePreservationEntries } from './git.mjs';
 import { exactCurrentIntegrationProof } from './patch-identity.mjs';
 
 export class CanonicalResourceError extends Error {
@@ -340,6 +339,12 @@ export function canonicalCheckoutRoot(common) {
   if (basename(common) !== '.git') throw new Error('checkout policy requires a canonical .git directory');
   return dirname(common);
 }
+export const desktopRoot = () => resolve(process.env.CODEX_HOME || join(homedir(), '.codex'), 'worktrees');
+/** Use the directory containing the repo on Desktop, including after a successor ref changes. */
+export function checkoutId(path) {
+  const parent = dirname(path), id = basename(parent);
+  return dirname(parent) === desktopRoot() && isLaneRef('agent/' + id.replace('--', '/')) ? id : basename(path);
+}
 function physicalPath(path) {
   const absolute = resolve(path);
   return existsSync(absolute) ? realpathSync(absolute) : join(physicalPath(dirname(absolute)), basename(absolute));
@@ -349,16 +354,12 @@ const contains = (parent, child) => {
   return path === '' || (!path.startsWith(`..${sep}`) && path !== '..' && !isAbsolute(path));
 };
 /** Registered, detached and retained missing task checkouts all consume local capacity. */
-export function assertCheckoutPlacement(path, inventory, { canonical, creating = false } = {}) {
-  const paths = [...new Set([...inventory.map(row => physicalPath(row.path)), physicalPath(path)])];
-  const codexHomes = new Set([join(homedir(), '.codex'),
-    ...(process.env.CODEX_HOME ? [resolve(process.env.CODEX_HOME)] : [])]);
-  const forbiddenRoots = [...codexHomes].map(home => physicalPath(join(home, 'worktrees')));
+export function assertCheckoutPlacement(path, inventory, { canonical, creating = false, lane } = {}) {
+  const candidate = physicalPath(path), paths = [...new Set([...inventory.map(row => physicalPath(row.path)), candidate])];
+  const desktop = creating && physicalPath(desktopRoot());
+  if (desktop && contains(desktop, candidate) && (!lane || candidate !== join(desktop, lane, basename(canonical)))) throw Object.assign(
+    new Error('Desktop checkout requires <device>--<scope>/<repo>'), { reason: 'blocked-codex-worktree-root' });
   for (const [index, target] of paths.entries()) {
-    const forbiddenRoot = forbiddenRoots.find(root => contains(root, target));
-    if (forbiddenRoot) throw Object.assign(
-      new Error(`AOS worktrees must stay outside Codex home worktrees: ${target} is under ${forbiddenRoot}`),
-      { reason: 'blocked-codex-worktree-root' });
     for (const other of paths.slice(index + 1)) {
       if (contains(target, other) || contains(other, target)) throw Object.assign(
         new Error(`nested checkouts are forbidden: ${target} and ${other}`), { reason: 'blocked-nested-checkout' });

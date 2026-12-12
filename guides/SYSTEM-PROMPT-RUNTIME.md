@@ -2,7 +2,7 @@ SSOT=guides/SYSTEM-PROMPT-RUNTIME.md.
 $0; FOSS; no paid/add-ons/overages; deny quota
 Provider hard cap $0; quota≠proof; unknown cost/headroom blocks.
 Mobile browser+edge/device/local/offline MVP
-D=docs; RUN START+ADLC; canonical-only→.worktrees/<repo>/<task>
+D=docs; RUN START+ADLC; canonical START→registered lane
 Universal/neutral/agnostic/headless/modular; multi-device; MCP/WebMCP+/@#
 Pain→near-built/min-change→$1
 Prod HTML CSP on; Dev Report-Only→enforce pre-Prod; scoped-owner exceptions

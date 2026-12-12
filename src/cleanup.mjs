@@ -2,8 +2,9 @@
 import { canonicalJson, governanceDigest } from './governance.mjs';
 import { createHash } from 'node:crypto';
 import { lstatSync, mkdirSync, realpathSync, rmdirSync } from 'node:fs';
-import { basename, isAbsolute, join, relative, resolve } from 'node:path';
-import { commonDir, currentBranch, observeGit, remoteTransport, repoRoot, worktrees } from './git.mjs';
+import { isAbsolute, join, relative, resolve } from 'node:path';
+import { acquireOperationLock, finishOperationLock, commonDir, currentBranch, observeGit, remoteTransport, repoRoot, worktrees } from './git.mjs';
+import { checkoutId } from './canonical-resources.mjs';
 import { isLaneRef, parseLaneRef } from './lane-id.mjs';
 import { get } from './lane-records.mjs';
 import { inspectCompletionStatus } from '../bin/agentic-os-completion-status.mjs';
@@ -15,14 +16,11 @@ import { createWorkflowEffectGuard } from '../bin/agentic-os-workflow.mjs';
 import { option } from '../bin/agentic-os-argv.mjs';
 import {
   effectPlanByteDigest, replayAuthenticatedTransitionOperationReceipt,
-  validateAuthenticatedTransitionOperationReceipt,
-  validateEffectPlanBytes,
+  validateAuthenticatedTransitionOperationReceipt, validateEffectPlanBytes,
 } from './completion.mjs';
-import { acquireOperationLock, finishOperationLock } from './git.mjs';
 import {
   CLEANUP_EFFECTS, INTEGRATION_RECORD_EFFECTS, INTEGRATION_RECORD_RETAINED_EFFECTS,
-  RETAINED_EFFECTS, createWorktreeCleanupEligibility,
-  validateWorktreeCleanupContinuation,
+  RETAINED_EFFECTS, createWorktreeCleanupEligibility, validateWorktreeCleanupContinuation,
   createWorktreeCleanupReceipt, deriveCleanupOwnerStateDigest,
   validateCleanupEvidenceReceipt, validateWorktreeCleanupEligibility,
   validateWorktreeCleanupPlan, worktreeCleanupPlanByteDigest,
@@ -31,7 +29,6 @@ import {
   classifyExistingWorktreeQuarantine, observeWorktreeCleanupTarget, quarantineWorktreeTarget,
 } from './cleanup-quarantine.mjs';
 import { removeCleanWorktreeTarget } from './cleanup-manifest.mjs';
-
 export * from './cleanup-records.mjs';
 export { observeQuarantineManifest } from './cleanup-quarantine.mjs';
 
@@ -332,8 +329,8 @@ export function releaseCommonLocalCleanupPolicy(root, profile, { allowEmptyCheck
 /** Cleanup constraints apply to the destructive effect, never to merge observation or integration. */
 export function cleanupWorkflowContext(root, ref, repository) {
   const registration = worktrees(root).find(row => row.branch === ref), record = get(ref, root), parsed = parseLaneRef(ref);
-  const retainedPath = record?.ref === ref && typeof record.worktree === 'string' ? record.worktree : null,
-    worktreeId = registration ? basename(registration.path) : retainedPath ? basename(retainedPath) : parsed ? `${parsed.device}--${parsed.scope}` : null;
+  const path = registration?.path ?? (record?.ref === ref && typeof record.worktree === 'string' ? record.worktree : null),
+    worktreeId = path ? checkoutId(path) : parsed ? `${parsed.device}--${parsed.scope}` : null;
   return { root, repository, phase: 'cleanup', ref, worktreeId, revision: registration ? observeGit(['rev-parse', 'HEAD'], { cwd: registration.path }) : record?.head,
     dirty: registration ? Boolean(observeGit(['status', '--porcelain', '--untracked-files=all'], { cwd: registration.path })) : false };
 }

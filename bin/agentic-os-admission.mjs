@@ -1,12 +1,12 @@
 import { createHash } from 'node:crypto';
 import { existsSync, lstatSync, readFileSync, realpathSync } from 'node:fs';
-import { basename, dirname, isAbsolute, resolve } from 'node:path';
+import { dirname, isAbsolute, resolve } from 'node:path';
 import { acquireOperationLock, finishOperationLock, currentBranch, decodeNulFields, git, gitLines, headSha,
   fetch as gitFetch, observeGit, observeGitLines, remoteRefSha, remoteTransport, repoRoot, trackedChanges,
   untrackedPaths, worktreeInventory, worktrees } from '../src/git.mjs';
 import { snapshotWorktreeEntry } from '../src/file-integrity.mjs';
 import { assertDevice, deviceSegment, isLaneRef, laneRef, parseLaneRef } from '../src/lane-id.mjs';
-import { DEFAULT_TASK_CHECKOUTS, MAX_TASK_CHECKOUTS, assertCheckoutPlacement } from '../src/canonical-resources.mjs';
+import { checkoutId, DEFAULT_TASK_CHECKOUTS, MAX_TASK_CHECKOUTS, assertCheckoutPlacement } from '../src/canonical-resources.mjs';
 import * as store from '../src/lane-records.mjs';
 import { draftPlanRebindAllowed, matchesAllocationCheckpointSuccessor, readmissionPredecessors, successorLineage } from '../src/lane-state.mjs';
 import { isBoundLane } from '../src/guard-main.mjs';
@@ -87,7 +87,7 @@ function recordAllocation(root, repository, selected, allocation) {
 export function checkoutCapacity(selected, repository, inventory, explicitLimit = null) {
   const own = new Set(selected.members.filter(row => row.child.source.repository === repository).map(row => row.child.context.worktreeId));
   const consumed = new Set((selected.manifest.allocations ?? []).filter(row => own.has(row.worktreeId) && ['pending', 'active'].includes(row.state)).map(row => row.worktreeId));
-  for (const row of inventory) if (own.has(basename(row.path))) consumed.add(basename(row.path));
+  for (const { path } of inventory) { const id = checkoutId(path); if (own.has(id)) consumed.add(id); }
   return { limit: Math.min(selected.manifest.execution?.checkoutLimit ?? explicitLimit, MAX_TASK_CHECKOUTS), consumed: consumed.size, worktreeIds: [...consumed].sort() };
 }
 function observeExisting(root, ref, path, record, expectedHead, requested, policy, allocation, readmit = false, recovery = null) {
@@ -132,7 +132,7 @@ export async function cmdStart(root, argv, policy, profile, services) {
   if (!scope) { err('usage: start <scope> --write=<paths>'); return 1; }
   if (enforceCheckoutName) assertStartCheckout(root, profile);
   const ref = laneRef(scope, device);
-  let path = lanePath(scope, device, root), worktreeId = basename(path);
+  let path = lanePath(scope, device, root), worktreeId = checkoutId(path);
   const requested = option(argv, 'write') === null ? [] : parseWritePaths(option(argv, 'write'));
   const planningPath = option(argv, 'plan'), input = option(argv, 'mission');
   let explicitLimit = limitValue(option(argv, 'checkout-limit'));
@@ -158,7 +158,7 @@ export async function cmdStart(root, argv, policy, profile, services) {
     for (const repair of reuse.repairs) err(repair);
     const records = store.load(root).lanes;
     const bound = worktrees(root).find(row => row.branch === ref);
-    if (bound) { path = bound.path; worktreeId = basename(path); }
+    if (bound) { path = bound.path; worktreeId = checkoutId(path); }
     selected = readSelectedWorkflow(root, profile.repository, { input, required: input !== null, worktreeId, ref, navigation: Boolean(input || readmit) });
     if (selected && planningPath === selected.manifest.planning.path) planSnapshot = validateWorkflowPlanning(root, profile.repository, { revision: artifacts.fetchedProtectedSha, planningPath });
     if (!selected && planningPath && explicitLimit === null) explicitLimit = DEFAULT_TASK_CHECKOUTS; const enrolled = Boolean(selected?.manifest.execution || input || planningPath || explicitLimit !== null || readmit);
@@ -318,14 +318,13 @@ export async function cmdStart(root, argv, policy, profile, services) {
         artifacts.allocation = allocation; artifacts.workflow = selected.path; artifacts.effectsRetained = true;
         selectedAgain(root, profile.repository, selected);
       }
-      if (enrolled && selected) selectedAgain(root, profile.repository, selected);
       const created = effectReceipt('provision-worktree', provision({ ref, scope, device, baseSha, cwd: root }));
       Object.assign(artifacts, { worktree: created.path, provisioned: true, provisionReceipt: created, effectsRetained: true });
       projectCache({ ...store.newRecord({ ref, device, scope, base: policy.protectedRef, baseSha, worktree: created.path, writePaths: requested }), state: 'active' }, root);
       if (enrolled && allocation) selected = recordAllocation(root, profile.repository, selected, { ...allocation, state: 'active' });
       out(`lane ${ref}\nworktree ${created.path}\nbase ${policy.protectedRef} @ ${baseSha.slice(0, 9)}`);
       out(JSON.stringify({ schema: 'agentic-os/start-admission/v1', authority: false, status: 'created', ref,
-        worktree: created.path, head: baseSha, workflow: selected?.path ?? null, enforcement: enrolled ? 'declared-mission' : 'legacy-standalone' }));
+        worktree: created.path, head: baseSha, workflow: selected?.path ?? null, enforcement: enrolled ? 'declared-mission' : 'standalone' }));
       result = 0;
     }
   } catch (caught) {

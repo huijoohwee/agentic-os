@@ -57,7 +57,7 @@ test('this repository is inside its own documentation budget', (t) => {
   const root = fileURLToPath(new URL('..', import.meta.url));
   const { found, total } = docViolations();
   assert.deepEqual(found, [], `doc budget violations: ${JSON.stringify(found, null, 2)}`);
-  assert.equal(total, 36546, 'update this exact cost to expose every always-load byte delta');
+  assert.equal(total, 36410, 'update this exact cost to expose every always-load byte delta');
   assert.ok(total <= DOC_BUDGET.alwaysLoadBytes);
   assert.equal(alwaysLoadFiles(root).includes(join(root, 'guides/AUTONOMOUS-GOAL-PURSUIT.md')), false);
   const fixture = mkdtempSync(join(tmpdir(), 'agentic-os-lazy-load-'));
@@ -120,16 +120,16 @@ test('lazy-doc numbers that restate exported code limits match the code', (t) =>
 test('the portable runtime system prompt is exact and within its native byte contract', () => {
   const root = fileURLToPath(new URL('..', import.meta.url));
   const bytes = readFileSync(join(root, 'guides/SYSTEM-PROMPT-RUNTIME.md'));
-  assert.equal(bytes.byteLength, 999, 'update this exact cost to expose every prompt byte delta');
+  assert.equal(bytes.byteLength, 991, 'update this exact cost to expose every prompt byte delta');
   assert.ok(bytes.byteLength <= 1_000);
   const prompt = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
-  assert.equal([...prompt].length, 987);
+  assert.equal([...prompt].length, 979);
   assert.ok([...prompt].length <= 1_000);
   assert.ok(prompt.split('\n').every((line) => [...line].length <= DOC_BUDGET.maxLineChars));
   assert.equal(bytes.includes(0x0d), false);
   assert.equal(bytes.at(-1), 0x0a);
   assert.equal(createHash('sha256').update(bytes).digest('hex'),
-    '4fd309f6040766668494d38fd8f249a8e74325ad7ca4a2b0b4c38ba9b60873e8');
+    '9551eb81e70c2d1a084cfbdc99e4295b6e389826612eff4df2abb3b8a4cfb059');
 });
 
 test('ADLC binds lean time-to-production, budgets, and diff-only integration at every runtime boundary', () => {
@@ -170,7 +170,8 @@ test('ADLC binds lean time-to-production, budgets, and diff-only integration at 
     ]],
     ['docs/START-WORKFLOW.md', [
       'npm run lane -- <scope> --write=<paths> [--plan=<PRD-path>]',
-      'START locks, fetches and checks scope; it reuses or creates a registered worktree under `.worktrees/<repo>/<device>--<lane>` (or configured root). Edit there.',
+      'Edit only in the registered checkout printed by START.',
+      'External artifacts alone need no Git lane or END.',
       'Routine work needs no mission; navigation never enrolls a task.',
       'Resume an open, unqueued PR with history intact. Scope expansion is explicit.',
       'Bind repo/base/path/bytes; plans grant no effects.',

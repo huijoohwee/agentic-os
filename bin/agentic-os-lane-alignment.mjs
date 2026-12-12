@@ -2,14 +2,14 @@
 /** Exact disjoint or squash-equivalent protected-source refresh; imported lazily by START admission. */
 import { createHash } from 'node:crypto';
 import { closeSync, constants, existsSync, fsyncSync, lstatSync, mkdirSync, mkdtempSync, openSync, realpathSync, writeSync } from 'node:fs';
-import { basename, dirname, isAbsolute, join, resolve } from 'node:path';
+import { dirname, isAbsolute, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { TextDecoder } from 'node:util';
 import { acquireOperationLock, atomicAdvanceRef, commonDir, configuredRemote, currentBranch, decodeNulFields, finishOperationLock, git, gitDir, headSha, isAncestor, observeGit, quarantineWorktreeEntries, remoteRefSha, remoteTransport, repoRoot, retireCleanProjectionUnderExclusiveContract, worktrees } from '../src/git.mjs';
 import { assertDirectoryAncestors } from '../src/git.mjs';
 import { assertPathIdentity, assertPrivateDirectoryIdentity, captureExactTree, privateDirectoryIdentity, removeExactTree, snapshotWorktreeEntry, writePrivateFileExclusive } from '../src/file-integrity.mjs';
 import { abortCanonicalIndex, installStagedEntries, prepareCanonicalIndex, publishCanonicalIndex, removeStagedTree, stageTreeEntries } from '../src/canonical-staging.mjs';
-import { parseTreeEntries } from '../src/canonical-resources.mjs';
+import { checkoutId, parseTreeEntries } from '../src/canonical-resources.mjs';
 import { readBoundedFile, snapshotBoundedJson } from '../src/catalog-input.mjs';
 import { assertDevice, isLaneRef, laneRef } from '../src/lane-id.mjs';
 import { get, putExact, validateLaneRecord } from '../src/lane-records.mjs';
@@ -377,10 +377,10 @@ function providerRefreshPostcondition(plan, root) {
   return headSha(`refs/heads/${plan.ref}`, root) === plan.head && row?.path === plan.worktree && currentBranch(plan.worktree) === plan.ref && headSha('HEAD', plan.worktree) === plan.head && observeGit(['status', '--porcelain=v2', '--untracked-files=no'], { cwd: plan.worktree }) === '';
 }
 function providerWorkflowDecision(root, repository, ref, worktree) {
-  if (!worktrees(root).some(row => row.branch === ref && row.path === worktree)) throw providerRebindBlock('workflow-worktree', 'the exact lane worktree is not registered for workflow binding'); return createWorkflowEffectGuard(() => ({ root: worktree, repository, phase: 'ci', ref, worktreeId: basename(worktree), revision: headSha('HEAD', worktree), dirty: observeGit(['status', '--porcelain', '--untracked-files=all'], { cwd: worktree }) !== '' }))('dependencies');
+  if (!worktrees(root).some(row => row.branch === ref && row.path === worktree)) throw providerRebindBlock('workflow-worktree', 'the exact lane worktree is not registered for workflow binding'); return createWorkflowEffectGuard(() => ({ root: worktree, repository, phase: 'ci', ref, worktreeId: checkoutId(worktree), revision: headSha('HEAD', worktree), dirty: observeGit(['status', '--porcelain', '--untracked-files=all'], { cwd: worktree }) !== '' }))('dependencies');
 }
 function bindProviderWorkflowCandidate(plan, repository) {
-  const worktreeId = basename(plan.worktree), decision = plan.workflowDecision, selected = readSelectedWorkflow(plan.worktree, repository, { worktreeId, ref: plan.ref }), allocation = selected?.manifest.allocations?.find(row => row.ref === plan.ref), member = selected?.members.find(row => row.ref.id === decision.memberId);
+  const worktreeId = checkoutId(plan.worktree), decision = plan.workflowDecision, selected = readSelectedWorkflow(plan.worktree, repository, { worktreeId, ref: plan.ref }), allocation = selected?.manifest.allocations?.find(row => row.ref === plan.ref), member = selected?.members.find(row => row.ref.id === decision.memberId);
   if (member?.child.source.revision === plan.head && (!allocation || allocation.headRevision === plan.head) && selected.manifest.previous?.digest === decision.manifestDigest) return; rebindWorkflowCandidate({ root: plan.worktree, repository, ref: plan.ref, worktreeId, previousRevision: plan.previousHead, revision: plan.head, expectedDecision: decision });
 }
 function providerRefreshReceipt(plan, resumed, repository) { bindProviderWorkflowCandidate(plan, repository);

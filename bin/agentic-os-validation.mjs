@@ -1,7 +1,8 @@
 /** Execute consumer-owned validation through one bounded, input-bound shared owner. */
 import { readFileSync, realpathSync } from 'node:fs';
-import { basename, join, resolve } from 'node:path';
+import { join, resolve } from 'node:path';
 import { worktrees } from '../src/git.mjs';
+import { checkoutId } from '../src/canonical-resources.mjs';
 import { createWorkflowEffectGuard } from './agentic-os-workflow.mjs';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { remoteRepositoryIdentity } from '../src/github-provider.mjs';
@@ -155,7 +156,7 @@ export async function runRepositoryValidation(argv, { out = console.log } = {}) 
       const registration = worktrees(root).find(row => resolve(row.path) === root);
       if (!registration) throw new Error('blocked-validation-worktree-binding');
       return { root, repository: policy.repository, phase: 'checks', ref: registration.branch,
-        worktreeId: basename(registration.path), revision: readGit(root, ['rev-parse', 'HEAD']).trim(),
+        worktreeId: checkoutId(registration.path), revision: readGit(root, ['rev-parse', 'HEAD']).trim(),
         dirty: Boolean(readGit(root, ['status', '--porcelain=v1', '--untracked-files=normal']).trim()) };
     });
     assertWorkflowCurrent();

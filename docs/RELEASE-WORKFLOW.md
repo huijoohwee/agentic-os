@@ -1,6 +1,6 @@
 # Release workflow
 
-1. START: `npm run lane -- <scope> --write=<paths> [--plan=<PRD-path>]`.
+1. [START](START-WORKFLOW.md) once from canonical for repository changes.
 2. Finish authorized work and affected checks in the lane; `npm run land -- --message="feat: ..."`
    commits/publishes. Clean worktrees can contain unpublished commits.
    Parking/abandonment requires an explicit owner decision.
@@ -14,10 +14,9 @@
    npm run end -- --ref=<lane> --stopped
    ```
 
-   One command binds the published lane head for merge, sync, and cleanup; `--stopped` acknowledges cleanup.
+   Pass the ref from START. END finds its registered checkout through Git.
    To pin the selection, use `--expected-head=<sha> --effects=merge,sync,cleanup --stopped`.
-   Add `--timings` to emit one JSON line per measured stage to stderr; `stageInvocations` counts phase calls,
-   and `providerFacing` marks stages that may contact an external provider. Timings never enter receipts.
+   Add `--timings` to emit one JSON line per measured stage to stderr. Timings stay outside receipts.
 
 Merge requires green checks, [candidate review](../guides/REVIEW-PREVIEW.md) and verified zero-cost
 provider effects. Owners enable autonomous END merges with `docs-only` or `behavioral` in
