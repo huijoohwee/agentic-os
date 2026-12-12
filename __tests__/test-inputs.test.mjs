@@ -68,7 +68,11 @@ test('CI uses the exact event baseline and hydrates only its shallow commit when
 
   const workflow = readFileSync(new URL('../.github/workflows/ci.yml', import.meta.url), 'utf8');
   assert.match(workflow, /fetch-depth: 2/u);
-  assert.match(workflow, /fetch --no-tags --no-recurse-submodules --depth=1 origin "\$base"/u);
+  const owner = readFileSync(new URL('../.github/actions/owner-reuse/action.yml', import.meta.url), 'utf8');
+  assert.match(workflow, /uses: \.\/\.github\/actions\/owner-reuse[\s\S]+run: npm run check:ci/u);
+  assert.doesNotMatch(workflow, /git .*fetch /u);
+  assert.match(owner, /fetch --quiet --depth=1 --no-tags --no-recurse-submodules/u);
+  assert.match(owner, /fetch_commit "\$protected_base"/u);
   assert.equal(readGit(clone, ['rev-parse', '--is-shallow-repository']).trim(), 'true');
   assert.throws(() => readGit(clone, ['cat-file', '-e', `${baseline}^{commit}`]), /blocked-test-git/u);
   execFileSync('git', ['fetch', '--no-tags', '--no-recurse-submodules', '--depth=1', 'origin', baseline], { cwd: clone });

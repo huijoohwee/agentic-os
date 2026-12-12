@@ -146,7 +146,7 @@ function gitMode(metadata) {
   if (metadata.isFile()) return metadata.mode & 0o111n ? '100755' : '100644';
   blocked('recovery inventory encountered an unsupported filesystem entry type');
 }
-function hashFile(path, before) {
+function hashFile(path, before, buffer) {
   let descriptor = null;
   try {
     descriptor = openSync(path, constants.O_RDONLY | constants.O_NONBLOCK
@@ -154,7 +154,6 @@ function hashFile(path, before) {
     const opened = fstatSync(descriptor, { bigint: true });
     if (!opened.isFile() || !sameNode(before, opened)) blocked('file changed before content hashing');
     const hash = createHash('sha256');
-    const buffer = Buffer.allocUnsafe(BUFFER_SIZE);
     let length = 0;
     for (;;) {
       const count = readSync(descriptor, buffer, 0, buffer.length, null);
@@ -172,7 +171,7 @@ function hashFile(path, before) {
   } finally { if (descriptor !== null) closeSync(descriptor); }
 }
 
-function contentRecord(root, category, path, trackedMode = null) {
+function contentRecord(root, category, path, buffer, trackedMode = null) {
   const parents = parentChain(root, path);
   const absolute = fullPath(root, path);
   const before = parents.direct
@@ -193,7 +192,7 @@ function contentRecord(root, category, path, trackedMode = null) {
       kind: 'symlink', mode: gitMode(before), length: target.length, digest: sha256(target),
     });
   } else if (before.isFile()) {
-    ({ length, digest } = hashFile(absolute, before));
+    ({ length, digest } = hashFile(absolute, before, buffer));
     ({ kind, mode } = { kind: 'file', mode: gitMode(before) });
   } else {
     blocked('recovery inventory encountered an unsupported filesystem entry type');
@@ -204,8 +203,8 @@ function contentRecord(root, category, path, trackedMode = null) {
   ] };
 }
 
-function listedContent(raw, label, root, category, maxEntries) {
-  const paths = [], pending = nulRecords(raw, label).map(entry => [entry.at(-1) === 47 ? entry.subarray(0, -1) : entry, entry.at(-1) === 47]);
+function listedContent(records, label, root, category, maxEntries, buffer) {
+  const paths = [], pending = records.map(entry => [entry.at(-1) === 47 ? entry.subarray(0, -1) : entry, entry.at(-1) === 47]);
   let visited = 0;
   while (pending.length) {
     const [entry, directory] = pending.pop();
@@ -228,7 +227,7 @@ function listedContent(raw, label, root, category, maxEntries) {
     if (!sameNode(before, lstatSync(absolute, { bigint: true, throwIfNoEntry: false }))) blocked(
       'listed directory changed during recovery inventory', 'blocked-recovery-inventory-race');
   }
-  return uniquePaths(paths.map(path => ({ path })), label).map(({ path }) => contentRecord(root, category, path));
+  return uniquePaths(paths.map(path => ({ path })), label).map(({ path }) => contentRecord(root, category, path, buffer));
 }
 
 function inventorySnapshot(root, canonicalRef, allowDetached, maxContentEntries, repositoryContext, retainedRef) {
@@ -261,19 +260,18 @@ function inventorySnapshot(root, canonicalRef, allowDetached, maxContentEntries,
   const unsupported = [...stageZero.values()].find((entry) =>
     !['100644', '100755', '120000'].includes(entry.mode));
   if (unsupported) blocked('tracked index mode is unsupported');
-  const visibleBytes = gitBytes(['ls-files', '--others', '--exclude-standard', '-z', '--'], root, { repositoryContext });
-  const ignoredBytes = gitBytes(['ls-files', '--others', '--ignored', '--exclude-standard', '-z', '--'], root, { repositoryContext });
-  if (indexPaths.size + nulRecords(visibleBytes, 'visible untracked inventory').length
-    + nulRecords(ignoredBytes, 'ignored runtime inventory').length > maxContentEntries) {
-    blocked('recovery inventory exceeds the cleanup content entry ceiling',
-      'blocked-recovery-inventory-budget');
-  }
+  const listed = (flags, label) => nulRecords(gitBytes(
+    ['ls-files', '--others', ...flags, '--exclude-standard', '-z', '--'], root, { repositoryContext }), label);
+  const visible = listed([], 'visible untracked inventory'), ignored = listed(['--ignored'], 'ignored runtime inventory');
+  if (indexPaths.size + visible.length + ignored.length > maxContentEntries)
+    blocked('recovery inventory exceeds the cleanup content entry ceiling', 'blocked-recovery-inventory-budget');
+  const buffer = Buffer.allocUnsafe(BUFFER_SIZE);
   const tracked = [...stageZero.values()].sort((left, right) => Buffer.compare(left.path, right.path))
-    .map((entry) => contentRecord(root, CATEGORIES.tracked, entry.path, entry.mode));
-  const visibleUntracked = listedContent(visibleBytes, 'visible untracked inventory', root,
-    CATEGORIES.visibleUntracked, maxContentEntries - index.length);
-  const ignoredRuntime = listedContent(ignoredBytes, 'ignored runtime inventory', root,
-    CATEGORIES.ignoredRuntime, maxContentEntries - index.length - visibleUntracked.length);
+    .map(entry => contentRecord(root, CATEGORIES.tracked, entry.path, buffer, entry.mode));
+  const visibleUntracked = listedContent(visible, 'visible untracked inventory', root,
+    CATEGORIES.visibleUntracked, maxContentEntries - index.length, buffer);
+  const ignoredRuntime = listedContent(ignored, 'ignored runtime inventory', root,
+    CATEGORIES.ignoredRuntime, maxContentEntries - index.length - visibleUntracked.length, buffer);
   const allKeys = new Set(indexPaths);
   for (const record of [...visibleUntracked, ...ignoredRuntime]) {
     const key = record.path.toString('hex');

@@ -42,6 +42,22 @@ function fixture() {
 }
 const paths = plan => plan.suites.map(suite => suite.path);
 
+test('basename lookup retains ambiguous old and new inputs without leaking between snapshots', () => {
+  const f = fixture(), suite = '__tests__/other.test.mjs';
+  for (const files of [f.before, f.after]) {
+    files.set(suite, file("readFileSync(join(root, folder, 'shared.json'))"));
+    files.set('one/shared.json', file('1'));
+  }
+  f.before.set('old/shared.json', file('2'));
+  f.after.set('new/shared.json', file('3'));
+  for (const path of ['one/shared.json', 'old/shared.json', 'new/shared.json']) {
+    const plan = selectTests({ ...f, changed: [path] });
+    assert.equal(plan.mode, 'affected');
+    assert.ok(paths(plan).includes(suite));
+  }
+  const inputs = checkInputResolver(f.after)(suite).paths;
+  assert.ok(inputs.includes('new/shared.json') && !inputs.includes('old/shared.json'));
+});
 test('broad plans retain every obligation and result within the receipt cap under dense dependencies', t => {
   const f = fixture();
   const sources = Array.from({ length: 64 }, (_, i) => `src/shared-${i}.mjs`);

@@ -474,6 +474,27 @@ test('accepts a completed protected push with exact required jobs', async () => 
   assert.equal(result.port, null);
   assert.deepEqual(result.evidence, [{ revision, url, attempt: 2, jobs: ['test'] }]);
 });
+test('END observes pending pushes only, then brackets jobs with two exact successful reads', async () => {
+  const calls = [];
+  const read = provider(r => {
+    if (r.jobs) calls.push('jobs');
+    if (!r.workflow_runs) return;
+    if (!calls.length) Object.assign(r.workflow_runs[0], { status: 'queued', conclusion: null });
+    calls.push(r.workflow_runs[0].status);
+  });
+  let time = 0;
+  const wait = { readGit, timeoutMs: 10000, now: () => time, sleep: ms => { time += ms; } };
+  await verifyDevRelease(args, { read, ...wait });
+  assert.deepEqual(calls, ['queued', 'completed', 'jobs', 'completed']);
+  let count = 0;
+  await assert.rejects(verifyDevRelease(args, { ...wait, read: provider(r => {
+    if (r.workflow_runs && ++count === 2) r.workflow_runs[0].run_attempt++;
+  }) }), /changed during verification/);
+  await assert.rejects(verifyDevRelease(args, { ...wait, read: provider(r => {
+    if (r.workflow_runs) r.workflow_runs[0].conclusion = 'failure';
+  }) }), /CI failed/);
+  assert.equal(time, 5000);
+});
 test('the additional owners require their own protected push workflows', () => {
   for (const [workflow, names] of [
     ['ci.yml', ['agentic-base', 'agentic-canvas-os', 'agentic-commerce-os', 'agentic-geo', 'joohwee']],

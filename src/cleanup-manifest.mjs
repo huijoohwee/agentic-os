@@ -79,7 +79,7 @@ function streamManifestFile(path, before, hash, budget) {
     if (!opened.isFile() || (!budget.retainedHardlinks && opened.nlink !== 1n)
       || !sameCleanupNode(before, opened))
       fail('blocked-cleanup-manifest', 'cleanup file identity is unsafe');
-    const buffer = Buffer.allocUnsafe(BUFFER_SIZE);
+    const buffer = budget.buffer;
     for (;;) {
       const count = readSync(descriptor, buffer, 0, buffer.length, null);
       if (count === 0) break;
@@ -98,7 +98,7 @@ export function observeQuarantineManifest(root, { byteCeiling, entryCeiling, ret
   if (!Number.isSafeInteger(byteCeiling) || byteCeiling < 1
     || !Number.isSafeInteger(entryCeiling) || entryCeiling < 1)
     fail('blocked-cleanup-manifest', 'cleanup manifest ceilings are invalid');
-  const hash = createHash('sha256'), budget = { bytes: 0, entries: 0,
+  const hash = createHash('sha256'), budget = { bytes: 0, entries: 0, buffer: Buffer.allocUnsafe(BUFFER_SIZE),
     byteCeiling, entryCeiling, retainedHardlinks: retainedHardlinks === true };
   hash.update('agentic-os/quarantine-manifest/v1\0');
   const visit = (path, relativePath) => {

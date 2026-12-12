@@ -35,18 +35,27 @@ export function validateContracts(value, files) {
 
 // A superset of imports: also includes literal file reads, subprocess entrypoints and re-exports.
 // Undeclared computed imports are opaque; no changed input is assumed independent of them.
-export function references(path, text, files, exports = {}) {
+function basenameIndex(files) {
+  const index = new Map();
+  for (const path of files.keys()) {
+    const name = posix.basename(path);
+    if (!index.has(name)) index.set(name, []);
+    index.get(name).push(path);
+  }
+  return index;
+}
+export function references(path, text, files, exports = {}, names = basenameIndex(files)) {
   const dependencies = new Set(), lazyDependencies = new Set(), unresolved = [];
+  const exportedPath = name => name === 'agentic-os' ? exports['.']
+    : name.startsWith('agentic-os/') ? exports[`./${name.slice(11)}`] : null;
   const addReference = (original, target = dependencies) => {
     const specifier = original.split(/[?#]/u)[0];
     if (specifier.includes('${') || specifier.includes('\\')) return;
-    const exported = specifier === 'agentic-os' ? exports['.']
-      : specifier.startsWith('agentic-os/') ? exports[`./${specifier.slice(11)}`] : null;
+    const exported = exportedPath(specifier);
     const candidates = [specifier, posix.normalize(posix.join(posix.dirname(path), specifier))];
     if (typeof exported === 'string') candidates.push(exported.replace(/^\.\//u, ''));
-    // Also recognize split join(root, 'bin', 'entry.mjs') arguments by unique basename.
     if (!specifier.includes('/') && /\.(?:mjs|json|md|txt)$/u.test(specifier))
-      candidates.push(...[...files.keys()].filter(file => posix.basename(file) === specifier));
+      candidates.push(...(names.get(specifier) ?? []));
     for (const candidate of candidates) if (candidate !== path && files.has(candidate)) target.add(candidate);
   };
   for (const match of text.matchAll(/(["'`])((?:\\[\s\S]|(?!\1)[^\\\r\n])*)\1/gu)) addReference(match[2]);
@@ -60,8 +69,7 @@ export function references(path, text, files, exports = {}) {
     if (specifier.startsWith('node:')) continue;
     addReference(specifier);
     const target = posix.normalize(posix.join(posix.dirname(path), specifier));
-    const self = specifier === 'agentic-os' ? exports['.']
-      : specifier.startsWith('agentic-os/') ? exports[`./${specifier.slice(11)}`] : null;
+    const self = exportedPath(specifier);
     if (specifier.startsWith('.') ? !files.has(target) : typeof self !== 'string' || !files.has(self.replace(/^\.\//u, '')))
       unresolved.push(specifier);
   }
@@ -72,12 +80,12 @@ export function references(path, text, files, exports = {}) {
 }
 
 function reverseGraph(files, contracts) {
-  const graph = new Map(), opaque = new Set();
+  const graph = new Map(), opaque = new Set(), names = basenameIndex(files);
   let exports = {}; try { exports = JSON.parse(files.get('package.json')?.text ?? '{}').exports ?? {}; } catch { opaque.add('package.json'); }
   const link = (dependency, consumer) => { if (!graph.has(dependency)) graph.set(dependency, new Set()); graph.get(dependency).add(consumer); };
   for (const [path, file] of files) {
     if (!path.endsWith('.mjs')) continue;
-    const found = references(path, file.text, files, exports);
+    const found = references(path, file.text, files, exports, names);
     // Deferred and closed import contracts attach only their declared suites below.
     for (const dependency of found.dependencies) if (!contracts.inert?.[path]?.includes(dependency) && !contracts.deferred?.some(edge => edge.importer === path && edge.dependency === dependency && found.lazyDependencies.has(dependency)) && !contracts.closed?.some(edge => edge.importer === path && edge.dependency === dependency)) link(dependency, path);
     if (found.unresolved.length && !Object.hasOwn(contracts.dependencies, path)) opaque.add(path);
@@ -109,7 +117,6 @@ export function selectTests({ before, after, changed, forceAll = false }) {
   }
   // Union old and new edges so removed imports and deleted/renamed modules retain their consumers.
   const graphs = [reverseGraph(before, contracts), reverseGraph(after, contracts)];
-  // An unresolved loader can read any changed input. Never assume it is unrelated.
   if (changed.length) for (const { opaque } of graphs) for (const path of opaque) {
     if (isTest(path)) add(path, 'opaque-test-inputs');
     else broadReasons.push(`opaque-dependency:${path}`);
@@ -119,8 +126,7 @@ export function selectTests({ before, after, changed, forceAll = false }) {
     for (let index = 0; index < pending.length; index++) {
       const path = pending[index];
       add(path, `dependency:${origin}`);
-      for (const { graph, opaque } of graphs) {
-        if (opaque.has(path) && !isTest(path)) broadReasons.push(`opaque-dependency:${path}`);
+      for (const { graph } of graphs) {
         for (const consumer of graph.get(path) ?? []) if (!visited.has(consumer)) {
           visited.add(consumer); pending.push(consumer);
         }
@@ -132,9 +138,7 @@ export function selectTests({ before, after, changed, forceAll = false }) {
   }
   if (broadReasons.length) tests.forEach(path => add(path, 'broad-impact'));
   const packaging = new Set(contracts.packaging.map(testPath));
-  // A broad trigger already obligates every suite. Keep its complete causes once
-  // at plan level; repeating each incidental dependency at every suite inflates
-  // full-run receipts without changing the selected checks or their evidence.
+  // Broad plans retain causes once, keeping the receipt bounded.
   const suites = [...selected].sort(([a], [b]) => a.localeCompare(b)).map(([path, reasons]) =>
     ({ path, reasons: broadReasons.length ? ['broad-impact'] : [...reasons].sort(),
       stage: packaging.has(path) ? 'packaging' : 'behavior' }));
@@ -143,10 +147,7 @@ export function selectTests({ before, after, changed, forceAll = false }) {
     stages: ['behavior', 'packaging'].map(name => ({ name, tests: suites.filter(suite => suite.stage === name).map(suite => suite.path) })) };
 }
 
-/** Inputs of one executable check, including reviewed file-read contracts.
- * Unknown loaders, filesystem discovery and packaging require whole-source identity.
- * Returned paths are candidate inputs; the selection itself unions old/new edges.
- */
+/** Candidate inputs only. Discovery, unknown loaders and packaging require whole-source identity. */
 export function checkInputs(files, path) { return checkInputResolver(files)(path); }
 export function checkInputResolver(files) {
   const { contracts, forward, opaque } = inputGraph(files);
@@ -172,8 +173,7 @@ function resolveCheckInputs(files, path, contracts, forward, opaque) {
   for (let index = 0; index < pending.length; index++) {
     const consumer = pending[index], text = /\.[cm]?js$/u.test(consumer) ? files.get(consumer)?.text ?? '' : '';
     if (opaque.has(consumer)) reasons.push(`opaque:${consumer}`);
-    // Literal references alone cannot bound arbitrary directory scans, file reads or subprocesses.
-    // Explicit dependency declarations make their input boundary reviewable.
+    // Undeclared discovery needs repository-wide identity.
     if (/['"](?:npm|pnpm|yarn)['"]/u.test(text) && /['"](?:pack|install|ci)['"]/u.test(text))
       reasons.push(`package-command:${consumer}`);
     if (!isolated && (/['"]node:(?:fs(?:\/promises)?|child_process)['"]/u.test(text) || /\b(?:readFileSync|readFile|readdirSync|readdir|execFileSync|execSync|spawn|execFile|exec|glob|fetch)\s*\(/u.test(text))
