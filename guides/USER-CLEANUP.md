@@ -17,7 +17,7 @@ lane: "authoring"
 universal_scope: false
 worktree_id: "device-0232231d4a19--reversible-clone-archive"
 agent_id: "codex-01a09db4"
-guideline_revision: "1.4.8"
+guideline_revision: "1.4.9"
 guideline_source: "../docs/adlc-runtime-rules.md"
 reviewed_source_revision: "f2caf5a852348768b84bca9be3dc5cc511a9eb37"
 mvp_revision: "1.4.11"

@@ -1,8 +1,8 @@
 ---
 title: "Reference Implementation — As-Built ADLC Pipeline"
 doc_type: "PRD-TAD-ADR-MVP-GTM"
-version: "1.4.57"
-date: "2026-12-06"
+version: "1.4.58"
+date: "2026-12-12"
 lang: "en-US"
 owner: "ADLC pipeline architecture"
 local_rung: "spec-complete"
@@ -11,28 +11,28 @@ lane: "authoring"
 universal_scope: false
 frontmatter_contract: "required"
 continuity_id: "PRD-TAD-ADR-ADLC-PIPELINE-001"
-prd_revision: "1.4.57"
-tad_revision: "1.4.57"
-adr_revision: "1.4.57"
-guideline_revision: "1.4.8"
-worktree_id: "device-0232231d4a19--end-adlc-lock-sync"
+prd_revision: "1.4.58"
+tad_revision: "1.4.58"
+adr_revision: "1.4.58"
+guideline_revision: "1.4.9"
+worktree_id: "device-0232231d4a19--adlc-guide-continuity"
 agent_id: "aos-ops"
 load_policy: "on-demand"
-verification_scope: "converge END ADLC downstream pins across DOCUMENTS.md, prompt-preset-source.json, owner-reuse.json, and composition-source-lock.json onto protected main after Batch 1/2 merges"
+verification_scope: "Owner handoff, exact evidence reuse, protected source and separate delivery"
 guideline_source: "../docs/adlc-runtime-rules.md"
-reviewed_source_revision: "24622c839d24af4ba5ca7b0aad6b28a8920aff05"
-mvp_revision: "1.4.57"
-gtm_revision: "1.4.57"
+reviewed_source_revision: "f847f8173c046a93a2eb07c63a4dd25da8016afc"
+mvp_revision: "1.4.58"
+gtm_revision: "1.4.58"
 ---
 # Reference implementation — As-built ADLC pipeline
 This document owns source-to-completion governance; acceptance grants no deployment authority. Current pins live in [`catalog/composition-source-lock.json`](../catalog/composition-source-lock.json); [TECH-STACK.md](TECH-STACK.md) owns refresh commands. Admission checkpoint (2026-09-24): a new Graph task inherited an exhausted prior mission through default navigation. This successor fixes new-task selection at OS base `0433c86a3528f2130d952a1b63c9e40feb41fde3`; validation and protected integration bind the actual candidate separately. Continuity checkpoint (2026-10-01): successor 1.4.15 adopts the merged [authoring guideline 3.4.0][guideline] from website PR #281 across the pipeline, document routing and cost register. The [lifecycle process][process] joins validated learning and audience projections to ADLC receipts and reuses valid decisions for the same effect. The website record checker proves structural continuity only; demand, financial correctness and production remain separate evidence. The runtime prompt stays at `guides/SYSTEM-PROMPT-RUNTIME.md`; its Git LF rule follows that owner. No runtime behavior or always-load guidance is added.
 [TECH-STACK.md](TECH-STACK.md) owns technology selection, product composition and deployment topology. [FEATURES.md](FEATURES.md) owns the derived feature index; the [single-owner action-first capability index](./prd-tad-adr-mvp-gtm-single-owner-action-first-capability-index.md) owns task-first owner discovery over the fleet registry; [catalog/features.json](../catalog/features.json) owns commercial ranking input. The website [guidelines][guideline], [templates][templates], [continuity module][continuity] and [CID contract][cid] own authoring semantics. The website [ADLC Guidelines][adlc-universal] own universal execution rules; `docs/adlc-runtime-rules.md` is this repository's always-load runtime profile of them, and the website [lifecycle process][process] joins lean learning, venture projections and receipts. This guide adds pipeline requirements and traceability, without copying those contracts or product requirements.
 The [maturity rubric][maturity], [source assessment][maturity-grounding] and [naming][document-naming] load on demand; readiness, experience and demand remain distinct. Historical evidence retains its subject.
 ## Identity and opening directive
-[PRD](#prd), [TAD](#tad), [ADR](#adr), [MVP](#mvp) and [GTM](#gtm) join `PRD-TAD-ADR-ADLC-PIPELINE-001@1.4.57`. TAD consumes that PRD; ADR binds that TAD. Resolve companions through [source bindings](#codebase-grounding-record). Requirement changes re-derive affected design, decisions, RAO and evidence before execution. **SSOT and precedence.** This joined PRD/TAD/ADR is the single source of truth for the from-0-to-1 pipeline: every T01–T09 transition consumes one criterion, design row and decision from it by continuity ID and exact revision. On conflict, precedence is this document → [TECH-STACK.md](TECH-STACK.md) (composition, topology, stack decisions) → [FEATURES.md](FEATURES.md) (derived index) → README, workflow and runtime documents (navigation and commands only). Consumers reference this document and never restate, widen or contradict it; `docs/adlc-runtime-rules.md` binds them to that rule, and a competing statement is a `duplicate-owner` finding under the shared authoring set. A missing or stale join blocks only the affected transition.
+[PRD](#prd), [TAD](#tad), [ADR](#adr), [MVP](#mvp) and [GTM](#gtm) join `PRD-TAD-ADR-ADLC-PIPELINE-001@1.4.58`. TAD consumes that PRD; ADR binds that TAD. Resolve companions through [source bindings](#codebase-grounding-record). Requirement changes re-derive affected design, decisions, RAO and evidence before execution. **SSOT and precedence.** This joined PRD/TAD/ADR is the single source of truth for the from-0-to-1 pipeline: every T01–T09 transition consumes one criterion, design row and decision from it by continuity ID and exact revision. On conflict, precedence is this document → [TECH-STACK.md](TECH-STACK.md) (composition, topology, stack decisions) → [FEATURES.md](FEATURES.md) (derived index) → README, workflow and runtime documents (navigation and commands only). Consumers reference this document and never restate, widen or contradict it; `docs/adlc-runtime-rules.md` binds them to that rule, and a competing statement is a `duplicate-owner` finding under the shared authoring set. A missing or stale join blocks only the affected transition.
 **DIR-PIPELINE-01** — Context: the source bindings expose independently owned authoring, lifecycle and product release controls, with Commerce integration gaps G08–G10 below. Intent: a solo operator can complete the smallest authorized outcome without losing work or mistaking source checks for delivery. Directive: document the existing source-to-production path, bind each acceptance condition to its owner and check, and expose missing production evidence. Role/Subject: ADLC pipeline architect. Action: specify the implemented pipeline and its owner handoffs. Outcome: one reviewable specification with criterion-to-design-to-check joins. Verb/Object: specify / the implemented pipeline and its owner handoffs. This prose consumes the shared CID/RAO/SVO fields, not a new serialization.
 ## PRD
-**Continuity:** `PRD-TAD-ADR-ADLC-PIPELINE-001` · PRD `1.4.57`.
+**Continuity:** `PRD-TAD-ADR-ADLC-PIPELINE-001` · PRD `1.4.58`.
 ### Problem, personas and minimum outcome
 A solo operator loses time locating source owners, repeating validation and recovering stale worktrees. A successful source merge can also be mistaken for a successful product release. Existing scoped lanes, exact integration observations and source-bound check discovery address these engineering problems; customer willingness to pay remains unvalidated. As a **builder**, I want requirements, source owners and checks joined before editing so I can implement one bounded change. As an **operator**, I want exact candidates and separate release receipts so I can promote and recover the intended version. As a **reviewer**, I want acceptance evidence tied to its actual scope so I can reject a false completion. The downstream buyer journey is discovery → deliberate confirmation → settlement → receipt/readback; F01–F05 own that product behavior.
 The minimum outcome is one source-owned change that can be authored, checked, integrated and handed to the product's release/evidence owner. A runtime outcome additionally needs that owner's deployed acceptance results. A paid loop additionally needs actual payment and replay receipts. **P01 inspiration pain:** the operator asks for native feature changes informed by an external repository but needs a grounded proposal before implementation. Hook: an outside capability suggests value; break: reference material alone does not establish local capability or permission; fix: reuse the local plan and request authorization for its concrete delta; close: complete the authorized scope and prepare release evidence. The 2026-09-14 user request establishes this workflow need; demand and savings are unmeasured.
@@ -58,10 +58,9 @@ AC-P03/P05/P06 and T03/T05/T06 retain START → LAND → END. “IMPLEMENT” au
 ### Priority, economics and open questions
 **Must:** reuse T01–T07 and the completion primitive T06; close the product-owned T08 gaps before the T09 runtime demonstration. **Should:** improve measured iteration cost, the P04-M shared-memory invocation handoff and optional generated publication F21; emit the shared [ADLC Cost Ledger fields][ledger], as listed for receipt references in [COSTS.md](COSTS.md), from lane and completion records so the cost register can join receipts instead of reporting unknown (planned; no implementation or acceptance criterion in this revision). **Could:** live agent-state memory tiers (the separately accepted [shared-memory startup](MEMORY.md) covers curated context only), merchant/shopping roles and spatial extensions F22–F24 after demand or a measured bottleneck. **Won't in this revision:** new orchestration controllers, copied schemas, paid infrastructure, new dependencies, invented provider receipts or customer selection. ROI score for every tier is **unmeasured**; ordering reflects dependency closure and existing-code reuse, not a commercial winner. When several conforming next moves exist, take the highest-ROI sequence: preserve the current accepted value path, remove repeated startup or handoff friction in the existing owner, short-circuit unchanged preparation with explicit invalidation, refresh admitted dependencies on a bounded cadence, and defer broader expansion until a measured bottleneck remains. **ZERO-COST-EFFECT-POLICY (2026-10-19):** effect-plan v4 rejects prior schemas and binds provider-owned cost evidence to the exact effect scope. A trusted provider verifier must confirm the current free/no-billable mode, fail-closed quota behavior, or hard USD 0 cap before authority runs; its receipt must cover the exact effect window. Paid plans/add-ons/overages, quota snapshots alone, unknown cost and unknown headroom block.
 Historical timing, clonability and cost observations remain in the [predecessor metrics](https://github.com/huijoohwee/agentic-os/blob/934f44fd30df4b23829a29df6cbe8d6456f7616d/guides/PRD-TAD-ADR-MVP-GTM.md#priority-economics-and-open-questions).
-This successor adds no runtime dependency; the handover routing delta is recorded in MVP within the
-40,960-byte always-load cap. This on-demand document remains below 128,000 bytes and 600 lines at 1.4.57, within the 600-line guidance; future companions follow placement rules and keep one joined artifact. Restart time, TCO, ROI and willingness to pay remain unmeasured. Selection uses existing bounded admissibility and evidence, never invented demand.
+Keep always-loaded instructions within [the runtime budget](../docs/BUDGETS.md). Measure restart time, cost and demand before claiming gains.
 ## TAD
-**Continuity:** `PRD-TAD-ADR-ADLC-PIPELINE-001` · TAD `1.4.57` consumes PRD `1.4.57`, decisions ADR `1.4.57`.
+**Continuity:** `PRD-TAD-ADR-ADLC-PIPELINE-001` · TAD `1.4.58` consumes PRD `1.4.58`, decisions ADR `1.4.58`.
 ### Journey-to-system and RAO steps
 T01–T09 are independently closable task references within DIR-PIPELINE-01, not new lifecycle states. In each row, Role is Subject; the first verb and remaining target in Action give SVO. Outcome is the referenced acceptance condition, not the object of a different instruction. Context is the source binding and prerequisites; all inherit the opening intent. Re-run only changed joins and dependent evidence.
 | Step / stage | Role and action (SVO) | Input → output / component | Prerequisites and outcome |
@@ -324,7 +323,7 @@ The document grants no effects. Existing user authorization continues to apply t
 | Runtime acceptance | Delivery → verified evidence | T09 exact release identity, trusted evaluator and provider/replay readback | Preserve failed evidence; owner correction and re-evaluation; closed here |
 | Completion | Integrated lane → exact cleanup → canonical sync | T06 integration observation plus each separately authorized effect | Recovery ref/private preservation receipt; closed until target and authority revalidate |
 ## ADR
-**Continuity:** `PRD-TAD-ADR-ADLC-PIPELINE-001` · ADR `1.4.57` binds PRD/TAD `1.4.57`. These records document current architecture and this documentation placement. They do not adopt a new runtime or reopen existing stack decisions.
+**Continuity:** `PRD-TAD-ADR-ADLC-PIPELINE-001` · ADR `1.4.58` binds PRD/TAD `1.4.58`. These records document current architecture and this documentation placement. They do not adopt a new runtime or reopen existing stack decisions.
 
 | Decision | Context and decision / alternatives | Rationale, consequences and recovery |
 |---|---|---|
@@ -596,3 +595,5 @@ PRD/TAD/ADR/MVP/GTM/rollback: Align `docs/adlc-runtime-rules.md` (`1.4.8`) with 
 PRD/TAD/ADR/MVP/GTM/rollback: Converge `DOCUMENTS.md`, `catalog/prompt-preset-source.json`, `catalog/owner-reuse.json`, `catalog/composition-source-lock.json` (`agentic-commerce-os@f2acab8f`), and this plan onto Wave 3.1/3.2 canonical `main` revisions (`huijoohwee.github.io@f2f031b3`, `agentic-gateway@030ba2b6`, `agentic-os@cbf17d51`). Budget: 5 existing files, zero new modules, dependencies, CLI lines, always-load bytes (40,672 B unchanged), or paid resources, and <600 lines / <128 kB; verify via `evals`, `check-owner-reuse.mjs`, `check-fleet-reuse.mjs`, and `composition:runtime:check`; revert via scoped protected revert preserving refs and receipts.
 ### END ADLC workspace lock convergence — ADLC-COHERENCE-003@1.4.57
 PRD/TAD/ADR/MVP/GTM/rollback: Snap `DOCUMENTS.md` (`1.2.5`), `catalog/prompt-preset-source.json`, `catalog/owner-reuse.json` (`agentic-gateway@b7f09173`, `agentic-design-system@d4cc9369`, `agentic-sheets@b35eb221`, `agentic-base@dadc550e`), `catalog/composition-source-lock.json` (`agentic-canvas-os@f6c10c7b`, `agentic-commerce-os@a51e7a9e`), and this plan onto protected `main` after closing all open ADLC integration lanes. Budget: 5 existing files, zero new modules, dependencies, CLI lines, always-load bytes (39.7 KB / 40.0 KB unchanged), or paid resources, and 598 lines (<600) / <128 kB; verify via `evals`, `check-owner-reuse.mjs`, `check-fleet-reuse.mjs`, and `composition:runtime:check`; revert via scoped protected revert preserving refs and receipts.
+### Cross-repository continuity — ADLC-COHERENCE-004@1.4.58
+Carry the same requirement and acceptance check across owners. Merge the owner first, pin its protected revision, then verify affected consumers. Reuse current evidence for unchanged inputs. On drift, reopen affected claims. Check the rules with `npm run evals` and the runtime budget tests. Revert this change as a unit if the handoff fails.

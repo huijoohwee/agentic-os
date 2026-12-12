@@ -49,7 +49,7 @@ const RUNTIME_FRONTMATTER_CONTRACT = Object.freeze({
   schema: 'agentic-os/adlc-guidelines/v1',
   title: 'ADLC Runtime Rules',
   doc_type: 'guidelines',
-  version: '1.4.8',
+  version: '1.4.9',
   owner: 'agentic-os',
   universal_scope: 'false',
   supersedes: 'agentic-sdlc',
@@ -175,7 +175,7 @@ export function runtimeContractViolations(root = ROOT) {
       'bind the real unique YAML field to the reviewed upstream runtime contract',
     ));
   }
-  const evalRule = '- Root/upstream `npm run evals` runs continuously in CI; consumers reference, never copy.';
+  const evalRule = '- CI runs upstream `npm run evals`. Consumers reference it and never copy it.';
   if (!guideline.split('\n').includes(evalRule)) found.push(contractFailure(
     'runtime-evaluator-rule', 'docs/adlc-runtime-rules.md', 'missing active rule', evalRule,
     'keep one exact active routing rule outside comments',

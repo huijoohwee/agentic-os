@@ -57,7 +57,7 @@ test('this repository is inside its own documentation budget', (t) => {
   const root = fileURLToPath(new URL('..', import.meta.url));
   const { found, total } = docViolations();
   assert.deepEqual(found, [], `doc budget violations: ${JSON.stringify(found, null, 2)}`);
-  assert.equal(total, 36410, 'update this exact cost to expose every always-load byte delta');
+  assert.equal(total, 36170, 'update this exact cost to expose every always-load byte delta');
   assert.ok(total <= DOC_BUDGET.alwaysLoadBytes);
   assert.equal(alwaysLoadFiles(root).includes(join(root, 'guides/AUTONOMOUS-GOAL-PURSUIT.md')), false);
   const fixture = mkdtempSync(join(tmpdir(), 'agentic-os-lazy-load-'));
@@ -137,23 +137,27 @@ test('ADLC binds lean time-to-production, budgets, and diff-only integration at 
   const compact = (path) => readFileSync(join(root, path), 'utf8').replace(/\s+/gu, ' ').trim();
   const requirements = new Map([
     ['docs/adlc-runtime-rules.md', [
-      'USD 0/effect/budget; FOSS/free; verified license; no paid/add-ons/overages/upgrades.',
-      'Each effect needs exact current provider proof: hard $0 cap or deny at quota exhaustion.',
-      'Free allowances/snapshots/alerts fail; unknown cost/headroom blocks. Emit actual/null cost fields per effect.',
-      'Core: START → finish authorized work → check → LAND/publish → END. Reuse one PR and exact current evidence.',
-      'Bind a Mission for material or coordinated work; routine scoped work stays standalone.',
-      'Changes require [review](../guides/REVIEW-PREVIEW.md); evaluator != implementer, no self-graded verdict.',
-      'Minimize time-to-production: smallest useful diff; fix owners, remove replacements.',
-      'Sprint: TTP ETA+time/byte/module caps; refresh on drift.',
-      'refresh on drift. External: blocker/condition/recheck, no ETA.',
-      'Batch material PRD/TAD/ADR/MVP/GTM updates; no per-turn records. Shared owners: [DOCUMENTS](../DOCUMENTS.md).',
-      'Prompt: LF UTF-8 <=1KB; code points secondary; tokens advisory.',
-      'Declare always-load deltas; replace/lazy-load/reject.',
-      'Root/upstream `npm run evals` runs continuously in CI; consumers reference, never copy.',
-      'Shared UI: [ownership](../guides/DESIGN-SYSTEM-OWNERSHIP.md).',
-      'On demand: `../guides/AUTONOMOUS-GOAL-PURSUIT.md`',
-      'Canonical read-only; disjoint paths; exact reserved diffs land by protected merge.',
-      'separate receipt per proof, retire, cleanup, sync, deploy and rollback.',
+      'USD 0 per effect and budget. Verify FOSS licenses. No paid plans, upgrades, add-ons or overages.',
+      'Verify a hard $0 cap or deny at quota with current provider proof. Allowances, snapshots and alerts fail.',
+      'Unknown cost or headroom blocks. Record actual cost or null per effect.',
+      '[START](START-WORKFLOW.md) from canonical. Edit disjoint reserved paths only in the lane.',
+      'Bind a Mission for material or coordinated work. Routine work stays standalone.',
+      'Minimize the diff.',
+      'Remove replaced code. Reject forks and overrides.',
+      'Set ETA and time/byte/module caps. Refresh on drift. For waits give the blocker and recheck, no ETA.',
+      'One owner per effect. Pin its protected revision.',
+      'Reuse [checks](../guides/VALIDATION-ECONOMY-EXECUTION.md) on exact inputs and scope. Check gaps once.',
+      'LAND one PR per scope. Get independent [review](../guides/REVIEW-PREVIEW.md) and green CI on the exact head.',
+      '[END](RELEASE-WORKFLOW.md) from canonical. Reuse valid grants. Ask only for uncovered effects.',
+      'Verify protected push CI and any served revision. Resume on events.',
+      'Pass ref, diff, checks, risk and next action. [Deploy](../guides/DEPLOY-WORKFLOW.md) separately.',
+      'Batch material [PRD/TAD/ADR/MVP/GTM](../DOCUMENTS.md) changes. Skip per-turn records.',
+      'Prompt ≤1,000 UTF-8 bytes, LF. Code points secondary, tokens advisory.',
+      'Declare always-load byte changes. Replace, defer or reject.',
+      'CI runs upstream `npm run evals`. Consumers reference it and never copy it.',
+      '[shared UI](../guides/DESIGN-SYSTEM-OWNERSHIP.md)',
+      '[autonomy](../guides/AUTONOMOUS-GOAL-PURSUIT.md) on demand.',
+      'Require authority and receipts per merge, sync, retirement, cleanup, deploy and rollback.',
     ]],
     ['docs/LIFECYCLE-COMPLETION.md', [
       'Effect plan v4 requires current provider-verified cost evidence; details: [COSTS](../guides/COSTS.md).',
@@ -180,26 +184,28 @@ test('ADLC binds lean time-to-production, budgets, and diff-only integration at 
     ]],
     ['docs/RELEASE-WORKFLOW.md', [
       'npm run land -- --message="feat: ..."',
-      'Finish authorized work and affected checks in the lane;',
-      'Clean worktrees can contain unpublished commits.',
-      'Parking/abandonment requires an explicit owner decision.',
-      'Corrections fast-forward the same open, unqueued PR;',
-      'END from canonical selects only caller-authorized effects:',
+      'Finish authorized work and affected checks in the lane.',
+      'A clean lane can have unpublished commits.',
+      'Only the owner can park or abandon work.',
+      'Fast-forward the same open, unqueued PR. Preserve history.',
+      'Run END from canonical for authorized effects only.',
+      'use `npm run check -- --ci-run=<run id>` to skip tests covered by passing CI.',
+      'Keep required PR and protected push checks distinct.',
       'npm run end -- --ref=<lane> --stopped',
       '`--timings` to emit one JSON line per measured stage to stderr',
       '--expected-head=<sha> --effects=merge,sync,cleanup --stopped',
       'Merge requires green checks, [candidate review](../guides/REVIEW-PREVIEW.md) and verified zero-cost provider effects.',
       '`docs-only` or `behavioral` in `.agentic-os/autonomous-merge` on protected `main`',
       'fresh-base checks enforced for admins',
-      'Use `--authority-head=<sha>` for changes outside the grant',
-      'Reuse covered grants; rerun after interruption. Exit `2` names a wait or uncovered effect; receipts grant no authority.',
+      'Outside the grant, get exact approval after CI before passing `--authority-head=<sha>`.',
+      'Exit `2` reports a wait or missing grant. Resume END after the condition changes. Receipts grant no authority.',
       'Merge, sync, recoverable cleanup and allocation release retain separate proof. Refs/objects and unrelated bytes stay.',
       'Tracked edits, collisions or identity drift require recovery.',
       'Source closure never implies product delivery.',
     ]],
     ['PRD-TAD-ADR-MVP-GTM-PREFLIGHT.md', [
-      'guideline_revision: "1.4.8"',
-      'guideline_source: "/Users/huijoohwee/Documents/GitHub/agentic-os/docs/adlc-runtime-rules.md"',
+      'guideline_revision: "1.4.9"',
+      'guideline_source: "docs/adlc-runtime-rules.md"',
     ]],
     ['guides/SYSTEM-PROMPT-RUNTIME.md', [
       'SSOT=guides/SYSTEM-PROMPT-RUNTIME.md.',
@@ -268,7 +274,7 @@ test('rule-identity distinguishes the pinned universal guidelines from the agent
   const rules = Object.fromEntries(entries);
   assert.deepEqual(rules, {
     schema: 'agentic-os/adlc-guidelines/v1', title: 'ADLC Runtime Rules', doc_type: 'guidelines',
-    version: '1.4.8', owner: 'agentic-os', universal_scope: 'false',
+    version: '1.4.9', owner: 'agentic-os', universal_scope: 'false',
     supersedes: 'agentic-sdlc', runtime_contract: 'enforced',
     runtime_evaluator: 'npm run evals', execution_policy: 'lean-time-bound-budget-driven-sprints',
     load_policy: 'lazy-beyond-always-load', integration_policy: 'minimal-diff-protected-merge',
