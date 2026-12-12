@@ -299,11 +299,10 @@ function publish(value, cwd, expected, artifacts = null) {
   const recoveryRef = expected.recoveryIndexOid && `refs/agentic-os/cache/recovery/${expected.recoveryIndexOid}`,
     recoveryOid = recoveryRef && directRefOidFor(recoveryRef, cwd);
   if (recoveryOid && recoveryOid !== expected.recoveryIndexOid) throw invalid(`recovery ref is occupied: ${recoveryRef}`);
-  const zero = '0'.repeat(candidateOid.length), transaction = ['start', ...(recoveryRef ? ['option no-deref', `${recoveryOid ? 'verify' : 'create'} ${recoveryRef} ${expected.recoveryIndexOid}`] : []),
-    'option no-deref', `update ${CACHE_REF} ${candidateOid} ${expected.oid ?? zero}`,
-    'prepare', 'commit', ''].join('\n');
+  const zero = '0'.repeat(candidateOid.length);
+  if (recoveryRef && !recoveryOid) git(['update-ref', '--no-deref', recoveryRef, expected.recoveryIndexOid, zero], { cwd });
   try {
-    git(['update-ref', '--stdin'], { cwd, input: transaction });
+    git(['update-ref', '--no-deref', CACHE_REF, candidateOid, expected.oid ?? zero], { cwd });
   } catch (error) {
     let currentOid = null;
     try { currentOid = directRefOid(cwd); } catch { currentOid = 'unreadable'; }
