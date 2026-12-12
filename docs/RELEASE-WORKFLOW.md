@@ -6,8 +6,8 @@
    Parking/abandonment requires an explicit owner decision.
    Corrections fast-forward the same open, unqueued PR; preserve history and refresh checks.
    Use successors after publish. Preflight base, active PRs and workflow SHA before CI.
-   In agentic-os, `npm run check -- --ci-run=<run id>` reuses passing CI on a clean, matching HEAD.
-   Use the consumer’s own affected check when available. Inspect an unchanged failure before retrying.
+   Once CI passes on a clean lane HEAD, `npm run check -- --ci-run=<run id>` replaces the local rerun
+   (not with `--committed` or `--fresh`).
 3. END from canonical selects only caller-authorized effects:
 
    ```sh
@@ -16,7 +16,7 @@
 
    Pass the ref from START. END finds its registered checkout through Git.
    To pin the selection, use `--expected-head=<sha> --effects=merge,sync,cleanup --stopped`.
-   Use `--timings` for stage durations. Pending CI can wait within `--timeout-ms=300000`.
+   Add `--timings` to emit one JSON line per measured stage to stderr. Timings stay outside receipts.
 
 Merge requires green checks, [candidate review](../guides/REVIEW-PREVIEW.md) and verified zero-cost
 provider effects. Owners enable autonomous END merges with `docs-only` or `behavioral` in
