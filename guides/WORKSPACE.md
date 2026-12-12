@@ -44,8 +44,10 @@ Each record and index stays below 500,000 bytes, with at most 1,024 records and 
 the aggregate unique-string budget matches that payload cap, while per-string, schema, node and array
 limits still apply. Records use exclusive private writes
 and exact digest verification; unchanged records are reused. Concurrent updates reuse the existing
-clone lock and Git CAS. No record eviction, automatic garbage collection, network sync or public
-publication is added. Missing, altered, aliased or mismatched records reject the observation.
+clone lock and Git CAS. A missing body leaves its row unavailable until exact native-allocation
+recovery or lane rebind rebuilds it; the prior index is retained before the next update. Altered,
+aliased or mismatched records reject the observation. No record eviction, automatic garbage
+collection, network sync or public publication is added.
 Validate with `node --test __tests__/lane-cache-workspace.test.mjs __tests__/lane-cache-publication-race.test.mjs`.
 
 ## Enroll once per consuming clone

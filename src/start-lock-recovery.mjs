@@ -296,6 +296,9 @@ function readWorkspaceRecord(path, limit) {
   if (!stat.isFile() || stat.nlink !== 1n || typeof process.getuid === 'function' && stat.uid !== BigInt(process.getuid())) cacheFail('record must be an owned single-link file');
   return readBoundedFile(path, limit, 'workspace lane record', { expectedIdentity: stat });
 }
+function workspaceRecordMissing(path) {
+  assertDirectoryAncestors(path, sep, { allowMissing: true });
+  return !lstatSync(path, { throwIfNoEntry: false }); }
 export function encodeWorkspaceLaneCache(store, cwd, limits) {
   const location = workspaceLaneCache(cwd); if (!location) return store;
   mkdirSync(location.directory, { recursive: true, mode: 0o700 }); assertDirectoryAncestors(join(location.directory, 'entry'), sep);
@@ -313,19 +316,22 @@ export function encodeWorkspaceLaneCache(store, cwd, limits) {
   }
   return { schema: WORKSPACE_CACHE_SCHEMA, clone: location.clone, root: location.root, records };
 }
-export function decodeWorkspaceLaneCache(index, cwd, schema, limits) {
+export function decodeWorkspaceLaneCache(index, cwd, schema, limits, { includeMissing = false } = {}) {
   const location = workspaceLaneCache(cwd);
   if (!location || index.clone !== location.clone || index.root !== location.root) cacheFail('enrollment changed or missing');
   if (Object.keys(index).sort().join(',') !== 'clone,records,root,schema' || !index.records || Array.isArray(index.records)
     || typeof index.records !== 'object' || Object.keys(index.records).length > limits.lanes) cacheFail('index shape is invalid');
-  const lanes = Object.create(null); let total = 0;
+  const lanes = Object.create(null); let missing = false, total = 0;
   for (const [ref, entry] of Object.entries(index.records)) {
+    if (!isLaneRef(ref)) cacheFail('record reference is invalid');
     if (!entry || Object.keys(entry).sort().join(',') !== 'bytes,digest' || !/^[a-f0-9]{64}$/u.test(entry.digest)
       || !Number.isSafeInteger(entry.bytes) || entry.bytes < 1 || entry.bytes > limits.bytes) cacheFail('record reference is invalid');
     total += entry.bytes; if (total > TOTAL_BYTES) cacheFail('aggregate byte budget exceeded');
-    const bytes = readWorkspaceRecord(join(location.directory, `${entry.digest}.json`), entry.bytes);
+    const path = join(location.directory, `${entry.digest}.json`);
+    if (includeMissing && workspaceRecordMissing(path)) { missing = true; continue; }
+    const bytes = readWorkspaceRecord(path, entry.bytes);
     if (bytes.length !== entry.bytes || bytesDigest(bytes) !== entry.digest) cacheFail('record digest differs');
     lanes[ref] = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes));
   }
-  return { schema, lanes };
+  return includeMissing ? { store: { schema, lanes }, missingRecords: missing } : { schema, lanes };
 }
