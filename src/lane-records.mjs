@@ -194,28 +194,49 @@ function parseBytes(bytes, cwd) {
   try { text = UTF8.decode(bytes); } catch (error) {
     throw invalid('must be UTF-8', error);
   }
-  let parsed;
+  let parsed, missingRefs = [];
   try { parsed = JSON.parse(text); } catch (error) {
     throw invalid('must be JSON', error);
   }
-  if (parsed?.schema === WORKSPACE_CACHE_SCHEMA)
-    parsed = decodeWorkspaceLaneCache(parsed, cwd, SCHEMA, CACHE_LIMITS);
-  try { return normalizeStore(parsed); } catch (error) {
+  if (parsed?.schema === WORKSPACE_CACHE_SCHEMA) {
+    const decoded = decodeWorkspaceLaneCache(parsed, cwd, SCHEMA, CACHE_LIMITS, { includeMissing: true });
+    parsed = decoded.store;
+    missingRefs = decoded.missingRefs;
+  }
+  try { return { store: normalizeStore(parsed), missingRefs }; } catch (error) {
     const projected = projectLegacyLaneCache(parsed, SCHEMA); if (!projected) throw error;
-    return normalizeStore(projected);
+    return { store: normalizeStore(projected), missingRefs };
   }
 }
-function directRefOid(cwd) {
-  const symbolic = git(['symbolic-ref', '--quiet', CACHE_REF], { cwd, allowFail: true });
-  if (symbolic !== null) throw invalid(`ref must be direct: ${CACHE_REF}`);
-  const oid = git(['rev-parse', '--verify', '--end-of-options', CACHE_REF], {
+function directRefOidFor(ref, cwd) {
+  const symbolic = git(['symbolic-ref', '--quiet', ref], { cwd, allowFail: true });
+  if (symbolic !== null) throw invalid(`ref must be direct: ${ref}`);
+  const oid = git(['rev-parse', '--verify', '--end-of-options', ref], {
     cwd, allowFail: true,
   });
   if (oid !== null && !/^(?:[0-9a-f]{40}|[0-9a-f]{64})$/u.test(oid))
-    throw invalid(`ref target is malformed: ${CACHE_REF}`);
-  if (git(['symbolic-ref', '--quiet', CACHE_REF], { cwd, allowFail: true }) !== null)
-    throw invalid(`ref changed to symbolic during observation: ${CACHE_REF}`);
+    throw invalid(`ref target is malformed: ${ref}`);
+  if (git(['symbolic-ref', '--quiet', ref], { cwd, allowFail: true }) !== null)
+    throw invalid(`ref changed to symbolic during observation: ${ref}`);
   return oid;
+}
+const directRefOid = cwd => directRefOidFor(CACHE_REF, cwd);
+function preserveMissingCacheIndex(oid, cwd, format) {
+  if (!oid) return;
+  const ref = `refs/agentic-os/cache/recovery/${oid}`;
+  const current = directRefOidFor(ref, cwd);
+  if (current === oid) return;
+  if (current !== null) throw invalid(`recovery ref is occupied: ${ref}`);
+  const zero = '0'.repeat(format === 'sha256' ? 64 : 40);
+  try { git(['update-ref', '--no-deref', ref, oid, zero], { cwd }); }
+  catch (error) {
+    const observed = directRefOidFor(ref, cwd);
+    if (observed !== oid) throw publication('could not preserve the prior missing-record index', error, {
+      recoveryRef: ref, recoveryOid: oid, recoveryRefCurrentOid: observed,
+    });
+  }
+  if (directRefOidFor(ref, cwd) !== oid)
+    throw publication('prior missing-record index was not retained', null, { recoveryRef: ref, recoveryOid: oid });
 }
 function legacySnapshot(cwd) {
   const file = storePath(cwd);
@@ -256,10 +277,9 @@ function loadSnapshot(cwd) {
     const legacy = legacySnapshot(cwd);
     const after = directRefOid(cwd);
     if (after !== null) throw invalid(`ref appeared during legacy observation: ${CACHE_REF}`);
-    return Object.freeze({
-      store: legacy.bytes ? parseBytes(legacy.bytes, cwd) : empty(),
-      cursor: Object.freeze({ oid: null, legacy }),
-    });
+    const parsed = legacy.bytes ? parseBytes(legacy.bytes, cwd) : { store: empty(), missingRefs: [] };
+    return Object.freeze({ store: parsed.store,
+      cursor: Object.freeze({ oid: null, legacy, recoveryIndexOid: null }) });
   }
   let bytes;
   try {
@@ -274,10 +294,11 @@ function loadSnapshot(cwd) {
   if (computed !== before) throw invalid(`ref blob identity mismatch: ${CACHE_REF}`);
   const after = directRefOid(cwd);
   if (after !== before) throw invalid(`ref changed during observation: ${CACHE_REF}`);
-  const store = parseBytes(bytes, cwd);
+  const parsed = parseBytes(bytes, cwd);
   if (directRefOid(cwd) !== before) throw invalid(`ref changed during hydration: ${CACHE_REF}`);
   return Object.freeze({
-    store, cursor: Object.freeze({ oid: before, legacy: null }),
+    store: parsed.store, cursor: Object.freeze({ oid: before, legacy: null,
+      recoveryIndexOid: parsed.missingRefs.length > 0 ? before : null }),
   });
 }
 export function load(cwd = process.cwd()) {
@@ -308,6 +329,11 @@ function publish(value, cwd, expected, artifacts = null) {
   const format = git(['rev-parse', '--show-object-format'], { cwd });
   if (format !== 'sha1' && format !== 'sha256')
     throw publication(`unsupported object format: ${format}`, null, detail);
+  if (expected.recoveryIndexOid) {
+    if (expected.recoveryIndexOid !== expected.oid)
+      throw publication('missing-record index identity changed before preservation', null, detail);
+    preserveMissingCacheIndex(expected.recoveryIndexOid, cwd, format);
+  }
   const zero = '0'.repeat(format === 'sha256' ? 64 : 40);
   try {
     git(['update-ref', '--no-deref', CACHE_REF, candidateOid, expected.oid ?? zero], { cwd });

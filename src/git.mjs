@@ -53,13 +53,14 @@ export function assertDirectoryAncestors(path, cwd = process.cwd(), { allowMissi
   for (const part of parts) {
     cursor = join(cursor, part);
     const stat = lstatSync(cursor, { throwIfNoEntry: false });
-    if (!stat && allowMissing) return;
+    if (!stat && allowMissing) return cursor;
     if (!stat?.isDirectory() || stat.isSymbolicLink()) {
       const error = new Error(`unsafe directory ancestor for ${path}: ${cursor}`);
       error.reason = 'blocked-directory-ancestor';
       throw error;
     }
   }
+  return null;
 }
 /** Copy exact worktree paths into distinct bounded Git-private storage; sources stay untouched. */
 export function quarantineWorktreeEntries(
