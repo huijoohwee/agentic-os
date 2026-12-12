@@ -298,7 +298,7 @@ function readWorkspaceRecord(path, limit) {
 }
 function workspaceRecordMissing(path) {
   assertDirectoryAncestors(path, sep, { allowMissing: true });
-  return !lstatSync(dirname(path), { throwIfNoEntry: false }) || !lstatSync(path, { throwIfNoEntry: false }); }
+  return !lstatSync(path, { throwIfNoEntry: false }); }
 export function encodeWorkspaceLaneCache(store, cwd, limits) {
   const location = workspaceLaneCache(cwd); if (!location) return store;
   mkdirSync(location.directory, { recursive: true, mode: 0o700 }); assertDirectoryAncestors(join(location.directory, 'entry'), sep);
