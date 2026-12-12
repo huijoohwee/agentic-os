@@ -1,9 +1,10 @@
 /** Repository-owned affected validation; explicit all and compatibility fast/git entrypoints. */
 import { readFileSync, readdirSync, realpathSync } from 'node:fs';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { basename, resolve, join } from 'node:path';
+import { resolve, join } from 'node:path';
 import { observeGit, worktrees } from '../src/git.mjs';
 import { loadRepositoryProfile } from '../src/git-repository.mjs';
+import { checkoutId } from '../src/canonical-resources.mjs';
 import { createWorkflowEffectGuard } from './agentic-os-workflow.mjs';
 import { checkInputResolver, IMPACT_VERSION, selectTests } from './agentic-os-test-impact.mjs';
 import { hash, LIMITS, manifestDigest, snapshotReader } from './agentic-os-test-inputs.mjs';
@@ -24,7 +25,7 @@ function workflowGuard(root, mode) {
     const registration = worktrees(root).find(row => resolve(row.path) === root);
     if (!registration) throw Error('blocked-test-worktree-binding');
     return { root, repository: loadRepositoryProfile({ repository: root }).repository,
-      phase: 'checks', ref: registration.branch, worktreeId: basename(registration.path),
+      phase: 'checks', ref: registration.branch, worktreeId: checkoutId(registration.path),
       revision: observeGit(['rev-parse', 'HEAD'], { cwd: root }),
       dirty: Boolean(observeGit(['status', '--porcelain=v1', '--untracked-files=normal'], { cwd: root })) };
   });

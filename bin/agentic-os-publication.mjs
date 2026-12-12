@@ -1,8 +1,8 @@
 import { checkFleetReuse } from '../scripts/check-fleet-reuse.mjs';
 /** Native exact-candidate publication; lazy-loaded by both CLI publication routes. */
-import { basename } from 'node:path';
 import { git, gitLines, repoRoot, currentBranch, remoteTransport, headSha, publishExactRef,
   bindPublishedUpstream, remoteRefSha, fetch as gitFetch, worktrees, isAncestor } from '../src/git.mjs';
+import { checkoutId } from '../src/canonical-resources.mjs';
 import { isLaneRef } from '../src/lane-id.mjs';
 import { assertOpenReviewUpdate } from '../src/github-provider.mjs';
 import { providerAdapterRequired, successorLineage, transition } from '../src/lane-state.mjs';
@@ -18,8 +18,7 @@ import { assertPublicationPreflight, classifyPromotion, publicationByteRisks, as
 import { option } from './agentic-os-argv.mjs';
 import { createWorkflowEffectGuard, rebindWorkflowCandidate } from './agentic-os-workflow.mjs';
 export function cmdLand(cwd, argv, profile, policy, { out, err, projectCache, effectReceipt, remoteName, localChecks }) {
-  const root = repoRoot(cwd);
-  const ref = currentBranch(root);
+  const root = repoRoot(cwd), ref = currentBranch(root);
   if (!ref || !isLaneRef(ref)) {
     err(`land runs inside a lane worktree. current branch: ${ref ?? 'detached'}`);
     err('open one with: npm run lane -- <scope>');
@@ -42,7 +41,7 @@ export function cmdLand(cwd, argv, profile, policy, { out, err, projectCache, ef
     const registration = worktrees(root).find(row => row.path === root && row.branch === ref);
     if (!registration) throw new Error('blocked-publication-worktree-binding');
     return { root, repository: profile.repository, phase: 'ci', ref,
-      worktreeId: basename(registration.path), revision: headSha('HEAD', root),
+      worktreeId: checkoutId(registration.path), revision: headSha('HEAD', root),
       dirty: !committingReservedCandidate && Boolean(git(['status', '--porcelain', '--untracked-files=all'], { cwd: root })) };
   }, assertWorkflowCurrent = createWorkflowEffectGuard(workflowContext), message = option(argv, 'message');
   let configuredFlight = null, beforeCommit, expectedDecision;
@@ -55,8 +54,7 @@ export function cmdLand(cwd, argv, profile, policy, { out, err, projectCache, ef
   const bodyFile = option(argv, 'body-file'), title = option(argv, 'title');
   validateReviewBody(root, ref, bodyFile, title);
   const writePaths = (record?.writePaths ?? []).flatMap((path) => parseWritePaths(path));
-  const remote = remoteName(policy, root);
-  const capturedRemote = remoteTransport(remote, root);
+  const remote = remoteName(policy, root), capturedRemote = remoteTransport(remote, root);
   const kind = providerKind(profile);
   const assertUpdate = (prior) => {
     if (record?.state === 'queued') throw Object.assign(new Error('A queued candidate cannot be updated'), { reason: 'blocked-publication-review-update' });

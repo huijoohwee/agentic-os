@@ -1,16 +1,18 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
-import { homedir, tmpdir } from 'node:os';
+import { tmpdir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { git } from '../src/git.mjs';
 import { createRepositoryProfile } from '../src/governance.mjs';
-import { assertCheckoutPlacement } from '../src/canonical-resources.mjs';
+import { checkoutId } from '../src/canonical-resources.mjs';
+import { checkoutCapacity } from '../bin/agentic-os-admission.mjs';
+import { cleanupWorkflowContext } from '../src/cleanup.mjs';
 import { get, newRecord, put } from '../src/lane-records.mjs';
 import { approveOrIntegrate } from '../src/local-provider.mjs';
 import {
-  LANE_BRANCH_LIMIT, laneBranches, laneBranchSummary, lanePath, reapLaneBranches, worktreeRoot, assertProvisionable, provision,
+  LANE_BRANCH_LIMIT, parseWritePaths, laneBranches, laneBranchSummary, lanePath, reapLaneBranches, worktreeRoot, assertProvisionable, provision,
 } from '../src/worktree.mjs';
 import { checkCandidate, readmitLocalLane } from '../bin/agentic-os-local.mjs';
 import { parseReapRefBatch } from '../bin/agentic-os-argv.mjs';
@@ -43,14 +45,22 @@ test('cross-repository completion preflight is read-only and rejects relative ro
   assert.throws(() => inspectWorktreeCompletionRoot('relative'), { reason: 'blocked-worktree-preflight-root' });
 });
 
+test('external reports stay outside Git reservations', () => {
+  for (const path of ['/audit/report.md', 'src/a.mjs,../report.md'])
+    assert.throws(() => parseWritePaths(path), { reason: 'blocked-invalid-write-scope', message: /no START or END/ });
+  assert.deepEqual(parseWritePaths('docs/report.md'), ['docs/report.md']);
+});
+
 test('one registry parent isolates every repository and lane', (t) => {
   const { parent, root, run } = fixture(t);
   const canonicalRoot = run(['rev-parse', '--show-toplevel']);
   const sibling = join(parent, 'repository-two');
   mkdirSync(sibling);
   git(['init', '--quiet', '--initial-branch=main'], { cwd: sibling });
-  const prior = process.env.AGENTIC_OS_WORKTREE_ROOT;
+  const prior = process.env.AGENTIC_OS_WORKTREE_ROOT, app = process.env.CODEX_APP_RUNTIME_GIT_PATH;
+  delete process.env.CODEX_APP_RUNTIME_GIT_PATH;
   t.after(() => {
+    if (app !== undefined) process.env.CODEX_APP_RUNTIME_GIT_PATH = app;
     if (prior === undefined) delete process.env.AGENTIC_OS_WORKTREE_ROOT;
     else process.env.AGENTIC_OS_WORKTREE_ROOT = prior;
   });
@@ -67,30 +77,38 @@ test('one registry parent isolates every repository and lane', (t) => {
     join(registry, basename(root), 'device--focused-change'));
 });
 
-test('Codex home worktree roots are forbidden for overrides and retained registrations', t => {
-  const { parent, root } = fixture(t), priorHome = process.env.CODEX_HOME,
-    priorRegistry = process.env.AGENTIC_OS_WORKTREE_ROOT;
+test('Desktop lanes use the same identity through admission, discovery and END without sharing dependencies', t => {
+  const { parent, root, run } = fixture(t), home = join(realpathSync(parent), 'desktop');
+  const previous = { ...process.env };
+  const env = { CODEX_HOME: home, CODEX_THREAD_ID: 'fixture', CODEX_APP_RUNTIME_GIT_PATH: 'git' };
   t.after(() => {
-    if (priorHome === undefined) delete process.env.CODEX_HOME;
-    else process.env.CODEX_HOME = priorHome;
-    if (priorRegistry === undefined) delete process.env.AGENTIC_OS_WORKTREE_ROOT;
-    else process.env.AGENTIC_OS_WORKTREE_ROOT = priorRegistry;
+    for (const key of [...Object.keys(env), 'AGENTIC_OS_WORKTREE_ROOT', 'NODE_TEST_CONTEXT']) {
+      if (previous[key] === undefined) delete process.env[key];
+      else process.env[key] = previous[key];
+    }
   });
-  const codexHome = join(parent, 'codex-home');
-  process.env.CODEX_HOME = codexHome;
-  process.env.AGENTIC_OS_WORKTREE_ROOT = join(codexHome, 'worktrees');
-  assert.throws(() => assertProvisionable({ ref: 'agent/device/blocked', scope: 'blocked', device: 'device', cwd: root }),
-    { reason: 'blocked-codex-worktree-root' });
-
-  const retained = join(codexHome, 'worktrees', 'repository-one', 'old-lane');
-  mkdirSync(retained, { recursive: true });
-  assert.throws(() => assertCheckoutPlacement(join(parent, 'safe-registry', 'new-lane'),
-    [{ path: retained }], { canonical: root, creating: true }), { reason: 'blocked-codex-worktree-root' });
-
-  delete process.env.CODEX_HOME;
-  process.env.AGENTIC_OS_WORKTREE_ROOT = join(homedir(), '.codex', 'worktrees');
-  assert.throws(() => assertProvisionable({ ref: 'agent/device/default', scope: 'default', device: 'device', cwd: root }),
-    { reason: 'blocked-codex-worktree-root' });
+  Object.assign(process.env, env);
+  delete process.env.NODE_TEST_CONTEXT;
+  delete process.env.AGENTIC_OS_WORKTREE_ROOT;
+  mkdirSync(join(root, 'node_modules'));
+  const registry = join(home, 'worktrees'), repository = 'repository-one';
+  const args = { ref: 'agent/device/first', scope: 'first', device: 'device', cwd: root };
+  const first = provision({ ...args, baseSha: run(['rev-parse', 'HEAD']) });
+  assert.equal(first.path, join(registry, 'device--first', repository));
+  assert.equal(existsSync(join(dirname(first.path), 'node_modules')), false);
+  assert.equal(cleanupWorkflowContext(root, args.ref, repository).worktreeId, 'device--first');
+  assert.throws(() => assertProvisionable(args), { reason: 'blocked-lane-already-exists' });
+  delete process.env.CODEX_THREAD_ID;
+  process.env.AGENTIC_OS_WORKTREE_ROOT = registry;
+  const second = assertProvisionable({ ...args, scope: 'second', ref: 'agent/device/second' });
+  assert.equal(second.path, join(registry, 'device--second', repository));
+  const ids = [first, second].map(row => checkoutId(row.path));
+  assert.deepEqual(ids, ['device--first', 'device--second']);
+  const members = ids.map(worktreeId => ({ child: { source: { repository }, context: { worktreeId } } }));
+  assert.equal(checkoutCapacity({ members, manifest: {} }, repository, [first, second]).consumed, 2);
+  process.env.AGENTIC_OS_WORKTREE_ROOT = join(registry, 'extra');
+  assert.throws(() => assertProvisionable(args), { reason: 'blocked-codex-worktree-root' });
+  assert.equal(existsSync(join(registry, 'extra')), false);
 });
 
 test('lane inventory stays bounded while exact ref batches partition classification', (t) => {

@@ -55,8 +55,8 @@ export function discoverWorkflowTargets(root, repository) {
   const paths = workflowPaths(root, repository), inventory = worktreeInventory(root);
   if (inventory.length > 64) fail('target-budget');
   return { schema: 'agentic-os/workflow-targets/v1', authority: false, repository, ...paths,
-    expected: WORKFLOW_PHASES, targetsScope: 'registered worktrees of this repository under the default target root',
-    observations: inventory.filter(row => inside(paths.targets, row.path)).map(row => ({
+    expected: WORKFLOW_PHASES, targetsScope: 'registered lanes and worktrees under the default target root',
+    observations: inventory.filter(row => isLaneRef(row.branch) || inside(paths.targets, row.path)).map(row => ({
       path: row.path, branch: row.branch, revision: row.head, detached: row.detached,
       locked: row.locked, prunable: row.prunable, contentLoaded: false,
     })), next: 'Collect an exact workflow manifest, then use Canvas Import local file with the returned manifest path; retain its referenced files.' };

@@ -1,8 +1,9 @@
 #!/usr/bin/env node
 import { existsSync, realpathSync } from 'node:fs';
-import { basename, resolve } from 'node:path';
+import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { configuredRemote, currentBranch, fetch as gitFetch, git, headSha, repoRoot, worktrees, refExists } from '../src/git.mjs';
+import { checkoutId } from '../src/canonical-resources.mjs';
 import { assertDevice, deviceSegment, isLaneRef, parseLaneRef } from '../src/lane-id.mjs';
 import { legalEvents, pipelineView, providerPolicy } from '../src/lane-state.mjs';
 import * as store from '../src/lane-records.mjs';
@@ -93,7 +94,7 @@ async function cmdSuccessor(root, argv, policy, profile) {
   const writeOption = option(argv, 'write'), expandedWritePaths = writeOption === null ? null : parseWritePaths(writeOption), message = option(argv, 'message'), reconcileCommitted = flag(argv, 'reconcile-committed');
   let committingReservedCandidate = false, beforeCommit = null, expectedDecision = null;
   const workflow = message === null ? null : await import('./agentic-os-workflow.mjs');
-  const workflowContext = () => { const registration = worktrees(root).find(row => row.path === root && row.branch === predecessorRef); if (!registration) throw new Error('blocked-successor-worktree-binding'); return { root, repository: profile.repository, phase: 'ci', ref: predecessorRef, worktreeId: basename(registration.path), revision: headSha('HEAD', root), dirty: !committingReservedCandidate && Boolean(git(['status', '--porcelain', '--untracked-files=all'], { cwd: root })) }; }, assertWorkflowCurrent = workflow?.createWorkflowEffectGuard(workflowContext);
+  const workflowContext = () => { const registration = worktrees(root).find(row => row.path === root && row.branch === predecessorRef); if (!registration) throw new Error('blocked-successor-worktree-binding'); return { root, repository: profile.repository, phase: 'ci', ref: predecessorRef, worktreeId: checkoutId(registration.path), revision: headSha('HEAD', root), dirty: !committingReservedCandidate && Boolean(git(['status', '--porcelain', '--untracked-files=all'], { cwd: root })) }; }, assertWorkflowCurrent = workflow?.createWorkflowEffectGuard(workflowContext);
   if (message !== null) { committingReservedCandidate = true; try { beforeCommit = workflowContext(); expectedDecision = assertWorkflowCurrent('dependencies'); } finally { committingReservedCandidate = false; } }
   return runPublishedLaneSuccessor({ cwd: root, predecessorRef, scope: positional(argv)[0], explicitHead: option(argv, 'expected-head'),
     remote: remoteName(policy, root), protectedRef: policy.protectedRef, out, expandedWritePaths, message, reconcileCommitted,

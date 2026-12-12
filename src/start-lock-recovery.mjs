@@ -5,11 +5,11 @@ import { closeSync, existsSync, fsyncSync, lstatSync, mkdirSync, openSync,
   writeFileSync } from 'node:fs';
 import { basename, dirname, join, resolve, sep } from 'node:path';
 import { assertDirectoryAncestors, commonDir, currentBranch, git, headSha, observeGit, repoRoot } from './git.mjs';
+import { checkoutId } from './canonical-resources.mjs';
 import { isLaneRef } from './lane-id.mjs';
 import { readBoundedFile } from './catalog-input.mjs';
 import { writePrivateFileExclusive } from './file-integrity.mjs';
 import { flag, option, positional } from '../bin/agentic-os-argv.mjs';
-
 const PLAN_SCHEMA = 'agentic-os/start-lock-recovery-plan/v1';
 const MARKER_SCHEMA = 'agentic-os/start-lock-recovery-marker/v1';
 const fail = (reason, message) => { throw Object.assign(new Error(message), {
@@ -270,7 +270,7 @@ export function recoverLaneRecordFromMission(input, makeRecord) {
     && item.child.source.repository === repository && item.child.source.revision === expectedHead);
   if (!isLaneRef(ref) || !/^[a-f0-9]{40}$/u.test(expectedHead ?? '') || !/^[a-f0-9]{64}$/u.test(selected?.digest ?? '') || !member
     || allocation?.state !== 'active' || allocation.operation !== 'create' || allocation.ref !== ref || allocation.path !== path
-    || allocation.worktreeId !== basename(path) || allocation.baseRevision !== expectedHead || allocation.headRevision !== expectedHead
+    || allocation.worktreeId !== checkoutId(path) || allocation.baseRevision !== expectedHead || allocation.headRevision !== expectedHead
     || !Array.isArray(writePaths) || JSON.stringify(writePaths) !== JSON.stringify([...new Set(writePaths)].sort())
     || allocation.writeDigest !== bytesDigest(JSON.stringify(writePaths)) || currentBranch(root) !== policy.protectedBranch
     || observeGit(['status', '--porcelain=v1', '--untracked-files=no'], { cwd: root }) !== '' || currentBranch(path) !== ref

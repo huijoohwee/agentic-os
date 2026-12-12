@@ -150,6 +150,9 @@ test('default target discovery is registered-only, bounded, and metadata-only; c
   const discovery = discoverWorkflowTargets(root, source.repository);
   assert.equal(discovery.observations.length, 1); assert.equal(discovery.observations[0].path, lane);
   assert.equal(discovery.observations[0].contentLoaded, false);
+  const external = join(base, 'another-registry', 'device--scope', 'project');
+  git('worktree', 'add', '-b', 'agent/device/scope', external);
+  assert.deepEqual(discoverWorkflowTargets(root, source.repository).observations.map(row => row.path).sort(), [lane, external].sort());
   const selected = join(base, 'private-workspace'); git('config', 'agentic-os.workspaceRoot', selected);
   assert.equal(discoverWorkflowTargets(root, source.repository).workspace, selected);
   git('config', 'agentic-os.workspaceRoot', '../private-workspace');
