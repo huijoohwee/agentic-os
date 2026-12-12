@@ -10,7 +10,10 @@ Reserve the owner or consumer fix per [fleet rules](../guides/prd-tad-adr-mvp-gt
 
 Material work takes `--plan` with a protected PRD or untracked regular Markdown draft ≤128,000 B absent from
 protected source. Bind repo/base/path/bytes; plans grant no effects. Resume via `--mission`.
-A missing record body is a cache miss: an exact native allocation may rebuild its row; otherwise use the lane rebind owner. On the next cache write, START preserves the prior index under a recovery ref before publishing rows whose bodies are available. It never infers lost work or authority.
+A missing record body is a cache miss: an exact native allocation may rebuild its row; otherwise use the lane rebind
+owner.
+On the next cache write, START preserves the prior index under a recovery ref before publishing rows whose bodies are
+available. It never infers lost work or authority.
 
 At capacity, reuse a matching scope or reconcile its allocation. New work needs its own scope, plan and mission;
 never exceed the repo checkout ceiling or borrow allocations.
