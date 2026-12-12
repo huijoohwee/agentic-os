@@ -289,3 +289,23 @@ It checks the active placement row and the token ceiling even on shallow CI chec
 In the reserved lane, run `npm run --silent instruction-audit -- --admit=adlc-harness-001-placement`
 to validate the task and scope before running its behavior check. Preserve stray files and request
 explicit readmission for any scope change. Admission never starts an agent or approves a release.
+
+After the scoped checks pass, the candidate commit must carry the same `Task:` trailer as the new
+row's `receipt_id`. In that clean lane, capture and review the placement result with the same environment.
+
+```sh
+npm run --silent instruction-audit -- --verify=adlc-harness-001-placement
+npm run --silent instruction-audit -- --review=adlc-harness-001-placement
+```
+
+The private validation directory contains `instruction-<id>.json` and the native check receipts
+and logs it references. Compare the candidate and base with the review request. A local
+`verified` result covers only the three placement tests on those inputs. The current base here
+is the lane's cached protected ref. LAND must still refresh it. Required CI and independent review
+remain separate. The pilot runs no model and makes no provider request. Unobserved costs stay null.
+
+After a lost reply use `--review`. Repeating `--verify` returns the existing outcome. Only
+`--retry=<id>` after a confirmed failure can start a second attempt. A partial attempt, missing
+evidence, changed input or expired check blocks reuse. Preserve the files for recovery.
+The two-attempt limit applies to the same private task record. The check timeout is 30 seconds.
+Each task ends at handoff. No command here grants merge, cleanup, deployment or rollback authority.

@@ -5,12 +5,13 @@ import { lstatSync, readFileSync, realpathSync } from 'node:fs';
 import { isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { TextDecoder } from 'node:util';
-
 import { alwaysLoadFiles, RUNTIME_PROMPT_CONTRACT } from '../bin/agentic-os-doc-budget.mjs';
-import { hash, LIMITS, readGit, readRegular, safePath, snapshot } from '../bin/agentic-os-test-inputs.mjs';
-
+import { hash, LIMITS, readGit, readRegular, safePath, snapshotReader } from '../bin/agentic-os-test-inputs.mjs';
+import { executeCommand, lockReceipts, previousCheck, receiptDirectory, writeCheck, writeReceipt }
+  from '../bin/agentic-os-test-receipt.mjs';
 import { currentBranch } from '../src/git.mjs';
-import { get as getLane } from '../src/lane-records.mjs';
+import { load as loadLanes } from '../src/lane-records.mjs';
+import { assertDisjointReservation } from '../src/worktree.mjs';
 import { isBoundLane } from '../src/guard-main.mjs';
 
 export const INVENTORY_SCHEMA = 'agentic-os/instruction-inventory/v1';
@@ -164,6 +165,8 @@ const DIGEST = /^[0-9a-f]{64}$/u;
 const TASK_ID = /^[a-z0-9][a-z0-9-]{0,63}$/u;
 const TOKEN_CAP = 13194;
 const PLACEMENT = '__tests__/worktree-inventory.test.mjs';
+const TASK_BOUNDS = Object.freeze({ attempts: 2, milliseconds: 1_800_000, turnsPerAttempt: 30,
+  tokens: 300_000, spendUsd: 0 });
 
 function requireAudit(ok, message) {
   if (!ok) throw Error('instruction audit: ' + message);
@@ -218,12 +221,13 @@ export function replayInstruction(root, line, source, candidate) {
   const raw = at(source);
   requireAudit(raw && raw === at(candidate), `${AUDIT_LOG}:${line}: missing or changed row, review the log`);
   const row = JSON.parse(raw), claim = readClaim(row);
-  const original = fingerprint(committedText(root, source, claim.path), claim);
+  const reviewed = row.sourceRevision ?? source;
+  const original = fingerprint(committedText(root, reviewed, claim.path), claim);
   requireAudit(original.unique && original.digest === claim.expected,
     `${claim.locator}: original digest unproven, locate the exact reviewed revision`);
-  const current = source === candidate ? original : fingerprint(committedText(root, candidate, claim.path), claim);
+  const current = reviewed === candidate ? original : fingerprint(committedText(root, candidate, claim.path), claim);
   const matches = current.unique && current.digest === claim.expected;
-  return { line, source, candidate, locator: claim.locator, expected: claim.expected, actual: current.digest,
+  return { line, source, reviewed, candidate, locator: claim.locator, expected: claim.expected, actual: current.digest,
     status: matches ? 'matched' : 'reopen', authority: false, verified: false,
     receipt_id: row.receipt_id ?? null, next: matches ? 'Check the task receipt and independent result.'
       : `${claim.locator}: review changed, missing or ambiguous text before reuse.` };
@@ -258,7 +262,7 @@ export function validateAuditTask(task, paths) {
   requireAudit(typeof id === 'string' && TASK_ID.test(id) && typeof repository === 'string' && repository.trim()
     && typeof base === 'string' && REVISION.test(base) && typeof accept === 'string' && accept.trim()
     && check === PLACEMENT && Array.isArray(scope) && scope.length && scope.every(path => safePath(path))
-    && bounds?.attempts === 2 && bounds?.milliseconds === 1_800_000 && bounds?.tokens === 300_000,
+    && Object.entries(TASK_BOUNDS).every(([key, limit]) => bounds?.[key] === limit),
     'bind id, repository, base, acceptance, exact check, write scope and limits before checking');
   for (const file of paths) {
     requireAudit(scope.some(path => file === path || file.startsWith(path + '/')),
@@ -266,27 +270,144 @@ export function validateAuditTask(task, paths) {
   }
 }
 
-function admit(root, id) {
+function admit(root, id, observe) {
   const ref = currentBranch(root);
   requireAudit(isBoundLane(ref, root), 'run from the registered START lane');
-  const lane = getLane(ref, root), row = pilotRow(root, id);
+  const records = loadLanes(root).lanes, lane = records[ref], row = pilotRow(root, id);
   requireAudit(['active', 'published'].includes(lane?.state) && lane.worktree === root
     && lane.baseSha === row.sourceRevision, 'stale or missing lane, recheck the protected base and reservation');
-  const profile = JSON.parse(committedText(root, lane.baseSha, '.agentic-os.json'));
+  assertDisjointReservation({ cwd: root, ref, records, protectedRef: lane.base, writePaths: lane.writePaths });
+  const { identity, changed, before, after } = observe ? observe(lane.base) : snapshotReader({ root, base: lane.base })();
+  const profile = JSON.parse(before.get('.agentic-os.json').text);
   requireAudit(lane.base === profile.canonical.remoteRef, 'restore the original protected ref');
   const task = { id, repository: profile.repository, base: lane.baseSha, accept: row.evidence,
-    scope: lane.writePaths, check: row.validation, bounds: { attempts: 2, milliseconds: 1_800_000, tokens: 300_000 } };
-  const { identity, changed, before, after } = snapshot({ root, base: lane.base });
+    scope: lane.writePaths, check: row.validation, bounds: TASK_BOUNDS };
   requireAudit(identity.baseRevision === task.base && identity.requestedBase === task.base,
     'protected base moved, refresh the lane and review the change');
-  const staged = readGit(root, ['diff', '--cached', '--no-renames', '--name-only', '-z', 'HEAD']).split('\0').filter(Boolean);
-  validateAuditTask(task, [...changed, ...staged]);
-  const rule = checkInstruction(root, id), source = before.get(readClaim(row).path);
-  requireAudit(source && fingerprint(source.text, readClaim(row)).digest === rule.sha256,
-    `${rule.locator}: original text differs from the pinned source, review it before checking`);
   requireAudit(before.has(task.check) && before.get(task.check).digest === after.get(task.check)?.digest,
     `${task.check}: missing or edited check, require both definitions and independent review`);
-  return { task, rule, ref, identity, changed };
+  const staged = readGit(root, ['diff', '--cached', '--no-renames', '--name-only', '-z', 'HEAD']).split('\0').filter(Boolean);
+  validateAuditTask(task, [...changed, ...staged]);
+  const rule = checkInstruction(root, id), claim = readClaim(row), source = before.get(claim.path);
+  const original = source && fingerprint(source.text, claim);
+  requireAudit(original?.unique && original.digest === rule.sha256 && hash(source.text) === source.digest,
+    `${rule.locator}: original text differs from the pinned source, review it before checking`);
+  return { task, rule, ref, identity, changed, staged, checkDigest: before.get(task.check).digest };
+}
+
+// Same named probe locally and in CI. A skipped, empty or partial TAP run cannot verify the rule.
+const placementArgs = ['--test', '--test-reporter=tap',
+  '--test-name-pattern=one registry parent|Desktop runtime|linked worktrees resolve', PLACEMENT];
+export async function placementProbe(root, timeoutMs) {
+  const result = await executeCommand(root, process.execPath, placementArgs, { timeoutMs: Math.min(timeoutMs, 30_000) });
+  const { tests, pass, fail, cancelled, skipped, todo } = result.counts;
+  if (result.exitCode === 0 && !result.reason &&
+      (tests !== 3 || pass !== tests || [fail, cancelled, skipped, todo].some(n => n !== 0)))
+    result.reason = 'incomplete-placement-tests';
+  return result;
+}
+
+const digestOf = value => hash(JSON.stringify(value));
+
+function candidate(root, id, observe) {
+  const { task, identity, ref, changed, rule, staged, checkDigest } = admit(root, id, observe);
+  requireAudit(identity.committedSourceDigest === identity.sourceDigest && staged.length === 0,
+    'check the reserved diff first, then commit it before capturing the candidate');
+  requireAudit(readGit(root, ['log', '-1', '--format=%(trailers:key=Task,valueonly)']).trim() === id,
+    `bind the candidate commit to Task: ${id}`);
+  return { task, ref, candidate: identity.headRevision, tree: identity.headTree, rule, changed,
+    checkDigest, inputs: digestOf(identity), executor: { name: 'node', version: identity.node } };
+}
+
+function loadTask(directory, file) {
+  let bytes;
+  try { bytes = readRegular(directory, file, LIMITS.receiptBytes).text; }
+  catch (error) { if (error.code === 'ENOENT') return null; throw error; }
+  const { record, digest } = JSON.parse(bytes);
+  requireAudit(record?.schema === 'agentic-os/instruction-check/v1' && record.authority === false
+    && Array.isArray(record.attempts) && record.attempts.length > 0 && digestOf(record) === digest,
+    'altered task receipt, restore the original private evidence');
+  return record;
+}
+
+function checkBinding(task, attempt, number) {
+  return { id: `placement-${task.id}-${number}`, name: task.check, command: process.execPath,
+    args: placementArgs, fingerprint: digestOf({ task, candidate: attempt.candidate, inputs: attempt.inputs, number }) };
+}
+
+function inspectAttempt(directory, task, attempt, number) {
+  requireAudit(attempt.status !== 'running', 'unknown check outcome, inspect retained evidence before recovery');
+  requireAudit(Number.isFinite(attempt.elapsedMs) && attempt.elapsedMs >= 0, 'missing usage, stop retries');
+  if (attempt.status === 'blocked') return;
+  const check = checkBinding(task, attempt, number);
+  const stored = previousCheck(directory, check, Date.now(), { allowFailure: true });
+  requireAudit(stored && attempt.check === check.id && stored.result.elapsedMs === attempt.elapsedMs
+    && stored.fingerprint === check.fingerprint && digestOf(stored) === attempt.checkDigest
+    && (stored.outcome === 'passed' ? 'verified' : 'failed') === attempt.status,
+    'missing, expired or altered check evidence, inspect the original receipt and log');
+}
+
+// Keep the task link beside native test receipts. A digest detects drift and grants no authority.
+export async function auditTask(root, id, mode) {
+  requireAudit(['verify', 'review', 'retry'].includes(mode) && typeof id === 'string' && TASK_ID.test(id),
+    'choose verify, review or retry with one receipt_id');
+  root = realpathSync(root);
+  const directory = receiptDirectory(root), file = `instruction-${id}.json`;
+  const release = lockReceipts(directory, `command-${hash(file)}`);
+  try {
+    const previous = loadTask(directory, file);
+    if (!previous) requireAudit(mode === 'verify', 'missing task receipt, withhold handoff');
+    let reader;
+    const observe = base => (reader ??= snapshotReader({ root, base }))();
+    const current = candidate(root, id, observe);
+    const { task, candidate: head, inputs } = current;
+    const attempts = previous?.attempts ?? [], last = attempts.at(-1);
+    if (previous) {
+      requireAudit(attempts.length <= task.bounds.attempts && last.candidate === previous.subject.candidate
+        && last.inputs === previous.subject.inputs, 'attempt binding mismatch, withhold handoff');
+      requireAudit(digestOf(previous.subject.task) === digestOf(task), 'task binding changed, inspect the original receipt');
+      attempts.forEach((entry, index) => inspectAttempt(directory, task, entry, index + 1));
+      if (mode !== 'retry') {
+        requireAudit(digestOf(previous.subject) === digestOf(current), 'stale candidate or inputs, withhold handoff');
+        return previous;
+      }
+      requireAudit(last.status === 'failed', 'retry only a confirmed failed check');
+    }
+    const remaining = task.bounds.milliseconds - attempts.reduce((sum, entry) => sum + entry.elapsedMs, 0);
+    requireAudit(attempts.length < task.bounds.attempts && remaining > 0, 'task bound exhausted, stop attempts');
+    const attempt = { candidate: head, inputs, status: 'running', startedAt: Date.now(), elapsedMs: null,
+      modelTurns: 0, tokens: null, estimatedCostUsd: null, actualCostUsd: null };
+    attempts.push(attempt);
+    const check = checkBinding(task, attempt, attempts.length);
+    for (const ext of ['json', 'log']) {
+      try { lstatSync(join(directory, check.id + '.' + ext)); }
+      catch (error) { if (error.code === 'ENOENT') continue; throw error; }
+      throw Error('instruction audit: orphaned check evidence, restore the task receipt before retrying');
+    }
+    const save = () => {
+      const record = { schema: 'agentic-os/instruction-check/v1', authority: false, subject: current, attempts };
+      writeReceipt(directory, file, { record, digest: digestOf(record) });
+      return record;
+    };
+    save();
+    try {
+      const result = await placementProbe(root, remaining);
+      const stored = writeCheck(directory, check, result);
+      attempt.checkDigest = digestOf(stored);
+      attempt.check = check.id;
+      attempt.elapsedMs = result.elapsedMs;
+      requireAudit(digestOf(current) === digestOf(candidate(root, id, observe)),
+        'candidate drift during placement check, preserve the work and stop');
+      attempt.status = stored.outcome === 'passed' ? 'verified' : 'failed';
+      inspectAttempt(directory, task, attempt, attempts.length);
+    } catch (error) {
+      attempt.status = 'blocked';
+      attempt.elapsedMs ??= Math.max(0, Date.now() - attempt.startedAt);
+      save();
+      throw error;
+    }
+    return save();
+  } finally { release(); }
 }
 
 function auditMode(args, cwd) {
@@ -314,7 +435,8 @@ export function main(args = process.argv.slice(2), cwd = process.cwd()) {
   if (args.some(arg => arg === '--tokens' || arg.startsWith('--replay='))) {
     const report = auditMode(args, cwd);
     process.stdout.write(JSON.stringify(report) + '\n');
-    return report.status === 'reopen' || report.tokens > report.cap ? 1 : 0;
+    if (report.tokens > report.cap) throw Error('instruction audit: token cap exceeded, reduce always-loaded guidance');
+    return report.status === 'reopen' ? 1 : 0;
   }
   const options = parseOptions(args, cwd);
   const inventory = buildInventory(options.root);
@@ -324,7 +446,14 @@ export function main(args = process.argv.slice(2), cwd = process.cwd()) {
 
 const invokedPath = process.argv[1] && resolve(process.argv[1]);
 if (invokedPath && import.meta.url === pathToFileURL(invokedPath).href) {
-  try { process.exitCode = main(); }
+  try {
+    const operation = process.argv.length === 3 && process.argv[2].match(/^--(verify|review|retry)=([a-z0-9-]+)$/u);
+    if (operation) {
+      const record = await auditTask(process.cwd(), operation[2], operation[1]);
+      process.stdout.write(JSON.stringify(record) + '\n');
+      process.exitCode = record.attempts.at(-1).status === 'verified' ? 0 : 1;
+    } else process.exitCode = main();
+  }
   catch (error) {
     process.stderr.write(`${error.message}\n`);
     process.exitCode = 1;
