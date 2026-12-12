@@ -1,0 +1,83 @@
+{
+  "schema": "agentic-os/instruction-corpus-baseline/v1",
+  "revision": "255beedb18c14daf297308bfd518363f367b623c",
+  "task": "instruction-corpus-baseline-001",
+  "check": "node --test __tests__/runtime-budgets.test.mjs",
+  "observation": {
+    "node": "v22.22.3",
+    "tests": 18,
+    "passed": 18,
+    "durationMs": 526.627333
+  },
+  "tokenizer": "agentic-os/lexical/v1",
+  "counting": "Count each UTF-8 file separately without normalization or separators. One unit per ASCII word (letters, digits, underscores), space/tab run or other Unicode code point.",
+  "bytes": 37161,
+  "tokens": 13194,
+  "files": [
+    {
+      "path": "AGENTS.md",
+      "bytes": 229,
+      "tokens": 90
+    },
+    {
+      "path": "docs/BUDGETS.md",
+      "bytes": 2433,
+      "tokens": 1025
+    },
+    {
+      "path": "docs/EVIDENCE.md",
+      "bytes": 2018,
+      "tokens": 710
+    },
+    {
+      "path": "docs/GOVERNANCE.md",
+      "bytes": 8860,
+      "tokens": 2897
+    },
+    {
+      "path": "docs/INVOCATION.md",
+      "bytes": 1588,
+      "tokens": 582
+    },
+    {
+      "path": "docs/LANE.md",
+      "bytes": 5014,
+      "tokens": 1798
+    },
+    {
+      "path": "docs/LIFECYCLE-COMPLETION.md",
+      "bytes": 4596,
+      "tokens": 1481
+    },
+    {
+      "path": "docs/MCP.md",
+      "bytes": 1480,
+      "tokens": 628
+    },
+    {
+      "path": "docs/MERGE-QUEUE.md",
+      "bytes": 3720,
+      "tokens": 1245
+    },
+    {
+      "path": "docs/RELEASE-WORKFLOW.md",
+      "bytes": 2420,
+      "tokens": 938
+    },
+    {
+      "path": "docs/START-WORKFLOW.md",
+      "bytes": 1551,
+      "tokens": 586
+    },
+    {
+      "path": "docs/adlc-runtime-rules.md",
+      "bytes": 2261,
+      "tokens": 856
+    },
+    {
+      "path": "guides/SYSTEM-PROMPT-RUNTIME.md",
+      "bytes": 991,
+      "tokens": 358
+    }
+  ]
+}
