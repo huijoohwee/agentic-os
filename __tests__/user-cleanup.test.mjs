@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createRepositoryProfile } from '../src/governance.mjs';
 import { planUserCleanup, planRecoveryCleanupFromLane, applyUserCleanup } from '../bin/agentic-os-cleanup-user.mjs';
-import { RECOVERY_MODE } from '../bin/agentic-os-cleanup-recovery.mjs';
+import { RECOVERY_MODE, deriveCurrentIntegrationBinding } from '../bin/agentic-os-cleanup-recovery.mjs';
 import { ensureRepositoryTrust } from '../src/git-repository.mjs';
 import { get, put } from '../src/lane-records.mjs';
 import { inspectCompletionStatus } from '../bin/agentic-os-completion-status.mjs';
@@ -263,6 +263,24 @@ test('ignored local-only bytes are preserved in quarantine under the remove-clea
   const status = inspectCompletionStatus(s.root, s.branch, { protectedBranch: 'main' }, s.profile,
     { cleanupReceipt: receipt });
   assert.equal(status.cleanupVerified, true);
+});
+test('cleanup integration may inherit only an exact same-head immediate predecessor review', t => {
+  const s = currentProjectionFixture(t), predecessorRef = s.branch, successorRef = `${s.branch}-successor`;
+  g(s.target, 'branch', '-m', successorRef);
+  const predecessor = get(predecessorRef, s.root);
+  put({ ...predecessor, head: s.head }, s.root);
+  const current = { ref: successorRef, state: 'active', base: predecessor.base, baseSha: predecessor.baseSha,
+    worktree: s.target, head: s.head, pr: null, handoff: { schema: 'agentic-os-lane-successor/v1',
+      predecessorRef, predecessorHead: s.head } };
+  put(current, s.root);
+  const expected = { state: predecessor.state, head: s.head, baseSha: predecessor.baseSha, pr: predecessor.pr };
+  const binding = deriveCurrentIntegrationBinding({ root: s.root, targetPath: s.target,
+    ref: successorRef, canonical: s.canonical, record: expected });
+  assert.equal(binding.proof.head, s.head);
+  assert.equal(binding.record.pr, predecessor.pr);
+  put({ ...current, handoff: { ...current.handoff, predecessorHead: 'a'.repeat(40) } }, s.root);
+  assert.throws(() => deriveCurrentIntegrationBinding({ root: s.root, targetPath: s.target,
+    ref: successorRef, canonical: s.canonical, record: expected }), /recovery-lane-binding/);
 });
 test('stale published cache refuses an unrelated descendant checkout', t => {
   const s = currentProjectionFixture(t);
