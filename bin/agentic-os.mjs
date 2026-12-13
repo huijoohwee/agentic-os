@@ -54,13 +54,14 @@ function consumerPinRepairScope(argv) {
     .every((path) => coversReservedPath(paths, path));
 }
 function enforceConsumerReleaseCompatibility(root, profile, policy, argv, allowPinRepair) {
-  const findings = consumerReleaseEnforcementFindings(root, profile, policy);
+  const findings = consumerReleaseEnforcementFindings(root, profile, policy, {
+    requireAosRevision: !allowPinRepair,
+  }).filter(({ id }) => ['consumer-release-enforcement-action', 'consumer-os-package-pin',
+    'consumer-exact-head-review'].includes(id));
   const failures = findings.filter((finding) => !finding.ok);
   if (failures.length === 0) return true;
-  const repairable = failures.every(({ id }) => id === 'consumer-release-enforcement-action'
-    || id === 'consumer-os-package-pin' || id === 'consumer-exact-head-review'
-    || id === 'consumer-release-scripts' || id === 'consumer-required-check-bindings'
-    || id.startsWith('consumer-script-'));
+  const repairable = failures.every(({ id }) => ['consumer-release-enforcement-action',
+    'consumer-os-package-pin', 'consumer-exact-head-review'].includes(id));
   if (allowPinRepair && repairable && consumerPinRepairScope(argv)) {
     err('consumer compatibility refresh scope reserved; START may repair the action/runtime binding, while LAND and END remain blocked until the local contract passes');
     return true;
