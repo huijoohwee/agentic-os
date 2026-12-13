@@ -3,6 +3,9 @@
 External artifacts alone need no Git lane or END. Reserve repo paths only.
 Run `npm run lane -- <scope> --write=<paths> [--plan=<PRD-path>]` from canonical.
 Edit only in the registered checkout printed by START. Keep its ref.
+For AOS consumers, START checks the local owner-reuse action and runtime pins before effects.
+To repair that binding, reserve `package.json`, `package-lock.json`, and `.github/workflows`;
+LAND and END remain blocked until the local consumer release contract passes; use `npm run doctor -- --local` to inspect it.
 Every environment uses sibling `.worktrees/<repo>/<device>--<lane>`; this workspace root is
 `/Users/huijoohwee/Documents/GitHub/.worktrees`.
 For new lanes, reject `$CODEX_HOME/worktrees` and `AGENTIC_OS_WORKTREE_ROOT`; END can read legacy registrations.

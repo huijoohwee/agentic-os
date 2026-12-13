@@ -5,6 +5,8 @@
    `npm run land -- --message="feat: ..."` publishes the reserved diff. A clean lane can have unpublished commits.
    Fast-forward the same open, unqueued PR. Preserve history. After merge use a successor.
    Only the owner can park or abandon work.
+   AOS consumers must pass the local action/runtime pin check before LAND; END repeats it before effects.
+   If pins need repair, START a lane reserved for `package.json`, `package-lock.json`, and `.github/workflows`.
    On a clean OS head, use `npm run check -- --ci-run=<run id>` to skip tests covered by passing CI.
    Omit `--fresh` and `--committed`. Keep required PR and protected push checks distinct.
 3. Run END from canonical for authorized effects only.

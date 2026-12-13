@@ -4,11 +4,15 @@
 
 For each candidate, the action reads `.agentic-os.json` from the protected base commit, validates that the candidate preserves that profile, and binds it to the GitHub repository identity. It then checks the consumer's required workflow job names (using the job ID when a job has no explicit `name:`), lifecycle script aliases, SHA-pinned AOS action, and matching exact AOS package/lockfile pin with integrity. Any missing or conflicting binding fails the check with a direct repair message.
 
+The same contract runs offline in local `doctor`, START, LAND, and END. Local checks derive the expected AOS revision from the checked-in owner-reuse action pins, then compare every action ref with the consumer's package manifest and lockfile. LAND and END stop before effects on drift. START remains available for a narrowly reserved runtime refresh that includes `package.json`, `package-lock.json`, and `.github/workflows`; that lane cannot LAND or END until the shared contract passes. This keeps recovery possible without letting an inconsistent candidate through release.
+
 The protected base profile prevents a pull request from weakening its own policy in the same change. A profile migration must land separately under the repository's normal protected review. The shared action is source enforcement; Production publication remains a separately authorized effect.
 
 Consumers may select `remove-clean` or explicitly opted-in `quarantine` for both worktree projection and registration. The shared check validates the selected policy and its matching capability.
 
-Pin the shared action to its exact reviewed AOS commit. Install the lifecycle runtime from that revision or use the qualified SHA and archive integrity in the [shared checker](../lib/consumer-release-enforcement.mjs). The check runs before installation and uses the same policy for every change type. A consumer adopts the check by upgrading the action in its required job. The local review and explicit merge grant still bind the candidate SHA. [Candidate review](REVIEW-PREVIEW.md)
+Pin the shared action to its exact reviewed AOS commit. Install the lifecycle runtime from that revision or use the qualified SHA and archive integrity in the [shared checker](../lib/consumer-release-enforcement.mjs). Refresh the workflow action ref, `package.json`, and `package-lock.json` together in one reviewed consumer change; run `npm ci` after updating the lock so local commands execute the selected runtime. The shared check runs before installation and uses the same policy for every change type. A consumer adopts the check by upgrading the action in its required job. The local review and explicit merge grant still bind the candidate SHA. [Candidate review](REVIEW-PREVIEW.md)
+
+This is an exact compatibility check, not a network lookup for the newest upstream commit. Consumers advance to a newer runtime through the paired, reviewed pin refresh above.
 
 ## Default Dev release
 
