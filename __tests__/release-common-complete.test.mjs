@@ -18,6 +18,7 @@ import {
   runProgressiveCompletion,
   runReleaseCommonCleanup,
   runReleaseCommonCompleteWait,
+  runReleaseCommonLocalCleanup,
   watchReleaseCommonReview,
 } from '../bin/agentic-os-release-common-complete.mjs';
 
@@ -54,7 +55,7 @@ function profile(cleanup = {
 }
 
 function completeFixture(t, reviewState = 'MERGED', cleanup = profile().cleanup) {
-  const parent = mkdtempSync(join(tmpdir(), 'agentic-os-release-common-complete-'));
+  const parent = realpathSync(mkdtempSync(join(tmpdir(), 'agentic-os-release-common-complete-')));
   const root = join(parent, 'repo');
   const bare = join(parent, 'remote.git');
   const lane = join(parent, 'lane');
@@ -452,6 +453,38 @@ test('release-common complete returns success when the profile retains worktree 
   assert.equal(status.closeout.missionState, 'source_complete');
   assert.equal(status.closeout.laneDisposition, 'retained');
   assert.equal(status.lane.mounted, true);
+});
+
+test('release-common local cleanup preserves inherited review evidence for a same-head successor', async t => {
+  const subject = completeFixture(t, 'MERGED'), head = git(['rev-parse', 'HEAD'], { cwd: subject.lane }),
+    baseSha = git(['rev-parse', `${subject.ref}^`], { cwd: subject.lane }),
+    successorRef = 'agent/test-device/complete-successor';
+  git(['checkout', '-b', successorRef, head], { cwd: subject.lane });
+  git(['update-ref', 'refs/remotes/origin/main', head], { cwd: subject.root });
+  put({ ref: successorRef, device: 'test-device', scope: 'complete-successor', state: 'active',
+    base: 'refs/remotes/origin/main', baseSha, worktree: subject.lane, pr: null,
+    createdAt: new Date(0).toISOString(), head,
+    handoff: { schema: 'agentic-os-lane-successor/v1', predecessorRef: subject.ref, predecessorHead: head } }, subject.root);
+  const pull = { number: 41, state: 'closed', merged: true, merged_at: '2026-09-20T00:00:20Z', merge_commit_sha: head,
+    html_url: 'https://github.com/owner/repo/pull/41', base: { ref: 'main', repo: { full_name: 'owner/repo' } },
+    head: { ref: subject.ref, sha: head, repo: { full_name: 'owner/repo' } } };
+  const checkRuns = { total_count: 2, check_runs: ['budgets', 'test'].map((name, index) => ({ name,
+    status: 'completed', conclusion: 'success', head_sha: head, app: { slug: 'github-actions', id: 15368 },
+    id: 601 + index, details_url: `https://github.com/owner/repo/actions/runs/501/job/${601 + index}`,
+    completed_at: `2026-09-20T00:00:${10 + index}Z` })) };
+  const workflowRun = { id: 501, head_sha: head, head_branch: subject.ref, repository: { full_name: 'owner/repo' },
+    head_repository: { full_name: 'owner/repo' }, event: 'pull_request', path: '.github/workflows/ci.yml',
+    status: 'completed', run_attempt: 1 };
+  const api = path => path.endsWith('/pulls/41') ? pull : path.includes('/check-runs?') ? checkRuns
+    : path.endsWith('/actions/runs/501') ? workflowRun : assert.fail(`unexpected review API path: ${path}`);
+  const output = [], errors = [];
+  const code = await runReleaseCommonLocalCleanup({ root: subject.root, ref: successorRef, profile: profile(), api,
+    observeReview: () => ({ sourceHeadBound: true, review: { number: 41, state: 'MERGED',
+      headRefName: subject.ref, headRefOid: head } }), out: line => output.push(JSON.parse(line)), err: line => errors.push(line) });
+  assert.equal(code, 0, errors.join('\n'));
+  assert.ok(output.some(value => value.currentIntegration && value.workflow === null));
+  assert.ok(output.some(value => value.schema === 'agentic-os/user-cleanup-receipt/v1' && value.result === 'quarantined'));
+  assert.equal(existsSync(subject.lane), false);
 });
 
 test('default completion leaves ignored lane content available for explicit cleanup review', t => {
