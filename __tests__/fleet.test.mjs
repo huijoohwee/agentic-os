@@ -425,7 +425,9 @@ test('fleet-workflow-contract binds START and ADLC to the registered authority',
   for (const name of ['core', 'views', 'directory-view', 'svg-view']) {
     assert.ok(geo.has('src/' + name + '.mjs'), 'Missing shared Geo source: ' + name);
   }
-  assert.equal(actual.repositories.length, 15);
+  assert.equal(actual.repositories.length, 16);
+  assert.deepEqual(actual.repositories.find(row => row.id === 'github.com/huijoohwee/agentic-skills'),
+    { id: 'github.com/huijoohwee/agentic-skills', directory: 'agentic-skills', role: 'source', planningRoots: [] });
   const { devReleaseRepositories } = await import('../lib/dev-release.mjs');
   assert.deepEqual(devReleaseRepositories().sort(), actual.repositories.map(r => r.id).sort());
   assert.deepEqual(Object.keys(JSON.parse(read('catalog/owner-reuse.json')).baselines).sort(),
@@ -437,6 +439,7 @@ test('fleet-workflow-contract binds START and ADLC to the registered authority',
   const enrolled = name => new Set(actual.responsibilities.flatMap(role => [role.reuse ?? []].flat()
     .filter(proof => proof.consumer === 'github.com/huijoohwee/agentic-' + name).map(() => role.owner.split('/').at(-1))));
   assert.deepEqual([...enrolled('gateway')].sort(), ['agentic-base','agentic-design-system','agentic-os']);
+  assert.deepEqual([...enrolled('skills')].sort(), ['agentic-os']);
   assert.deepEqual([...enrolled('commerce-os')].sort(), ['agentic-base','agentic-design-system','agentic-gateway','agentic-geo','agentic-os','agentic-sheets']);
   assert.deepEqual([...enrolled('trading-platform')].sort(), ['agentic-base','agentic-design-system','agentic-gateway','agentic-os','agentic-sheets']);
   assert.deepEqual([...enrolled('graph')].sort(), ['agentic-base','agentic-design-system','agentic-gateway','agentic-geo','agentic-os','agentic-trading-platform']);
