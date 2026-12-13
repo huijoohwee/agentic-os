@@ -365,6 +365,17 @@ test('candidate compatibility is checked even when canonical pins already pass',
     error => error.reason === 'blocked-consumer-release-compatibility');
 });
 
+test('pin refresh is reported only while compatibility pins fail', (t) => {
+  const argv = ['--write=package.json,package-lock.json,.github/workflows'];
+  const policy = providerPolicy(RELEASE_CANDIDATE_PROFILE);
+  const compatible = releaseCandidateFixture(t, BASE_RELEASE_REVISION);
+  const refreshNeeded = protectedReleaseFixture(t);
+  assert.deepEqual(consumerReleaseCompatibilityGate(compatible, RELEASE_CANDIDATE_PROFILE,
+    policy, 'start', argv), { ok: true, pinRefresh: false });
+  assert.deepEqual(consumerReleaseCompatibilityGate(refreshNeeded, RELEASE_CANDIDATE_PROFILE,
+    policy, 'start', argv), { ok: true, pinRefresh: true });
+});
+
 test('consumer release enforcement flags weak GitHub consumer profiles', (t) => {
   const root = consumerFixture(t, {
     doctor: 'agentic-os doctor',
