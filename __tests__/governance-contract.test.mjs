@@ -2,6 +2,7 @@ import { protectedPushEvidence, verifyDevRelease } from '../lib/dev-release.mjs'
 import { runAuthorizedCloseout } from '../bin/agentic-os-completion-close.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -27,7 +28,10 @@ import {
   validateCoordinationRequest,
   validateRepositoryProfile,
 } from '../src/governance.mjs';
-import { consumerReleaseEnforcementFindings } from '../lib/consumer-release-enforcement.mjs';
+import {
+  consumerReleaseCompatibilityGate,
+  consumerReleaseEnforcementFindings,
+} from '../lib/consumer-release-enforcement.mjs';
 import { providerPolicy } from '../src/lane-state.mjs';
 
 const FENCE = 'f'.repeat(64);
@@ -279,6 +283,78 @@ function consumerFixture(t, scripts) {
     `${JSON.stringify({ name: 'fixture', private: true, scripts }, null, 2)}\n`);
   return root;
 }
+
+const BASE_RELEASE_REVISION = '1'.repeat(40);
+const CANDIDATE_RELEASE_REVISION = '2'.repeat(40);
+const CANDIDATE_RELEASE_HEAD = 'a'.repeat(40);
+const RELEASE_COMMAND = ['complete-adlc', '--apply'];
+const releaseCandidateAuthority = root => ({
+  ref: 'agent/device-fixture/exact-candidate',
+  root,
+  head: CANDIDATE_RELEASE_HEAD,
+  expectedHead: CANDIDATE_RELEASE_HEAD,
+  authorityHead: CANDIDATE_RELEASE_HEAD,
+});
+
+function releaseCandidateFixture(t, revision, actionRevision = revision) {
+  const root = consumerFixture(t, {});
+  const archive = `https://codeload.github.com/huijoohwee/agentic-os/tar.gz/${revision}`;
+  const integrity = `sha512-${createHash('sha512').update(archive).digest('base64')}`;
+  const devDependencies = { 'agentic-os': archive };
+  writeFileSync(join(root, 'package.json'), `${JSON.stringify({ name: 'fixture', scripts: {}, devDependencies }, null, 2)}\n`);
+  writeFileSync(join(root, 'package-lock.json'), `${JSON.stringify({ packages: {
+    '': { devDependencies }, 'node_modules/agentic-os': { resolved: archive, integrity },
+  } }, null, 2)}\n`);
+  mkdirSync(join(root, '.github', 'workflows'), { recursive: true });
+  writeFileSync(join(root, '.github', 'workflows', 'validate.yml'), `name: Validate\njobs:\n  check:\n    name: Check\n    runs-on: ubuntu-latest\n    steps:\n      - uses: huijoohwee/agentic-os/.github/actions/owner-reuse@${actionRevision}\n`);
+  return root;
+}
+
+function protectedReleaseFixture(t) {
+  const root = consumerFixture(t, {});
+  const devDependencies = { 'agentic-os': `https://codeload.github.com/huijoohwee/agentic-os/tar.gz/${BASE_RELEASE_REVISION}` };
+  writeFileSync(join(root, 'package.json'), `${JSON.stringify({ name: 'fixture', scripts: {}, devDependencies }, null, 2)}\n`);
+  return root;
+}
+
+const RELEASE_CANDIDATE_PROFILE = createRepositoryProfile({
+  repository: 'github.com/example/consumer',
+  canonical: { localRef: 'refs/heads/main', remoteRef: 'refs/remotes/origin/main' },
+  adapters: { repository: { id: 'git', version: '1' }, provider: { id: 'github', version: '1' } },
+  requiredChecks: [],
+  capabilities: ['protected-integration:pull-request'],
+});
+
+test('END checks the exact approved candidate when its protected bootstrap has not merged yet', (t) => {
+  const root = protectedReleaseFixture(t), candidate = releaseCandidateFixture(t, CANDIDATE_RELEASE_REVISION);
+  const policy = providerPolicy(RELEASE_CANDIDATE_PROFILE);
+  assert.throws(() => consumerReleaseCompatibilityGate(root, RELEASE_CANDIDATE_PROFILE, policy,
+    'release-common', RELEASE_COMMAND), error => error.reason === 'blocked-consumer-release-compatibility');
+  const messages = [];
+  const result = consumerReleaseCompatibilityGate(root, RELEASE_CANDIDATE_PROFILE, policy,
+    'release-common', RELEASE_COMMAND, message => messages.push(message), {
+      exactCandidate: releaseCandidateAuthority(candidate),
+    });
+  assert.deepEqual(result, { ok: true, pinRefresh: false, candidateHead: CANDIDATE_RELEASE_HEAD });
+  assert.match(messages[0], new RegExp(CANDIDATE_RELEASE_HEAD));
+});
+
+test('candidate compatibility requires matching explicit expected and authority heads', (t) => {
+  const root = protectedReleaseFixture(t), candidate = releaseCandidateFixture(t, CANDIDATE_RELEASE_REVISION);
+  assert.throws(() => consumerReleaseCompatibilityGate(root, RELEASE_CANDIDATE_PROFILE,
+    providerPolicy(RELEASE_CANDIDATE_PROFILE), 'release-common', RELEASE_COMMAND, () => {}, {
+      exactCandidate: { ...releaseCandidateAuthority(candidate), authorityHead: 'b'.repeat(40) },
+    }), error => error.reason === 'blocked-consumer-release-compatibility');
+});
+
+test('candidate compatibility still rejects mismatched package and workflow pins', (t) => {
+  const root = protectedReleaseFixture(t);
+  const candidate = releaseCandidateFixture(t, CANDIDATE_RELEASE_REVISION, '3'.repeat(40));
+  assert.throws(() => consumerReleaseCompatibilityGate(root, RELEASE_CANDIDATE_PROFILE,
+    providerPolicy(RELEASE_CANDIDATE_PROFILE), 'release-common', RELEASE_COMMAND, () => {},
+    { exactCandidate: releaseCandidateAuthority(candidate) }),
+    error => error.reason === 'blocked-consumer-release-compatibility');
+});
 
 test('consumer release enforcement flags weak GitHub consumer profiles', (t) => {
   const root = consumerFixture(t, {
