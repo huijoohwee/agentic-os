@@ -12,7 +12,7 @@ import { createWorktreeCleanupPlan, deriveCleanupOwnerStateDigest, validateClean
 import { encodeEffectPlan, effectPlanByteDigest, validateAuthenticatedTransitionOperationReceipt } from '../src/completion.mjs';
 import { validateGitHubTransitionInput } from '../src/github-transition-client.mjs';
 import { get, list } from '../src/lane-records.mjs'; import { isLaneRef } from '../src/lane-id.mjs';
-import { collectRecoveryInventory } from '../src/recovery-inventory.mjs';
+import { collectRecoveryInventory } from '../src/recovery-inventory.mjs'; import { sameHeadSuccessorPredecessor } from './agentic-os-cleanup-recovery.mjs';
 import { classifyExistingWorktreeQuarantine, observeWorktreeCleanupTarget, quarantineWorktreeTarget } from '../src/cleanup-quarantine.mjs';
 import { createGitHubTransitionAuthorityVerifier } from '../src/github-transition-authority.mjs';
 import { deriveCompletionCleanupContinuation } from '../src/completion.mjs';
@@ -181,12 +181,16 @@ export async function runCoreCloseout({ root, argv, policy, profile, integrate, 
     gitFetch(remote, root);
     const { gh, observeGitHubReview } = await import('../src/github-provider.mjs'); let checkWorkflow;
     const observe = async () => {
-      const observed = observeGitHubReview({ ref, expectedHead, profile, cwd: root });
+      let reviewRef = ref, inheritedReview = false, observed = observeGitHubReview({ ref, expectedHead, profile, cwd: root });
+      if (!observed.sourceHeadBound && observed.reason === 'review-not-found') { const successor = get(ref, root), prior = sameHeadSuccessorPredecessor({ root, ref, observed: successor, targetPath: successor?.worktree, head: expectedHead });
+        if (!prior) fail('blocked-closeout-preflight-review', 'No exact lane review or eligible same-head successor predecessor is available; no effects attempted');
+        if (effects.length !== 1 || effects[0] !== 'cleanup') fail('blocked-closeout-inherited-review-effects', 'An inherited predecessor review authorizes cleanup only; select --effects=cleanup');
+        reviewRef = prior.ref; observed = observeGitHubReview({ ref: reviewRef, expectedHead, profile, cwd: root }); inheritedReview = true; }
       if (!observed.sourceHeadBound) fail('blocked-closeout-preflight-review', `${observed.reason}; bind the exact lane review before END; no effects attempted`);
-      if (get(ref, root)?.pr !== observed.review.number) fail('blocked-closeout-review', 'Cached PR identity differs from the live exact-head review');
+      if (get(reviewRef, root)?.pr !== observed.review.number) fail('blocked-closeout-review', 'Cached PR identity differs from the live exact-head review');
       const status = inspectCompletionStatus(root, ref, policy, profile, { cleanupReceipt: journal.read('cleanup'), allowUntrackedCanonical: true });
-      if (status.lane.head !== expectedHead || observed.review.headRefOid !== expectedHead)
-        fail('blocked-closeout-head-drift', 'Lane or review changed after selection');
+      if (status.lane.head !== expectedHead || observed.review.headRefOid !== expectedHead) fail('blocked-closeout-head-drift', 'Lane or review changed after selection');
+      if (inheritedReview && (observed.review.state !== 'MERGED' || observed.review.headRefName !== reviewRef || !status.closeout.canonicalCurrent || status.closeout.sourceIntegrated !== true || status.lane.mounted !== true || status.lane.clean !== true)) fail('blocked-closeout-inherited-review-integration', 'Inherited review requires its exact merged predecessor head and a clean, currently integrated successor');
       const syncExpected = effects.includes('sync') && (observed.review.state === 'OPEN' && effects.includes('merge') || !status.closeout.canonicalCurrent);
       if (syncExpected) { const { planCanonicalSync } = await import('../src/canonical-sync.mjs'); const plan = planCanonicalSync({ cwd: root, branch: policy.protectedBranch, targetRef: profile.canonical.remoteRef, preserveUntracked: true, fastForwardClean: true }); if (plan.inventory.length) fail('blocked-closeout-preflight-root', 'Canonical root has local bytes; disposition them before merge or sync'); }
       if (effects.includes('cleanup') && status.lane.mounted && !status.lane.clean) fail('blocked-closeout-preflight-source', 'Exact source worktree has local bytes; preserve or disposition them before END');
