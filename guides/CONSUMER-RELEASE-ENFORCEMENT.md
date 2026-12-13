@@ -4,7 +4,11 @@
 
 For each candidate, the action reads `.agentic-os.json` from the protected base commit, validates that the candidate preserves that profile, and binds it to the GitHub repository identity. It then checks the consumer's required workflow job names (using the job ID when a job has no explicit `name:`), lifecycle script aliases, SHA-pinned AOS action, and matching exact AOS package/lockfile pin with integrity. Any missing or conflicting binding fails the check with a direct repair message.
 
-For consumers that have adopted the owner-reuse action, local `doctor` and START derive the expected AOS revision from its checked-in pins and compare them with the package manifest and lockfile. LAND and END require one exact action pin and matching package/lockfile before effects. START stays available to add or repair the binding; reserve `package.json`, `package-lock.json`, and `.github/workflows` for a pin refresh. This keeps recovery possible without letting an inconsistent candidate through release.
+For consumers that have adopted the owner-reuse action or declared `agentic-os` in `devDependencies`, local `doctor` and START
+derive the expected AOS revision from its checked-in pins and compare them with the package manifest and lockfile. LAND and END
+require one exact action pin and matching package/lockfile before effects. START stays available to add or repair the binding;
+reserve `package.json`, `package-lock.json`, and `.github/workflows` for a pin refresh. This keeps recovery possible without
+gating unrelated GitHub repositories that have not opted into the consumer runtime contract.
 
 The protected base profile prevents a pull request from weakening its own policy in the same change. A profile migration must land separately under the repository's normal protected review. The shared action is source enforcement; Production publication remains a separately authorized effect.
 
