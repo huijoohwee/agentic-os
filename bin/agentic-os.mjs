@@ -11,7 +11,7 @@ import { inspectRegistered, reapLaneBranches, staleWorktrees, worktreeFor, parse
 import { integrationProof, surveyLanes } from '../src/patch-identity.mjs';
 import { dispatchInvocation, isInvocationTuple, readPortableSkill, resolveInvocation, runAgentCommand } from './agentic-os-invocation.mjs';
 import { isBoundLane } from '../src/guard-main.mjs';
-import { consumerReleaseEnforcementFindings, providerKind } from '../lib/consumer-release-enforcement.mjs';
+import { consumerReleaseCompatibilityGate, providerKind } from '../lib/consumer-release-enforcement.mjs';
 import * as report from './agentic-os-report.mjs';
 import { REPOSITORY_PROFILE_FILENAME } from '../src/git-repository.mjs';
 import { startProblems } from '../src/start-preflight.mjs';
@@ -41,33 +41,6 @@ function requireCanonical(root, policy) {
   if (branch === policy.protectedBranch) return;
   throw Object.assign(new Error(`this command runs in the canonical ${policy.protectedBranch} worktree, not in a lane.\n` +
     `current branch: ${branch ?? 'detached'}`), { reason: 'blocked-canonical-worktree' });
-}
-function coversReservedPath(paths, target) {
-  return paths.some((path) => path === target || target.startsWith(`${path}/`));
-}
-function consumerPinRepairScope(argv) {
-  const requested = option(argv, 'write');
-  if (requested === null) return false;
-  let paths;
-  try { paths = parseWritePaths(requested); } catch { return false; }
-  return ['package.json', 'package-lock.json', '.github/workflows']
-    .every((path) => coversReservedPath(paths, path));
-}
-function enforceConsumerReleaseCompatibility(root, profile, policy, argv, allowPinRepair) {
-  const findings = consumerReleaseEnforcementFindings(root, profile, policy, {
-    requireAosRevision: !allowPinRepair,
-  }).filter(({ id }) => ['consumer-release-enforcement-action', 'consumer-os-package-pin',
-    'consumer-exact-head-review'].includes(id));
-  const failures = findings.filter((finding) => !finding.ok);
-  if (failures.length === 0) return true;
-  const repairable = failures.every(({ id }) => ['consumer-release-enforcement-action',
-    'consumer-os-package-pin', 'consumer-exact-head-review'].includes(id));
-  if (allowPinRepair && repairable && consumerPinRepairScope(argv)) {
-    err('consumer compatibility refresh scope reserved; START may repair the action/runtime binding, while LAND and END remain blocked until the local contract passes');
-    return true;
-  }
-  err(report.formatFindings('consumer release compatibility', findings));
-  return false;
 }
 async function cmdStart(root, argv, policy, profile) {
   return (await import('./agentic-os-admission.mjs')).cmdStart(root, argv, policy, profile,
@@ -400,15 +373,7 @@ export async function main(allowedCommands = null) {
     return 1;
   }
   const policy = providerPolicy(profile);
-  if (view) { out(JSON.stringify(pipelineView(profile), null, 2)); return 0; }
-  const lifecycleAction = command === 'release-common' ? argv[0] : command;
-  const lifecycleEffects = new Set(['start', 'land', 'finish', 'successor', 'canonical-sync', 'publish',
-    'complete', 'complete-adlc', 'close', 'retire-empty-active', 'allocation-release', 'rebind',
-    'promote', 'scope-release']);
-  if (lifecycleEffects.has(lifecycleAction)
-    && !enforceConsumerReleaseCompatibility(root, profile, policy,
-      command === 'release-common' ? argv.slice(1) : argv,
-      lifecycleAction === 'start')) return 1;
+  if (view) { out(JSON.stringify(pipelineView(profile), null, 2)); return 0; } consumerReleaseCompatibilityGate(root, profile, policy, command, argv, err);
   if (providerKind(profile) === 'local') {
     if (command === 'review-preview') return dispatch();
     if (command === 'approve') {
