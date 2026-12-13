@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { readBoundedFile, snapshotCatalogInput } from '../src/catalog-input.mjs';
 import { PREFIX_KINDS, parseInvocationToken } from '../src/invocation.mjs';
+import { readPackagedSkill, readSharedSkillPin, skillDescriptors, validateSharedSkillDescriptors } from '../lib/portable-skill.mjs';
 import { memoryArguments } from './agentic-os-argv.mjs';
 
 export { PREFIX_KINDS } from '../src/invocation.mjs';
@@ -72,17 +73,18 @@ export function loadCatalog(path = CATALOG_PATH) {
   return JSON.parse(text);
 }
 
-/** Select the packaged descriptor without loading its source until requested. */
+/** Select packaged metadata first; read the selected body only for an explicit load. */
 export function readPortableSkill(operation, id) {
-  const catalog = loadCatalog();
-  if (!validateCatalog(catalog).ok) return { ok: false, code: 'catalog-invalid' };
-  const descriptor = catalog.entries.find(entry => entry.token === '@skill:').descriptor;
-  if (id !== descriptor.id && !(operation === 'discover' && id === null)) return { ok: false, code: 'skill-unavailable' };
-  const result = { ok: true, authority: false, descriptor, costRecords: [zeroCost('/skill.' + operation)] };
+  const catalog = loadCatalog(); if (!validateCatalog(catalog).ok) return { ok: false, code: 'catalog-invalid' };
+  if (!['discover', 'load'].includes(operation)) return { ok: false, code: 'skill-operation-unsupported' }; const descriptors = skillDescriptors(catalog.entries.find(entry => entry.token === '@skill:'));
+  const common = { ok: true, authority: false, costRecords: [zeroCost('/skill.' + operation)] }; if (operation === 'discover' && id === null) return { ...common, descriptors };
+  const descriptor = descriptors.find(skill => id === skill.id); if (!descriptor) return { ok: false, code: 'skill-unavailable' };
+  const result = { ...common, descriptor };
   if (operation === 'discover') return result;
-  if (operation !== 'load') return { ok: false, code: 'skill-operation-unsupported' };
+  if (descriptor.owner !== 'agentic-os' && !readSharedSkillPin(descriptor))
+    return { ok: false, code: 'skill-pin-mismatch' };
   try {
-    const bytes = readBoundedFile(fileURLToPath(import.meta.resolve('agentic-os/skills/trading/SKILL.md')), 8191, 'portable skill');
+    const bytes = readPackagedSkill(descriptor);
     if ('sha256:' + createHash('sha256').update(bytes).digest('hex') !== descriptor.digest)
       return { ok: false, code: 'skill-digest-mismatch' };
     return { ...result, content: UTF8.decode(bytes) };
@@ -155,6 +157,7 @@ export function validateCatalog(input) {
         || skill.name !== skill.id || skill.owner !== 'agentic-os' || typeof skill.description !== 'string'
         || !skill.description.trim() || skill.source !== `skill/${skill.id}`
         || typeof skill.digest !== 'string' || !/^sha256:[a-f0-9]{64}$/u.test(skill.digest)) findings.push({ code: 'skill-descriptor-invalid' });
+      if (!validateSharedSkillDescriptors(skill, entry.sharedDescriptors)) findings.push({ code: 'shared-skill-descriptors-invalid' });
     }
     seen.set(entry.token, (seen.get(entry.token) ?? 0) + 1);
 
