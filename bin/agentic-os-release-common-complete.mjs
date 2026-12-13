@@ -415,7 +415,8 @@ export async function runReleaseCommonLocalCleanup({
     const inheritedReviewBeforePlan = inheritedReview ? observeInheritedReview() : null;
     const resolvePolicy = (policyRoot, mode) => { if (policyRoot !== root || mode !== current.mode) fail('blocked-release-common-local-cleanup-policy', 'local cleanup policy drifted'); return resolveCloseoutCleanupPolicy(root, profile, { allowUntrackedCanonical }); };
     const cleanupOptions = { now, api, resolvePolicy, ...(!noCI && { observeRemote: () => `${current.canonical}\trefs/heads/main` }) };
-    const plan = planUserCleanup({ cwd: root, target: status.lane.path, pr, requiredChecks: [...current.requiredChecks].sort(), workflow, noCI,
+    const planWorkflow = inheritedReview ? null : workflow;
+    const plan = planUserCleanup({ cwd: root, target: status.lane.path, pr, requiredChecks: [...current.requiredChecks].sort(), workflow: planWorkflow, noCI,
       recovery: !noCI, cleanupDisposition, ...(inheritedReview && { currentIntegrationRecord: { state: cleanupRecord.state, head: cleanupRecord.head, baseSha: cleanupRecord.baseSha, pr: cleanupRecord.pr } }),
     }, { ...cleanupOptions, maxContentEntries: current.limits.projectionEntryCeiling });
     if (plan.branch !== ref || plan.head !== status.lane.head) fail('blocked-release-common-local-cleanup-review', 'cleanup review does not match the exact lane');
