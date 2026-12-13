@@ -356,6 +356,15 @@ test('candidate compatibility still rejects mismatched package and workflow pins
     error => error.reason === 'blocked-consumer-release-compatibility');
 });
 
+test('candidate compatibility is checked even when canonical pins already pass', (t) => {
+  const root = releaseCandidateFixture(t, BASE_RELEASE_REVISION);
+  const candidate = releaseCandidateFixture(t, CANDIDATE_RELEASE_REVISION, '3'.repeat(40));
+  assert.throws(() => consumerReleaseCompatibilityGate(root, RELEASE_CANDIDATE_PROFILE,
+    providerPolicy(RELEASE_CANDIDATE_PROFILE), 'release-common', RELEASE_COMMAND, () => {},
+    { exactCandidate: releaseCandidateAuthority(candidate) }),
+    error => error.reason === 'blocked-consumer-release-compatibility');
+});
+
 test('consumer release enforcement flags weak GitHub consumer profiles', (t) => {
   const root = consumerFixture(t, {
     doctor: 'agentic-os doctor',
