@@ -200,6 +200,7 @@ test('the offline package export and standalone skill resolve without repository
   const sourcePin = JSON.parse(readFileSync(join(root, 'catalog/portable-skill-pins/code-review.json'), 'utf8'));
   assert.equal(sourcePin.repository, 'github.com/huijoohwee/agentic-skills');
   assert.equal(sourcePin.path, 'skills/code-review/SKILL.md');
+  assert.equal(sourcePin.compatibilityPath, 'skills/code-review/portable/SKILL.md');
   assert.equal(sourcePin.revision, 'e7553e213b97c70690502f82ef8d328b88295319');
   assert.equal(sourcePin.sha256, '849c56ccaf628547b33ab3096d5e165bf097fae860f1e15db04d05a935dafdf7');
   assert.match(execFileSync(process.execPath, [join(root, 'scripts/project-portable-skill.mjs'), '--check'], { encoding: 'utf8' }), /Verified pinned code-review projection offline/u);
@@ -220,7 +221,9 @@ test('the offline package export and standalone skill resolve without repository
 
   const standalones = [];
   for (const skill of skills) {
-    const entry = `skills/${skill}/SKILL.md`;
+    const entry = skill === 'code-review'
+      ? 'skills/code-review/portable/SKILL.md'
+      : `skills/${skill}/SKILL.md`;
     const resolved = run(process.execPath, ['--input-type=module', '-e',
       `console.log(import.meta.resolve("agentic-os/${entry}"))`]).trim();
     const skillPath = fileURLToPath(resolved);
@@ -230,7 +233,7 @@ test('the offline package export and standalone skill resolve without repository
     // Distribute just the skill directory, outside the package and any repository checkout.
     const standalone = join(realpathSync(directory), `standalone-${skill}`);
     cpSync(join(installed, `skills/${skill}`), standalone, { recursive: true });
-    standalones.push({ skill, standalone });
+    standalones.push({ skill, standalone, entry: relative(join(installed, `skills/${skill}`), skillPath) });
   }
   const cli = join(installed, 'bin/agentic-os.mjs');
   const invoke = (verb, id) => JSON.parse(run(process.execPath, [cli, '/skill.' + verb, '#read-only', '@skill:' + id]));
@@ -288,7 +291,7 @@ test('the offline package export and standalone skill resolve without repository
   writeFileSync(pinPath, JSON.stringify({ ...pin, revision: 'f'.repeat(40) }));
   assert.throws(() => invoke('load', 'code-review'), unavailable('skill-pin-mismatch'));
   writeFileSync(pinPath, pinBytes);
-  const codeReviewFile = join(installed, 'skills/code-review/SKILL.md');
+  const codeReviewFile = join(installed, 'skills/code-review/portable/SKILL.md');
   writeFileSync(codeReviewFile, 'changed');
   assert.throws(() => invoke('load', 'code-review'), unavailable('skill-digest-mismatch'));
   rmSync(codeReviewFile);
@@ -301,8 +304,8 @@ test('the offline package export and standalone skill resolve without repository
   assert.deepEqual(invoke('discover', 'trading'), discovered);
   rmSync(join(directory, 'node_modules'), { recursive: true, force: true });
 
-  for (const { skill, standalone } of standalones) {
-    const pending = [join(standalone, 'SKILL.md')], visited = new Set();
+  for (const { skill, standalone, entry } of standalones) {
+    const pending = [join(standalone, entry)], visited = new Set();
     while (pending.length) {
       const path = realpathSync(pending.pop());
       if (visited.has(path)) continue;
