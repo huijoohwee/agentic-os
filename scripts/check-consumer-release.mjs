@@ -5,6 +5,7 @@ import { resolve } from 'node:path';
 import { validateRepositoryProfile } from '../src/governance.mjs';
 import { providerPolicy } from '../src/lane-state.mjs';
 import { consumerReleaseEnforcementFindings } from '../lib/consumer-release-enforcement.mjs';
+import { loadConsumerProfileTransitions, matchesConsumerProfileTransition } from '../lib/consumer-profile-transition.mjs';
 
 const oid = /^[a-f\d]{40}$/u;
 
@@ -29,13 +30,22 @@ function run() {
   const profilePath = '.agentic-os.json';
   const trusted = validateRepositoryProfile(JSON.parse(git(['show', `${base}:${profilePath}`])));
   const candidate = validateRepositoryProfile(JSON.parse(git(['show', `${revision}:${profilePath}`])));
-  if (trusted.profileDigest !== candidate.profileDigest)
-    throw new Error('candidate changes the protected consumer profile; update policy in a separately reviewed source change');
   const expectedRepository = `github.com/${args.repository ?? process.env.GITHUB_REPOSITORY ?? ''}`;
   if (trusted.repository !== expectedRepository)
     throw new Error(`protected profile identity ${trusted.repository} does not match ${expectedRepository}`);
+  if (candidate.repository !== trusted.repository)
+    throw new Error('candidate changes the protected consumer profile identity');
+  if (trusted.profileDigest !== candidate.profileDigest
+    && !matchesConsumerProfileTransition(loadConsumerProfileTransitions(), {
+      repository: trusted.repository,
+      baseRevision: base,
+      baseProfileDigest: trusted.profileDigest,
+      candidateProfileDigest: candidate.profileDigest,
+    })) {
+    throw new Error('candidate changes the protected consumer profile; add an exact transition to catalog/consumer-profile-transitions.json in a separately reviewed AOS source change');
+  }
 
-  const findings = consumerReleaseEnforcementFindings(root, trusted, providerPolicy(trusted), {
+  const findings = consumerReleaseEnforcementFindings(root, candidate, providerPolicy(candidate), {
     expectedAosRevision: aosRevision,
   });
   const failed = findings.filter((finding) => !finding.ok);
