@@ -28,8 +28,8 @@ model and provider.
 |---|---|---|
 | Modules in `src/` | 54 | `bin/agentic-os-module-budget.mjs` |
 | Authored lines in `src/` | 17,362 | `bin/agentic-os-module-budget.mjs` |
-| CLI modules in `bin/` | 115 | `bin/agentic-os-module-budget.mjs` |
-| Authored lines in `bin/` | 26,059 | `bin/agentic-os-module-budget.mjs` |
+| CLI modules in `bin/` | 116 | `bin/agentic-os-module-budget.mjs` |
+| Authored lines in `bin/` | 26,284 | `bin/agentic-os-module-budget.mjs` |
 | Runtime modules in `runtime/` | 98 | `bin/agentic-os-module-budget.mjs` |
 | Authored lines in `runtime/` | 23,389 | `bin/agentic-os-module-budget.mjs` |
 | Lines in one module | 450 | `bin/agentic-os-module-budget.mjs` |
@@ -38,8 +38,8 @@ A per-scenario quadruple of contract, controller, adapter, and evidence module m
 A module pattern states its per-scenario multiplier and projected module delta.
 New behavior belongs in the state table or an existing responsibility owner.
 
-2026-12-12: +231 `src/` lines and +27 CLI lines allow one local exact-diff reviewer.
-It uses preinstalled local Ollama; no npm package or hosted provider is added.
+2026-12-12: +231 src/+27 CLI; exact-diff via preinstalled local Ollama, no host.
+2026-12-14: +1 module/+225 CLI max for local task writes; no deps or remote write.
 
 ## Reading the failure
 
