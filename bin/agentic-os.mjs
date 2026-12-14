@@ -11,7 +11,7 @@ import { inspectRegistered, reapLaneBranches, staleWorktrees, worktreeFor, parse
 import { integrationProof, surveyLanes } from '../src/patch-identity.mjs';
 import { dispatchInvocation, isInvocationTuple, readPortableSkill, resolveInvocation, runAgentCommand } from './agentic-os-invocation.mjs';
 import { isBoundLane } from '../src/guard-main.mjs';
-import { providerKind } from '../lib/consumer-release-enforcement.mjs';
+import { consumerReleaseCompatibilityGate, providerKind } from '../lib/consumer-release-enforcement.mjs';
 import * as report from './agentic-os-report.mjs';
 import { REPOSITORY_PROFILE_FILENAME } from '../src/git-repository.mjs';
 import { startProblems } from '../src/start-preflight.mjs';
@@ -373,7 +373,7 @@ export async function main(allowedCommands = null) {
     return 1;
   }
   const policy = providerPolicy(profile);
-  if (view) { out(JSON.stringify(pipelineView(profile), null, 2)); return 0; }
+  if (view) { out(JSON.stringify(pipelineView(profile), null, 2)); return 0; } consumerReleaseCompatibilityGate(root, profile, policy, command, argv, err);
   if (providerKind(profile) === 'local') {
     if (command === 'review-preview') return dispatch();
     if (command === 'approve') {

@@ -1,7 +1,11 @@
 /** Session-scoped refresh. Source bytes, branches and execution authority remain source-owned. */
+import { realpathSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
-import { acquireOperationLock, finishOperationLock, observeGit } from '../src/git.mjs';
+import { readBoundedFile } from '../src/catalog-input.mjs';
+import { acquireOperationLock, finishOperationLock, observeGit, repoRoot } from '../src/git.mjs';
 import { hydrateWorkspace, runWorkspace, selectedSources, workspaceConfiguration } from './agentic-os-workspace.mjs';
+import { readKanbanContext, writeKanbanTask } from './agentic-os-workspace-kanban.mjs';
 
 import { flag, option } from './agentic-os-argv.mjs';
 
@@ -24,6 +28,23 @@ export function syncWorkspace(root, policy, { offline = false } = {}) {
   workspaceSource(root, policy);
   return hydrateWorkspace(root, policy, { offline, sync: true });
 }
+
+const TODO_CONTRACT = '.todo/docs/TODO.md', SHA = /^[a-f0-9]{40}(?:[a-f0-9]{24})?$/u;
+export function workspaceKanbanContext(root, policy) {
+  const observation = hydrateWorkspace(root, policy, { offline: true, source: 'todo' });
+  if (observation.status !== 'observed') fail('kanban-enrollment-required');
+  const todo = observation.sources?.todo;
+  if (!todo || !SHA.test(observation.configRevision ?? '') || !SHA.test(todo.sourceRevision ?? '')
+    || todo.entry?.path !== TODO_CONTRACT || todo.status !== 'offline-local' || todo.remoteRevision !== null)
+    fail('kanban-source-binding');
+  const sourceRoot = realpathSync(todo.root);
+  if (sourceRoot !== todo.root || repoRoot(sourceRoot) !== sourceRoot) fail('kanban-source-root');
+  const config = workspaceConfiguration(root, observation.configRevision);
+  const branch = config.schema === 'agentic-os/workspace/v2' ? config.branch : config.sources.todo.branch;
+  return readKanbanContext({ configRevision: observation.configRevision, remoteRevision: todo.sourceRevision,
+    sourceRef: `refs/remotes/origin/${branch}`, sourceRoot });
+}
+export function readWorkspaceKanban(root, policy) { return workspaceKanbanContext(root, policy).snapshot; }
 
 /** Inject time/sleep only for deterministic lifecycle tests; production uses monotonic elapsed time. */
 export async function watchLoop({ observe, emit, signal, wake,
@@ -76,6 +97,18 @@ export async function watchWorkspace(root, policy, options = {}, out = console.l
 export async function runWorkspaceCommand(root, policy, command, argv, out = console.log) {
   if (command === 'memory' && ['search', 'read', 'capture'].includes(argv[0]))
     return (await import('./agentic-os-memory-task.mjs')).runMemoryTask(root, policy, argv, out);
+  if (command === 'workspace' && argv[0] === 'kanban') {
+    if (argv[1] === 'task') {
+      if (argv.length !== 3 || !argv[2].startsWith('--input=')) fail('kanban-task-input');
+      const input = option(argv, 'input');
+      if (!input || input.length > 4096 || input === '-') fail('kanban-task-input');
+      const bytes = readBoundedFile(resolve(input), 16384, 'Kanban task input');
+      const request = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes));
+      out(`workspace ${JSON.stringify(writeKanbanTask(workspaceKanbanContext(root, policy), request))}`); return 0;
+    }
+    if (argv.length !== 1) fail('kanban-command');
+    out(`workspace ${JSON.stringify(readWorkspaceKanban(root, policy))}`); return 0;
+  }
   if (argv[0] === 'watch' || argv[0] === 'sync') {
     if (argv[0] === 'watch') await watchWorkspace(root, policy,
       { intervalMs: Number(option(argv, 'interval-ms', '30000')),

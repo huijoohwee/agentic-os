@@ -107,13 +107,12 @@ function snapshotInventory(cwd, localSha, { rawTracked = true, retained = [] } =
 function ignoredPaths(cwd) {
   return decodeNulFields(git(['ls-files', '--others', '--ignored', '--exclude-standard',
     '--directory', '-z'], { cwd, binary: true }))
-    .map((path) => path.endsWith('/') ? path.slice(0, -1) : path)
     .sort();
 }
 function retainedUntracked(cwd, localTree, targetTree) {
   const paths = decodeNulFields(git(['ls-files', '--others', '--exclude-standard', '-z'], { cwd, binary: true })).sort();
   if (paths.length > CANONICAL_SYNC_LIMITS.inventoryEntries) refuse('blocked-retained-untracked-limit');
-  resource(() => assertIgnoredProjectionSafe(localTree, targetTree, paths));
+  resource(() => assertIgnoredProjectionSafe(localTree, targetTree, paths, cwd));
   return paths.map(path => {
     const stat = lstatSync(join(cwd, path), { bigint: true, throwIfNoEntry: false });
     if (!stat || !(stat.isFile() || stat.isDirectory() || stat.isSymbolicLink())) refuse('blocked-retained-untracked-identity', { path });
@@ -151,7 +150,7 @@ function observed(cwd, targetRef, expectedBranch, { integrationReceiptDigest = n
   const directory = [...targetTree.keys()].find((path) => lstatSync(join(root, path), { throwIfNoEntry: false })?.isDirectory());
   if (directory) refuse('blocked-directory-target-collision', { path: directory });
   const ignored = ignoredPaths(root);
-  resource(() => assertIgnoredProjectionSafe(localTree, targetTree, ignored));
+  resource(() => assertIgnoredProjectionSafe(localTree, targetTree, ignored, root));
   const retained = preserveUntracked ? retainedUntracked(root, localTree, targetTree) : [];
   const inventory = snapshotInventory(root, localSha, { retained });
   return { root, localSha, targetSha, inventory, relation, reconciliation, ...(preserveUntracked ? { retainedUntracked: retained } : {}),

@@ -1,12 +1,37 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { mkdirSync, readFileSync, writeFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { acquireOperationLock, finishOperationLock } from '../src/git.mjs';
-import { syncWorkspace, watchWorkspace, watchLoop, watchSettings } from '../bin/agentic-os-workspace-sync.mjs';
+import { readWorkspaceKanban, syncWorkspace, watchWorkspace, watchLoop, watchSettings } from '../bin/agentic-os-workspace-sync.mjs';
 import { fixture, consolidate, policy, CLI } from './helpers/workspace.mjs';
+const TASK_COLUMNS = ['id','type','status','priority','owner_profile','worker_process','target_profile','context_refs','acceptance','evidence','next_action','custom'];
+function taskBoard() {
+  const row = ['EXISTING-1','task','ready','1','operator','none','none','@file:todo/task.md','Keep the task visible','source evidence','Review it','preserve this unknown column'];
+  return ['## Task Rows', `| ${TASK_COLUMNS.join(' | ')} |`, `|${TASK_COLUMNS.map(() => '---').join('|')}|`, `| ${row.join(' | ')} |`, '',
+    '## Ledger Projection', '<!-- projection sentinel -->', ''].join('\n');
+}
+function kanbanFixture(t) {
+  const s = consolidate(fixture(t)), path = join(s.sources.todo, 'docs/kanban.md');
+  writeFileSync(path, taskBoard()); s.commit(s.container);
+  s.run(s.container, ['push', '--quiet', 'origin', 'main']); s.run(s.container, ['fetch', '--quiet', 'origin', 'main']);
+  return { ...s, boardPath: path };
+}
+function revision(line) { return createHash('sha256').update(line).digest('hex'); }
+function rowRevision(snapshot, id) {
+  const line = snapshot.content.split('\n').find(value => value.startsWith(`| ${id} |`));
+  assert.ok(line, `missing row ${id}`); return revision(line);
+}
+function taskInput(s, request, suffix) {
+  const path = join(s.root, `.kanban-${suffix}.json`); writeFileSync(path, JSON.stringify(request)); return path;
+}
+function taskResult(result) {
+  assert.equal(result.status, 0, result.stderr);
+  return JSON.parse(result.stdout.slice('workspace '.length));
+}
 function writer(s) {
   const path = join(s.parent, 'device-b');
   s.run(s.parent, ['clone', '--quiet', s.config.remote, path]);
@@ -91,7 +116,121 @@ test('invalid watch budgets and command arguments fail before transport or locks
     assert.throws(() => watchSettings(options), /watch-budget/u);
   const s = fixture(t, false);
   for (const args of [['workspace', 'watch', '--offline'], ['workspace', 'sync', '--source=todo'],
-    ['workspace', 'check', '--repository=/tmp']]) {
+    ['workspace', 'kanban', 'task'], ['workspace', 'kanban', 'other'],
+    ['workspace', 'kanban', 'task', '--input=one', '--input=two'], ['workspace', 'check', '--repository=/tmp']]) {
     const result = s.invoke(...args); assert.equal(result.status, 1); assert.match(result.stderr, /invalid-arguments/u);
   }
+});
+
+test('Kanban command returns the exact local owner snapshot without refreshing a newer remote', t => {
+  const s = consolidate(fixture(t)), boardPath = join(s.sources.todo, 'docs/kanban.md');
+  writeFileSync(boardPath, '# Local board\n'); s.commit(s.container);
+  s.run(s.container, ['push', '--quiet', 'origin', 'main']); s.run(s.container, ['fetch', '--quiet', 'origin', 'main']);
+  const sourceRevision = s.run(s.container, ['rev-parse', 'refs/remotes/origin/main']);
+  const sourceBlob = s.run(s.container, ['rev-parse', `${sourceRevision}:.todo/docs/kanban.md`]);
+  const writer = join(s.parent, 'board-writer'), remote = join(s.parent, 'workspace.git');
+  s.run(s.parent, ['clone', '--quiet', remote, writer]); s.run(writer, ['config', 'user.name', 'Other Device']);
+  s.run(writer, ['config', 'user.email', 'other@example.invalid']);
+  writeFileSync(join(writer, '.todo/docs/kanban.md'), '# Newer remote board\n');
+  s.commit(writer); s.run(writer, ['push', '--quiet', 'origin', 'main']);
+  const remoteRevision = s.run(remote, ['rev-parse', 'refs/heads/main']);
+  assert.notEqual(remoteRevision, sourceRevision);
+
+  const result = s.invoke('workspace', 'kanban');
+  assert.equal(result.status, 0, result.stderr);
+  const snapshot = JSON.parse(result.stdout.slice('workspace '.length));
+  assert.equal(snapshot.schema, 'agentic-os/workspace-kanban-snapshot/v2');
+  assert.equal(snapshot.configRevision, s.run(s.root, ['rev-parse', 'refs/remotes/origin/main']));
+  assert.equal(snapshot.sourceRevision, sourceRevision);
+  assert.equal(snapshot.sourcePath, '.todo/docs/kanban.md');
+  assert.equal(snapshot.sourceBlob, sourceBlob);
+  assert.equal(snapshot.contentSha256, createHash('sha256').update('# Local board\n').digest('hex'));
+  assert.equal(snapshot.byteLength, Buffer.byteLength('# Local board\n'));
+  assert.equal(snapshot.content, '# Local board\n');
+  assert.deepEqual(snapshot.freshness, { status: 'offline-local', remoteRevision: null });
+  assert.equal(snapshot.grantsAuthority, false);
+  assert.equal(s.run(s.container, ['rev-parse', 'refs/remotes/origin/main']), sourceRevision);
+});
+
+test('Kanban snapshot rejects an owner blob above its byte bound', t => {
+  const s = consolidate(fixture(t)), boardPath = join(s.sources.todo, 'docs/kanban.md');
+  writeFileSync(boardPath, 'x'.repeat(64 * 1024 + 1)); s.commit(s.container);
+  s.run(s.container, ['push', '--quiet', 'origin', 'main']); s.run(s.container, ['fetch', '--quiet', 'origin', 'main']);
+  assert.throws(() => readWorkspaceKanban(s.root, policy), /blocked-workspace-kanban-byte-budget/u);
+});
+
+test('Kanban task writes are local, revision-bound, replayable and preserve unknown columns', t => {
+  const s = kanbanFixture(t), initial = readWorkspaceKanban(s.root, policy), baseBytes = readFileSync(s.boardPath);
+  const sourceHead = s.run(s.container, ['rev-parse', 'refs/remotes/origin/main']);
+  const request = { operation: 'create', expectedSourceRevision: initial.sourceRevision, expectedRowRevision: null,
+    idempotencyKey: 'create-project-task-0001', row: { id: 'PROJECT-TASK-1', type: 'task', status: 'ready', priority: 1,
+      owner_profile: 'operator', worker_process: 'none', target_profile: 'none', context_refs: '@file:todo/project.md',
+      acceptance: 'Create task rows locally', evidence: 'fixture only', next_action: 'Review the change', custom: 'new row' } };
+  const first = taskResult(s.invoke('workspace', 'kanban', 'task', `--input=${taskInput(s, request, 'create')}`));
+  assert.equal(first.status, 'committed'); assert.equal(first.operation, 'create');
+  const local = readWorkspaceKanban(s.root, policy);
+  assert.equal(local.sourceRevision, first.sourceRevision); assert.equal(local.freshness.status, 'local-unpublished');
+  assert.match(local.content, /PROJECT-TASK-1/u); assert.match(local.content, /preserve this unknown column/u);
+  assert.match(local.content, /projection sentinel/u);
+  const replay = taskResult(s.invoke('workspace', 'kanban', 'task', `--input=${taskInput(s, request, 'replay')}`));
+  assert.deepEqual(replay, first);
+  assert.equal(s.run(s.container, ['rev-parse', 'refs/remotes/origin/main']), sourceHead);
+  assert.deepEqual(readFileSync(s.boardPath), baseBytes);
+  assert.equal(s.run(s.container, ['status', '--porcelain']), '');
+
+  const beforeUpdate = readWorkspaceKanban(s.root, policy), oldRow = rowRevision(beforeUpdate, 'EXISTING-1');
+  const update = { operation: 'update', id: 'EXISTING-1', expectedSourceRevision: beforeUpdate.sourceRevision,
+    expectedRowRevision: oldRow, idempotencyKey: 'update-project-task-0002', patch: { status: 'doing' } };
+  const updated = taskResult(s.invoke('workspace', 'kanban', 'task', `--input=${taskInput(s, update, 'update')}`));
+  const afterUpdate = readWorkspaceKanban(s.root, policy);
+  assert.equal(updated.previousRowRevision, oldRow); assert.match(afterUpdate.content, /\| EXISTING-1 \| task \| doing \|/u);
+  assert.match(afterUpdate.content, /preserve this unknown column/u);
+  const staleRow = { ...update, expectedSourceRevision: afterUpdate.sourceRevision,
+    idempotencyKey: 'update-project-task-stale-row', patch: { status: 'blocked' } };
+  const rejectedRow = s.invoke('workspace', 'kanban', 'task', `--input=${taskInput(s, staleRow, 'stale-row')}`);
+  assert.notEqual(rejectedRow.status, 0); assert.match(rejectedRow.stderr, /stale-row/u);
+  const staleSource = { ...request, idempotencyKey: 'create-project-task-stale-source', row: { ...request.row, id: 'PROJECT-TASK-2' } };
+  const rejectedSource = s.invoke('workspace', 'kanban', 'task', `--input=${taskInput(s, staleSource, 'stale-source')}`);
+  assert.notEqual(rejectedSource.status, 0); assert.match(rejectedSource.stderr, /stale-source/u);
+  assert.equal(readWorkspaceKanban(s.root, policy).sourceRevision, afterUpdate.sourceRevision);
+});
+
+test('Kanban rejects spoofed actors and conflicting idempotency keys without advancing the local ref', t => {
+  const s = kanbanFixture(t), initial = readWorkspaceKanban(s.root, policy), row = {
+    id: 'PROJECT-TASK-1', type: 'task', status: 'ready', priority: 1, owner_profile: 'operator', worker_process: 'none',
+    target_profile: 'none', context_refs: '@file:todo/project.md', acceptance: 'Create task rows locally',
+    evidence: 'fixture only', next_action: 'Review the change', custom: 'new row' };
+  const request = { operation: 'create', expectedSourceRevision: initial.sourceRevision, expectedRowRevision: null,
+    idempotencyKey: 'create-project-task-actor', row };
+  taskResult(s.invoke('workspace', 'kanban', 'task', `--input=${taskInput(s, request, 'actor')}`));
+  const head = readWorkspaceKanban(s.root, policy).sourceRevision;
+  const conflict = { ...request, row: { ...row, evidence: 'different input' } };
+  const rejected = s.invoke('workspace', 'kanban', 'task', `--input=${taskInput(s, conflict, 'key-conflict')}`);
+  assert.notEqual(rejected.status, 0); assert.match(rejected.stderr, /idempotency-conflict/u);
+  const spoofed = { ...request, idempotencyKey: 'create-project-task-spoofed', actor: 'operator' };
+  const unauthorized = s.invoke('workspace', 'kanban', 'task', `--input=${taskInput(s, spoofed, 'spoofed')}`);
+  assert.notEqual(unauthorized.status, 0); assert.match(unauthorized.stderr, /blocked-workspace-kanban-request/u);
+  assert.equal(readWorkspaceKanban(s.root, policy).sourceRevision, head);
+});
+
+test('concurrent Kanban writes serialize on the local owner ref and reject stale work', async t => {
+  const s = kanbanFixture(t), initial = readWorkspaceKanban(s.root, policy);
+  const launch = async id => {
+    const request = { operation: 'create', expectedSourceRevision: initial.sourceRevision, expectedRowRevision: null,
+      idempotencyKey: `create-race-task-${id}-0001`, row: { id, type: 'task', status: 'ready', priority: 1,
+        owner_profile: 'operator', worker_process: 'none', target_profile: 'none', context_refs: '@file:todo/race.md',
+        acceptance: 'Only one stale candidate commits', evidence: 'parallel fixture', next_action: 'Inspect result', custom: 'race' } };
+    const input = taskInput(s, request, id);
+    return new Promise(resolve => {
+      const child = spawn(process.execPath, [CLI, 'workspace', 'kanban', 'task', `--input=${input}`],
+        { cwd: s.root, stdio: ['ignore', 'pipe', 'pipe'] });
+      let stdout = '', stderr = ''; child.stdout.on('data', data => { stdout += data; });
+      child.stderr.on('data', data => { stderr += data; }); child.on('close', status => resolve({ status, stdout, stderr }));
+    });
+  };
+  const outcomes = await Promise.all([launch('RACE-A'), launch('RACE-B')]);
+  assert.deepEqual(outcomes.map(value => value.status).sort(), [0, 1]);
+  assert.match(outcomes.find(value => value.status !== 0).stderr, /stale-source|workspace-busy/u);
+  const snapshot = readWorkspaceKanban(s.root, policy);
+  assert.equal(['RACE-A','RACE-B'].filter(id => snapshot.content.includes(`| ${id} |`)).length, 1);
 });
