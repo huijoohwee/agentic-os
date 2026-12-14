@@ -99,10 +99,14 @@ export async function runWorkspaceCommand(root, policy, command, argv, out = con
     return (await import('./agentic-os-memory-task.mjs')).runMemoryTask(root, policy, argv, out);
   if (command === 'workspace' && argv[0] === 'kanban') {
     if (argv[1] === 'task') {
-      const bytes = readBoundedFile(resolve(option(argv, 'input')), 16384, 'Kanban task input');
+      if (argv.length !== 3 || !argv[2].startsWith('--input=')) fail('kanban-task-input');
+      const input = option(argv, 'input');
+      if (!input || input.length > 4096 || input === '-') fail('kanban-task-input');
+      const bytes = readBoundedFile(resolve(input), 16384, 'Kanban task input');
       const request = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes));
       out(`workspace ${JSON.stringify(writeKanbanTask(workspaceKanbanContext(root, policy), request))}`); return 0;
     }
+    if (argv.length !== 1) fail('kanban-command');
     out(`workspace ${JSON.stringify(readWorkspaceKanban(root, policy))}`); return 0;
   }
   if (argv[0] === 'watch' || argv[0] === 'sync') {
