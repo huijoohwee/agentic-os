@@ -12,7 +12,7 @@ import { loadCatalog } from '../bin/agentic-os-invocation.mjs';
 import { validateCommandArguments } from '../bin/agentic-os-argv.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
-const skills = ['canvas', 'code-review', 'customizations', 'esp-idf', 'lifecycle', 'orchestration', 'software-forensics', 'trading'];
+const skills = ['canvas', 'code-review', 'customizations', 'esp-idf', 'lifecycle', 'orchestration', 'software-forensics', 'trading', 'web-app'];
 const forbiddenTermsPattern = new RegExp(
   ['https?:', '//'].join('') + '|' + ['', 'Users', ''].join('/') + '|\\b' + ['TO', 'DO'].join('') + '\\b|\\b' + ['np', 'x'].join('') + '\\b',
   'iu',
@@ -240,7 +240,7 @@ test('the offline package export and standalone skill resolve without repository
   const defaultDiscovery = JSON.parse(run(process.execPath, [cli, '/skill.discover']));
   assert.equal(defaultDiscovery.ok, true);
   assert.equal(defaultDiscovery.authority, false);
-  assert.deepEqual(defaultDiscovery.descriptors.map(descriptor => descriptor.id), ['code-review', 'trading']);
+  assert.deepEqual(defaultDiscovery.descriptors.map(descriptor => descriptor.id), ['code-review', 'trading', 'web-app']);
   assert.ok(defaultDiscovery.descriptors.every(descriptor => !Object.hasOwn(descriptor, 'content')));
   const discovered = invoke('discover', 'trading');
   const loaded = invoke('load', 'trading');
@@ -302,6 +302,15 @@ test('the offline package export and standalone skill resolve without repository
   rmSync(sourceFile);
   assert.throws(() => invoke('load', 'trading'), unavailable('skill-source-unavailable'));
   assert.deepEqual(invoke('discover', 'trading'), discovered);
+  const webAppMetadata = invoke('discover', 'web-app');
+  const webApp = invoke('load', 'web-app');
+  assert.equal(webAppMetadata.content, undefined);
+  assert.equal(webAppMetadata.descriptor.source, 'skill/web-app');
+  assert.deepEqual(webApp.descriptor, webAppMetadata.descriptor);
+  assert.equal(webApp.descriptor.digest, 'sha256:' + createHash('sha256').update(webApp.content).digest('hex'));
+  assert.equal(webApp.authority, false);
+  assert.match(webApp.content, /agentic-graph\/app-builder-spec\/v1/u);
+  assert.ok(webApp.costRecords.every(record => record.estimatedCostUsd === 0));
   rmSync(join(directory, 'node_modules'), { recursive: true, force: true });
 
   for (const { skill, standalone, entry } of standalones) {
