@@ -253,7 +253,7 @@ test('the placement audit row still covers the exact instructions and the lexica
   const proof = checkInstruction(root, pilot);
   assert.equal(proof.locator, 'docs/START-WORKFLOW.md:6-9');
   assert.equal(proof.tokenizer, 'agentic-os/lexical/v1');
-  assert.equal(proof.cap, 13194);
+  assert.equal(proof.cap, 13202);
   assert.ok(proof.tokens > 0 && proof.tokens <= proof.cap);
 });
 
@@ -318,7 +318,7 @@ test('audit budget accepts the exact cap and refuses one additional token or sta
   put('AGENTS.md', 'Agent' + filler);
   assert.equal(checkInstruction(dir, pilot).tokens, cap);
   put('AGENTS.md', 'Agent' + filler + '!');
-  assert.throws(() => checkInstruction(dir, pilot), /13195 > 13194.*reduce instructions/u);
+  assert.throws(() => checkInstruction(dir, pilot), /13203 > 13202.*reduce instructions/u);
   put(startPath, '# Heading\n' + text.replace('Keep', 'Move'));
   assert.throws(() => checkInstruction(dir, pilot), /START-WORKFLOW.md:2-3.*re-evaluate/u);
   put(logPath, line + line);

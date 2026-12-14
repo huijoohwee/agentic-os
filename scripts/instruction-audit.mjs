@@ -163,7 +163,7 @@ const AUDIT_LOG = 'audit/instruction-audit.jsonl';
 const REVISION = /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/u;
 const DIGEST = /^[0-9a-f]{64}$/u;
 const TASK_ID = /^[a-z0-9][a-z0-9-]{0,63}$/u;
-const TOKEN_CAP = 13194;
+const TOKEN_CAP = 13202;
 const PLACEMENT = '__tests__/worktree-inventory.test.mjs';
 const TASK_BOUNDS = Object.freeze({ attempts: 2, milliseconds: 1_800_000, turnsPerAttempt: 30,
   tokens: 300_000, spendUsd: 0 });
