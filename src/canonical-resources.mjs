@@ -1,5 +1,4 @@
 /** Bounded checkouts, tree projections and recovery manifests for repository lifecycle operations. */
-
 import { snapshotBoundedJson } from './catalog-input.mjs';
 import { createHash } from 'node:crypto';
 import { existsSync, realpathSync } from 'node:fs';
@@ -7,26 +6,22 @@ import { isLaneRef } from './lane-id.mjs';
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { currentBranch, decodeNulFields, headSha, isAncestor, observeGit, worktreePreservationEntries } from './git.mjs';
 import { exactCurrentIntegrationProof } from './patch-identity.mjs';
-
 export class CanonicalResourceError extends Error {
   constructor(code, detail = {}) {
     super(code);
     Object.assign(this, { name: 'CanonicalResourceError', code, detail });
   }
 }
-
 function reject(code, detail) { throw new CanonicalResourceError(code, detail); }
 function reconcileReject(code, detail = {}) {
   const reason = `blocked-${code}`;
   throw Object.assign(new Error(reason), { reason, detail });
 }
-
 const PLAN_KEYS = Object.freeze('authorization branch exclusiveAuthorization expectedLocalSha expectedTargetSha ignoredPathCount ignoredPathsDigest inventory inventoryDigest planDigest reconciliation recoveryRef relation repository schema targetRef'.split(' '));
 const SHA256 = /^[0-9a-f]{64}$/u;
 const RELATIONS = new Set(['equal', 'behind-fast-forwardable', 'squash-integrated-divergence']);
 const SEMANTIC_SCOPE = /^[a-z0-9](?:[a-z0-9-]{1,62}[a-z0-9])?$/u;
 export const RECONCILIATION_STATUS_SCHEMA = 'agentic-os-reconciliation-status/v1';
-
 const byteCompare = (left, right) => Buffer.from(left).compare(Buffer.from(right));
 function repositoryPath(value) {
   const path = String(value ?? ''), components = path.split('/');
@@ -101,7 +96,6 @@ export function classifyCanonicalReconciliation({ cwd = process.cwd(), branch, t
     proof: proof ? Object.freeze({ kind: proof.kind, baseHead: proof.baseHead,
       head: proof.head, pathCount: proof.pathCount }) : null, nextAction });
 }
-
 export function canonicalPlanBody(plan) { return {
   schema: plan.schema, repository: plan.repository, branch: plan.branch, targetRef: plan.targetRef,
   expectedLocalSha: plan.expectedLocalSha, expectedTargetSha: plan.expectedTargetSha,
@@ -111,7 +105,6 @@ export function canonicalPlanBody(plan) { return {
   ...(Object.hasOwn(plan, 'retainedUntracked') ? { retainedUntracked: plan.retainedUntracked } : {}),
   ...(plan.fastForwardClean === true ? { fastForwardClean: true } : {}),
 }; }
-
 /** Snapshot one exact-shape canonical plan inside its resource ceilings. */
 export function boundedCanonicalPlan(value, limits) {
   let plan;
@@ -138,7 +131,6 @@ export function boundedCanonicalPlan(value, limits) {
     reject('invalid-plan-shape', { keys });
   return plan;
 }
-
 const WINDOWS_DEVICE = /^(?:aux|clock\$|com[1-9]|con|conin\$|conout\$|lpt[1-9]|nul|prn)(?:\..*)?$/iu;
 const DOT_GIT_ALIAS = /^(?:\.git|\.?git~[1-9][0-9]*)$/iu;
 function portableTreePath(path) {
@@ -153,7 +145,6 @@ function portableTreePath(path) {
       && !/[\u200c-\u200f\u202a-\u202e\u2060-\u206f\ufeff]/u.test(portable);
   });
 }
-
 /** Parse one Git response into a count-bounded tree projection. */
 export function parseTreeEntries(fields, maxEntries, { portable = true } = {}) {
   if (!Array.isArray(fields) || fields.length > maxEntries)
@@ -174,17 +165,35 @@ export function parseTreeEntries(fields, maxEntries, { portable = true } = {}) {
   }
   return found;
 }
-
+function changedRootIgnorePaths(localTree, targetTree, ignored, cwd) {
+  const files = [...new Set([...localTree.keys(), ...targetTree.keys()].filter((path) => path === '.gitignore' || path.endsWith('/.gitignore')))];
+  const changed = files.filter((path) => localTree.get(path)?.oid !== targetTree.get(path)?.oid);
+  if (ignored.length === 0 || changed.length === 0) return [];
+  if (!cwd || ignored.length > 1_024 || changed.some((path) => path !== '.gitignore')) return ignored;
+  const read = (entry) => {
+    if (!entry) return [];
+    if (entry.type !== 'blob' || !['100644', '100755'].includes(entry.mode)
+      || !Number.isSafeInteger(entry.size) || entry.size > 1_048_576) reject('ignore-rule-resource-limit');
+    const bytes = observeGit(['cat-file', 'blob', entry.oid], { cwd, binary: true, maxBuffer: 1_048_577 });
+    if (bytes.length !== entry.size) reject('ignore-rule-observation');
+    let text; try { text = new TextDecoder('utf-8', { fatal: true }).decode(bytes); } catch { reject('ignore-rule-encoding'); }
+    return text.split('\n').filter((line) => line && !line.startsWith('#'));
+  };
+  const before = read(localTree.get('.gitignore')), after = read(targetTree.get('.gitignore')), added = after.slice(before.length);
+  if (before.length > 1_024 || after.length > 1_024
+    || before.some((line, index) => after[index] !== line)
+    || added.length === 0 || added.some((rule) => !/^\/[A-Za-z0-9._-]+\/$/u.test(rule)
+      || rule === '/./' || rule === '/../')) return ignored;
+  return ignored.filter((path) => added.some((rule) => {
+    const prefix = rule.slice(1, -1), candidate = path.endsWith('/') ? path.slice(0, -1) : path;
+    return [candidate, candidate.toLowerCase()].some((value) => [prefix, prefix.toLowerCase()].some((name) => value === name || value.startsWith(`${name}/`))); }));
+}
 /** Refuse target topology that can reinterpret or overwrite ignored paths. */
-export function assertIgnoredProjectionSafe(localTree, targetTree, ignored) {
-  const ignoreRules = (tree) => [...tree].filter(
-    ([path]) => path === '.gitignore' || path.endsWith('/.gitignore'))
-    .sort(([left], [right]) => left.localeCompare(right));
-  if (ignored.length > 0 && JSON.stringify(ignoreRules(localTree))
-      !== JSON.stringify(ignoreRules(targetTree))) reject('ignore-rules-drift');
-  const targetPaths = [...targetTree.keys()].sort();
-  const targetSet = new Set(targetPaths);
-  const collisions = ignored.filter((ignoredPath) => {
+export function assertIgnoredProjectionSafe(localTree, targetTree, ignored, cwd = null) {
+  const changed = changedRootIgnorePaths(localTree, targetTree, ignored, cwd);
+  if (changed.length > 0) reject('ignore-rules-drift', { paths: changed });
+  const targetPaths = [...targetTree.keys()].sort(), targetSet = new Set(targetPaths);
+  const collisions = ignored.map((path) => path.endsWith('/') ? path.slice(0, -1) : path).filter((ignoredPath) => {
     let prefix = ignoredPath;
     while (prefix.includes('/')) {
       if (targetSet.has(prefix)) return true;
@@ -198,7 +207,6 @@ export function assertIgnoredProjectionSafe(localTree, targetTree, ignored) {
   });
   if (collisions.length > 0) reject('ignored-target-collision', { paths: collisions });
 }
-
 /** Prove a materialization fits count, per-entry, and aggregate byte ceilings. */
 export function assertEntryByteBudget(entries, {
   maxEntries, maxEntryBytes, maxAggregateBytes, label,
@@ -217,7 +225,6 @@ export function assertEntryByteBudget(entries, {
   }
   return total;
 }
-
 /** Serialize each manifest entry separately and stop before the aggregate ceiling. */
 export function quarantineManifest(plan, entries, maxBytes) {
   const header = JSON.stringify({ schema: 'agentic-os-canonical-sync-quarantine/v1',
@@ -239,7 +246,6 @@ export function quarantineManifest(plan, entries, maxBytes) {
   chunks.push(suffix);
   return Buffer.concat(chunks, total + suffix.length);
 }
-
 /** Keep v1 bytes when they fit; otherwise bind bounded, ordered chunks through one index. */
 export function quarantineManifestBundle(plan, entries, limits) {
   const maxBytes = limits.quarantineManifestBytes;
@@ -289,7 +295,6 @@ export function quarantineManifestBundle(plan, entries, limits) {
     reject('quarantine-manifest-aggregate-limit', { limit: maxAggregate });
   return Object.freeze({ index, chunks: Object.freeze(chunks) });
 }
-
 export function assertProjectionBudget(entries, limits, label) {
   return assertEntryByteBudget(entries, {
     maxEntries: limits.treeEntries,
@@ -299,7 +304,6 @@ export function assertProjectionBudget(entries, limits, label) {
     label,
   });
 }
-
 /** Dirty authored bytes are copied independently; deleted state lives in the recovery commit. */
 export function buildDirtyQuarantineProjection(plan, limits) {
   const entries = plan.inventory.filter(({ kind }) => kind !== 'deleted').map(
@@ -307,7 +311,6 @@ export function buildDirtyQuarantineProjection(plan, limits) {
   assertProjectionBudget(entries, limits, 'quarantine');
   return { entries, manifest: quarantineManifestBundle(plan, entries, limits) };
 }
-
 /** Clean tracked bytes may be retired only under the separately attested exclusive contract. */
 export function buildCleanRetirementProjection(plan, baseEntries, limits) {
   if (plan.inventory.length !== 0) reject('clean-retirement-dirty-inventory', {
@@ -317,7 +320,6 @@ export function buildCleanRetirementProjection(plan, baseEntries, limits) {
   assertProjectionBudget(entries, limits, 'quarantine');
   return { entries, manifest: quarantineManifestBundle(plan, entries, limits) };
 }
-
 /** Preserve unchanged entries; attribute changes require complete rematerialization. */
 export function canonicalDeltaEntries(base, target) {
   const same = (left, right) => left && right && left.oid === right.oid
@@ -330,7 +332,6 @@ export function canonicalDeltaEntries(base, target) {
     attributesChanged || !same(base.get(path), target.get(path))));
   return { source: changed(base), target: changed(target) };
 }
-
 export const DEFAULT_TASK_CHECKOUTS = 1;
 export const MAX_TASK_CHECKOUTS = 5;
 /** Resolve every lane from the clone owner, including calls from linked worktrees. */
