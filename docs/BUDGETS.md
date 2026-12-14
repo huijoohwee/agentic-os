@@ -36,7 +36,7 @@ model and provider.
 
 A per-scenario quadruple of contract, controller, adapter, and evidence module multiplies linearly per scenario.
 A module pattern states its per-scenario multiplier and projected module delta.
-New behavior stays in its owner; the bin cap includes 36 lines for the offline, revision-pinned board snapshot.
+New behavior belongs in the state table or an existing responsibility owner.
 
 2026-12-12: +231 `src/` lines and +27 CLI lines allow one local exact-diff reviewer.
 It uses preinstalled local Ollama; no npm package or hosted provider is added.
