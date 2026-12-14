@@ -394,12 +394,12 @@ function providerRefreshReceipt(plan, resumed, repository) { bindProviderWorkflo
 export function planProviderLaneRefresh({ cwd = process.cwd(), ref, pr, expectedHead, expectedBase,
   profile, provider = gh, remoteReader = remoteRefSha }) {
   const root = repoRoot(cwd), branch = profile?.canonical?.localRef?.replace(/^refs\/heads\//u, '');
+  const trackedStatus = observeGit(['status', '--porcelain', '--untracked-files=no'], { cwd: root });
   if (!isLaneRef(ref) || !Number.isSafeInteger(pr) || pr < 1
     || !/^[0-9a-f]{40}$/u.test(expectedHead ?? '') || !/^[0-9a-f]{40}$/u.test(expectedBase ?? ''))
     throw providerRebindBlock('request', 'provider refresh requires an exact lane, PR, head SHA and base SHA');
-  if (!branch || currentBranch(root) !== branch
-    || observeGit(['status', '--porcelain', '--untracked-files=all'], { cwd: root }) !== '')
-    throw providerRebindBlock('canonical', 'provider refresh must run from clean canonical main');
+  if (!branch || currentBranch(root) !== branch || trackedStatus !== '')
+    throw providerRebindBlock('canonical', 'provider refresh requires canonical main without tracked edits; untracked files are preserved');
   const record = get(ref, root), worktree = record?.worktree;
   if (!record || record.state !== 'published' || record.pr !== pr || record.base !== profile.canonical.remoteRef
     || !/^[0-9a-f]{40}$/u.test(record.head ?? '') || !/^[0-9a-f]{40}$/u.test(record.baseSha ?? '')
