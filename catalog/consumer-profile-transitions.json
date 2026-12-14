@@ -1,0 +1,12 @@
+{
+  "schema": "agentic-os/consumer-profile-transitions/v1",
+  "transitions": [
+    {
+      "repository": "github.com/huijoohwee/agentic-skills",
+      "baseRevision": "1eed2a1a02cb46b7005d51c0351f75e12b0ecc42",
+      "baseProfileDigest": "e6d99a09dd4fdae885cefa5138f9bc87a2f0c98a2747f6d64d0daa2f0230baac",
+      "candidateProfileDigest": "3c1d945e14647a3a8476f3119fbcc0c3ab13d3500bba92215ca13dbf4314d8f7",
+      "reason": "Enable quarantine for completed worktree projections and registrations while retaining branches, tracking refs, and objects."
+    }
+  ]
+}

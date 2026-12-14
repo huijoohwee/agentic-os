@@ -168,6 +168,17 @@ The three dictionaries own invocation tokens: `DICTIONARY-COMMAND.md`, `DICTIONA
 
 The `launch.copilot` skill resolves `/launch-copilot` to Graph's existing Chat dispatcher at `/81rv10/`. Its shared `launch-copilot` preset seeds a reference-only outline without executing or calling a model. Import a complete source with Graph Import URL/GitHub import and select its nodes, cluster or edges before Run. Use `outline reference <requirement>` for an editable outline; change to `owned` only for a source you own, or explicitly use `draft` with the authorized Graph model connection. Follow-up `probe`, `refine`, `reopen`, `export`, `review` and `status` take the returned CID; `approve` additionally requires the exact review token. `connect <code>` and `disconnect` reuse the paired host. Arguments and runtime bounds remain owned by [Graph's Launch Copilot guide](https://github.com/huijoohwee/agentic-graph/blob/d003fc2663a5d842c9865a1e6fdceb5063e2368c/docs/launch-copilot.md). MCP dictionary resolution supplies metadata only. Canvas owns the ingest/parse validators; Graph owns the native panels and source-bound Probe-Tree overlay; neither preset selection nor dictionary discovery opens a PR.
 
+## Portable Skill Index
+
+Portable skill metadata appears in default discovery. Load the verified local body only when
+selected; shared skill content has no runtime network fetch and grants no authority.
+
+<!-- BEGIN GENERATED PORTABLE SKILL INDEX -->
+- `code-review` — owner source `github.com/huijoohwee/agentic-skills:skills/code-review/SKILL.md`
+  — revision `e7553e213b97c70690502f82ef8d328b88295319`; SHA-256 `849c56ccaf628547b33ab3096d5e165bf097fae860f1e15db04d05a935dafdf7`.
+  — local body `skills/code-review/portable/SKILL.md`, loaded on demand; no fetch or authority.
+<!-- END GENERATED PORTABLE SKILL INDEX -->
+
 ## Specialized Contracts
 
 | Capability | Selected detail |

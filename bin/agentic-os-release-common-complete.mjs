@@ -2,12 +2,12 @@
 import { TextDecoder } from 'node:util';
 import { performance } from 'node:perf_hooks';
 import { setTimeout as delay } from 'node:timers/promises';
-import { currentBranch, worktreeInventory } from '../src/git.mjs';
+import { currentBranch, worktreeInventory } from '../src/git.mjs'; import { governanceDigest } from '../src/governance.mjs';
 import { loadRepositoryProfile } from '../src/git-repository.mjs';
 import { readBoundedStableFile } from '../src/cleanup-manifest.mjs';
 import { gh, observeGitHubReview } from '../src/github-provider.mjs';
-import { inferMergedReviewWorkflow, githubRead } from './agentic-os-cleanup-review.mjs';
-import { NO_CI_MODE } from './agentic-os-cleanup-recovery.mjs';
+import { inferMergedReviewWorkflow, observeMergedReview, githubRead } from './agentic-os-cleanup-review.mjs';
+import { NO_CI_MODE, RECOVERY_MODE, sameHeadSuccessorPredecessor } from './agentic-os-cleanup-recovery.mjs';
 import { applyUserCleanup, planUserCleanup } from './agentic-os-cleanup-user.mjs';
 import { inspectCompletionStatus } from './agentic-os-completion-status.mjs';
 import { cleanupWorkflowContext, releaseCommonLocalCleanupPolicy, removeInactiveProgressiveCompletionTarget, runReleaseCommonSuccessorComplete } from '../src/cleanup.mjs';
@@ -384,57 +384,44 @@ export async function runReleaseCommonLocalCleanup({
   out = (line) => process.stdout.write(`${line}\n`),
   err = (line) => process.stderr.write(`${line}\n`),
   now = Date.now,
-  api = githubRead, allowUntrackedCanonical = false,
+  api = githubRead, allowUntrackedCanonical = false, observeReview = observeGitHubReview,
 } = {}) {
   try {
     if (cleanupDisposition !== undefined && !['quarantine', 'remove-clean'].includes(cleanupDisposition)) fail('blocked-release-common-cleanup-disposition', 'cleanup disposition must be quarantine or remove-clean'); const current = resolveCloseoutCleanupPolicy(root, profile, { allowUntrackedCanonical });
     const noCI = current.mode === NO_CI_MODE;
     const status = inspectCompletionStatus(root, ref, { protectedBranch: 'main' }, profile, { allowUntrackedCanonical });
-    if (status.findings.some(item => item.code === 'lane-dirty-state-unknown'))
-      fail('blocked-release-common-lane-state-unknown', 'recover or disposition missing checkout bytes before closeout');
+    if (status.findings.some(item => item.code === 'lane-dirty-state-unknown')) fail('blocked-release-common-lane-state-unknown', 'recover or disposition missing checkout bytes before closeout');
     const record = get(ref, root);
-    let pr = record?.pr;
+    let pr = record?.pr, cleanupRecord = record, inheritedReview = null;
     if (record && pr == null && COMPLETE_STATES.has(record.state) && headSha(record.head)) {
-      const observed = observeGitHubReview({ ref, expectedHead: record.head, profile, cwd: root });
+      const observed = observeReview({ ref, expectedHead: record.head, profile, cwd: root });
       if (observed.sourceHeadBound === true && observed.review?.state === 'MERGED')
         pr = observed.review.number;
     }
+    if (record?.state === 'active' && pr == null && record.head === status.lane.head) { const predecessor = sameHeadSuccessorPredecessor({ root, ref, observed: record, targetPath: status.lane.path, head: status.lane.head });
+      if (predecessor && !noCI && status.closeout.canonicalCurrent && status.closeout.sourceIntegrated === true && status.lane.mounted && status.lane.clean) { const observed = observeReview({ ref: predecessor.ref, expectedHead: status.lane.head, profile, cwd: root });
+        if (observed.sourceHeadBound === true && observed.review?.state === 'MERGED' && observed.review.headRefName === predecessor.ref && observed.review.headRefOid === status.lane.head) { pr = observed.review.number; cleanupRecord = predecessor; inheritedReview = { ref: predecessor.ref, head: status.lane.head, pr }; } } }
     if (!Number.isSafeInteger(pr) || pr < 1)
       fail('blocked-release-common-local-cleanup-review', 'local cleanup requires one exact merged review record');
     if (!status.lane.path || status.lane.mounted !== true || status.lane.clean !== true)
       fail('blocked-release-common-local-cleanup-lane', 'local cleanup requires one exact mounted clean lane');
     const assertWorkflowCurrent = createWorkflowEffectGuard(() => cleanupWorkflowContext(root, ref, profile.repository));
     assertWorkflowCurrent();
-    const workflow = noCI ? null : inferMergedReviewWorkflow({
-      repository: current.repository, pr, requiredChecks: [...current.requiredChecks].sort(),
-    }, { cwd: root, api });
-    const resolvePolicy = (policyRoot, mode) => {
-      if (policyRoot !== root || mode !== current.mode)
-        fail('blocked-release-common-local-cleanup-policy', 'local cleanup policy drifted');
-      return resolveCloseoutCleanupPolicy(root, profile, { allowUntrackedCanonical });
-    };
-    const cleanupOptions = {
-      now,
-      api,
-      resolvePolicy,
-      ...(!noCI && { observeRemote: () => `${current.canonical}\trefs/heads/main` }),
-    };
-    const plan = planUserCleanup({
-      cwd: root,
-      target: status.lane.path,
-      pr,
-      requiredChecks: [...current.requiredChecks].sort(),
-      workflow,
-      noCI,
-      recovery: !noCI, cleanupDisposition,
-    }, {
-      ...cleanupOptions,
-      maxContentEntries: current.limits.projectionEntryCeiling,
-    });
-    if (plan.branch !== ref || plan.head !== status.lane.head)
-      fail('blocked-release-common-local-cleanup-review', 'cleanup review does not match the exact lane');
+    const workflow = noCI ? null : inferMergedReviewWorkflow({ repository: current.repository, pr, requiredChecks: [...current.requiredChecks].sort() }, { cwd: root, api });
+    const observeInheritedReview = () => { const predecessor = sameHeadSuccessorPredecessor({ root, ref, observed: get(ref, root), targetPath: status.lane.path, head: inheritedReview?.head }),
+      laneReview = observeReview({ ref: inheritedReview?.ref, expectedHead: inheritedReview?.head, profile, cwd: root }),
+      review = observeMergedReview({ repository: current.repository, pr: inheritedReview?.pr, requiredChecks: [...current.requiredChecks].sort(), workflow, mode: RECOVERY_MODE }, { cwd: root, api });
+      if (!predecessor || predecessor.ref !== inheritedReview.ref || predecessor.pr !== inheritedReview.pr || laneReview.sourceHeadBound !== true || laneReview.review?.state !== 'MERGED' || laneReview.review.number !== inheritedReview.pr || laneReview.review.headRefOid !== inheritedReview.head || laneReview.review.headRefName !== inheritedReview.ref || review.branch !== inheritedReview.ref || review.head !== inheritedReview.head) fail('blocked-release-common-local-cleanup-review', 'inherited predecessor review or successor lineage changed'); return review; };
+    const inheritedReviewBeforePlan = inheritedReview ? observeInheritedReview() : null;
+    const resolvePolicy = (policyRoot, mode) => { if (policyRoot !== root || mode !== current.mode) fail('blocked-release-common-local-cleanup-policy', 'local cleanup policy drifted'); return resolveCloseoutCleanupPolicy(root, profile, { allowUntrackedCanonical }); };
+    const cleanupOptions = { now, api, resolvePolicy, ...(!noCI && { observeRemote: () => `${current.canonical}\trefs/heads/main` }) };
+    const planWorkflow = inheritedReview ? null : workflow;
+    const plan = planUserCleanup({ cwd: root, target: status.lane.path, pr, requiredChecks: [...current.requiredChecks].sort(), workflow: planWorkflow, noCI,
+      recovery: !noCI, cleanupDisposition, ...(inheritedReview && { currentIntegrationRecord: { state: cleanupRecord.state, head: cleanupRecord.head, baseSha: cleanupRecord.baseSha, pr: cleanupRecord.pr } }),
+    }, { ...cleanupOptions, maxContentEntries: current.limits.projectionEntryCeiling });
+    if (plan.branch !== ref || plan.head !== status.lane.head) fail('blocked-release-common-local-cleanup-review', 'cleanup review does not match the exact lane');
     out(JSON.stringify(plan));
-    assertWorkflowCurrent();
+    assertWorkflowCurrent(); if (inheritedReview && governanceDigest(inheritedReviewBeforePlan) !== governanceDigest(observeInheritedReview())) fail('blocked-release-common-local-cleanup-review', 'inherited merged review or required-check evidence changed before cleanup');
     const receipt = applyUserCleanup(plan, {
       cwd: root,
       authorization: `agentic-os:user-cleanup:${plan.planDigest}`,

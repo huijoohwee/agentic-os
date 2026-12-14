@@ -110,6 +110,13 @@ export function validateCommandArguments(command, argv) {
       : 'profile requires init [--repository=<host/owner/name>]';
     case 'pin': return exact(argv, { options: ['consumer', 'revision', 'archive'], flags: ['source-control'], requiredOptions: ['consumer'] });
     case 'workspace': {
+      if (argv[0] === 'kanban') {
+        if (argv.length === 1) return null;
+        if (argv[1] !== 'task') return 'workspace kanban accepts only task';
+        const error = exact(argv, { min: 2, max: 2, options: ['input'], requiredOptions: ['input'] });
+        const input = option(argv, 'input');
+        return error ?? (input.length <= 4096 && input !== '-' ? null : 'Kanban task input must name one bounded local file');
+      }
       if (argv[0] === 'check') return exact(argv, { min: 1,
         options: ['repository', 'config', 'base', 'head'], requiredOptions: ['repository', 'config', 'base', 'head'] });
       if (argv[0] === 'sync') return exact(argv, { min: 1, flags: ['offline'] });

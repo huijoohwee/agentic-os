@@ -425,18 +425,22 @@ test('fleet-workflow-contract binds START and ADLC to the registered authority',
   for (const name of ['core', 'views', 'directory-view', 'svg-view']) {
     assert.ok(geo.has('src/' + name + '.mjs'), 'Missing shared Geo source: ' + name);
   }
-  assert.equal(actual.repositories.length, 15);
+  assert.equal(actual.repositories.length, 16);
+  assert.deepEqual(actual.repositories.find(row => row.id === 'github.com/huijoohwee/agentic-skills'),
+    { id: 'github.com/huijoohwee/agentic-skills', directory: 'agentic-skills', role: 'source', planningRoots: [] });
   const { devReleaseRepositories } = await import('../lib/dev-release.mjs');
   assert.deepEqual(devReleaseRepositories().sort(), actual.repositories.map(r => r.id).sort());
   assert.deepEqual(Object.keys(JSON.parse(read('catalog/owner-reuse.json')).baselines).sort(),
     actual.repositories.map(r => r.directory).sort());
   const pilot = actual.responsibilities.filter(role => role.reuse).map(role => role.id);
   assert.deepEqual(pilot.sort(), ['annotation-targets','base-record-engine','chat-prompt-presets','commerce-control-plane','gateway-references','gateway-resolution','geo-longitude-core','geo-route-polylines','graph-runtime',
-    'hosted-mcp-profiles','invocation-dictionaries','lifecycle-governance','shared-ui-profile','spatial-shared-core','trading-provider-coverage','trading-skill','workbook-calculation']);
+    'hosted-mcp-profiles','invocation-dictionaries','lifecycle-governance','portable-code-review-skill','shared-ui-profile','spatial-shared-core','trading-provider-coverage','trading-skill','workbook-calculation']);
   // An empty check list proves no adoption: each audited product enrolls every owner it pins.
   const enrolled = name => new Set(actual.responsibilities.flatMap(role => [role.reuse ?? []].flat()
     .filter(proof => proof.consumer === 'github.com/huijoohwee/agentic-' + name).map(() => role.owner.split('/').at(-1))));
   assert.deepEqual([...enrolled('gateway')].sort(), ['agentic-base','agentic-design-system','agentic-os']);
+  assert.deepEqual([...enrolled('skills')].sort(), ['agentic-os']);
+  assert.ok(enrolled('os').has('agentic-skills'), 'AOS must be recorded as a consumer of the shared skill source');
   assert.deepEqual([...enrolled('commerce-os')].sort(), ['agentic-base','agentic-design-system','agentic-gateway','agentic-geo','agentic-os','agentic-sheets']);
   assert.deepEqual([...enrolled('trading-platform')].sort(), ['agentic-base','agentic-design-system','agentic-gateway','agentic-os','agentic-sheets']);
   assert.deepEqual([...enrolled('graph')].sort(), ['agentic-base','agentic-design-system','agentic-gateway','agentic-geo','agentic-os','agentic-trading-platform']);
@@ -447,7 +451,7 @@ test('fleet-workflow-contract binds START and ADLC to the registered authority',
 });
 
 test('registered reuse accepts pinned offline inputs and rejects altered consumer candidates', async t => {
-  const { checkFleetReuse, fleetBindings } = await import('../scripts/check-fleet-reuse.mjs');
+  const { checkFleetReuse, fleetBindings, qualify: qualifyFleet } = await import('../scripts/check-fleet-reuse.mjs');
   const { createHash } = await import('node:crypto');
   const scratch = mkdtempSync(join(tmpdir(), 'fleet-reuse-'));
   t.after(() => rmSync(scratch, { recursive: true, force: true }));
@@ -510,13 +514,15 @@ test('registered reuse accepts pinned offline inputs and rejects altered consume
   const checker = fileURLToPath(new URL('../scripts/check-fleet-reuse.mjs', import.meta.url));
   const qualify = (...args) => spawnSync(process.execPath, [checker, '--qualify', '--root=' + os,
     '--owner-root=' + gateway, ...args], {encoding:'utf8'});
-  const accepted = qualify('--expected-revision=' + clean, '--expected-repository=' + osRole.reuse.consumer);
-  assert.equal(accepted.status, 0, accepted.stderr);
-  const receipt = JSON.parse(accepted.stdout);
+  const fixturePolicy = {...actual, responsibilities: actual.responsibilities.filter(role => role.id !== 'portable-code-review-skill')};
+  const receipt = await qualifyFleet({root:os, repository:osRole.reuse.consumer, revision:clean,
+    ownerRoot:gateway, policy:fixturePolicy});
   assert.deepEqual(receipt.accepted, [docRole.id, osRole.id]);
   assert.match(receipt.refused[0].reason, /expected one Gateway link for guideline\/prd-tad-adr-mvp-gtm/u);
   assert.equal(receipt.refused[1].reason, 'edited projection ' + osRole.reuse.projection);
-  assert.equal(receipt.refused[0].candidate, JSON.parse(qualify().stdout).refused[0].candidate);
+  const repeated = await qualifyFleet({root:os, repository:osRole.reuse.consumer, revision:clean,
+    ownerRoot:gateway, policy:fixturePolicy});
+  assert.equal(receipt.refused[0].candidate, repeated.refused[0].candidate);
   assert.equal(git(os,'rev-parse','HEAD'), clean);
   assert.equal(git(os,'status','--porcelain'), '');
   assert.match(qualify('--expected-revision=' + ownerHead).stderr, /candidate revision mismatch/u);
@@ -532,9 +538,8 @@ test('registered reuse accepts pinned offline inputs and rejects altered consume
     /unregistered owner dependency agentic-geo in package\.json; enroll it/u);
   rmSync(join(os,'package.json')); commit(os);
   put(os,osRole.reuse.projection,copy + 'x'); const edited = commit(os);
-  const rejected = qualify('--expected-revision=' + edited);
-  assert.equal(rejected.status, 1);
-  assert.match(rejected.stderr, /edited projection/u);
+  assert.throws(() => qualifyFleet({root:os,repository:osRole.reuse.consumer,revision:edited,
+    ownerRoot:gateway,policy:fixturePolicy}), /edited projection/u);
   assert.throws(() => inspect(os,osRole,edited,{base:clean}),/edited projection/u);
   assert.equal(inspect(os,osRole,edited,{base:edited,writePaths:[osRole.reuse.projection]}).repairs.length,1);
   assert.deepEqual(inspect(os,osRole,edited,{base:edited,writePaths:['README.md']}).repairs,[]);

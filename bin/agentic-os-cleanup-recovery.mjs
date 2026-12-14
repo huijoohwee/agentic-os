@@ -7,9 +7,8 @@ import { isAbsolute } from 'node:path';
 import { acquireOperationLock, commonDir, currentBranch, finishOperationLock, headSha, isAncestor, observeGit, remoteTransport, repoRoot, worktrees } from '../src/git.mjs';
 import { collectRecoveryInventory } from '../src/recovery-inventory.mjs';
 import { classifyExistingWorktreeQuarantine, observeWorktreeCleanupTarget, quarantineWorktreeTarget } from '../src/cleanup-quarantine.mjs';
-import { get } from '../src/lane-records.mjs';
-import { observeLocalIntegration } from '../src/local-provider.mjs';
-import { isLaneRef } from '../src/lane-id.mjs';
+import { get } from '../src/lane-records.mjs'; import { observeLocalIntegration } from '../src/local-provider.mjs';
+import { isLaneRef } from '../src/lane-id.mjs'; import { successorLineage } from '../src/lane-state.mjs';
 export const refuse = reason => { throw Object.assign(new Error(`blocked-user-cleanup-${reason}`), { reason }); };
 export const RECOVERY_MODE = 'explicit-local-user-consent-recovery';
 export const SCHEMA = 'agentic-os/user-cleanup-plan/v1', MODE = 'explicit-local-user-consent',
@@ -41,14 +40,21 @@ export const planFields = (value, names) => {
 };
 const samePlanValue = (left, right) => canonicalJson(left) === canonicalJson(right);
 const CURRENT_INTEGRATION_KINDS = new Set(['ancestor', 'ancestor-content-inclusion', 'exact-tree-projection']);
-function currentIntegrationRecord(observed, expectedRecord, targetPath) {
-  const record = observed && { state: observed.state, head: observed.head, baseSha: observed.baseSha, pr: observed.pr };
-  if (!record || !expectedRecord || !samePlanValue(record, expectedRecord)
-    || !['published', 'queued', 'integrated'].includes(observed.state)
-    || observed.worktree !== targetPath || observed.base !== 'refs/remotes/origin/main'
-    || !/^[a-f0-9]{40}$/u.test(observed.head ?? '')
-    || !/^[a-f0-9]{40}$/u.test(observed.baseSha ?? '')
-    || !Number.isSafeInteger(observed.pr) || observed.pr < 1) refuse('recovery-lane-binding'); return record;
+const COMPLETE_STATES = new Set(['published', 'queued', 'integrated']);
+export function sameHeadSuccessorPredecessor({ root, ref, observed, targetPath, head }) {
+  const link = successorLineage(observed), predecessor = link && link !== false ? get(link.predecessorRef, root) : null;
+  return link && link !== false && observed?.ref === ref && observed.state === 'active' && observed.pr === null
+    && observed.worktree === targetPath && observed.head === head && /^[a-f0-9]{40}$/u.test(head ?? '') && observed.base === 'refs/remotes/origin/main' && /^[a-f0-9]{40}$/u.test(observed.baseSha ?? '')
+    && predecessor?.ref === link.predecessorRef && COMPLETE_STATES.has(predecessor.state) && predecessor.head === link.predecessorHead && predecessor.head === head
+    && predecessor.base === observed.base && predecessor.baseSha === observed.baseSha && predecessor.worktree === targetPath && Number.isSafeInteger(predecessor.pr) && predecessor.pr > 0 ? predecessor : null;
+}
+function currentIntegrationRecord(observed, expectedRecord, targetPath, root, ref) {
+  const direct = observed && { state: observed.state, head: observed.head, baseSha: observed.baseSha, pr: observed.pr },
+    prior = direct && !samePlanValue(direct, expectedRecord) ? sameHeadSuccessorPredecessor({ root, ref, observed, targetPath, head: observed.head }) : null,
+    record = prior ? { state: prior.state, head: prior.head, baseSha: prior.baseSha, pr: prior.pr } : direct;
+  if (!record || !samePlanValue(record, expectedRecord) || !COMPLETE_STATES.has(record.state) || observed.worktree !== targetPath
+    || observed.base !== 'refs/remotes/origin/main' || !/^[a-f0-9]{40}$/u.test(observed.head ?? '') || !/^[a-f0-9]{40}$/u.test(observed.baseSha ?? '')
+    || !Number.isSafeInteger(record.pr) || record.pr < 1) refuse('recovery-lane-binding'); return record;
 }
 function currentIntegrationHead({ root, targetPath, ref, canonical, observed }) {
   const head = headSha('HEAD', targetPath);
@@ -62,7 +68,7 @@ function exactCurrentIntegrationBinding(root, ref, head, canonical) {
     || !CURRENT_INTEGRATION_KINDS.has(proof.kind)) refuse('integration-not-current'); return proof;
 }
 export function deriveCurrentIntegrationBinding({ root, targetPath, ref, canonical, record: expectedRecord }) {
-  const observed = get(ref, root), record = currentIntegrationRecord(observed, expectedRecord, targetPath),
+  const observed = get(ref, root), record = currentIntegrationRecord(observed, expectedRecord, targetPath, root, ref),
     head = currentIntegrationHead({ root, targetPath, ref, canonical, observed });
   return { record: expectedRecord, proof: exactCurrentIntegrationBinding(root, ref, head, canonical) };
 }

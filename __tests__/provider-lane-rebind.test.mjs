@@ -14,7 +14,7 @@ const write = (root, path, value) => {
   mkdirSync(dirname(join(root, path)), { recursive: true });
   writeFileSync(join(root, path), value);
 };
-function fixture(t, { collidingUntracked = false, wrongTree = false, integratedCandidate = false, workflow = false } = {}) {
+function fixture(t, { collidingUntracked = false, canonicalUntracked = false, wrongTree = false, integratedCandidate = false, workflow = false } = {}) {
   const parent = realpathSync(mkdtempSync(join(tmpdir(), 'provider-rebind-'))), root = join(parent, 'repo'), lane = join(parent, 'lane');
   mkdirSync(root, { recursive: true });
   t.after(() => rmSync(parent, { recursive: true, force: true }));
@@ -43,6 +43,7 @@ function fixture(t, { collidingUntracked = false, wrongTree = false, integratedC
     base: 'refs/remotes/origin/main', baseSha: base0, worktree: lane, pr: 428,
     createdAt: '2026-10-13T00:00:00.000Z', head: oldHead, writePaths: ['owned'] };
   put(record, root);
+  if (canonicalUntracked) write(root, '.local-plans/keep.md', 'canonical bytes\n');
   const profile = { repository: 'github.com/example/agentic-os', profileDigest: 'f'.repeat(64),
     canonical: { localRef: 'refs/heads/main', remoteRef: 'refs/remotes/origin/main' } };
   if (workflow) startWorkflow(lane, profile.repository, { revision: oldHead, planningPath: 'native-prd-tad-adr-mvp-gtm.md', worktreeId: 'lane',
@@ -84,6 +85,17 @@ test('provider refresh verifies the exact PR merge, fast-forwards the mounted la
   assert.equal(readFileSync(join(f.lane, 'local-note.txt'), 'utf8'), 'leave in place\n');
   assert.equal(before.includes(`refs/heads/${f.ref} ${f.oldHead}`), true);
   assert.equal(git(f.root, 'rev-parse', `refs/heads/${f.ref}`), f.head);
+});
+
+test('provider refresh preserves unrelated untracked files in canonical main', t => {
+  const f = fixture(t, { canonicalUntracked: true }), path = join(f.root, '.local-plans/keep.md');
+  const planValue = plan(f), planPath = save(f, planValue);
+  const receipt = applyProviderLaneRefresh({ cwd: f.root, planPath, profile: f.profile,
+    provider: f.provider, remoteReader: f.remoteReader, authorization: `agentic-os:provider-lane-rebind:${planValue.digest}`, stopped: true });
+  assert.equal(receipt.providerVerified, true);
+  assert.equal(readFileSync(path, 'utf8'), 'canonical bytes\n');
+  assert.equal(git(f.root, 'status', '--porcelain', '--untracked-files=all'), '?? .local-plans/keep.md');
+  assert.equal(git(f.lane, 'rev-parse', 'HEAD'), f.head);
 });
 
 test('provider refresh accepts an empty PR projection only when its merge tree exactly matches protected base', t => {
