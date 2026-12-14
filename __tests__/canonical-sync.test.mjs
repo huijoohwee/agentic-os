@@ -33,16 +33,9 @@ const FILTER_MATERIALIZE = fileURLToPath(
   new URL('../bin/agentic-os-filter-materialize.mjs', import.meta.url),
 );
 
-function write(path, body) {
-  mkdirSync(join(path, '..'), { recursive: true });
-  writeFileSync(path, body);
-}
+function write(path, body) { mkdirSync(join(path, '..'), { recursive: true }); writeFileSync(path, body); }
 
-function canonicalPlan(cwd, overrides = {}) {
-  return planCanonicalSync({
-    cwd, branch: 'main', targetRef: 'refs/remotes/origin/main', ...overrides,
-  });
-}
+function canonicalPlan(cwd, overrides = {}) { return planCanonicalSync({ cwd, branch: 'main', targetRef: 'refs/remotes/origin/main', ...overrides }); }
 
 test('canonical-sync apply rejects a plan outside the active profile target', (t) => {
   const target = fixture({ dirty: false });
@@ -95,11 +88,7 @@ function fixture({ dirty = true } = {}) {
   return { dir, run, localSha, targetSha };
 }
 
-function reason(error, expected) {
-  assert.ok(error instanceof CanonicalSyncError);
-  assert.equal(error.reason, expected);
-  return true;
-}
+function reason(error, expected) { assert.ok(error instanceof CanonicalSyncError); assert.equal(error.reason, expected); return true; }
 
 function applyPlan(plan, cwd) {
   return applyCanonicalSync(plan, {
@@ -143,7 +132,6 @@ test('plan is read-only and binds exact SHAs, inventory, authorization, and reco
   assert.throws(() => planCanonicalSync({ cwd: dir }),
     (error) => reason(error, 'blocked-canonical-identity'));
 });
-
 test('profile-selected non-main canonical identity plans and applies exactly', (t) => {
   const subject = fixture({ dirty: false });
   t.after(() => rmSync(subject.dir, { recursive: true, force: true }));
@@ -164,7 +152,6 @@ test('profile-selected non-main canonical identity plans and applies exactly', (
   assert.equal(subject.run(['rev-parse', 'HEAD']), subject.targetSha);
   assert.equal(receipt.targetHead, subject.targetSha);
 });
-
 test('apply refuses missing authorization and any byte drift before recovery or mutation', (t) => {
   const first = fixture();
   t.after(() => rmSync(first.dir, { recursive: true, force: true }));
@@ -188,7 +175,6 @@ test('apply refuses missing authorization and any byte drift before recovery or 
   assert.equal(git(['rev-parse', 'HEAD'], { cwd: first.dir }), first.localSha);
   assert.equal(git(['show-ref', '--verify', plan.recoveryRef], { cwd: first.dir, allowFail: true }), null);
 });
-
 test('apply refuses target-ref drift and a pre-existing recovery ref', (t) => {
   const moved = fixture();
   t.after(() => rmSync(moved.dir, { recursive: true, force: true }));
@@ -222,7 +208,6 @@ test('apply refuses target-ref drift and a pre-existing recovery ref', (t) => {
   );
   assert.equal(occupied.run(['rev-parse', 'HEAD']), occupied.localSha);
 });
-
 test('apply refuses a held cooperative lock before recovery or mutation', (t) => {
   const held = fixture();
   t.after(() => rmSync(held.dir, { recursive: true, force: true }));
@@ -235,7 +220,6 @@ test('apply refuses a held cooperative lock before recovery or mutation', (t) =>
   assert.equal(held.run(['show-ref', '--verify', plan.recoveryRef], { allowFail: true }), null);
   assert.equal(readFileSync(join(held.dir, 'untracked space.txt'), 'utf8'), 'owned untracked\n');
 });
-
 test('plan refuses index visibility flags without losing hidden authored bytes', (t) => {
   for (const flag of ['--assume-unchanged', '--skip-worktree']) {
     const hidden = fixture({ dirty: false });
@@ -264,7 +248,6 @@ test('plan refuses index visibility flags without losing hidden authored bytes',
     }, before);
   }
 });
-
 test('NUL inventory preserves a leading-space and newline path through recovery', (t) => {
   const weird = fixture({ dirty: false });
   t.after(() => rmSync(weird.dir, { recursive: true, force: true }));
@@ -281,7 +264,6 @@ test('NUL inventory preserves a leading-space and newline path through recovery'
   assert.equal(weird.run(['show', `${receipt.detail.recoveryRef}:${path}`]),
     'owned unusual path');
 });
-
 test('filesystem mode drift is recovered even when core.fileMode hides it', (t) => {
   const mode = fixture({ dirty: false });
   t.after(() => rmSync(mode.dir, { recursive: true, force: true }));
@@ -520,21 +502,39 @@ test('ignored leading-space collisions are rejected before recovery or overwrite
   );
 });
 
-test('ignore-rule drift is rejected while ignored bytes remain untouched', (t) => {
+test('root ignore additions are scoped to literal paths and unsafe drift preserves ignored bytes', (t) => {
   const rules = fixture({ dirty: false });
   t.after(() => rmSync(rules.dir, { recursive: true, force: true }));
+  rules.run(['config', 'core.excludesFile', join(rules.dir, '.git', 'empty-excludes')]);
+  writeFileSync(join(rules.dir, '.git', 'empty-excludes'), '');
   rules.run(['switch', '--quiet', '--detach', 'origin/main']);
-  rules.run(['rm', '--quiet', '.gitignore']);
-  rules.run(['commit', '--quiet', '--message', 'target changes ignore rules']);
-  const target = rules.run(['rev-parse', 'HEAD']);
-  rules.run(['update-ref', 'refs/remotes/origin/main', target]);
+  write(join(rules.dir, '.gitignore'), '.cache/\n/unrelated-local-data/\n');
+  rules.run(['add', '.gitignore']);
+  rules.run(['commit', '--quiet', '--message', 'add unrelated ignore rule']);
+  const safeTarget = rules.run(['rev-parse', 'HEAD']);
+  rules.run(['update-ref', 'refs/remotes/origin/main', safeTarget]);
   rules.run(['switch', '--quiet', 'main']);
   write(join(rules.dir, '.cache', 'keep.bin'), 'owned ignored bytes\n');
+  assert.equal(canonicalPlan(rules.dir).expectedTargetSha, safeTarget);
+  const assertBlocked = () => assert.throws(() => canonicalPlan(rules.dir),
+    (error) => reason(error, 'blocked-ignore-rules-drift'));
 
-  assert.throws(
-    () => canonicalPlan(rules.dir),
-    (error) => reason(error, 'blocked-ignore-rules-drift'),
-  );
+  rules.run(['switch', '--quiet', '--detach', 'origin/main']);
+  write(join(rules.dir, '.gitignore'), '.cache/\n/unrelated-local-data/\n/.cache/\n');
+  rules.run(['add', '.gitignore']);
+  rules.run(['commit', '--quiet', '--message', 'add matching ignore rule']);
+  const matchingTarget = rules.run(['rev-parse', 'HEAD']);
+  rules.run(['update-ref', 'refs/remotes/origin/main', matchingTarget]);
+  rules.run(['switch', '--quiet', 'main']);
+  assertBlocked();
+
+  rules.run(['switch', '--quiet', '--detach', 'origin/main']);
+  rules.run(['rm', '--quiet', '.gitignore']);
+  rules.run(['commit', '--quiet', '--message', 'remove ignore rules']);
+  const removedTarget = rules.run(['rev-parse', 'HEAD']);
+  rules.run(['update-ref', 'refs/remotes/origin/main', removedTarget]);
+  rules.run(['switch', '--quiet', 'main']);
+  assertBlocked();
   assert.equal(readFileSync(join(rules.dir, '.cache', 'keep.bin'), 'utf8'), 'owned ignored bytes\n');
   assert.equal(
     rules.run(['for-each-ref', '--format=%(refname)', 'refs/agentic-os/recovery']),
