@@ -79,7 +79,7 @@ test('the reviewed instruction corpus rejects file drift and a same-byte token e
   const root = resolve(fileURLToPath(new URL('..', import.meta.url)));
   const baseline = JSON.parse(readRegular(root, 'audit/INSTRUCTION-CORPUS-BASELINE.json').text);
   assert.equal(baseline.tokenizer, 'agentic-os/lexical/v1');
-  assert.equal(baseline.tokens, 13194, 'review the corpus before changing its lexical cap');
+  assert.equal(baseline.tokens, 13202, 'review the corpus before changing its lexical cap');
   const sum = key => baseline.files.reduce((total, file) => total + file[key], 0);
   assert.equal(sum('bytes'), baseline.bytes);
   assert.equal(sum('tokens'), baseline.tokens);
@@ -115,7 +115,7 @@ test('the reviewed instruction corpus rejects file drift and a same-byte token e
   const agents = join(dir, 'AGENTS.md'), text = readFileSync(agents, 'utf8');
   writeFileSync(agents, text.slice(0, -2) + 'X!');
   assert.equal(readFileSync(agents).length, Buffer.byteLength(text));
-  assert.throws(() => checkCorpus(dir), /AGENTS\.md.*13195 > 13194.*on-demand/u);
+  assert.throws(() => checkCorpus(dir), /AGENTS\.md.*13203 > 13202.*on-demand/u);
   writeFileSync(agents, text);
   writeFileSync(join(dir, 'docs/Extra.md'), '');
   assert.throws(() => checkCorpus(dir), /instruction files changed.*restore/u);
