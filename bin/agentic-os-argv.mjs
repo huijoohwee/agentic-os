@@ -110,6 +110,7 @@ export function validateCommandArguments(command, argv) {
       : 'profile requires init [--repository=<host/owner/name>]';
     case 'pin': return exact(argv, { options: ['consumer', 'revision', 'archive'], flags: ['source-control'], requiredOptions: ['consumer'] });
     case 'workspace': {
+      if (argv[0] === 'kanban') return exact(argv, { min: 1 });
       if (argv[0] === 'check') return exact(argv, { min: 1,
         options: ['repository', 'config', 'base', 'head'], requiredOptions: ['repository', 'config', 'base', 'head'] });
       if (argv[0] === 'sync') return exact(argv, { min: 1, flags: ['offline'] });

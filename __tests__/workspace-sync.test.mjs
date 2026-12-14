@@ -1,11 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { mkdirSync, readFileSync, writeFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { acquireOperationLock, finishOperationLock } from '../src/git.mjs';
-import { syncWorkspace, watchWorkspace, watchLoop, watchSettings } from '../bin/agentic-os-workspace-sync.mjs';
+import { readWorkspaceKanban, syncWorkspace, watchWorkspace, watchLoop, watchSettings } from '../bin/agentic-os-workspace-sync.mjs';
 import { fixture, consolidate, policy, CLI } from './helpers/workspace.mjs';
 function writer(s) {
   const path = join(s.parent, 'device-b');
@@ -94,4 +95,41 @@ test('invalid watch budgets and command arguments fail before transport or locks
     ['workspace', 'check', '--repository=/tmp']]) {
     const result = s.invoke(...args); assert.equal(result.status, 1); assert.match(result.stderr, /invalid-arguments/u);
   }
+});
+
+test('Kanban command returns the exact local owner snapshot without refreshing a newer remote', t => {
+  const s = consolidate(fixture(t)), boardPath = join(s.sources.todo, 'docs/kanban.md');
+  writeFileSync(boardPath, '# Local board\n'); s.commit(s.container);
+  s.run(s.container, ['push', '--quiet', 'origin', 'main']); s.run(s.container, ['fetch', '--quiet', 'origin', 'main']);
+  const sourceRevision = s.run(s.container, ['rev-parse', 'refs/remotes/origin/main']);
+  const sourceBlob = s.run(s.container, ['rev-parse', `${sourceRevision}:.todo/docs/kanban.md`]);
+  const writer = join(s.parent, 'board-writer'), remote = join(s.parent, 'workspace.git');
+  s.run(s.parent, ['clone', '--quiet', remote, writer]); s.run(writer, ['config', 'user.name', 'Other Device']);
+  s.run(writer, ['config', 'user.email', 'other@example.invalid']);
+  writeFileSync(join(writer, '.todo/docs/kanban.md'), '# Newer remote board\n');
+  s.commit(writer); s.run(writer, ['push', '--quiet', 'origin', 'main']);
+  const remoteRevision = s.run(remote, ['rev-parse', 'refs/heads/main']);
+  assert.notEqual(remoteRevision, sourceRevision);
+
+  const result = s.invoke('workspace', 'kanban');
+  assert.equal(result.status, 0, result.stderr);
+  const snapshot = JSON.parse(result.stdout.slice('workspace '.length));
+  assert.equal(snapshot.schema, 'agentic-os/workspace-kanban-snapshot/v1');
+  assert.equal(snapshot.configRevision, s.run(s.root, ['rev-parse', 'refs/remotes/origin/main']));
+  assert.equal(snapshot.sourceRevision, sourceRevision);
+  assert.equal(snapshot.sourcePath, '.todo/docs/kanban.md');
+  assert.equal(snapshot.sourceBlob, sourceBlob);
+  assert.equal(snapshot.contentSha256, createHash('sha256').update('# Local board\n').digest('hex'));
+  assert.equal(snapshot.byteLength, Buffer.byteLength('# Local board\n'));
+  assert.equal(snapshot.content, '# Local board\n');
+  assert.deepEqual(snapshot.freshness, { status: 'offline-local', remoteRevision: null });
+  assert.equal(snapshot.grantsAuthority, false);
+  assert.equal(s.run(s.container, ['rev-parse', 'refs/remotes/origin/main']), sourceRevision);
+});
+
+test('Kanban snapshot rejects an owner blob above its byte bound', t => {
+  const s = consolidate(fixture(t)), boardPath = join(s.sources.todo, 'docs/kanban.md');
+  writeFileSync(boardPath, 'x'.repeat(64 * 1024 + 1)); s.commit(s.container);
+  s.run(s.container, ['push', '--quiet', 'origin', 'main']); s.run(s.container, ['fetch', '--quiet', 'origin', 'main']);
+  assert.throws(() => readWorkspaceKanban(s.root, policy), /blocked-workspace-kanban-byte-budget/u);
 });
