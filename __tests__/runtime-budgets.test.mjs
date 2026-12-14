@@ -4,11 +4,12 @@ import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, relative, resolve, sep } from 'node:path';
 import { TextDecoder } from 'node:util';
 import { fileURLToPath } from 'node:url';
 import {
   BUDGET as DOC_BUDGET,
+  RUNTIME_PROMPT_CONTRACT,
   alwaysLoadFiles,
   ciBudgetsJobIsExact,
   documentationBudgetViolations,
@@ -16,6 +17,7 @@ import {
   runtimeContractViolations,
   violations as docViolations,
 } from '../bin/agentic-os-doc-budget.mjs';
+import { hash, readRegular } from '../bin/agentic-os-test-inputs.mjs';
 import {
   BUDGET as MODULE_BUDGET,
   FORBIDDEN_SUFFIXES,
@@ -71,6 +73,52 @@ test('this repository is inside its own documentation budget', (t) => {
   const guidePath = join(fixture, 'guides/FRONTMATTER.md');
   writeFileSync(guidePath, readFileSync(guidePath, 'utf8').replace('4,096 nodes', '4,097 nodes'));
   assert.ok(docViolations(fixture).found.some((item) => item.kind === 'documented-limit-drift'));
+});
+
+test('the reviewed instruction corpus rejects file drift and a same-byte token excess', t => {
+  const root = resolve(fileURLToPath(new URL('..', import.meta.url)));
+  const baseline = JSON.parse(readRegular(root, 'audit/INSTRUCTION-CORPUS-BASELINE.json').text);
+  assert.equal(baseline.tokenizer, 'agentic-os/lexical/v1');
+  assert.equal(baseline.tokens, 13202, 'review the corpus before changing its lexical cap');
+  const sum = key => baseline.files.reduce((total, file) => total + file[key], 0);
+  assert.equal(sum('bytes'), baseline.bytes);
+  assert.equal(sum('tokens'), baseline.tokens);
+
+  function checkCorpus(dir) {
+    const paths = alwaysLoadFiles(dir).map(file => relative(dir, file).split(sep).join('/'));
+    paths.push(RUNTIME_PROMPT_CONTRACT.path);
+    assert.deepEqual(paths, baseline.files.map(file => file.path),
+      'instruction files changed, restore the reviewed set or review the new baseline');
+    let total = 0;
+    const growth = [];
+    for (const { path, tokens } of baseline.files) {
+      const file = readRegular(dir, path);
+      assert.equal(hash(file.text), file.digest, `${path}: use UTF-8 without a BOM`);
+      // Independent lexical/v1 control. Collapse each run before counting Unicode code points.
+      const count = [...file.text.replace(/[A-Za-z0-9_]+|[ \t]+/gu, 'x')].length;
+      if (count > tokens) growth.push(`${path} (+${count - tokens})`);
+      total += count;
+    }
+    assert.ok(total <= baseline.tokens,
+      `${growth.join(', ')}: ${total} > ${baseline.tokens} tokens, move detail to on-demand guidance`);
+    return total;
+  }
+  checkCorpus(root);
+  const dir = mkdtempSync(join(tmpdir(), 'instruction-corpus-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  for (const { path, tokens } of baseline.files) {
+    mkdirSync(join(dir, path, '..'), { recursive: true });
+    // One word, one horizontal space run, one astral character, punctuation and a final word.
+    writeFileSync(join(dir, path), 'Az_0 \t🧪' + '!'.repeat(tokens - 4) + 'OS');
+  }
+  assert.equal(checkCorpus(dir), baseline.tokens);
+  const agents = join(dir, 'AGENTS.md'), text = readFileSync(agents, 'utf8');
+  writeFileSync(agents, text.slice(0, -2) + 'X!');
+  assert.equal(readFileSync(agents).length, Buffer.byteLength(text));
+  assert.throws(() => checkCorpus(dir), /AGENTS\.md.*13203 > 13202.*on-demand/u);
+  writeFileSync(agents, text);
+  writeFileSync(join(dir, 'docs/Extra.md'), '');
+  assert.throws(() => checkCorpus(dir), /instruction files changed.*restore/u);
 });
 
 test('documented budget caps are read from code and a stale table row fails with its fix', (t) => {
