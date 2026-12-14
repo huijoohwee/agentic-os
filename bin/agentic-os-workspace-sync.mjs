@@ -1,6 +1,8 @@
 /** Session-scoped refresh. Source bytes, branches and execution authority remain source-owned. */
+import { createHash } from 'node:crypto';
+import { realpathSync } from 'node:fs';
 import { setTimeout as delay } from 'node:timers/promises';
-import { acquireOperationLock, finishOperationLock, observeGit } from '../src/git.mjs';
+import { acquireOperationLock, finishOperationLock, observeGit, repoRoot } from '../src/git.mjs';
 import { hydrateWorkspace, runWorkspace, selectedSources, workspaceConfiguration } from './agentic-os-workspace.mjs';
 
 import { flag, option } from './agentic-os-argv.mjs';
@@ -23,6 +25,36 @@ export function workspaceSource(root, policy) {
 export function syncWorkspace(root, policy, { offline = false } = {}) {
   workspaceSource(root, policy);
   return hydrateWorkspace(root, policy, { offline, sync: true });
+}
+
+const TODO_CONTRACT = '.todo/docs/TODO.md', BOARD_PATH = '.todo/docs/kanban.md';
+const MAX_BOARD_BYTES = 64 * 1024, SHA = /^[a-f0-9]{40}(?:[a-f0-9]{24})?$/u;
+export function readWorkspaceKanban(root, policy) {
+  const observation = hydrateWorkspace(root, policy, { offline: true, source: 'todo' });
+  if (observation.status !== 'observed') fail('kanban-enrollment-required');
+  const todo = observation.sources?.todo;
+  if (!todo || !SHA.test(observation.configRevision ?? '') || !SHA.test(todo.sourceRevision ?? '')
+    || todo.entry?.path !== TODO_CONTRACT || todo.status !== 'offline-local' || todo.remoteRevision !== null)
+    fail('kanban-source-binding');
+  const sourceRoot = realpathSync(todo.root);
+  if (sourceRoot !== todo.root || repoRoot(sourceRoot) !== sourceRoot) fail('kanban-source-root');
+  const entry = observeGit(['ls-tree', todo.sourceRevision, '--', BOARD_PATH], { cwd: sourceRoot, maxBuffer: 4096 });
+  const match = entry.match(/^100644 blob ([a-f0-9]{40}(?:[a-f0-9]{24})?)\t(.+)$/u);
+  if (!match || match[2] !== BOARD_PATH) fail('kanban-board-file');
+  const sourceBlob = match[1], size = observeGit(['cat-file', '-s', sourceBlob], { cwd: sourceRoot, maxBuffer: 4096 });
+  if (!/^(0|[1-9][0-9]*)$/u.test(size)) fail('kanban-byte-budget');
+  const byteLength = Number(size);
+  if (!Number.isSafeInteger(byteLength) || byteLength < 1 || byteLength > MAX_BOARD_BYTES) fail('kanban-byte-budget');
+  const bytes = observeGit(['cat-file', 'blob', sourceBlob], { cwd: sourceRoot, binary: true, maxBuffer: byteLength + 1 });
+  if (!Buffer.isBuffer(bytes) || bytes.length !== byteLength) fail('kanban-blob-size');
+  let content;
+  try { content = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes); }
+  catch { fail('kanban-utf8'); }
+  if (content.includes('\0')) fail('kanban-binary-content');
+  return { schema: 'agentic-os/workspace-kanban-snapshot/v1', status: 'available',
+    configRevision: observation.configRevision, sourceRevision: todo.sourceRevision,
+    sourcePath: BOARD_PATH, sourceBlob, contentSha256: createHash('sha256').update(bytes).digest('hex'),
+    byteLength, freshness: { status: todo.status, remoteRevision: null }, content, grantsAuthority: false };
 }
 
 /** Inject time/sleep only for deterministic lifecycle tests; production uses monotonic elapsed time. */
@@ -76,6 +108,9 @@ export async function watchWorkspace(root, policy, options = {}, out = console.l
 export async function runWorkspaceCommand(root, policy, command, argv, out = console.log) {
   if (command === 'memory' && ['search', 'read', 'capture'].includes(argv[0]))
     return (await import('./agentic-os-memory-task.mjs')).runMemoryTask(root, policy, argv, out);
+  if (command === 'workspace' && argv[0] === 'kanban') {
+    out(`workspace ${JSON.stringify(readWorkspaceKanban(root, policy))}`); return 0;
+  }
   if (argv[0] === 'watch' || argv[0] === 'sync') {
     if (argv[0] === 'watch') await watchWorkspace(root, policy,
       { intervalMs: Number(option(argv, 'interval-ms', '30000')),

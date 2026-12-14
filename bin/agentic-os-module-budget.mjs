@@ -48,7 +48,7 @@ export const BUDGET = Object.freeze({
   // 2026-10-07 reservation release: +131 source and +14 CLI lines in existing owners; no module/dependency.
   // 2026-10-07 cleanup batching (+33) and lane recovery (+183 existing-owner lines): exact local refs/dirty bytes, no provider authority, module or dependency increase.
   binModules: 115,
-  binLines: 26023, // +21 local END; +27 for the bounded local reviewer CLI. No npm dependency or hosted provider.
+  binLines: 26059, // +36 offline, revision-pinned task-board read in the existing owner; no write path or dependency.
   runtimeModules: 98,
   runtimeLines: 23389,
 });

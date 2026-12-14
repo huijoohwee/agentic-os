@@ -29,14 +29,14 @@ model and provider.
 | Modules in `src/` | 54 | `bin/agentic-os-module-budget.mjs` |
 | Authored lines in `src/` | 17,362 | `bin/agentic-os-module-budget.mjs` |
 | CLI modules in `bin/` | 115 | `bin/agentic-os-module-budget.mjs` |
-| Authored lines in `bin/` | 26,023 | `bin/agentic-os-module-budget.mjs` |
+| Authored lines in `bin/` | 26,059 | `bin/agentic-os-module-budget.mjs` |
 | Runtime modules in `runtime/` | 98 | `bin/agentic-os-module-budget.mjs` |
 | Authored lines in `runtime/` | 23,389 | `bin/agentic-os-module-budget.mjs` |
 | Lines in one module | 450 | `bin/agentic-os-module-budget.mjs` |
 
 A per-scenario quadruple of contract, controller, adapter, and evidence module multiplies linearly per scenario.
 A module pattern states its per-scenario multiplier and projected module delta.
-New behavior belongs in the state table or an existing responsibility owner.
+New behavior stays in its owner; the bin cap includes 36 lines for the offline, revision-pinned board snapshot.
 
 2026-12-12: +231 `src/` lines and +27 CLI lines allow one local exact-diff reviewer.
 It uses preinstalled local Ollama; no npm package or hosted provider is added.
