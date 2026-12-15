@@ -36,6 +36,11 @@
       "tests": ["runtime-budgets.test.mjs", "readiness-proof.test.mjs"]
     },
     {
+      "id": "local-review-cli",
+      "inputs": ["bin/agentic-os-review.mjs"],
+      "tests": ["model-providers.test.mjs"]
+    },
+    {
       "id": "workspace-enrollment",
       "inputs": [".agentic-os-workspace.json"],
       "tests": ["workspace-startup.test.mjs", "workspace-sync.test.mjs", "workspace-check.test.mjs", "startup-memory.test.mjs"]

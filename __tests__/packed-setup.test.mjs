@@ -298,6 +298,11 @@ test('packed setup is canonical, durable, integrity-bound, and no-clobber', asyn
     'install', '--ignore-scripts', '--no-package-lock', '--no-audit', '--no-fund', '--offline', '--save-exact', archive,
   ], { cwd: repository, stdio: 'pipe' });
   const installedRoot = join(repository, 'node_modules', 'agentic-os');
+  execFileSync('git', ['init', '--quiet', '--initial-branch=main'], { cwd: installedRoot });
+  execFileSync('git', ['config', 'user.name', 'Packed Consumer Fixture'], { cwd: installedRoot });
+  execFileSync('git', ['config', 'user.email', 'packed@example.invalid'], { cwd: installedRoot });
+  execFileSync('git', ['add', '--all'], { cwd: installedRoot });
+  execFileSync('git', ['commit', '--quiet', '--message', 'packed package fixture'], { cwd: installedRoot });
   const evalEnvironment = { ...process.env };
   delete evalEnvironment.NODE_TEST_CONTEXT;
   const installedEvals = execFileSync('npm', ['run', 'evals'], {

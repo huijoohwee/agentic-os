@@ -224,6 +224,7 @@
   "files": [
     ".agentic-os.json",
     ".githooks",
+    ".github/workflows/ci.yml",
     "bin",
     "lib",
     "src",
@@ -237,6 +238,8 @@
     "scripts/check-owner-reuse.test.mjs",
     "scripts/project-portable-skill.mjs",
     "scripts/instruction-audit.mjs",
+    "scripts/agentic-os-worktree-completion-preflight.mjs",
+    "audit/instruction-audit.jsonl",
     "scripts/fleet-pin-age.mjs",
     "scripts/pack-pipeline.mjs",
     "skills",

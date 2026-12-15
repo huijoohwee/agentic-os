@@ -194,6 +194,10 @@ test('actual source covers known budget/packaging regressions and preserves a sm
   assert.ok(paths(fleet).includes('__tests__/fleet.test.mjs'));
   assert.ok(paths(fleet).includes('__tests__/mcp-server.test.mjs'));
   assert.ok(paths(fleet).includes('__tests__/space-path-entrypoints.test.mjs'));
+  const localReview = select(['bin/agentic-os-review.mjs']);
+  assert.equal(localReview.mode, 'affected');
+  assert.ok(paths(localReview).includes('__tests__/model-providers.test.mjs'));
+  assert.ok(localReview.suites.length < localReview.available / 3);
   const independent = select(['runtime/cache-context.mjs']);
   assert.ok(paths(independent).includes('__tests__/cache-context.test.mjs'));
   assert.ok(independent.suites.length < independent.available / 3);
