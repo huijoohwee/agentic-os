@@ -14,7 +14,8 @@ const write = (root, path, value) => {
   mkdirSync(dirname(join(root, path)), { recursive: true });
   writeFileSync(join(root, path), value);
 };
-function fixture(t, { collidingUntracked = false, canonicalUntracked = false, wrongTree = false, integratedCandidate = false, workflow = false } = {}) {
+function fixture(t, { collidingUntracked = false, canonicalUntracked = false, wrongTree = false,
+  integratedCandidate = false, workflow = false, sequentialMerges = false, extraSourceCommit = false } = {}) {
   const parent = realpathSync(mkdtempSync(join(tmpdir(), 'provider-rebind-'))), root = join(parent, 'repo'), lane = join(parent, 'lane');
   mkdirSync(root, { recursive: true });
   t.after(() => rmSync(parent, { recursive: true, force: true }));
@@ -32,10 +33,18 @@ function fixture(t, { collidingUntracked = false, canonicalUntracked = false, wr
   write(root, 'base.txt', 'advanced base\n');
   if (collidingUntracked) write(root, 'provider-added.txt', 'new base file\n');
   git(root, 'add', '--all'); git(root, 'commit', '--quiet', '-m', 'protected base update');
-  const base1 = git(root, 'rev-parse', 'HEAD');
-  const mergeTree = git(root, 'merge-tree', '--write-tree', oldHead, base1).split('\n')[0];
+  const baseBeforeSecondUpdate = git(root, 'rev-parse', 'HEAD'); let base1 = baseBeforeSecondUpdate;
+  let firstUpdate = null, laneParent = oldHead;
+  if (sequentialMerges) {
+    const firstTree = git(root, 'merge-tree', '--write-tree', oldHead, base1).split('\n')[0];
+    firstUpdate = git(root, 'commit-tree', firstTree, '-p', oldHead, '-p', base1, '-m', 'first provider base update');
+    write(root, 'later-base.txt', 'later base\n'); git(root, 'add', '--all'); git(root, 'commit', '--quiet', '-m', 'second protected base update');
+    base1 = git(root, 'rev-parse', 'HEAD'); laneParent = firstUpdate;
+  }
+  if (extraSourceCommit) laneParent = git(root, 'commit-tree', `${oldHead}^{tree}`, '-p', oldHead, '-m', 'unexpected source commit');
+  const mergeTree = git(root, 'merge-tree', '--write-tree', laneParent, base1).split('\n')[0];
   const tree = wrongTree ? git(root, 'rev-parse', `${base1}^{tree}`) : mergeTree;
-  const head = git(root, 'commit-tree', tree, '-p', oldHead, '-p', base1, '-m', 'provider base update');
+  const head = git(root, 'commit-tree', tree, '-p', laneParent, '-p', base1, '-m', 'provider base update');
   git(root, 'update-ref', 'refs/remotes/origin/main', base1);
   git(root, 'update-ref', `refs/remotes/origin/${ref}`, head);
   if (collidingUntracked) write(lane, 'provider-added.txt', 'local bytes\n');
@@ -54,7 +63,7 @@ function fixture(t, { collidingUntracked = false, canonicalUntracked = false, wr
     head: { sha: head, ref, repo: { full_name: 'example/agentic-os' } },
     base: { sha: base1, ref: 'main', repo: { full_name: 'example/agentic-os' } } };
   const provider = () => review, remoteReader = () => head;
-  return { parent, root, lane, ref, base0, base1, oldHead, head, record, profile, provider, remoteReader };
+  return { parent, root, lane, ref, base0, baseBeforeSecondUpdate, base1, oldHead, firstUpdate, head, record, profile, provider, remoteReader };
 }
 function plan(f) {
   return planProviderLaneRefresh({ cwd: f.root, ref: f.ref, pr: 428, expectedHead: f.head,
@@ -96,6 +105,22 @@ test('provider refresh preserves unrelated untracked files in canonical main', t
   assert.equal(readFileSync(path, 'utf8'), 'canonical bytes\n');
   assert.equal(git(f.root, 'status', '--porcelain', '--untracked-files=all'), '?? .local-plans/keep.md');
   assert.equal(git(f.lane, 'rev-parse', 'HEAD'), f.head);
+});
+
+test('provider refresh accepts a bounded chain of exact sequential base-update merges', t => {
+  const f = fixture(t, { sequentialMerges: true }), planValue = plan(f), planPath = save(f, planValue);
+  assert.deepEqual(planValue.providerUpdateMergeChain.map(row => row.head), [f.firstUpdate, f.head]);
+  assert.deepEqual(planValue.providerUpdateMergeChain.map(row => row.baseParent), [f.baseBeforeSecondUpdate, f.base1]);
+  const receipt = applyProviderLaneRefresh({ cwd: f.root, planPath, profile: f.profile,
+    provider: f.provider, remoteReader: f.remoteReader, authorization: `agentic-os:provider-lane-rebind:${planValue.digest}`, stopped: true });
+  assert.equal(receipt.providerVerified, true); assert.equal(git(f.lane, 'rev-parse', 'HEAD'), f.head);
+  assert.equal(get(f.ref, f.root).baseSha, f.base1);
+});
+
+test('provider refresh rejects non-merge source commits inserted into the base-update chain', t => {
+  const f = fixture(t, { extraSourceCommit: true });
+  assert.throws(() => plan(f), error => error.reason === 'blocked-lane-provider-rebind-merge-shape');
+  assert.equal(git(f.lane, 'rev-parse', 'HEAD'), f.oldHead); assert.equal(get(f.ref, f.root).head, f.oldHead);
 });
 
 test('provider refresh accepts an empty PR projection only when its merge tree exactly matches protected base', t => {
