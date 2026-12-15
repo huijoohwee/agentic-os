@@ -179,6 +179,17 @@ selected; shared skill content has no runtime network fetch and grants no author
   — local body `skills/code-review/portable/SKILL.md`, loaded on demand; no fetch or authority.
 <!-- END GENERATED PORTABLE SKILL INDEX -->
 
+## Portable Agent Index
+
+Portable role metadata is discoverable by default. Load one verified local definition only when
+selected; definitions carry no model, tools, execution, authority, or independence.
+
+<!-- BEGIN GENERATED PORTABLE AGENT INDEX -->
+- `code-reviewer` — owner source `github.com/huijoohwee/agentic-skills:agents/code-reviewer/AGENT.md`
+  — revision `ae872f05c64f8c1e835c647294e2047e74eae384`; SHA-256 `996b0f0a72797458a687de849e99a658543eb1aead34c6fe4c231997153d0719`.
+  — local definition `skills/code-reviewer/AGENT.md`, loaded on demand; host owns execution and authority.
+<!-- END GENERATED PORTABLE AGENT INDEX -->
+
 ## Specialized Contracts
 
 | Capability | Selected detail |

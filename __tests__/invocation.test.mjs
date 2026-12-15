@@ -11,6 +11,7 @@ import {
   dispatchInvocation,
   ENTRY_CONTRACTS,
   loadCatalog,
+  readPortableAgent,
   readPortableSkill,
   resolveInvocation,
   validateCatalog,
@@ -23,9 +24,9 @@ export const READINESS_PROOF = Object.freeze({
 
 const clone = (value) => structuredClone(value);
 
-test('the packaged catalog has 39 unique entries behind count and digest fences', () => {
+test('the packaged catalog has 41 unique entries behind count and digest fences', () => {
   const catalog = loadCatalog();
-  assert.equal(catalog.entryCount, 39);
+  assert.equal(catalog.entryCount, 41);
   assert.equal(catalog.digest, catalogDigest(catalog.entries));
   assert.deepEqual(validateCatalog(catalog), { ok: true, findings: [] });
   const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url)));
@@ -58,6 +59,30 @@ test('web-app skill discovery and loading return the exact local bytes without a
   assert.match(loaded.content, /```app-spec/u);
   assert.match(loaded.content, /device-local/u);
   assert.ok(loaded.costRecords.every(record => record.estimatedCostUsd === 0));
+});
+
+test('agent role discovery is metadata-only and load returns exact pinned local bytes', () => {
+  const discovered = readPortableAgent('discover', null);
+  assert.equal(discovered.ok, true);
+  assert.equal(discovered.authority, false);
+  const descriptor = discovered.descriptors.find(agent => agent.id === 'code-reviewer');
+  assert.equal(descriptor.owner, 'github.com/huijoohwee/agentic-skills');
+  assert.deepEqual(descriptor.skills, ['code-review']);
+  const loaded = readPortableAgent('load', 'code-reviewer');
+  assert.equal(loaded.ok, true);
+  assert.equal(loaded.authority, false);
+  assert.match(loaded.content, /^---\nname: "code-reviewer"/u);
+  assert.match(loaded.content, /same-harness pass do not establish an independent review/u);
+  assert.equal(readPortableAgent('load', 'unknown').code, 'agent-unavailable');
+});
+
+test('agent invocation exposes discovery and exact on-demand loading routes', () => {
+  assert.deepEqual(dispatchInvocation(resolveInvocation(['/agent.discover'])), {
+    ok: true, command: 'agent', argv: ['discover'], semantic: 'read-only',
+  });
+  assert.deepEqual(dispatchInvocation(resolveInvocation(['/agent.load', '@agent:code-reviewer'])), {
+    ok: true, command: 'agent', argv: ['load', '--agent=code-reviewer'], semantic: 'read-only',
+  });
 });
 
 test('an argument binding maps to an existing option without interpreting its value', () => {

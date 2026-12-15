@@ -8,7 +8,7 @@ import { join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { REFUSALS, TRANSITIONS, transition } from '../src/lane-state.mjs';
 import { readinessClaims } from '../src/readiness-proof.mjs';
-import { loadCatalog } from '../bin/agentic-os-invocation.mjs';
+import { loadCatalog, readPortableAgent } from '../bin/agentic-os-invocation.mjs';
 import { validateCommandArguments } from '../bin/agentic-os-argv.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
@@ -336,4 +336,21 @@ test('the offline package export and standalone skill resolve without repository
     assert.deepEqual([...visited].map(path => relative(standalone, path)).sort(), packaged,
       `every packaged instruction resource must be reachable from the standalone entrypoint: ${skill}`);
   }
+});
+
+test('portable agent projection is exact, packaged, indexed, and selected only on demand', () => {
+  const pin = JSON.parse(readFileSync(join(root, 'catalog/portable-agent-pins/code-reviewer.json'), 'utf8'));
+  const body = readFileSync(join(root, pin.compatibilityPath));
+  const index = readFileSync(join(root, 'runtime/agents/docs/SKILLS.md'), 'utf8');
+  const pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
+  assert.equal(pin.sha256, createHash('sha256').update(body).digest('hex'));
+  assert.ok(Buffer.byteLength(body) < 8_192);
+  assert.match(index, new RegExp(`${pin.id}[\\s\\S]*${pin.revision}`, 'u'));
+  assert.ok(pkg.exports['./skills/code-reviewer/AGENT.md']);
+  assert.equal(execFileSync(process.execPath, ['scripts/project-portable-agent.mjs', '--check'], {
+    cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'],
+  }).includes('Verified code-reviewer agent projection'), true);
+  const discovered = readPortableAgent('discover', null);
+  assert.equal(discovered.descriptors[0].id, 'code-reviewer');
+  assert.equal(discovered.content, undefined);
 });
