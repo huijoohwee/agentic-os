@@ -21,6 +21,7 @@ function copiedRuntime(t) {
       return !parts.includes('.git') && !parts.includes('node_modules');
     },
   });
+  runGit(runtime, 'init', '--quiet', '--initial-branch=main');
   t.after(() => rmSync(parent, { recursive: true, force: true }));
   return { parent, runtime };
 }

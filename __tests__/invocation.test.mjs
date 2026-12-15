@@ -11,6 +11,7 @@ import {
   dispatchInvocation,
   ENTRY_CONTRACTS,
   loadCatalog,
+  readPortableSkill,
   resolveInvocation,
   validateCatalog,
 } from '../bin/agentic-os-invocation.mjs';
@@ -42,6 +43,21 @@ test('lane invocation resolves to the existing guarded start command', () => {
     semantic: 'mutating',
   });
   assert.ok(result.costRecords.every((record) => record.estimatedCostUsd === 0));
+});
+
+test('web-app skill discovery and loading return the exact local bytes without authority or cost', () => {
+  const discovered = readPortableSkill('discover', null);
+  assert.equal(discovered.ok, true);
+  assert.equal(discovered.authority, false);
+  assert.ok(discovered.descriptors.some(skill => skill.id === 'web-app'));
+  const loaded = readPortableSkill('load', 'web-app');
+  assert.equal(loaded.ok, true);
+  assert.equal(loaded.authority, false);
+  assert.equal(loaded.descriptor.source, 'skill/web-app');
+  assert.match(loaded.content, /agentic-graph\/app-builder-spec\/v1/u);
+  assert.match(loaded.content, /```app-spec/u);
+  assert.match(loaded.content, /device-local/u);
+  assert.ok(loaded.costRecords.every(record => record.estimatedCostUsd === 0));
 });
 
 test('an argument binding maps to an existing option without interpreting its value', () => {
@@ -110,6 +126,17 @@ test('catalog count, digest, and ambiguity drift are distinct', () => {
   shape.entries[0].action = '../escape';
   shape.digest = catalogDigest(shape.entries);
   assert.ok(validateCatalog(shape).findings.some((finding) => finding.code === 'action-invalid'));
+
+  const duplicateSkill = clone(loadCatalog());
+  const skillBinding = duplicateSkill.entries.find(entry => entry.token === '@skill:');
+  skillBinding.localDescriptors[0] = { ...skillBinding.localDescriptors[0], id: 'trading', name: 'trading', source: 'skill/trading' };
+  duplicateSkill.digest = catalogDigest(duplicateSkill.entries);
+  assert.ok(validateCatalog(duplicateSkill).findings.some(finding => finding.code === 'local-skill-descriptors-invalid'));
+
+  const malformedSkills = clone(loadCatalog());
+  malformedSkills.entries.find(entry => entry.token === '@skill:').localDescriptors = {};
+  malformedSkills.digest = catalogDigest(malformedSkills.entries);
+  assert.ok(validateCatalog(malformedSkills).findings.some(finding => finding.code === 'local-skill-descriptors-invalid'));
 
   const escalation = clone(loadCatalog());
   const help = escalation.entries.find((entry) => entry.token === '/help');

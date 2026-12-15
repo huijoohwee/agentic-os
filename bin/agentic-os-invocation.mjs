@@ -76,7 +76,7 @@ export function loadCatalog(path = CATALOG_PATH) {
 /** Select packaged metadata first; read the selected body only for an explicit load. */
 export function readPortableSkill(operation, id) {
   const catalog = loadCatalog(); if (!validateCatalog(catalog).ok) return { ok: false, code: 'catalog-invalid' };
-  if (!['discover', 'load'].includes(operation)) return { ok: false, code: 'skill-operation-unsupported' }; const descriptors = skillDescriptors(catalog.entries.find(entry => entry.token === '@skill:'));
+  if (!['discover', 'load'].includes(operation)) return { ok: false, code: 'skill-operation-unsupported' }; const entry = catalog.entries.find(value => value.token === '@skill:'); const descriptors = [...skillDescriptors(entry), ...(entry.localDescriptors ?? [])].sort((left, right) => left.id.localeCompare(right.id));
   const common = { ok: true, authority: false, costRecords: [zeroCost('/skill.' + operation)] }; if (operation === 'discover' && id === null) return { ...common, descriptors };
   const descriptor = descriptors.find(skill => id === skill.id); if (!descriptor) return { ok: false, code: 'skill-unavailable' };
   const result = { ...common, descriptor };
@@ -152,11 +152,9 @@ export function validateCatalog(input) {
       if (!['positional', 'option'].includes(entry.mode)) findings.push({ code: 'binding-mode-invalid', token: entry.token });
     }
     if (entry.token === '@skill:') {
-      const skill = entry.descriptor;
-      if (!skill || skill.id !== 'trading'
-        || skill.name !== skill.id || skill.owner !== 'agentic-os' || typeof skill.description !== 'string'
-        || !skill.description.trim() || skill.source !== `skill/${skill.id}`
-        || typeof skill.digest !== 'string' || !/^sha256:[a-f0-9]{64}$/u.test(skill.digest)) findings.push({ code: 'skill-descriptor-invalid' });
+      const skill = entry.descriptor, local = Array.isArray(entry.localDescriptors) ? entry.localDescriptors : [], shared = Array.isArray(entry.sharedDescriptors) ? entry.sharedDescriptors : [], ids = [skill?.id, ...local.map(item => item?.id), ...shared.map(item => item?.id)];
+      if (!skill || skill.id !== 'trading' || skill.name !== skill.id || skill.owner !== 'agentic-os' || typeof skill.description !== 'string' || !skill.description.trim() || skill.source !== `skill/${skill.id}` || !/^sha256:[a-f0-9]{64}$/u.test(skill.digest ?? '')) findings.push({ code: 'skill-descriptor-invalid' });
+      if (!Array.isArray(entry.localDescriptors ?? []) || local.length > 32 || new Set(ids).size !== ids.length || local.some(item => !item || !/^[a-z][a-z0-9-]*$/u.test(item.id ?? '') || item.name !== item.id || item.owner !== 'agentic-os' || typeof item.description !== 'string' || !item.description.trim() || item.source !== `skill/${item.id}` || !/^sha256:[a-f0-9]{64}$/u.test(item.digest ?? ''))) findings.push({ code: 'local-skill-descriptors-invalid' });
       if (!validateSharedSkillDescriptors(skill, entry.sharedDescriptors)) findings.push({ code: 'shared-skill-descriptors-invalid' });
     }
     seen.set(entry.token, (seen.get(entry.token) ?? 0) + 1);
