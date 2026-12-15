@@ -184,6 +184,56 @@ test('suite comparison holds when baseline and candidate digest different case s
   assert.equal(comparison.reasonCode, 'suite_mismatch');
 });
 
+test('remote-unverified telemetry is excluded from comparison and cannot create a proposal', async () => {
+  let time = 1_500;
+  const clock = { advance: value => { time += value; } };
+  const { runtime } = createHarness({ now: () => time });
+  await observedRun(runtime, request('trusted-baseline'), { durationMs: 10 }, clock);
+  await observedRun(runtime, request('untrusted-candidate', CANDIDATE), {
+    durationMs: 10,
+    access: { principalId: 'owner', telemetryTrust: 'remote-unverified' },
+  }, clock);
+  const comparisonRequest = {
+    cohortId: 'support-cohort', baseline: BASELINE, candidate: CANDIDATE,
+    policy: { minSamples: 1, qualityBoundary: 0, minimumQualityImprovement: 0,
+      maxLatencyRegressionRatio: 2, maxCostRegressionRatio: 2 },
+  };
+  const comparison = await runtime.compare(comparisonRequest, { principalId: 'owner' });
+  assert.equal(comparison.status, 'insufficient-evidence');
+  assert.equal(comparison.reasonCode, 'trusted_sample_count');
+  assert.equal(comparison.recommendation, 'hold');
+  assert.deepEqual(comparison.sampleCounts, { baseline: 1, candidate: 0 });
+  assert.deepEqual(comparison.untrustedSampleCounts, { baseline: 0, candidate: 1 });
+
+  const proposal = await runtime.propose({ ...comparisonRequest, operationId: 'untrusted-proposal' }, { principalId: 'owner' });
+  assert.deepEqual({ status: proposal.status, reasonCode: proposal.reasonCode },
+    { status: 'blocked', reasonCode: 'proposal_not_supported' });
+});
+
+test('suite evaluator payload sentinels do not enter run storage or telemetry', async () => {
+  const events = [];
+  const sentinels = ['raw-prompt-sentinel', 'private-input-sentinel', 'private-output-sentinel',
+    'tool-payload-sentinel', 'secret-sentinel', 'private-reasoning-sentinel'];
+  const { runtime } = createSuiteHarness({ telemetry: async event => events.push(event), evaluate: async call => ({
+    caseStatus: 'passed', observedClass: 'expected', status: 'reported', score: 1, metric: call.profile.metric,
+    evidence: evidence('suite-case-evidence'), costLog: COST,
+    prompt: sentinels[0], input: sentinels[1], output: sentinels[2], toolPayload: sentinels[3],
+    secret: sentinels[4], privateReasoning: sentinels[5],
+  }) });
+  const run = suiteRequest('suite-payload-sentinels');
+  await runtime.start(run, { principalId: 'owner' });
+  await runtime.complete({ runId: run.runId, operationId: 'complete-suite-payload-sentinels',
+    status: 'completed', costLog: COST }, { principalId: 'owner' });
+  const result = await runtime.evaluate({ runId: run.runId, operationId: 'evaluate-suite-payload-sentinels',
+    evidence: evidence('suite-root-payload-sentinels'), suite: await singleCaseSuite(run, 'suite-payload-sentinels') }, { principalId: 'owner' });
+  const stored = await runtime.status(run.runId, { principalId: 'owner' });
+  assert.equal(result.evaluation.status, 'unreported');
+  assert.equal(result.evaluation.caseResults[0].status, 'error');
+  assert.equal(result.evaluation.caseResults[0].reasonCode, 'adapter_output_invalid');
+  const serialized = JSON.stringify({ result, stored, events });
+  for (const sentinel of sentinels) assert.equal(serialized.includes(sentinel), false);
+});
+
 test('suite provenance rejects before execution and timeout records the rest of the suite', async () => {
   let calls = 0;
   const { runtime } = createSuiteHarness({ evaluate: async () => { calls += 1; return new Promise(() => {}); } });
