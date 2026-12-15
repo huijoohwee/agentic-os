@@ -161,6 +161,37 @@ test('Git-only consent quarantines one attached lane, retaining exact local and 
   assert.equal(git(s.root, 'show-ref'), localRefs);
 });
 
+test('integrated cleanup binds and preserves bounded canonical visible untracked bytes', t => {
+  const s = localFixture(t), directory = join(s.root, '.local-plans'); mkdirSync(directory);
+  writeFileSync(join(directory, 'one.md'), 'owner plan one\n');
+  writeFileSync(join(s.root, 'keep.md'), 'owner plan two\n');
+  const plan = s.plan(), bound = plan.policy.canonicalUntrackedInventory;
+  assert.equal(bound.schema, 'agentic-os/canonical-untracked-inventory/v1');
+  assert.equal(bound.entries, 2); assert.equal(bound.bytes, Buffer.byteLength('owner plan one\nowner plan two\n'));
+  const receipt = s.apply(plan, () => {});
+  assert.equal(receipt.result, 'quarantined'); assert.equal(receipt.bytesDeleted, false);
+  assert.equal(readFileSync(join(directory, 'one.md'), 'utf8'), 'owner plan one\n');
+  assert.equal(readFileSync(join(s.root, 'keep.md'), 'utf8'), 'owner plan two\n');
+  assert.equal(git(s.root, 'status', '--porcelain', '--untracked-files=all'), '?? .local-plans/one.md\n?? keep.md');
+});
+
+test('integrated cleanup blocks when bound canonical untracked paths or bytes drift', t => {
+  const content = localFixture(t); writeFileSync(join(content.root, 'keep.md'), 'before\n');
+  const contentPlan = content.plan(); writeFileSync(join(content.root, 'keep.md'), 'after\n');
+  assert.throws(() => content.apply(contentPlan, () => {}), /snapshot-policy-drift/);
+  assert.equal(existsSync(content.target), true); assert.equal(readFileSync(join(content.root, 'keep.md'), 'utf8'), 'after\n');
+
+  const path = localFixture(t), pathPlan = path.plan(); writeFileSync(join(path.root, 'new.md'), 'new owner plan\n');
+  assert.throws(() => path.apply(pathPlan, () => {}), /snapshot-policy-drift/);
+  assert.equal(existsSync(path.target), true); assert.equal(readFileSync(join(path.root, 'new.md'), 'utf8'), 'new owner plan\n');
+});
+
+test('detached snapshot cleanup still requires canonical main to be clean', t => {
+  const s = fixture(t); writeFileSync(join(s.root, 'keep.md'), 'owner plan\n');
+  assert.throws(s.plan, /snapshot-controller-drift/);
+  assert.equal(existsSync(s.target), true); assert.equal(readFileSync(join(s.root, 'keep.md'), 'utf8'), 'owner plan\n');
+});
+
 test('Git-only cleanup rejects unknown lanes, head drift, open readers, wrong consent and origin changes before moving', t => {
   const s = localFixture(t), plan = s.plan();
   assert.throws(() => s.plan({ ref: 'agent/fixture/other' }), /integrated-lane-binding/);
