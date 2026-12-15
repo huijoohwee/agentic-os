@@ -201,8 +201,8 @@ test('the offline package export and standalone skill resolve without repository
   assert.equal(sourcePin.repository, 'github.com/huijoohwee/agentic-skills');
   assert.equal(sourcePin.path, 'skills/code-review/SKILL.md');
   assert.equal(sourcePin.compatibilityPath, 'skills/code-review/portable/SKILL.md');
-  assert.equal(sourcePin.revision, 'e7553e213b97c70690502f82ef8d328b88295319');
-  assert.equal(sourcePin.sha256, '849c56ccaf628547b33ab3096d5e165bf097fae860f1e15db04d05a935dafdf7');
+  assert.equal(sourcePin.revision, '5f41392ac6f64741e87b445ff78765ac6b794a40');
+  assert.equal(sourcePin.sha256, '29adc9082762cad484eb314c8f64ff6990eec4fcb4301ebdd7fc70558e33b21e');
   assert.match(execFileSync(process.execPath, [join(root, 'scripts/project-portable-skill.mjs'), '--check'], { encoding: 'utf8' }), /Verified pinned code-review projection offline/u);
   const directory = mkdtempSync(join(tmpdir(), 'agentic-os-skill-consumer-'));
   t.after(() => rmSync(directory, { recursive: true, force: true }));
