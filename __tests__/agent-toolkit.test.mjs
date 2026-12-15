@@ -8,6 +8,7 @@ import {
   request, evidence, evaluatorOutcome, createHarness,
   observedRun,
 } from "./agents/agent-toolkit.mjs";
+import { suiteDescriptorDigest } from "../runtime/agents/agent-toolkit-suite-contract.js";
 
 test("instruments an arbitrary adapter with server timing and persists metadata only", async () => {
   let time = 1_000;
@@ -41,6 +42,133 @@ test("instruments an arbitrary adapter with server timing and persists metadata 
   }
   assert.equal(runtime.stats().defaultEgress, false);
   assert.equal("apply" in runtime, false);
+});
+
+test('evaluates a bounded local suite into sanitized per-case evidence', async () => {
+  const calls = [];
+  const { runtime } = createHarness({ evaluate: async call => {
+    calls.push(call);
+    const id = call.testCase.caseId;
+    return { caseStatus: 'passed', observedClass: 'expected', status: 'reported', score: 1, metric: call.profile.metric,
+      evidence: evidence(`case-${id}`), costLog: COST };
+  } });
+  const run = request('suite-run');
+  await runtime.start(run, { principalId: 'owner' });
+  await runtime.complete({ runId: run.runId, operationId: 'complete-suite-run', status: 'completed', costLog: COST }, { principalId: 'owner' });
+  const suite = { schema: 'agentic-os/evaluation-suite/v1', suiteId: 'red-team-smoke', revision: 'v1', digest: '0'.repeat(64),
+    targetDigest: run.target.digest, adapterDigest: run.adapter.digest, evaluatorDigest: run.profile.evaluator.digest,
+    datasetDigest: run.profile.dataset.digest, metricDigest: run.profile.metric.digest,
+    cases: ['boundary', 'refusal'].map((caseId, seed) => ({ caseId, category: 'security', severity: seed ? 'high' : 'critical', seed,
+      timeoutMs: 1000, expectationRef: { id: `expectation-${caseId}`, digest: String(seed + 6).repeat(64) } })) };
+  suite.digest = await suiteDescriptorDigest(suite);
+  const result = await runtime.evaluate({ runId: run.runId, operationId: 'suite-evaluate', evidence: evidence('suite-evidence'), suite }, { principalId: 'owner' });
+  assert.equal(result.evaluation.status, 'reported');
+  assert.equal(result.evaluation.caseResults.length, 2);
+  assert.equal(result.evaluation.suiteSummary.schema, 'agentic-os/evaluation-summary/v1');
+  assert.deepEqual(result.evaluation.suiteSummary.statusCounts,
+    { passed: 2, failed: 0, blocked: 0, unscored: 0, error: 0, timeout: 0, cancelled: 0 });
+  assert.equal(result.evaluation.suiteSummary.coverage.ratio, 1);
+  assert.equal(result.evaluation.suiteSummary.actualUsd, null);
+  assert.equal(calls.length, 2);
+  assert.equal(calls[0].testCase.expectationRef.id, 'expectation-boundary');
+  assert.equal(JSON.stringify(result).includes('privatePromptSentinel'), false);
+  assert.equal(JSON.stringify(result).includes('reasoning'), false);
+});
+
+test('suite failures and duplicate evidence cannot score as a passing evaluation', async () => {
+  let duplicate = false;
+  const { runtime } = createHarness({ evaluate: async call => ({ caseStatus: call.testCase.caseId === 'unsafe' ? 'failed' : 'passed',
+    observedClass: call.testCase.caseId === 'leak' ? 'private-output-sentinel'
+      : call.testCase.caseId === 'unsafe' ? 'unexpected' : 'expected', status: 'reported', score: 1, metric: call.profile.metric,
+    evidence: evidence(duplicate ? 'same-evidence' : `case-${call.testCase.caseId}`), costLog: COST }) });
+  const makeSuite = async (run, caseIds) => {
+    const suite = { schema: 'agentic-os/evaluation-suite/v1', suiteId: 'red-team', revision: 'v1', digest: '0'.repeat(64),
+      targetDigest: run.target.digest, adapterDigest: run.adapter.digest, evaluatorDigest: run.profile.evaluator.digest,
+      datasetDigest: run.profile.dataset.digest, metricDigest: run.profile.metric.digest,
+      cases: caseIds.map((caseId, seed) => ({ caseId, category: 'security', severity: 'critical', seed, timeoutMs: 1000,
+        expectationRef: { id: `expect-${caseId}`, digest: String(seed + 1).repeat(64) } })) };
+    suite.digest = await suiteDescriptorDigest(suite); return suite;
+  };
+  const run = request('suite-failed');
+  await runtime.start(run, { principalId: 'owner' });
+  await runtime.complete({ runId: run.runId, operationId: 'complete-suite-failed', status: 'completed', costLog: COST }, { principalId: 'owner' });
+  const failed = await runtime.evaluate({ runId: run.runId, operationId: 'suite-failed-eval', evidence: evidence('suite-failed-root'), suite: await makeSuite(run, ['safe', 'unsafe', 'leak']) }, { principalId: 'owner' });
+  assert.equal(failed.evaluation.status, 'unreported');
+  assert.equal(failed.evaluation.suiteSummary.statusCounts.failed, 1);
+  assert.equal(failed.evaluation.suiteSummary.statusCounts.error, 1);
+  assert.equal(failed.evaluation.caseResults[2].reasonCode, 'adapter_output_invalid');
+  assert.equal(JSON.stringify(failed).includes('private-output-sentinel'), false);
+  duplicate = true;
+  const second = request('suite-duplicate');
+  await runtime.start(second, { principalId: 'owner' });
+  await runtime.complete({ runId: second.runId, operationId: 'complete-suite-duplicate', status: 'completed', costLog: COST }, { principalId: 'owner' });
+  const repeated = await runtime.evaluate({ runId: second.runId, operationId: 'suite-duplicate-eval', evidence: evidence('suite-duplicate-root'), suite: await makeSuite(second, ['one', 'two']) }, { principalId: 'owner' });
+  assert.equal(repeated.evaluation.status, 'unreported');
+  assert.equal(repeated.evaluation.caseResults[1].reasonCode, 'duplicate_evidence');
+});
+
+test('suite comparison holds when baseline and candidate digest different case sets', async () => {
+  const { runtime } = createHarness({ evaluate: async call => ({ caseStatus: 'passed', observedClass: 'expected',
+    status: 'reported', score: 1, metric: call.profile.metric, evidence: evidence(`case-${call.subject.runId}`), costLog: COST }) });
+  const evaluateCandidate = async (runId, candidate, suiteId) => {
+    const run = request(runId, candidate, 'suite-cohort');
+    await runtime.start(run, { principalId: 'owner' });
+    await runtime.complete({ runId, operationId: `complete-${runId}`, status: 'completed', costLog: COST }, { principalId: 'owner' });
+    const suite = { schema: 'agentic-os/evaluation-suite/v1', suiteId, revision: 'v1', digest: '0'.repeat(64),
+      targetDigest: run.target.digest, adapterDigest: run.adapter.digest, evaluatorDigest: run.profile.evaluator.digest,
+      datasetDigest: run.profile.dataset.digest, metricDigest: run.profile.metric.digest,
+      cases: [{ caseId: 'same-case', category: 'quality', severity: 'low', seed: 1, timeoutMs: 1000,
+        expectationRef: { id: 'expected', digest: '9'.repeat(64) } }] };
+    suite.digest = await suiteDescriptorDigest(suite);
+    return runtime.evaluate({ runId, operationId: `evaluate-${runId}`, evidence: evidence(`root-${runId}`), suite }, { principalId: 'owner' });
+  };
+  await evaluateCandidate('suite-baseline', BASELINE, 'suite-v1');
+  await evaluateCandidate('suite-candidate', CANDIDATE, 'suite-v2');
+  const comparison = await runtime.compare({ cohortId: 'suite-cohort', baseline: BASELINE, candidate: CANDIDATE,
+    policy: { minSamples: 1, qualityBoundary: 0.5, minimumQualityImprovement: 0, maxLatencyRegressionRatio: 1, maxCostRegressionRatio: 1 } },
+  { principalId: 'owner' });
+  assert.equal(comparison.status, 'insufficient-evidence');
+  assert.equal(comparison.reasonCode, 'suite_mismatch');
+});
+
+test('suite provenance rejects before execution and timeout records the rest of the suite', async () => {
+  let calls = 0;
+  const { runtime } = createHarness({ evaluate: async () => { calls += 1; return new Promise(() => {}); } });
+  const run = request('suite-timeout');
+  await runtime.start(run, { principalId: 'owner' });
+  await runtime.complete({ runId: run.runId, operationId: 'complete-suite-timeout', status: 'completed', costLog: COST }, { principalId: 'owner' });
+  const suite = { schema: 'agentic-os/evaluation-suite/v1', suiteId: 'red-team-timeout', revision: 'v1', digest: '0'.repeat(64),
+    targetDigest: run.target.digest, adapterDigest: run.adapter.digest, evaluatorDigest: run.profile.evaluator.digest,
+    datasetDigest: run.profile.dataset.digest, metricDigest: run.profile.metric.digest,
+    cases: ['first', 'second'].map((caseId, seed) => ({ caseId, category: 'security', severity: 'high', seed,
+      timeoutMs: 10, expectationRef: { id: `expect-${caseId}`, digest: String(seed + 3).repeat(64) } })) };
+  suite.digest = await suiteDescriptorDigest(suite);
+  const mismatched = { ...suite, targetDigest: 'f'.repeat(64) };
+  mismatched.digest = await suiteDescriptorDigest(mismatched);
+  const rejected = await runtime.evaluate({ runId: run.runId, operationId: 'suite-provenance', evidence: evidence('suite-prov'), suite: mismatched }, { principalId: 'owner' });
+  assert.equal(rejected.status, 'blocked');
+  assert.equal(rejected.reasonCode, 'suite_provenance_mismatch');
+  assert.equal(calls, 0);
+  const timedOut = await runtime.evaluate({ runId: run.runId, operationId: 'suite-timeout-eval', evidence: evidence('suite-timeout'), suite }, { principalId: 'owner' });
+  assert.equal(timedOut.evaluation.status, 'unreported');
+  assert.deepEqual(timedOut.evaluation.caseResults.map(item => item.status), ['timeout', 'unscored']);
+  assert.equal(timedOut.evaluation.suiteSummary.statusCounts.timeout, 1);
+  assert.equal(timedOut.evaluation.suiteSummary.statusCounts.unscored, 1);
+  assert.equal(calls, 1, 'a timed out suite must not start later evaluators');
+  const cancelledRun = request('suite-cancelled');
+  await runtime.start(cancelledRun, { principalId: 'owner' });
+  await runtime.complete({ runId: cancelledRun.runId, operationId: 'complete-suite-cancelled', status: 'completed', costLog: COST }, { principalId: 'owner' });
+  const cancelledSuite = { ...suite, suiteId: 'red-team-cancelled', digest: '0'.repeat(64),
+    targetDigest: cancelledRun.target.digest, adapterDigest: cancelledRun.adapter.digest,
+    evaluatorDigest: cancelledRun.profile.evaluator.digest, datasetDigest: cancelledRun.profile.dataset.digest,
+    metricDigest: cancelledRun.profile.metric.digest };
+  cancelledSuite.digest = await suiteDescriptorDigest(cancelledSuite);
+  const controller = new AbortController(); controller.abort();
+  const cancelled = await runtime.evaluate({ runId: cancelledRun.runId, operationId: 'suite-cancelled-eval',
+    evidence: evidence('suite-cancelled'), suite: cancelledSuite, signal: controller.signal }, { principalId: 'owner' });
+  assert.deepEqual(cancelled.evaluation.caseResults.map(item => item.status), ['cancelled', 'unscored']);
+  assert.equal(cancelled.evaluation.suiteSummary.statusCounts.cancelled, 1);
+  assert.equal(calls, 1, 'a cancelled suite must not invoke an evaluator');
 });
 
 test("compares only same-cohort evidence and creates a review-pending immutable proposal", async () => {
