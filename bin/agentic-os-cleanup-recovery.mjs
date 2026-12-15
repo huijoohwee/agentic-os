@@ -2,9 +2,11 @@
 import { canonicalJson, governanceDigest } from '../src/governance.mjs';
 import { loadRepositoryTrust, observeRepositoryProfileAtRef } from '../src/git-repository.mjs';
 import { exactCurrentIntegrationProof, exactTreeProjectionProof, reviewedEquivalentTransitionProof, successorIntegrationProof } from '../src/patch-identity.mjs';
+import { createHash } from 'node:crypto';
 import { lstatSync, realpathSync } from 'node:fs';
-import { isAbsolute } from 'node:path';
-import { acquireOperationLock, commonDir, currentBranch, finishOperationLock, headSha, isAncestor, observeGit, remoteTransport, repoRoot, worktrees } from '../src/git.mjs';
+import { isAbsolute, join } from 'node:path';
+import { readBoundedStableFile, sameCleanupNode } from '../src/cleanup-manifest.mjs';
+import { acquireOperationLock, commonDir, currentBranch, decodeNulFields, finishOperationLock, headSha, isAncestor, observeGit, remoteTransport, repoRoot, worktrees } from '../src/git.mjs';
 import { collectRecoveryInventory } from '../src/recovery-inventory.mjs';
 import { classifyExistingWorktreeQuarantine, observeWorktreeCleanupTarget, quarantineWorktreeTarget } from '../src/cleanup-quarantine.mjs';
 import { get } from '../src/lane-records.mjs'; import { observeLocalIntegration } from '../src/local-provider.mjs';
@@ -150,6 +152,24 @@ export function prepareCurrentIntegrationReview({ root, targetPath, canonical, r
 }
 const snapshotRead = (cwd, args, options = {}) => observeGit(args, { cwd, maxBuffer: 65536, ...options });
 const SNAPSHOT_TTL = 900_000;
+function observeCanonicalUntrackedInventory(root) {
+  const capture = () => {
+    const headRevision = headSha('HEAD', root), branch = currentBranch(root), paths = decodeNulFields(observeGit(
+      ['ls-files', '--others', '--exclude-standard', '-z'], { cwd: root, binary: true, maxBuffer: 64 * 1024 * 1024 }));
+    if (!headRevision || !paths || paths.length > 1_024) refuse('canonical-untracked-inventory-budget'); let bytes = 0;
+    const rows = paths.sort().map(path => {
+      if (!path || path.startsWith('/') || path.includes('\\') || path.split('/').some(part => !part || part === '.' || part === '..')) refuse('canonical-untracked-path');
+      let parent = root; const parents = path.split('/').slice(0, -1).map(part => { parent = join(parent, part); const stat = lstatSync(parent, { bigint: true }); if (!stat.isDirectory() || stat.isSymbolicLink()) refuse('canonical-untracked-path'); return [parent, stat]; });
+      const file = join(root, path), before = lstatSync(file, { bigint: true, throwIfNoEntry: false });
+      if (!before || !before.isFile() || before.nlink !== 1n || before.size > BigInt(16 * 1024 ** 2 - bytes)) refuse('canonical-untracked-inventory-budget');
+      const content = readBoundedStableFile(file, Math.max(1, 16 * 1024 ** 2 - bytes), 'canonical-untracked');
+      if (!sameCleanupNode(before, lstatSync(file, { bigint: true, throwIfNoEntry: false })) || parents.some(([path, stat]) => !sameCleanupNode(stat, lstatSync(path, { bigint: true })))) refuse('canonical-untracked-inventory-race');
+      bytes += content.length; return { path, kind: 'file', mode: String(before.mode & 0o7777n), size: content.length, sha256: createHash('sha256').update(content).digest('hex') };
+    });
+    return { schema: 'agentic-os/canonical-untracked-inventory/v1', headRevision, branch, entries: rows.length, bytes, inventoryDigest: createHash('sha256').update(canonicalJson(rows)).digest('hex') };
+  };
+  const first = capture(); if (canonicalJson(first) !== canonicalJson(capture())) refuse('canonical-untracked-inventory-race'); return first;
+}
 function localOriginProof(root, transport, ref, head, canonical, targetPath, profile) {
   const origin = transport.fetchUrl;
   const localProvider = profile.adapters.provider?.id === 'local';
@@ -174,9 +194,15 @@ function localOriginProof(root, transport, ref, head, canonical, targetPath, pro
 function snapshotPolicy(root, expectedHead, options = {}, ref = null, targetPath = null) {
   if (realpathSync(repoRoot(root)) !== root || currentBranch(root) !== 'main') refuse('snapshot-controller');
   const canonical = snapshotRead(root, ['rev-parse', '--verify', 'refs/heads/main^{commit}']);
+  const trackedStatus = snapshotRead(root, ['status', '--porcelain', '--untracked-files=no']);
+  const canonicalUntrackedInventory = ref === null ? null : observeCanonicalUntrackedInventory(root);
   if ((!ref && canonical !== expectedHead) || snapshotRead(root, ['rev-parse', '--verify', 'HEAD']) !== canonical
     || snapshotRead(root, ['rev-parse', '--verify', 'refs/remotes/origin/main']) !== canonical
-    || snapshotRead(root, ['status', '--porcelain', '--untracked-files=all'])) refuse('snapshot-controller-drift');
+    || trackedStatus || !canonicalUntrackedInventory
+      && snapshotRead(root, ['status', '--porcelain', '--untracked-files=all'])
+    || canonicalUntrackedInventory && (canonicalUntrackedInventory.headRevision !== canonical
+      || canonicalUntrackedInventory.branch !== 'main'
+      || snapshotRead(root, ['status', '--porcelain', '--untracked-files=no']))) refuse('snapshot-controller-drift');
   const transport = remoteTransport('origin', root), trust = loadRepositoryTrust(root), observed = observeRepositoryProfileAtRef({ repository: root, ref: 'refs/heads/main' }), profile = observed.profile;
   if (!profile || profile.repository !== trust.repository || canonicalJson(profile.canonical) !== canonicalJson(trust.canonical)
     || profile.canonical.localRef !== 'refs/heads/main' || profile.canonical.remoteRef !== 'refs/remotes/origin/main'
@@ -192,7 +218,7 @@ function snapshotPolicy(root, expectedHead, options = {}, ref = null, targetPath
     || cleanup.remoteTrackingRef !== 'retain' || cleanup.unreachableObjects !== 'retain'
     || cleanup.worktreeProjection !== disposition || cleanup.worktreeRegistration !== disposition) refuse('snapshot-cleanup-policy');
   return { schema: integration ? 'agentic-os/local-integrated-cleanup-policy/v1' : 'agentic-os/detached-main-snapshot-cleanup-policy/v1',
-    ...(integration ? { integration } : {}), root, repository,
+    ...(integration ? { integration, canonicalUntrackedInventory } : {}), root, repository,
     remoteUrlDigest: transport.urlDigest, remoteMain, canonical, repositoryProfileDigest: profile.profileDigest,
     cleanup, limits: RECOVERY_LIMITS };
 }
