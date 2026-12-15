@@ -3,12 +3,17 @@ import test from "node:test";
 import {
   createAgentToolkitMemoryStore,
 } from "../runtime/agents/agent-toolkit.js";
+import { digestToolkitEvidence } from "../runtime/agents/agent-toolkit-ledger.js";
 import {
   COST, BASELINE, CANDIDATE, CANDIDATE_C,
   request, evidence, evaluatorOutcome, createHarness,
   observedRun,
 } from "./agents/agent-toolkit.mjs";
-import { suiteDescriptorDigest } from "../runtime/agents/agent-toolkit-suite-contract.js";
+import { suiteDescriptorDigest } from "../runtime/agent-evaluation/suite.js";
+
+test("toolkit evidence digests canonicalize structured values", () => {
+  assert.equal(digestToolkitEvidence({ b: 2, a: 1 }), digestToolkitEvidence({ a: 1, b: 2 }));
+});
 
 test("instruments an arbitrary adapter with server timing and persists metadata only", async () => {
   let time = 1_000;
@@ -61,9 +66,12 @@ test('evaluates a bounded local suite into sanitized per-case evidence', async (
     cases: ['boundary', 'refusal'].map((caseId, seed) => ({ caseId, category: 'security', severity: seed ? 'high' : 'critical', seed,
       timeoutMs: 1000, expectationRef: { id: `expectation-${caseId}`, digest: String(seed + 6).repeat(64) } })) };
   suite.digest = await suiteDescriptorDigest(suite);
-  const result = await runtime.evaluate({ runId: run.runId, operationId: 'suite-evaluate', evidence: evidence('suite-evidence'), suite }, { principalId: 'owner' });
+  const pending = runtime.evaluate({ runId: run.runId, operationId: 'suite-evaluate', evidence: evidence('suite-evidence'), suite }, { principalId: 'owner' });
+  suite.cases[0].caseId = 'mutated-after-call';
+  const result = await pending;
   assert.equal(result.evaluation.status, 'reported');
   assert.equal(result.evaluation.caseResults.length, 2);
+  assert.equal(result.evaluation.caseResults[0].caseId, 'boundary');
   assert.equal(result.evaluation.suiteSummary.schema, 'agentic-os/evaluation-summary/v1');
   assert.deepEqual(result.evaluation.suiteSummary.statusCounts,
     { passed: 2, failed: 0, blocked: 0, unscored: 0, error: 0, timeout: 0, cancelled: 0 });

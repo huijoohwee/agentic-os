@@ -1,6 +1,5 @@
 import { normalizeJson, serializedJsonLength } from "../json-contract.mjs";
 import { normalizeCostLog, assertIdentifier as identifier, assertExactKeys, normalizeSignal } from "./running-agent-contract.js";
-import { normalizeSuiteDescriptor } from './agent-toolkit-suite-contract.js';
 
 export const AGENT_TOOLKIT_RUN_SCHEMA = "agent-toolkit-run/v1";
 export const AGENT_TOOLKIT_COHORT_SCHEMA = "agent-toolkit-cohort/v1";
@@ -256,15 +255,13 @@ export function normalizeEvidenceRef(value, field = "request.evidence") {
 }
 
 export function normalizeEvaluateRequest(value) {
-  assertExactKeys(value, ["runId", "operationId", "evidence", "signal", "spanId", "subjectDigest", "suite"], "request");
-  if (value.suite !== undefined && value.spanId !== undefined) throw new TypeError('Suite evaluation applies to the completed run, not a span.');
+  assertExactKeys(value, ["runId", "operationId", "evidence", "signal", "spanId", "subjectDigest"], "request");
   return Object.freeze({
     runId: assertIdentifier(value.runId, "request.runId"),
     operationId: assertIdentifier(value.operationId, "request.operationId"),
     evidence: normalizeEvidenceRef(value.evidence),
     ...(value.spanId === undefined ? {} : { spanId: assertIdentifier(value.spanId, 'spanId') }),
     ...(value.subjectDigest === undefined && value.spanId === undefined ? {} : { subjectDigest: assertDigest(value.subjectDigest, 'subjectDigest') }),
-    ...(value.suite === undefined ? {} : { suite: normalizeSuiteDescriptor(value.suite) }),
     signal: normalizeSignal(value.signal, "request.signal"),
   });
 }
