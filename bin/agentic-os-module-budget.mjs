@@ -34,7 +34,7 @@ export const BUDGET = Object.freeze({
   // 2026-12-09 user-authorized READ-ECONOMY: +39 src lines memoize process-scoped content-addressed Git reads at
   // the existing choke point; +23 bin lines name the bound input that made local reuse ineligible. No new module.
   modules: 54,
-  totalLines: 17362, // +90 local END; +231 for the user-authorized local exact-diff reviewer. No npm dependency or hosted provider.
+  totalLines: 17685, // +90 local END; +231 prior reviewer; +323 local MLX profile/adapter. No npm dependency or hosted provider.
   perModuleLines: 450,
   // 2026-09-22 user-authorized ADLC-EXEC-001: two lazy native owners; no runtime dependencies.
   // 2026-09-22 user-authorized ADLC-EXEC-002: raise bin cap to 23100 for the
@@ -48,7 +48,7 @@ export const BUDGET = Object.freeze({
   // 2026-10-07 reservation release: +131 source and +14 CLI lines in existing owners; no module/dependency.
   // 2026-10-07 cleanup batching (+33) and lane recovery (+183 existing-owner lines): exact local refs/dirty bytes, no provider authority, module or dependency increase.
   binModules: 116,
-  binLines: 26284, // +225 max for one local Git-backed task owner; no remote write or dependency.
+  binLines: 26288, // +225 local Git task owner; +4 bounded local-review CLI. No remote write or dependency.
   runtimeModules: 98,
   runtimeLines: 23389,
 });
