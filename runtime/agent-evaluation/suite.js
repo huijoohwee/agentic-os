@@ -54,6 +54,8 @@ export function terminalSuiteCase(testCase, status, reasonCode, durationMs = 0) 
     metric: Object.freeze({ status: 'unreported', digest: null }), evidenceRef: null, trust: 'server-observed', durationMs: Math.max(0, Math.min(AGENT_TOOLKIT_SUITE_TIMEOUT_MS, durationMs)), tokenCounts: null, actualUsd: null });
 }
 export const withCaseDuration = (result, durationMs) => Object.freeze({ ...result, durationMs: Math.max(0, Math.min(AGENT_TOOLKIT_SUITE_TIMEOUT_MS, Math.floor(durationMs))) });
+const reserveSuiteResources = (resources, input, principalId, signal, timeoutMs) => { let pending; return withDeadline(() => pending = Promise.resolve().then(() => resources.reserve(input)), signal, timeoutMs, new AbortController()).catch(error => { pending?.then(value => { if (value && !value.replay) Promise.resolve().then(() => resources.settle(value, principalId, null)).catch(() => {}); }, () => {}); throw error; }); };
+const settleSuiteResources = (resources, allocation, principalId, usage, signal, timeoutMs) => { const pending = Promise.resolve().then(() => resources.settle(allocation, principalId, usage)); pending.catch(() => {}); return timeoutMs > 0 ? withDeadline(() => pending, signal, timeoutMs, new AbortController()) : Promise.reject(new RunningAgentBlock('timeout', 'Suite deadline expired before resource settlement completed.')); };
 export function buildSuiteSummary(suite, cases) {
   const tally = (values, predicate) => Object.fromEntries(values.map(value => [value, cases.filter(predicate(value)).length]));
   const statusCounts = tally(STATUSES, status => item => item.status === status);
@@ -76,22 +78,18 @@ export async function evaluateSuiteCases({ request, initial, context, reservatio
     if (haltReason) { results.push(terminalSuiteCase(testCase, 'unscored', haltReason)); continue; }
     if (request.signal?.aborted) { haltReason = 'cancelled'; results.push(terminalSuiteCase(testCase, 'cancelled', haltReason)); continue; }
     if (remaining <= 0) { haltReason = 'suite_timeout'; results.push(terminalSuiteCase(testCase, 'timeout', haltReason)); continue; }
-    let allocation = null, allocationStartedAt = null, costLog = null;
+    const caseDeadline = Math.min(deadline, startedAt + testCase.timeoutMs); let allocation = null, allocationStartedAt = null, costLog = null;
     try {
       if (initial.context) {
-        if (!resources) throw new AgentToolkitBlock('allocation_unconfigured', 'Suite evaluation requires resource admission.');
-        allocation = await resources.reserve({ context: initial.context, principalId: context.principalId, runId: initial.runId, agentId: initial.target.id, operationId: `${reservation.idempotencyKey}-case-${index}`, phase: 'evaluate' });
+        const input = { context: initial.context, principalId: context.principalId, runId: initial.runId, agentId: initial.target.id,
+          operationId: `${reservation.idempotencyKey}-case-${index}`, phase: 'evaluate' }, admissionTimeout = Math.floor(Math.min(deadline, caseDeadline) - instant());
+        if (admissionTimeout <= 0) throw new RunningAgentBlock('timeout', 'Suite deadline expired before resource admission.');
+        allocation = await reserveSuiteResources(resources, input, context.principalId, request.signal, admissionTimeout);
         if (allocation.replay) throw new AgentToolkitBlock('allocation_usage_unknown', 'Reconcile prior suite case usage before retry.');
         allocationStartedAt = instant();
       }
-      const afterAdmission = deadline - instant();
-      if (afterAdmission <= 0) {
-        haltReason = 'suite_timeout';
-        if (allocation) { const settled = await resources.settle(allocation, context.principalId, { inputTokens: 0, outputTokens: 0, attempts: 0, elapsedMs: 0 }); allocation = null; if (settled.state !== 'settled') throw new AgentToolkitBlock('allocation_usage_unknown', 'Reconcile suite case usage.'); }
-        results.push(terminalSuiteCase(testCase, 'timeout', haltReason, instant() - startedAt)); continue;
-      }
-      const timeout = Math.min(testCase.timeoutMs, afterAdmission, allocation?.bounds.elapsedMs ?? testCase.timeoutMs);
-      if (timeout <= 0) throw new AgentToolkitBlock('budget_run_exhausted', 'No evaluation time remains in the admitted budget.');
+      const afterAdmission = Math.min(deadline, caseDeadline) - instant(), timeout = Math.min(afterAdmission, allocation?.bounds.elapsedMs ?? testCase.timeoutMs);
+      if (timeout <= 0) throw new RunningAgentBlock('timeout', 'Suite deadline expired before evaluator work.');
       const metadata = normalizeJson({ target: initial.target, candidate: initial.candidate, adapter: initial.adapter, profile: initial.profile,
         evidence: request.evidence, subject: { runId: initial.runId, principalId: context.principalId, digest: toolkitSubjectDigest(initial) },
         suite: { suiteId: request.suite.suiteId, revision: request.suite.revision, digest: request.suite.digest, caseTotal: request.suite.cases.length },
@@ -103,9 +101,9 @@ export async function evaluateSuiteCases({ request, initial, context, reservatio
       if (!costLog) throw new AgentToolkitBlock('cost_log_unreported', 'Suite evaluation requires reported usage and zero estimated provider cost for each case.');
       if (costLog.estimated_cost_usd > 0) throw new AgentToolkitBlock('paid_execution_forbidden', 'Suite evaluation requires zero estimated provider cost.');
       if (allocation) {
-        const settled = await resources.settle(allocation, context.principalId, costLog ? { inputTokens: costLog.prompt_tokens, outputTokens: costLog.completion_tokens,
-          attempts: 1, elapsedMs: Math.max(0, instant() - allocationStartedAt) } : null);
-        allocation = null;
+        const reserved = allocation, remaining = Math.floor(Math.min(deadline, caseDeadline) - instant()); allocation = null;
+        const settled = await settleSuiteResources(resources, reserved, context.principalId,
+          { inputTokens: costLog.prompt_tokens, outputTokens: costLog.completion_tokens, attempts: 1, elapsedMs: Math.max(0, instant() - allocationStartedAt) }, request.signal, remaining);
         if (settled.state !== 'settled') throw new AgentToolkitBlock('allocation_usage_unknown', 'Reconcile suite case usage.');
       }
       let result = withCaseDuration(normalized.result, instant() - startedAt); const digest = result.evidenceRef?.digest;
@@ -113,8 +111,9 @@ export async function evaluateSuiteCases({ request, initial, context, reservatio
       else if (digest) evidenceDigests.add(digest);
       results.push(result);
     } catch (error) {
-      if (allocation) await resources.settle(allocation, context.principalId, costLog ? { inputTokens: costLog.prompt_tokens,
-        outputTokens: costLog.completion_tokens, attempts: 1, elapsedMs: Math.max(0, instant() - allocationStartedAt) } : null).catch(() => {});
+      if (allocation) { const reserved = allocation; allocation = null; await settleSuiteResources(resources, reserved, context.principalId,
+        costLog ? { inputTokens: costLog.prompt_tokens, outputTokens: costLog.completion_tokens, attempts: 1, elapsedMs: Math.max(0, instant() - allocationStartedAt) } : null,
+        request.signal, Math.floor(Math.min(deadline, caseDeadline) - instant())).catch(() => {}); }
       const code = error instanceof RunningAgentBlock ? ['timeout', 'aborted'].includes(error.reasonCode) ? error.reasonCode : 'evaluation_interrupted'
         : error instanceof AgentToolkitBlock ? error.reasonCode.startsWith('budget_') ? 'budget_exceeded'
           : error.reasonCode.startsWith('allocation_') ? 'resource_admission_failed'

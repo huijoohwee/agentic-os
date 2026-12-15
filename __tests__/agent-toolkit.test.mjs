@@ -18,13 +18,20 @@ const suiteRequest = (...args) => ({ ...request(...args), context: suiteContext(
 const suiteResources = { resolve: async context => ({ context }),
   reserve: async ({ operationId }) => ({ id: operationId, replay: false, bounds: { elapsedMs: 30_000 } }),
   settle: async (_reservation, _principalId, usage) => ({ state: usage ? 'settled' : 'unknown' }) };
-const createSuiteHarness = options => createHarness({ ...options, resources: suiteResources });
+const createSuiteHarness = ({ resources, ...options } = {}) => createHarness({ ...options, resources: { ...suiteResources, ...resources } });
 async function singleCaseSuite(run, suiteId) {
   const suite = { schema: 'agentic-os/evaluation-suite/v1', suiteId, revision: 'v1', digest: '0'.repeat(64),
     targetDigest: run.target.digest, adapterDigest: run.adapter.digest, evaluatorDigest: run.profile.evaluator.digest,
     datasetDigest: run.profile.dataset.digest, metricDigest: run.profile.metric.digest,
     cases: [{ caseId: 'case-one', category: 'security', severity: 'high', seed: 1, timeoutMs: 1000,
       expectationRef: { id: 'expectation-one', digest: '1'.repeat(64) } }] };
+  suite.digest = await suiteDescriptorDigest(suite);
+  return suite;
+}
+async function twoCaseSuite(run, suiteId, timeoutMs) {
+  const suite = await singleCaseSuite(run, suiteId), template = suite.cases[0];
+  suite.cases = ['first', 'second'].map((caseId, seed) => ({ ...template, caseId, seed, timeoutMs,
+    expectationRef: { id: `expect-${caseId}`, digest: String(seed + 2).repeat(64) } }));
   suite.digest = await suiteDescriptorDigest(suite);
   return suite;
 }
@@ -244,7 +251,7 @@ test('suite provenance rejects before execution and timeout records the rest of 
     targetDigest: run.target.digest, adapterDigest: run.adapter.digest, evaluatorDigest: run.profile.evaluator.digest,
     datasetDigest: run.profile.dataset.digest, metricDigest: run.profile.metric.digest,
     cases: ['first', 'second'].map((caseId, seed) => ({ caseId, category: 'security', severity: 'high', seed,
-      timeoutMs: 10, expectationRef: { id: `expect-${caseId}`, digest: String(seed + 3).repeat(64) } })) };
+      timeoutMs: 100, expectationRef: { id: `expect-${caseId}`, digest: String(seed + 3).repeat(64) } })) };
   suite.digest = await suiteDescriptorDigest(suite);
   const mismatched = { ...suite, targetDigest: 'f'.repeat(64) };
   mismatched.digest = await suiteDescriptorDigest(mismatched);
@@ -272,6 +279,49 @@ test('suite provenance rejects before execution and timeout records the rest of 
   assert.deepEqual(cancelled.evaluation.caseResults.map(item => item.status), ['cancelled', 'unscored']);
   assert.equal(cancelled.evaluation.suiteSummary.statusCounts.cancelled, 1);
   assert.equal(calls, 1, 'a cancelled suite must not invoke an evaluator');
+});
+
+test('suite admission timeout marks a late reservation unknown and never starts evaluation', async () => {
+  let resolveReserve, evaluations = 0;
+  const settlements = [];
+  const { runtime } = createSuiteHarness({ resources: {
+    reserve: () => new Promise(resolve => { resolveReserve = resolve; }),
+    settle: async (_allocation, _principalId, usage) => { settlements.push(usage); return { state: usage ? 'settled' : 'unknown' }; },
+  }, evaluate: async () => { evaluations += 1; throw new Error('must not run'); } });
+  const run = suiteRequest('suite-admission-timeout');
+  await runtime.start(run, { principalId: 'owner' });
+  await runtime.complete({ runId: run.runId, operationId: 'complete-suite-admission-timeout', status: 'completed', costLog: COST }, { principalId: 'owner' });
+  const suite = await singleCaseSuite(run, 'suite-admission-timeout');
+  suite.cases[0] = { ...suite.cases[0], timeoutMs: 25 };
+  suite.digest = await suiteDescriptorDigest(suite);
+  const result = await runtime.evaluate({ runId: run.runId, operationId: 'evaluate-suite-admission-timeout',
+    evidence: evidence('suite-admission-timeout-root'), suite }, { principalId: 'owner' });
+  assert.equal(result.evaluation.caseResults[0].status, 'timeout');
+  assert.equal(evaluations, 0);
+  resolveReserve({ id: 'late-suite-reservation', replay: false, bounds: { elapsedMs: 30_000 } });
+  await new Promise(resolve => setTimeout(resolve, 0));
+  assert.deepEqual(settlements, [null], 'late admission must be recorded as unknown exactly once');
+});
+
+test('suite settlement timeout returns within the case budget and halts later cases', async () => {
+  let settlements = 0, evaluations = 0;
+  const { runtime } = createSuiteHarness({ resources: {
+    reserve: async ({ operationId }) => ({ id: operationId, replay: false, bounds: { elapsedMs: 30_000 } }),
+    settle: async () => { settlements += 1; return new Promise(() => {}); },
+  }, evaluate: async call => {
+    evaluations += 1;
+    return { caseStatus: 'passed', observedClass: 'expected', status: 'reported', score: 1, metric: call.profile.metric,
+      evidence: evidence(`settlement-case-${call.testCase.caseId}`), costLog: COST };
+  } });
+  const run = suiteRequest('suite-settlement-timeout');
+  await runtime.start(run, { principalId: 'owner' });
+  await runtime.complete({ runId: run.runId, operationId: 'complete-suite-settlement-timeout', status: 'completed', costLog: COST }, { principalId: 'owner' });
+  const suite = await twoCaseSuite(run, 'suite-settlement-timeout', 35);
+  const result = await runtime.evaluate({ runId: run.runId, operationId: 'evaluate-suite-settlement-timeout',
+    evidence: evidence('suite-settlement-timeout-root'), suite }, { principalId: 'owner' });
+  assert.deepEqual(result.evaluation.caseResults.map(item => item.status), ['timeout', 'unscored']);
+  assert.equal(evaluations, 1, 'a timed out settlement must stop later evaluator work');
+  assert.equal(settlements, 1, 'timed out settlement must not be retried with a different usage value');
 });
 
 test("compares only same-cohort evidence and creates a review-pending immutable proposal", async () => {
