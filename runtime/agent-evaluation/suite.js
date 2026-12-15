@@ -69,6 +69,7 @@ export function buildSuiteSummary(suite, cases) {
 }
 export function suiteAllCasesPass(cases) { const digests = cases.map(item => item.evidenceRef?.digest).filter(Boolean); return cases.length > 0 && cases.every(item => item.status === 'passed' && item.metric.status === 'reported') && new Set(digests).size === digests.length; }
 export async function evaluateSuiteCases({ request, initial, context, reservation, metric, evaluateAdapter, resources, instant, deadline }) {
+  if (!initial.context || !resources) throw new AgentToolkitBlock('allocation_unconfigured', 'Suite evaluation requires resource admission before evaluator work.');
   const results = [], evidenceDigests = new Set([request.evidence.digest]); let haltReason = null;
   for (const [index, testCase] of request.suite.cases.entries()) {
     const startedAt = instant(), remaining = deadline - startedAt;
@@ -99,7 +100,8 @@ export async function evaluateSuiteCases({ request, initial, context, reservatio
       const controller = new AbortController(), raw = await withDeadline(() => evaluateAdapter(Object.freeze({ ...metadata, signal: controller.signal })),
         request.signal, timeout, controller), normalized = normalizeSuiteCaseOutcome(raw, testCase, metric);
       costLog = normalized.costLog;
-      if (costLog?.estimated_cost_usd > 0) throw new AgentToolkitBlock('paid_execution_forbidden', 'Suite evaluation requires zero estimated provider cost.');
+      if (!costLog) throw new AgentToolkitBlock('cost_log_unreported', 'Suite evaluation requires reported usage and zero estimated provider cost for each case.');
+      if (costLog.estimated_cost_usd > 0) throw new AgentToolkitBlock('paid_execution_forbidden', 'Suite evaluation requires zero estimated provider cost.');
       if (allocation) {
         const settled = await resources.settle(allocation, context.principalId, costLog ? { inputTokens: costLog.prompt_tokens, outputTokens: costLog.completion_tokens,
           attempts: 1, elapsedMs: Math.max(0, instant() - allocationStartedAt) } : null);
@@ -116,7 +118,7 @@ export async function evaluateSuiteCases({ request, initial, context, reservatio
       const code = error instanceof RunningAgentBlock ? ['timeout', 'aborted'].includes(error.reasonCode) ? error.reasonCode : 'evaluation_interrupted'
         : error instanceof AgentToolkitBlock ? error.reasonCode.startsWith('budget_') ? 'budget_exceeded'
           : error.reasonCode.startsWith('allocation_') ? 'resource_admission_failed'
-            : error.reasonCode === 'paid_execution_forbidden' ? error.reasonCode : 'evaluation_blocked' : 'adapter_output_invalid';
+            : ['cost_log_unreported', 'paid_execution_forbidden'].includes(error.reasonCode) ? error.reasonCode : 'evaluation_blocked' : 'adapter_output_invalid';
       const status = code === 'timeout' ? 'timeout' : code === 'aborted' ? 'cancelled' : code === 'adapter_output_invalid' ? 'error' : 'blocked';
       if (code === 'timeout') haltReason = 'suite_timeout'; else if (code === 'aborted') haltReason = 'cancelled'; else if (status === 'blocked') haltReason = 'suite_blocked';
       results.push(terminalSuiteCase(testCase, status, code, instant() - startedAt));
