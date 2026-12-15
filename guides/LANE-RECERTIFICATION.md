@@ -89,10 +89,13 @@ status together. Do not immediately run `npm run reap` again for that lane.
 ## Provider-verified refresh after a strict-base update
 
 Use this only when a published, mounted PR branch was updated by the provider to satisfy strict
-protected-branch checks. It accepts only an open same-repository PR whose exact new head is a
-two-parent merge of the recorded lane head and the current protected base. The provider head must
-match the exact advertised branch ref, and its tree must match the local merge-tree result. The PR's
-current base-to-head paths must remain inside the lane's existing reservation.
+protected-branch checks. It accepts only an open same-repository PR whose exact new head is either
+one two-parent merge or a chain of at most eight such merges. Following first parents must reach the
+recorded lane head exactly; every second parent must be an ancestor of the exact current protected
+base, and those base parents must advance monotonically to that exact base. Any intervening source
+commit or unrelated merge fails closed. The provider head must match the exact advertised branch
+ref, and its tree must match the independently computed merge-tree result. The PR's current
+base-to-head paths must remain inside the lane's existing reservation.
 
 ```sh
 npm run release:common -- rebind plan \

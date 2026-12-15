@@ -347,6 +347,17 @@ function providerPathRange(left, right, cwd) {
   if (!paths || paths.length > 1_024) throw providerRebindBlock('path-budget', 'provider refresh path range is unavailable or exceeds 1,024 paths');
   return [...new Set(paths)].sort();
 }
+function providerRefreshMergeChain(oldHead, head, base, cwd) {
+  const chain = []; let cursor = head;
+  while (cursor !== oldHead && chain.length < 8) {
+    const row = (observeGit(['rev-list', '--parents', '-n', '1', cursor], { cwd }) ?? '').split(/\s+/u);
+    if (row.length !== 3 || row[0] !== cursor || !isAncestor(row[2], base, cwd)) return null;
+    chain.push({ head: cursor, laneParent: row[1], baseParent: row[2] }); cursor = row[1];
+  }
+  if (cursor !== oldHead || !chain.length || chain[0].baseParent !== base
+    || chain.slice(1).some((row, index) => !isAncestor(row.baseParent, chain[index].baseParent, cwd))) return null;
+  return chain.reverse();
+}
 function providerWorktreeMatchesRevision(worktree, revision) {
   return observeGit(['diff', '--quiet', revision, '--'], { cwd: worktree, allowFail: true }) === '' && observeGit(['diff', '--cached', '--quiet', revision, '--'], { cwd: worktree, allowFail: true }) === '';
 }
@@ -430,9 +441,9 @@ export function planProviderLaneRefresh({ cwd = process.cwd(), ref, pr, expected
     || observeGit(['merge-base', '--is-ancestor', record.baseSha, expectedBase], { cwd: root, allowFail: true }) !== ''
     || observeGit(['merge-base', '--is-ancestor', record.head, expectedHead], { cwd: root, allowFail: true }) !== '')
     throw providerRebindBlock('ancestry', 'provider update must advance the published head and protected base');
-  const parents = (observeGit(['rev-list', '--parents', '-n', '1', expectedHead], { cwd: root }) ?? '').split(/\s+/u);
-  if (parents.length !== 3 || parents[0] !== expectedHead || parents[1] !== record.head || parents[2] !== expectedBase)
-    throw providerRebindBlock('merge-shape', 'provider head must be the exact two-parent update merge of the old lane head and current base');
+  const providerUpdateMergeChain = providerRefreshMergeChain(record.head, expectedHead, expectedBase, root);
+  if (!providerUpdateMergeChain)
+    throw providerRebindBlock('merge-shape', 'provider head must be a bounded first-parent chain of exact two-parent updates rooted at the old lane head and current base');
   const mergeTree = observeGit(['merge-tree', '--write-tree', record.head, expectedBase], { cwd: root, allowFail: true })
     ?.trim().split(/\s+/u)[0];
   const expectedHeadTree = headSha(`${expectedHead}^{tree}`, root);
@@ -460,7 +471,7 @@ export function planProviderLaneRefresh({ cwd = process.cwd(), ref, pr, expected
   validateProviderRefreshRecord(updatedRecord);
   const body = { schema: PROVIDER_REBIND_SCHEMA, root, ref, pr, worktree, previousHead: record.head,
     previousBaseSha: record.baseSha, head: expectedHead, base: record.base, baseSha: expectedBase,
-    providerReview: review, remoteHead, sourcePaths, changedPaths, reservation: reserved,
+    providerReview: review, remoteHead, providerUpdateMergeChain, sourcePaths, changedPaths, reservation: reserved,
     untrackedPathsSha256: providerRebindHash(JSON.stringify(untracked)),
     previousRecordSha256: providerRebindDigest(record), expectedRefs, profileDigest: profile.profileDigest,
     updatedRecord, workflowDecision: providerWorkflowDecision(root, profile.repository, ref, worktree),
