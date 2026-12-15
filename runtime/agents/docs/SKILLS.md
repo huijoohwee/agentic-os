@@ -175,7 +175,7 @@ selected; shared skill content has no runtime network fetch and grants no author
 
 <!-- BEGIN GENERATED PORTABLE SKILL INDEX -->
 - `code-review` — owner source `github.com/huijoohwee/agentic-skills:skills/code-review/SKILL.md`
-  — revision `e7553e213b97c70690502f82ef8d328b88295319`; SHA-256 `849c56ccaf628547b33ab3096d5e165bf097fae860f1e15db04d05a935dafdf7`.
+  — revision `5f41392ac6f64741e87b445ff78765ac6b794a40`; SHA-256 `29adc9082762cad484eb314c8f64ff6990eec4fcb4301ebdd7fc70558e33b21e`.
   — local body `skills/code-review/portable/SKILL.md`, loaded on demand; no fetch or authority.
 <!-- END GENERATED PORTABLE SKILL INDEX -->
 
