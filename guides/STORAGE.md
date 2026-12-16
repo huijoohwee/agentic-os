@@ -93,11 +93,13 @@ memory or logical file size with disk allocation.
 ## Storage diagnosis — STORAGE-001@1.1.0
 
 PRD: distinguish retained archives from live Git objects before recommending expensive maintenance.
-The motivating Graph observation on 2026-09-14 measured 34.5 GiB for all of `.git`, of which
-34.19 GiB was `agentic-user-authorized-archive`; selected cleanup shared state was 87.1 MiB logical.
-The whole-directory size did not establish a cleanup budget failure. These are historical observations,
-not savings estimates or current inventories. The operator requested this enhancement; demand and
-monetary value remain unmeasured.
+The 2026-09-14 Graph observation measured 34.5 GiB in `.git`, including 34.19 GiB in
+`agentic-user-authorized-archive`; it is historical. On 2026-12-16, a local Graph checkout measured
+44.8 GiB before and 42.5 GiB after three exact quarantine dependency compressions. Final `.git` size
+was 40.1 GiB: 37.9 GiB across 33 present cleanup-quarantine projections, 1.69 GiB of storage-operation
+state and 123 MiB of Git objects. Three receipts reported 2,407,161,856 net allocated bytes; a prior
+200,000-entry scan was partial, and volume-free-space gain was not isolated. These are local observations;
+demand, cash savings and cross-device performance remain unmeasured.
 
 TAD/ADR: extend the existing storage CLI with a metadata-only report and one on-demand module.
 Shallow discovery is the default. Recursive accounting is explicit, globally bounded and never opens

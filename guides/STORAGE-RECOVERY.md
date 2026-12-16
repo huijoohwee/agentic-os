@@ -69,6 +69,13 @@ no dependencies, polling, background worker or recurring job. The operator must 
 and stop writers across the shared clone before applying. `--stopped` records that assertion; the shared
 cleanup lock coordinates cooperative callers but cannot exclude uncooperative processes.
 
+Choose the effect from the measured target. Before `kind=git`, compare a complete `git-objects` report
+with `git count-objects -v`; zero `prune-packable` objects and zero `size-garbage` do not justify a
+repack that also retains a recovery copy. [`git gc`](https://git-scm.com/docs/git-gc) does not retire
+custom quarantine payloads, and [`git worktree prune`](https://git-scm.com/docs/git-worktree) removes
+stale worktree administration, not the checkout data. Use the exact `dependencies` plan below for a
+quarantined `projection/node_modules`; deleting a projection requires separate lifecycle retirement authority.
+
 ```sh
 node bin/agentic-os-storage.mjs plan --repository=/absolute/repository --kind=git > /private/git-plan.json
 node bin/agentic-os-storage.mjs apply --plan=/private/git-plan.json \
