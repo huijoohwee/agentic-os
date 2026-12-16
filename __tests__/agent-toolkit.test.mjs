@@ -224,6 +224,39 @@ test('suite comparison holds when baseline and candidate digest different case s
   assert.equal(comparison.reasonCode, 'suite_mismatch');
 });
 
+test('expired suite reservations remain unscored and cannot create a comparison or proposal', async () => {
+  let time = 1_500;
+  const { runtime } = createSuiteHarness({ now: () => time, evaluate: async call => {
+    if (call.subject.runId === 'suite-stale-candidate') time += 12 * 60_000;
+    return { caseStatus: 'passed', observedClass: 'expected', status: 'reported', score: 1,
+      metric: call.profile.metric, evidence: evidence(`stale-reservation-${call.subject.runId}`), costLog: COST };
+  } });
+  const evaluateCandidate = async (runId, candidate) => {
+    const run = suiteRequest(runId, candidate, 'stale-reservation-cohort');
+    await runtime.start(run, { principalId: 'owner' });
+    await runtime.complete({ runId, operationId: `complete-${runId}`, status: 'completed', costLog: COST }, { principalId: 'owner' });
+    return runtime.evaluate({ runId, operationId: `evaluate-${runId}`, evidence: evidence(`root-${runId}`),
+      suite: await singleCaseSuite(run, 'same-suite-v1') }, { principalId: 'owner' });
+  };
+  const baseline = await evaluateCandidate('suite-stale-baseline', BASELINE);
+  assert.equal(baseline.evaluation.status, 'reported');
+  const stale = await evaluateCandidate('suite-stale-candidate', CANDIDATE);
+  assert.deepEqual({ status: stale.status, reasonCode: stale.reasonCode },
+    { status: 'blocked', reasonCode: 'evaluation_stale' });
+
+  const comparisonRequest = { cohortId: 'stale-reservation-cohort', baseline: BASELINE, candidate: CANDIDATE,
+    policy: { minSamples: 1, qualityBoundary: 0, minimumQualityImprovement: 0,
+      maxLatencyRegressionRatio: 2, maxCostRegressionRatio: 2 } };
+  const comparison = await runtime.compare(comparisonRequest, { principalId: 'owner' });
+  assert.equal(comparison.status, 'insufficient-evidence');
+  assert.equal(comparison.reasonCode, 'suite_mismatch');
+  assert.equal(comparison.recommendation, 'hold');
+  assert.deepEqual(comparison.sampleCounts, { baseline: 1, candidate: 1 });
+  const proposal = await runtime.propose({ ...comparisonRequest, operationId: 'stale-result-proposal' }, { principalId: 'owner' });
+  assert.deepEqual({ status: proposal.status, reasonCode: proposal.reasonCode },
+    { status: 'blocked', reasonCode: 'proposal_not_supported' });
+});
+
 test('remote-unverified telemetry is excluded from comparison and cannot create a proposal', async () => {
   let time = 1_500;
   const clock = { advance: value => { time += value; } };
