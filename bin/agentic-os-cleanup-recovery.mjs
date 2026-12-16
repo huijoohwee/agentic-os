@@ -196,7 +196,7 @@ function snapshotPolicy(root, expectedHead, options = {}, ref = null, targetPath
   const canonical = snapshotRead(root, ['rev-parse', '--verify', 'refs/heads/main^{commit}']);
   const trackedStatus = snapshotRead(root, ['status', '--porcelain', '--untracked-files=no']);
   const canonicalUntrackedInventory = ref === null ? null : observeCanonicalUntrackedInventory(root);
-  if ((!ref && canonical !== expectedHead) || snapshotRead(root, ['rev-parse', '--verify', 'HEAD']) !== canonical
+  if ((!ref && !isAncestor(expectedHead, canonical, root)) || snapshotRead(root, ['rev-parse', '--verify', 'HEAD']) !== canonical
     || snapshotRead(root, ['rev-parse', '--verify', 'refs/remotes/origin/main']) !== canonical
     || trackedStatus || !canonicalUntrackedInventory
       && snapshotRead(root, ['status', '--porcelain', '--untracked-files=all'])
@@ -301,7 +301,7 @@ export function applyLocalWorktreeCleanup(plan, { cwd = process.cwd(), authoriza
     || !/^[a-f0-9]{64}$/u.test(planDigest ?? '') || governanceDigest(body) !== planDigest || body.root !== root
     || authorization !== `agentic-os:${body.mode}-cleanup:${planDigest}` || stopped !== true
     || !Number.isSafeInteger(body.issuedAt) || !Number.isSafeInteger(body.expiresAt) || body.expiresAt - body.issuedAt !== SNAPSHOT_TTL
-    || typeof body.repository !== 'string' || typeof body.targetPath !== 'string' || !/^[a-f0-9]{40}(?:[a-f0-9]{24})?$/u.test(body.snapshotHead ?? '') || (!integrated && body.snapshotHead !== body.canonical)) refuse('snapshot-authorization');
+    || typeof body.repository !== 'string' || typeof body.targetPath !== 'string' || !/^[a-f0-9]{40}(?:[a-f0-9]{24})?$/u.test(body.snapshotHead ?? '') || (!integrated && !isAncestor(body.snapshotHead, body.canonical, root))) refuse('snapshot-authorization');
   return withCleanupLock(root, () => {
     const policy = snapshotPolicy(root, body.snapshotHead, options, body.ref ?? null, body.targetPath);
     if (!samePlanValue(policy, body.policy) || body.repository !== policy.repository) refuse('snapshot-policy-drift');
