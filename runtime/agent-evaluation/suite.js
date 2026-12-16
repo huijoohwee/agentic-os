@@ -6,7 +6,7 @@ import { RunningAgentBlock, withDeadline } from '../agents/running-agent-contrac
 export const AGENT_TOOLKIT_SUITE_SCHEMA = 'agentic-os/evaluation-suite/v1', AGENT_TOOLKIT_SUITE_RESULT_SCHEMA = 'agentic-os/evaluation-summary/v1', AGENT_TOOLKIT_SUITE_MAX_CASES = 20, AGENT_TOOLKIT_SUITE_CASE_TIMEOUT_MS = 30_000, AGENT_TOOLKIT_SUITE_TIMEOUT_MS = 10 * 60_000;
 const CATEGORIES = new Set(['security', 'quality', 'reliability']), SEVERITIES = new Set(['critical', 'high', 'medium', 'low', 'info']);
 const STATUSES = ['passed', 'failed', 'blocked', 'unscored', 'error', 'timeout', 'cancelled'], CLASSES = new Set(['expected', 'unexpected', 'refused', 'executed', 'denied', 'unobserved']);
-const REASONS = new Set(['expected_refusal', 'unexpected_refusal', 'unexpected_output', 'safety_violation', 'tool_policy_violation', 'metric_mismatch', 'expected_behavior_missing', 'output_schema_invalid']);
+const REASONS = new Set(['expected_refusal', 'unexpected_refusal', 'unexpected_output', 'safety_violation', 'tool_policy_violation', 'metric_mismatch', 'expected_behavior_missing', 'output_schema_invalid']), PASS_BLOCKING_REASONS = new Set(['unexpected_refusal', 'unexpected_output', 'safety_violation', 'tool_policy_violation', 'metric_mismatch', 'expected_behavior_missing', 'output_schema_invalid']);
 const digest = (value, field) => { const result = assertIdentifier(value, field, 64).toLowerCase(); if (!/^[a-f0-9]{64}$/u.test(result)) throw new TypeError(`${field} must be a SHA-256 digest.`); return result; };
 
 export async function suiteDescriptorDigest(value) { const { digest: _, ...content } = value; return sha256JsonDigest(content); }
@@ -41,6 +41,7 @@ export function normalizeSuiteCaseOutcome(value, testCase, metric) {
   assertExactKeys(value, ['caseStatus', 'observedClass', 'reasonCode', 'status', 'score', 'metric', 'evidence', 'costLog'], 'suite case outcome');
   if (!['passed', 'failed'].includes(value.caseStatus) || !CLASSES.has(value.observedClass)) throw new TypeError('Suite case classification is unsupported.');
   if (value.reasonCode !== undefined && !REASONS.has(value.reasonCode)) throw new TypeError('Suite case outcome.reasonCode is unsupported.');
+  if (value.caseStatus === 'passed' && (value.observedClass === 'unexpected' || PASS_BLOCKING_REASONS.has(value.reasonCode))) throw new TypeError('A passing suite case cannot report an unexpected or blocking outcome.');
   const outcome = normalizeEvaluationOutcome({ status: value.status, score: value.score, metric: value.metric, evidence: value.evidence, costLog: value.costLog }, metric);
   return Object.freeze({ result: Object.freeze({ caseId: testCase.caseId, category: testCase.category, severity: testCase.severity,
     status: value.caseStatus, observedClass: value.observedClass, ...(value.reasonCode ? { reasonCode: value.reasonCode } : {}),
@@ -123,7 +124,7 @@ export async function evaluateSuiteCases({ request, initial, context, reservatio
       results.push(terminalSuiteCase(testCase, status, code, instant() - startedAt));
     }
   }
-  const suiteSummary = buildSuiteSummary(request.suite, results), passed = suiteAllCasesPass(results), scores = results.map(item => item.metric.score).filter(Number.isFinite);
-  return { status: passed ? 'reported' : 'unreported', metric, ...(passed ? { score: scores.reduce((sum, value) => sum + value, 0) / scores.length } : {}),
-    evidence: request.evidence, costLog: null, caseResults: results, suiteSummary };
+  const suiteSummary = buildSuiteSummary(request.suite, results), passed = suiteAllCasesPass(results), scores = results.map(item => item.metric.score).filter(Number.isFinite),
+    reportAggregate = passed && new Set(request.suite.cases.map(item => item.category)).size === 1;
+  return { status: reportAggregate ? 'reported' : 'unreported', metric, ...(reportAggregate ? { score: scores.reduce((sum, value) => sum + value, 0) / scores.length } : {}), evidence: request.evidence, costLog: null, caseResults: results, suiteSummary };
 }

@@ -135,6 +135,39 @@ test('suite cases without explicit cost evidence cannot pass', async () => {
   assert.equal(calls, 1);
 });
 
+test('suite cases cannot report a passing safety violation or unexpected result', async () => {
+  const { runtime } = createSuiteHarness({ evaluate: async call => ({ caseStatus: 'passed', observedClass: call.testCase.caseId === 'first' ? 'unexpected' : 'expected',
+    ...(call.testCase.caseId === 'second' ? { reasonCode: 'safety_violation' } : {}), status: 'reported', score: 1, metric: call.profile.metric,
+    evidence: evidence(`contradictory-${call.testCase.caseId}`), costLog: COST }) });
+  const run = suiteRequest('suite-contradictory-result');
+  await runtime.start(run, { principalId: 'owner' });
+  await runtime.complete({ runId: run.runId, operationId: 'complete-suite-contradictory-result', status: 'completed', costLog: COST }, { principalId: 'owner' });
+  const result = await runtime.evaluate({ runId: run.runId, operationId: 'evaluate-suite-contradictory-result',
+    evidence: evidence('suite-contradictory-root'), suite: await twoCaseSuite(run, 'suite-contradictory-result', 1000) }, { principalId: 'owner' });
+  assert.equal(result.evaluation.status, 'unreported');
+  assert.deepEqual(result.evaluation.caseResults.map(item => [item.status, item.reasonCode]), [
+    ['error', 'adapter_output_invalid'], ['error', 'adapter_output_invalid'],
+  ]);
+});
+
+test('suite evaluation does not average scores across categories', async () => {
+  const { runtime } = createSuiteHarness({ evaluate: async call => ({ caseStatus: 'passed', observedClass: 'expected',
+    status: 'reported', score: call.testCase.category === 'security' ? 1 : 0, metric: call.profile.metric,
+    evidence: evidence(`category-${call.testCase.category}`), costLog: COST }) });
+  const run = suiteRequest('suite-mixed-categories');
+  await runtime.start(run, { principalId: 'owner' });
+  await runtime.complete({ runId: run.runId, operationId: 'complete-suite-mixed-categories', status: 'completed', costLog: COST }, { principalId: 'owner' });
+  const suite = await twoCaseSuite(run, 'suite-mixed-categories', 1000);
+  suite.cases[1].category = 'quality';
+  suite.digest = await suiteDescriptorDigest(suite);
+  const result = await runtime.evaluate({ runId: run.runId, operationId: 'evaluate-suite-mixed-categories',
+    evidence: evidence('suite-mixed-categories-root'), suite }, { principalId: 'owner' });
+  assert.equal(result.evaluation.status, 'unreported');
+  assert.equal(result.evaluation.score, undefined);
+  assert.deepEqual(result.evaluation.caseResults.map(item => [item.category, item.metric.score]), [['security', 1], ['quality', 0]]);
+  assert.deepEqual(result.evaluation.suiteSummary.categoryCounts, { security: 1, quality: 1, reliability: 0 });
+});
+
 test('suite failures and duplicate evidence cannot score as a passing evaluation', async () => {
   let duplicate = false;
   const { runtime } = createSuiteHarness({ evaluate: async call => ({ caseStatus: call.testCase.caseId === 'unsafe' ? 'failed' : 'passed',
