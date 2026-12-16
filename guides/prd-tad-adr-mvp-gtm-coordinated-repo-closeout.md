@@ -206,8 +206,8 @@ Non-binding repo paths and names are listed here so the contract remains portabl
 runtime is `agentic-os`; its skill source is `agentic-skills`; the generated projection owner is
 `agentic-gateway`. Relevant files are `lib/shared-skills-closeout.mjs`, `lib/dev-release.mjs`,
 `docs/RELEASE-WORKFLOW.md`, and `skills/adlc-closeout/SKILL.md`. The protected push run requires
-`check`, `test`, and `gateway-refresh`. The shared authoring source is
-`huijoohwee.github.io/guidelines/prd-tad-adr-mvp-gtm-guidelines.md`@3.5.5. Source baselines at START were
+`check`, `test`, and `gateway-refresh`. The shared authoring contract uses Gateway reference
+[`guideline/prd-tad-adr-mvp-gtm`](https://github.com/huijoohwee/agentic-gateway/blob/b7f09173f7d6178327ed4797a86166ede7559ad1/references/README.md#guidelineprd-tad-adr-mvp-gtm), pinned in this baseline to version `3.5.2`; the source guideline labels itself `3.5.5`, so updating the Gateway pin remains a separate owner task. Source baselines at START were
 `agentic-os@e3d9ea02b7c3c40f9905b57db493fcd30751c9d2` and
 `agentic-skills@1a5d559025ec909f16d62cbe486be3fca9339ba5`; candidate revisions remain subject to
 their exact protected checks and owner approval.
