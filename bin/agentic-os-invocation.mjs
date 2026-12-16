@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { readBoundedFile, snapshotCatalogInput } from '../src/catalog-input.mjs';
 import { PREFIX_KINDS, parseInvocationToken } from '../src/invocation.mjs';
 import { readPackagedSkill, readSharedSkillPin, skillDescriptors, validateSharedSkillDescriptors } from '../lib/portable-skill.mjs';
+import { readPortableAgent as readAgent, validateSharedAgentDescriptors } from '../lib/portable-agent.mjs';
 import { memoryArguments } from './agentic-os-argv.mjs';
 
 export { PREFIX_KINDS } from '../src/invocation.mjs';
@@ -25,8 +26,7 @@ function deepFreeze(value) {
 }
 
 export const ENTRY_CONTRACTS = deepFreeze({
-  ...Object.fromEntries(['discover', 'load'].map(operation =>
-    [`/skill.${operation}`, { kind: 'command', action: 'skill', argv: [operation], semantic: 'read-only', accepts: ['skill'], requires: operation === 'load' ? ['skill'] : [] }])),
+  ...Object.fromEntries(['skill', 'agent'].flatMap(kind => ['discover', 'load'].map(operation => [`/${kind}.${operation}`, { kind: 'command', action: kind, argv: [operation], semantic: 'read-only', accepts: [kind], requires: operation === 'load' ? [kind] : [] }]))),
   '/design.check': { kind: 'command', action: 'design-check', argv: [], semantic: 'read-only', accepts: ['input'], requires: ['input'] },
   '/setup': { kind: 'command', action: 'setup', argv: [], semantic: 'mutating', accepts: [], requires: [] },
   '/doctor': { kind: 'command', action: 'doctor', argv: [], semantic: 'read-only', accepts: [], requires: [] },
@@ -52,7 +52,6 @@ export const ENTRY_CONTRACTS = deepFreeze({
   '#mutating': { kind: 'semantic', value: 'mutating' },
   '@scope:': { kind: 'binding', name: 'scope', mode: 'positional' },
 });
-
 function canonical(value) {
   if (Array.isArray(value)) return value.map(canonical);
   if (!value || typeof value !== 'object') return value;
@@ -72,24 +71,24 @@ export function loadCatalog(path = CATALOG_PATH) {
   try { text = UTF8.decode(bytes); } catch { throw new TypeError('invocation catalog must be UTF-8'); }
   return JSON.parse(text);
 }
-
-/** Select packaged metadata first; read the selected body only for an explicit load. */
+/** Select packaged metadata first; read one selected body only for an explicit load. */
 export function readPortableSkill(operation, id) {
   const catalog = loadCatalog(); if (!validateCatalog(catalog).ok) return { ok: false, code: 'catalog-invalid' };
-  if (!['discover', 'load'].includes(operation)) return { ok: false, code: 'skill-operation-unsupported' }; const entry = catalog.entries.find(value => value.token === '@skill:'); const descriptors = [...skillDescriptors(entry), ...(entry.localDescriptors ?? [])].sort((left, right) => left.id.localeCompare(right.id));
-  const common = { ok: true, authority: false, costRecords: [zeroCost('/skill.' + operation)] }; if (operation === 'discover' && id === null) return { ...common, descriptors };
+  if (!['discover', 'load'].includes(operation)) return { ok: false, code: 'skill-operation-unsupported' };
+  const entry = catalog.entries.find(value => value.token === '@skill:');
+  const descriptors = [...skillDescriptors(entry), ...(entry.localDescriptors ?? [])].sort((left, right) => left.id.localeCompare(right.id));
+  const common = { ok: true, authority: false, costRecords: [zeroCost('/skill.' + operation)] };
+  if (operation === 'discover' && id === null) return { ...common, descriptors };
   const descriptor = descriptors.find(skill => id === skill.id); if (!descriptor) return { ok: false, code: 'skill-unavailable' };
-  const result = { ...common, descriptor };
-  if (operation === 'discover') return result;
-  if (descriptor.owner !== 'agentic-os' && !readSharedSkillPin(descriptor))
-    return { ok: false, code: 'skill-pin-mismatch' };
+  const result = { ...common, descriptor }; if (operation === 'discover') return result;
+  if (descriptor.owner !== 'agentic-os' && !readSharedSkillPin(descriptor)) return { ok: false, code: 'skill-pin-mismatch' };
   try {
     const bytes = readPackagedSkill(descriptor);
-    if ('sha256:' + createHash('sha256').update(bytes).digest('hex') !== descriptor.digest)
-      return { ok: false, code: 'skill-digest-mismatch' };
+    if ('sha256:' + createHash('sha256').update(bytes).digest('hex') !== descriptor.digest) return { ok: false, code: 'skill-digest-mismatch' };
     return { ...result, content: UTF8.decode(bytes) };
   } catch { return { ok: false, code: 'skill-source-unavailable' }; }
 }
+export const readPortableAgent = (operation, id) => readAgent(operation, id, loadCatalog(), validateCatalog);
 
 function parseToken(token, declaration = false) {
   const parsed = parseInvocationToken(token);
@@ -157,6 +156,7 @@ export function validateCatalog(input) {
       if (!Array.isArray(entry.localDescriptors ?? []) || local.length > 32 || new Set(ids).size !== ids.length || local.some(item => !item || !/^[a-z][a-z0-9-]*$/u.test(item.id ?? '') || item.name !== item.id || item.owner !== 'agentic-os' || typeof item.description !== 'string' || !item.description.trim() || item.source !== `skill/${item.id}` || !/^sha256:[a-f0-9]{64}$/u.test(item.digest ?? ''))) findings.push({ code: 'local-skill-descriptors-invalid' });
       if (!validateSharedSkillDescriptors(skill, entry.sharedDescriptors)) findings.push({ code: 'shared-skill-descriptors-invalid' });
     }
+    if (entry.token === '@agent:' && !validateSharedAgentDescriptors(entry.descriptor, entry.sharedDescriptors)) findings.push({ code: 'shared-agent-descriptors-invalid' });
     seen.set(entry.token, (seen.get(entry.token) ?? 0) + 1);
 
     const expected = ENTRY_CONTRACTS[entry.token];

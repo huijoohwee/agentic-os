@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /** Provider-authenticated closeout and native zero-candidate lane quarantine. */
 import { realpathSync, mkdirSync, readdirSync } from 'node:fs'; import { join } from 'node:path'; import { pathToFileURL } from 'node:url'; import { TextDecoder } from 'node:util';
-import { runAuthorizedCloseout, hasDevReleasePolicy, verifyDevRelease, verifyAutonomousMergeProtection, verifyCloseoutPrd } from '../lib/dev-release.mjs'; import { verifySharedSkillsCloseout } from '../lib/shared-skills-closeout.mjs';
+import { runAuthorizedCloseout, hasDevReleasePolicy, verifyDevRelease, verifyAutonomousMergeProtection, verifyCloseoutPrd, closeoutPrdBase } from '../lib/dev-release.mjs'; import { verifySharedSkillsCloseout } from '../lib/shared-skills-closeout.mjs';
 export { runAuthorizedCloseout };
 import { canonicalJson, governanceDigest } from '../src/governance.mjs';
 import { repoRoot, currentBranch, headSha, isAncestor, observeGit, decodeNulFields, worktreeInventory, acquireOperationLock, finishOperationLock, commonDir, fetch as gitFetch } from '../src/git.mjs';
@@ -180,14 +180,13 @@ export async function runCoreCloseout({ root, argv, policy, profile, integrate, 
     const { gh, observeGitHubReview } = await import('../src/github-provider.mjs'); let checkWorkflow;
     const observe = async () => {
       let reviewRef = ref, inheritedReview = false, observed = observeGitHubReview({ ref, expectedHead, profile, cwd: root });
-      const workflow = (await import('./agentic-os-workflow.mjs')).readSelectedWorkflow(root, profile.repository, { ref, required: true, navigation: false });
-      const closeoutPrd = verifyCloseoutPrd({ baseRevision: workflow.manifest.source.revision, head: expectedHead, cwd: root }, (cwd, ...args) => observeGit(args, { cwd }));
+      const workflow = (await import('./agentic-os-workflow.mjs')).readSelectedWorkflow(root, profile.repository, { ref, required: true, navigation: false }), repository = profile.repository.replace(/^github\.com\//u, '');
       if (!observed.sourceHeadBound && observed.reason === 'review-not-found') { const successor = get(ref, root), prior = sameHeadSuccessorPredecessor({ root, ref, observed: successor, targetPath: successor?.worktree, head: expectedHead });
         if (!prior) fail('blocked-closeout-preflight-review', 'No exact lane review or eligible same-head successor predecessor is available; no effects attempted');
         if (effects.length !== 1 || effects[0] !== 'cleanup') fail('blocked-closeout-inherited-review-effects', 'An inherited predecessor review authorizes cleanup only; select --effects=cleanup');
         reviewRef = prior.ref; observed = observeGitHubReview({ ref: reviewRef, expectedHead, profile, cwd: root }); inheritedReview = true; }
-      if (!observed.sourceHeadBound) fail('blocked-closeout-preflight-review', `${observed.reason}; bind the exact lane review before END; no effects attempted`);
-      if (get(reviewRef, root)?.pr !== observed.review.number) fail('blocked-closeout-review', 'Cached PR identity differs from the live exact-head review');
+      if (!observed.sourceHeadBound) fail('blocked-closeout-preflight-review', `${observed.reason}; bind the exact lane review before END; no effects attempted`); if (get(reviewRef, root)?.pr !== observed.review.number) fail('blocked-closeout-review', 'Cached PR identity differs from the live exact-head review');
+      const closeoutPrd = verifyCloseoutPrd({ baseRevision: closeoutPrdBase(gh(['api', `repos/${repository}/pulls/${get(reviewRef, root)?.pr}`, '--hostname', 'github.com'], { cwd: root }), { repository, protectedBranch: policy.protectedBranch, expectedNumber: get(reviewRef, root)?.pr, expectedHead, laneBase: get(reviewRef, root)?.baseSha, currentBase: headSha(profile.canonical.remoteRef, root) }), head: expectedHead, cwd: root }, (cwd, ...args) => observeGit(args, { cwd }));
       const status = inspectCompletionStatus(root, ref, policy, profile, { cleanupReceipt: journal.read('cleanup'), allowUntrackedCanonical: true });
       if (status.lane.head !== expectedHead || observed.review.headRefOid !== expectedHead) fail('blocked-closeout-head-drift', 'Lane or review changed after selection');
       if (inheritedReview && (observed.review.state !== 'MERGED' || observed.review.headRefName !== reviewRef || !status.closeout.canonicalCurrent || status.closeout.sourceIntegrated !== true || status.lane.mounted !== true || status.lane.clean !== true)) fail('blocked-closeout-inherited-review-integration', 'Inherited review requires its exact merged predecessor head and a clean, currently integrated successor');
