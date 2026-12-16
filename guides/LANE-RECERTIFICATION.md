@@ -107,7 +107,10 @@ npm run release:common -- rebind apply --mode=provider-refresh \
 ```
 
 Plan and apply each make one exact PR read and one exact remote-ref query. Apply compare-and-swaps
-the local lane ref, resets only the stopped mounted checkout to the verified merge head, and then
-compare-and-swaps the non-authoritative lane cache. It preserves unrelated visible and ignored
-paths, and refuses if an updated tracked path collides with one. The receipt proves local identity
-refresh only: it grants no merge, integration, check, cleanup, deployment, or provider-write authority.
+the lane ref before materializing the verified result. A clean lane resets to the provider head. A
+dirty lane preserves only unstaged, tracked edits within its reservation, merged against that exact
+head; staged/index drift, unreserved edits, conflicts, changed inputs, and untracked path collisions
+fail closed. A private recovery ref pins the merged tree before lane advancement. Retries verify
+preimage and target bytes, then resume partial materialization with the index clean at the provider
+head. Unrelated visible and ignored paths remain in place. The receipt proves local identity refresh
+only: it grants no merge, integration, check, cleanup, deployment, or provider-write authority.

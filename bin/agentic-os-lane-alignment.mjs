@@ -18,6 +18,7 @@ import { integrationProof } from '../src/patch-identity.mjs';
 import { gh, remoteRepositoryIdentity } from '../src/github-provider.mjs';
 import { repositoryIdentity } from '../src/github-rest.mjs';
 import { createWorkflowEffectGuard, readSelectedWorkflow, rebindWorkflowCandidate } from './agentic-os-workflow.mjs';
+import { planDirtyProviderRefresh, assertDirtyProviderInput, applyDirtyProviderTree, verifyDirtyProviderTree } from './agentic-os-provider-refresh-dirty.mjs';
 import { flag, option, positional } from './agentic-os-argv.mjs';
 const SCHEMA = 'agentic-os/lane-alignment-plan/v1', MAX = 500_000, TARGET_ENTRY_MAX = 1024 * 1024, AGGREGATE = 4 * 1024 * 1024;
 const SHA = /^[a-f0-9]{40}$/u, hash = value => createHash('sha256').update(value).digest('hex');
@@ -385,7 +386,8 @@ function providerReview({ profile, pr, root, provider }) {
 }
 function providerRefreshPostcondition(plan, root) {
   const row = worktrees(root).find(item => item.branch === plan.ref);
-  return headSha(`refs/heads/${plan.ref}`, root) === plan.head && row?.path === plan.worktree && currentBranch(plan.worktree) === plan.ref && headSha('HEAD', plan.worktree) === plan.head && observeGit(['status', '--porcelain=v2', '--untracked-files=no'], { cwd: plan.worktree }) === '';
+  return headSha(`refs/heads/${plan.ref}`, root) === plan.head && row?.path === plan.worktree && currentBranch(plan.worktree) === plan.ref && headSha('HEAD', plan.worktree) === plan.head
+    && (plan.dirtyRefresh ? verifyDirtyProviderTree({ cwd: plan.worktree, plan: plan.dirtyRefresh, targetHead: plan.head }) : observeGit(['status', '--porcelain=v2', '--untracked-files=no'], { cwd: plan.worktree }) === '');
 }
 function providerWorkflowDecision(root, repository, ref, worktree) {
   if (!worktrees(root).some(row => row.branch === ref && row.path === worktree)) throw providerRebindBlock('workflow-worktree', 'the exact lane worktree is not registered for workflow binding'); return createWorkflowEffectGuard(() => ({ root: worktree, repository, phase: 'ci', ref, worktreeId: checkoutId(worktree), revision: headSha('HEAD', worktree), dirty: observeGit(['status', '--porcelain', '--untracked-files=all'], { cwd: worktree }) !== '' }))('dependencies');
@@ -400,7 +402,7 @@ function providerRefreshReceipt(plan, resumed, repository) { bindProviderWorkflo
     previousBaseSha: plan.previousBaseSha, baseSha: plan.baseSha, planDigest: plan.digest, providerVerified: true,
     recoveryDisposition: plan.updatedRecord.recovery?.disposition ?? null,
     providerAuthority: false, integrationProof: false, cleanupAuthority: false, deploymentAuthority: false,
-    retainedRefs: true, resumed };
+    retainedRefs: true, ...(plan.dirtyRefresh ? { preservedDirtyPaths: plan.dirtyRefresh.dirty.map(row => row.path), dirtyRecoveryRef: plan.dirtyRecoveryRef } : {}), resumed };
 }
 export function planProviderLaneRefresh({ cwd = process.cwd(), ref, pr, expectedHead, expectedBase,
   profile, provider = gh, remoteReader = remoteRefSha }) {
@@ -419,9 +421,8 @@ export function planProviderLaneRefresh({ cwd = process.cwd(), ref, pr, expected
   if (!mounted || currentBranch(worktree) !== ref || headSha('HEAD', worktree) !== record.head
     || headSha(`refs/heads/${ref}`, root) !== record.head)
     throw providerRebindBlock('identity', 'mounted worktree, local lane ref and published record must match');
-  if (observeGit(['diff', '--quiet', 'HEAD', '--'], { cwd: worktree, allowFail: true }) !== ''
-    || observeGit(['diff', '--cached', '--quiet', 'HEAD', '--'], { cwd: worktree, allowFail: true }) !== '')
-    throw providerRebindBlock('dirty', 'tracked worktree or index changes must be resolved before provider refresh');
+  if (observeGit(['diff', '--cached', '--quiet', 'HEAD', '--'], { cwd: worktree, allowFail: true }) !== '')
+    throw providerRebindBlock('index-drift', 'staged or conflicted index entries must be resolved before provider refresh');
   const remote = record.base.match(/^refs\/remotes\/([^/]+)\//u)?.[1], transport = remote && remoteTransport(remote, root);
   const configuredIdentity = repositoryIdentity(profile.repository), observedIdentity = transport && remoteRepositoryIdentity(transport.fetchUrl);
   if (!remote || !configuredIdentity || !observedIdentity || configuredIdentity.host !== observedIdentity.host
@@ -462,6 +463,8 @@ export function planProviderLaneRefresh({ cwd = process.cwd(), ref, pr, expected
     || left.startsWith(`${right}/`) || right.startsWith(`${left}/`);
   if (changedPaths.some(path => untracked.some(local => overlaps(path, local))))
     throw providerRebindBlock('untracked-collision', 'provider update would replace or cover a visible or ignored local path');
+  const dirtyRefresh = planDirtyProviderRefresh({ cwd: worktree, previousHead: record.head,
+    targetHead: expectedHead, reservation: reserved, changedPaths });
   const expectedRefs = [...new Map([[record.base, expectedBase], [profile.canonical.localRef, expectedBase]])];
   const disposition = record.recovery?.disposition;
   const recovery = disposition ? { ...record.recovery,
@@ -471,7 +474,8 @@ export function planProviderLaneRefresh({ cwd = process.cwd(), ref, pr, expected
   validateProviderRefreshRecord(updatedRecord);
   const body = { schema: PROVIDER_REBIND_SCHEMA, root, ref, pr, worktree, previousHead: record.head,
     previousBaseSha: record.baseSha, head: expectedHead, base: record.base, baseSha: expectedBase,
-    providerReview: review, remoteHead, providerUpdateMergeChain, sourcePaths, changedPaths, reservation: reserved,
+    providerReview: review, remoteHead, providerUpdateMergeChain, sourcePaths, changedPaths, reservation: reserved, dirtyRefresh,
+    dirtyRecoveryRef: dirtyRefresh ? `refs/agentic-os/provider-lane-rebind/${providerRebindHash(JSON.stringify([ref, record.head, expectedHead, pr])).slice(0, 32)}/dirty` : null,
     untrackedPathsSha256: providerRebindHash(JSON.stringify(untracked)),
     previousRecordSha256: providerRebindDigest(record), expectedRefs, profileDigest: profile.profileDigest,
     updatedRecord, workflowDecision: providerWorkflowDecision(root, profile.repository, ref, worktree),
@@ -523,8 +527,8 @@ export function applyProviderLaneRefresh({ cwd = process.cwd(), planPath, author
           || !worktrees(root).some(row => row.branch === plan.ref && row.path === plan.worktree)
           || currentBranch(plan.worktree) !== plan.ref || headSha('HEAD', plan.worktree) !== plan.head)
           throw providerRebindBlock('recovery-binding', 'partially applied provider refresh no longer matches its exact provider and ref plan');
-        const atPrevious = providerWorktreeMatchesRevision(plan.worktree, plan.previousHead), atTarget = providerWorktreeMatchesRevision(plan.worktree, plan.head);
-        if (!atPrevious && !atTarget) throw providerRebindBlock('recovery-bytes', 'resume requires tracked index and worktree bytes at the exact previous or target head'); if (atPrevious && !atTarget) { providerAssertNoCollision(plan); git(['reset', '--hard', '--no-recurse-submodules', plan.head], { cwd: plan.worktree }); }
+        if (plan.dirtyRefresh) { if (headSha(plan.dirtyRecoveryRef, root) !== plan.dirtyRefresh.resultCommit) throw providerRebindBlock('recovery-pin', 'exact dirty merge recovery ref is missing'); providerAssertNoCollision(plan); applyDirtyProviderTree({ cwd: plan.worktree, plan: plan.dirtyRefresh, changedPaths: plan.changedPaths }); const index = prepareCanonicalIndex(plan.head, plan.worktree, AGGREGATE); try { publishCanonicalIndex(index); } catch (caught) { if (!index.published) abortCanonicalIndex(index); throw caught; } }
+        else { const atPrevious = providerWorktreeMatchesRevision(plan.worktree, plan.previousHead), atTarget = providerWorktreeMatchesRevision(plan.worktree, plan.head); if (!atPrevious && !atTarget) throw providerRebindBlock('recovery-bytes', 'resume requires tracked index and worktree bytes at the exact previous or target head'); if (atPrevious && !atTarget) { providerAssertNoCollision(plan); git(['reset', '--hard', '--no-recurse-submodules', plan.head], { cwd: plan.worktree }); } }
         if (!providerRefreshPostcondition(plan, root)
           || plan.expectedRefs.some(([name, sha]) => headSha(name, root) !== sha))
           throw providerRebindBlock('recovery-postcondition', 'resumed provider refresh did not reach its exact planned head');
@@ -539,9 +543,11 @@ export function applyProviderLaneRefresh({ cwd = process.cwd(), planPath, author
         throw caught;
       }
       if (fresh.digest !== plan.digest) throw providerRebindBlock('stale-plan', 'provider, refs, reservation or worktree changed after planning');
-      atomicAdvanceRef(`refs/heads/${plan.ref}`, plan.head, plan.previousHead, plan.expectedRefs, root);
+      if (plan.dirtyRefresh) { assertDirtyProviderInput({ cwd: plan.worktree, previousHead: plan.previousHead, reservation: plan.reservation, expected: plan.dirtyRefresh.dirty }); const saved = headSha(plan.dirtyRecoveryRef, root); if (saved && saved !== plan.dirtyRefresh.resultCommit) throw providerRebindBlock('recovery-pin', 'dirty merge recovery ref is occupied'); if (!saved) atomicAdvanceRef(plan.dirtyRecoveryRef, plan.dirtyRefresh.resultCommit, '0'.repeat(40), [...plan.expectedRefs, [`refs/heads/${plan.ref}`, plan.previousHead]], root); }
+      atomicAdvanceRef(`refs/heads/${plan.ref}`, plan.head, plan.previousHead, plan.dirtyRefresh ? [...plan.expectedRefs, [plan.dirtyRecoveryRef, plan.dirtyRefresh.resultCommit]] : plan.expectedRefs, root);
       providerAssertNoCollision(plan);
-      git(['reset', '--hard', '--no-recurse-submodules', plan.head], { cwd: plan.worktree });
+      if (plan.dirtyRefresh) { applyDirtyProviderTree({ cwd: plan.worktree, plan: plan.dirtyRefresh, changedPaths: plan.changedPaths }); const index = prepareCanonicalIndex(plan.head, plan.worktree, AGGREGATE); try { publishCanonicalIndex(index); } catch (caught) { if (!index.published) abortCanonicalIndex(index); throw caught; } }
+      else git(['reset', '--hard', '--no-recurse-submodules', plan.head], { cwd: plan.worktree });
       if (plan.expectedRefs.some(([name, sha]) => headSha(name, root) !== sha)
         || !providerRefreshPostcondition(plan, root))
         throw providerRebindBlock('postcondition', 'exact provider head refresh did not satisfy the planned local postcondition');
