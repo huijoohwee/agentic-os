@@ -3,7 +3,7 @@
   "id": "code-reviewer",
   "repository": "github.com/huijoohwee/agentic-skills",
   "path": "agents/code-reviewer/AGENT.md",
-  "revision": "ae872f05c64f8c1e835c647294e2047e74eae384",
+  "revision": "d63025ea9c734012bc6240fe0c86376f2177edd7",
   "sha256": "996b0f0a72797458a687de849e99a658543eb1aead34c6fe4c231997153d0719",
   "compatibilityPath": "skills/code-reviewer/AGENT.md",
   "loadPolicy": "on-demand",
