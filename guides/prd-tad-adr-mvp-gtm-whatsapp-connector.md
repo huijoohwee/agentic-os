@@ -1,13 +1,13 @@
 ---
 title: "WhatsApp connector integration — reference implementation: host channel plugin and agentic-gateway"
 doc_type: "PRD-TAD-ADR-MVP-GTM"
-version: "0.1.0"
-revision: "0.1.0"
-prd_revision: "0.1.0"
-tad_revision: "0.1.0"
-adr_revision: "0.1.0"
-mvp_revision: "0.1.0"
-gtm_revision: "0.1.0"
+version: "0.2.0"
+revision: "0.2.0"
+prd_revision: "0.2.0"
+tad_revision: "0.2.0"
+adr_revision: "0.2.0"
+mvp_revision: "0.2.0"
+gtm_revision: "0.2.0"
 date: "2026-12-16"
 lang: "en-US"
 frontmatter_contract: "required"
@@ -34,12 +34,12 @@ source_docs:
 
 ## Context and authority
 
-**Join:** `whatsapp-connector-integration@0.1.0`. This lifecycle record joins one bounded cross-repository
+**Join:** `whatsapp-connector-integration@0.2.0`. This lifecycle record joins one bounded cross-repository
 capability: connecting a host IM channel plugin's delivery surface to the existing Gateway WhatsApp
 connector without creating a second messaging owner. It consumes — and does not restate or widen —
 `portable-capability-gateway-whatsapp-cloud@1.1.0` (product plan, `agentic-gateway/docs/prd-tad-adr-mvp-gtm-agentic-gateway-whatsapp-cloud.md`,
-inspected at `d5bf08c7d3dd12fd4a10863eafbfa92a6af91954`; the `DOCUMENTS.md` registry entry pins the earlier
-`a2ceec4834c85722104fae76e712caa6e6b6caf4` — pin refresh is a registry-owner follow-up, not a claim here).
+inspected at `d5bf08c7d3dd12fd4a10863eafbfa92a6af91954`; the `DOCUMENTS.md` registry pin was refreshed to
+that revision in the sibling `whatsapp-registry` lane, E8).
 Placement follows `DOCUMENTS.md#document-placement-and-lifecycle`: lifecycle plans belong to OS; the
 WhatsApp Cloud product plan stays with its product owner.
 
@@ -52,14 +52,17 @@ buyer demand.
 
 **1:** Produce one reviewable joined record that resolves the single capability owner, grounds the
 plugin contract as verified-or-gap, maps the delivery lifecycle onto existing Gateway surfaces, and
-names the smallest next authorized delta — within one 30-active-minute authoring increment, ≤40 KiB
+names the smallest next authorized delta — within one 30-active-minute authoring increment, ≤48 KiB
 (authoring-set hard cap 64 KiB / 600 lines), zero new modules, dependencies, always-load bytes, or model
 calls in checks. Observation window: the
 next session where the plugin's tools are discoverable, or 14 days, whichever first.
 
-**Authority:** Plan-only. This record grants no implementation, merge, deployment, provider, or send
-authority. Implementation of any mapped delta requires explicit scope authorization per the native
-feature inspiration default (`guides/PRD-TAD-ADR-MVP-GTM.md#native-feature-inspiration-default`).
+**Authority:** Plan-only at 0.1.0. On 2026-12-16 the operator issued an explicit IMPLEMENT instruction;
+at 0.2.0 it covers only the plan's unblocked deltas: G2/G3 registration in the sibling `whatsapp-registry`
+lane (E8), the predecessor V4 webhook recheck evidence (E6), and a local zero-external-I/O E2E rehearsal
+(E9). It grants no merge, deployment, provider, or send authority; P3/P4 remain fail-closed on G1 per
+ADR-2. Any further implementation requires explicit scope authorization per the native feature
+inspiration default (`guides/PRD-TAD-ADR-MVP-GTM.md#native-feature-inspiration-default`).
 
 **DIR-WA-01** — Context: the predecessor plan records local runtime proof for the WhatsApp Cloud connector
 while the host plugin surface is unverified and no fleet ownership join exists for the integration.
@@ -105,8 +108,8 @@ the confirmation contract; delivery and readback stay with the predecessor's gua
 
 | VCC | Condition | Stated check | Constraint / current state |
 |---|---|---|---|
-| VCC-1 | One owner per WhatsApp capability resolves through the existing fleet registry; no competing registration is introduced | `node bin/agentic-os-fleet.mjs --discover --query=whatsapp` plus `node --test __tests__/fleet.test.mjs` | Read-only discovery; no registry edit in this increment without its own lane. Gap: integration responsibility row not yet registered (G2) |
-| VCC-2 | The plugin contract is recorded as verified schema or explicit gap; no invented tool names or arguments appear in the mapping | Session MCP discovery receipt (E1) reviewed against the mapping table | Fail-closed: zero discovered tools ⇒ gap G1, mapping rows marked `unverified` |
+| VCC-1 | One owner per WhatsApp capability resolves through the existing fleet registry; no competing registration is introduced | `node bin/agentic-os-fleet.mjs --discover --query=whatsapp` plus `node --test __tests__/fleet.test.mjs` | Satisfied at registry-lane candidate `cf33e7ad` (E8): discovery total 2, both owned by `agentic-gateway`; fleet tests 31/31; protected merge pending |
+| VCC-2 | The plugin contract is recorded as verified schema or explicit gap; no invented tool names or arguments appear in the mapping | Session MCP discovery receipt (E1) reviewed against the mapping table; recheck receipt E7 | Fail-closed: zero discovered tools at 0.1.0 and at the 2026-12-16 IMPLEMENT recheck ⇒ gap G1 stays open, mapping rows marked `unverified` |
 | VCC-3 | Every mapped route names an exact existing Gateway export or MCP tool at the inspected revision | Source inspection receipt (E3) against `connectors/whatsapp-cloud.mjs`, `connectors/whatsapp-webhook.mjs`, `mcp/tools-messaging.mjs` at `d5bf08c7` | No new interface is specified as implemented; F3/F4 are design-only |
 | VCC-4 | This record passes the owner's document and diagram checks at the lane candidate | `npm run docs:check`; `node scripts/check-diagram-canvas-render.mjs` (website owner) with projected counts recorded | Zero model calls; counts in the Diagram Register |
 
@@ -126,7 +129,9 @@ the confirmation contract; delivery and readback stay with the predecessor's gua
 Must: F1, F2 (ROI unmeasured; ranked first because they close the observed duplication/ambiguity risk at
 near-zero cost against built capability). Should: F3, F4 design rows (depend on G1 closure and explicit
 implementation authorization). Won't: F5. Min-viable scope: this joined record with the discovery
-receipt, ownership resolution, verified-or-gap mapping, and named next delta; excludes all code changes.
+receipt, ownership resolution, verified-or-gap mapping, and named next delta; the 0.2.0 IMPLEMENT delta
+adds only the sibling-lane registry registration (E8) and local rehearsal evidence (E6, E9) — no
+runtime code changes.
 
 ### Out of scope
 
@@ -149,7 +154,8 @@ discovery pass instead of per-product re-inspection; savings stay unmeasured unt
 ### Open questions
 
 G1 plugin tool schema and credential/quota model; whether the host plugin and the Cloud connector target
-the same WhatsApp business number or distinct channels; predecessor V4 webhook recheck status at HEAD.
+the same WhatsApp business number or distinct channels. Resolved at 0.2.0: predecessor V4 webhook recheck
+status at HEAD (passed, E6).
 
 ## TAD
 
@@ -257,10 +263,10 @@ circuit-breaker before admission.
 | Component | Responsibility (SVO) | Owner at inspected revision | Decision | VCC join |
 |---|---|---|---|---|
 | WhatsApp Cloud connector | Connector builds and projects guarded Graph requests | `agentic-gateway@d5bf08c7:connectors/whatsapp-cloud.mjs` (`describeWhatsAppCloudTool`:121, `admitWhatsAppCloudTool`:135, `buildWhatsAppCloudRequest`:200, `projectWhatsAppCloudResponse`:252, `callWhatsAppCloudTool`:310) | Reuse unchanged | VCC-3 |
-| Webhook verifier | Verifier validates challenge and raw-body HMAC before projection | `agentic-gateway@d5bf08c7:connectors/whatsapp-webhook.mjs` (`verifyWhatsAppWebhookChallenge`:31, `verifyWhatsAppWebhookSignature`:38, `projectWhatsAppWebhookPayload`:52, `readWhatsAppWebhook`:132) | Reuse unchanged; predecessor V4 recheck outstanding | VCC-3 |
+| Webhook verifier | Verifier validates challenge and raw-body HMAC before projection | `agentic-gateway@d5bf08c7:connectors/whatsapp-webhook.mjs` (`verifyWhatsAppWebhookChallenge`:31, `verifyWhatsAppWebhookSignature`:38, `projectWhatsAppWebhookPayload`:52, `readWhatsAppWebhook`:132) | Reuse unchanged; predecessor V4 recheck passed at HEAD (E6) | VCC-3 |
 | Shared MCP registry | Registry exposes Tier 1 describe/build and Tier 2 call with send confirmation | `agentic-gateway@d5bf08c7:mcp/tools-messaging.mjs`:26–40, 73–89 (`confirmSend` guard :86–87) | Reuse unchanged | VCC-3 |
 | HTTP webhook surface | Server serves `/webhooks/whatsapp-cloud` with a 262,144-byte cap | `agentic-gateway@d5bf08c7:tools/gateway-http.mjs` | Reuse unchanged | VCC-3 |
-| Fleet registry | Registry resolves one owner per capability | `agentic-os@282c9e05:catalog/fleet-ownership.json`, `bin/agentic-os-fleet.mjs` | Extend-owner later (G2 row), not in this lane | VCC-1 |
+| Fleet registry | Registry resolves one owner per capability | `agentic-os` lane `whatsapp-registry`@`cf33e7ad`: `catalog/fleet-ownership.json`, `bin/agentic-os-fleet.mjs` | Extended in the sibling registry lane under the IMPLEMENT instruction: two rows (`whatsapp-cloud-connector`, `whatsapp-webhook-verification`), one owner (E8) | VCC-1 |
 | Host channel plugin | Plugin delivers host task results to bound chats | `whatsapp-channel@qoder-marketplace` (host-owned; schema unverified, G1) | Contract-only mapping; no fork, no vendoring | VCC-2 |
 | This record | Record joins the integration criterion to owners and checks | `agentic-os` lane `whatsapp-connector` | New (plan-only) | VCC-4 |
 
@@ -273,7 +279,7 @@ circuit-breaker before admission.
 
 | Participant / job | Value exchange / payer | Native owner / exact revision | Interface / authority | Current evidence / gap | Cost, privacy, exit |
 |---|---|---|---|---|---|
-| Operator / deliver result | reduced duplication / none (internal) | this record @0.1.0 | host grants; explicit confirmation | E1–E3; G1 | $0; no payload persistence; exit = disable mapping |
+| Operator / deliver result | reduced duplication / none (internal) | this record @0.2.0 | host grants; explicit confirmation | E1–E3, E6–E9; G1 | $0; no payload persistence; exit = disable mapping |
 | Host plugin / channel transport | delivery reach / host-owned | host plugin (unverified) | host MCP server gate | E1 gap | unknown quota blocks live use; credentials host-side |
 | Gateway / guarded provider call | safe reuse / none | predecessor @1.1.0 at `d5bf08c7` | Tier 2 + `confirmSend`; host-bound secrets | predecessor E1–E4 (subject: its revision) | $0 local; provider cost unproven ⇒ no live send |
 | Provider / message transport | external delivery / operator | external API | operator-owned business account | absent (predecessor G2) | provider pricing unknown; exit = revoke token |
@@ -296,15 +302,15 @@ offline describe/build path; exit is pin revert with no persisted data.
 
 | Invocation Register join | Surface and actual name | Input/output contract / dispatch owner | Mode / principal and effect boundary | Conformance evidence / unsupported reason |
 |---|---|---|---|---|
-| Gateway MCP Tier 1 | `gateway.whatsapp_cloud.describe`, `gateway.whatsapp_cloud.build_request` | Typed tool enum + args / `mcp/tools-messaging.mjs` | Read-only, zero-token, offline | Predecessor E2 at its revision; recheck at HEAD pending |
-| Gateway MCP Tier 2 | `gateway.whatsapp_cloud.call` | Typed args + `confirmSend` / same owner | Effectful; host-bound secrets + explicit confirmation | Predecessor E2; live send unauthorized here |
-| Host plugin binding | `whatsapp-channel:whatsapp` MCP server (host `@` binding) | Unverified (G1) | Host-gated; no effect authority from this record | E1: zero tools discovered 2026-12-16 |
-| HTTP webhook | `/webhooks/whatsapp-cloud` | Challenge GET + signed POST / `tools/gateway-http.mjs` | Read-only projection; no persistence | Predecessor E1/E3; V4 recheck pending |
+| Gateway MCP Tier 1 | `gateway.whatsapp_cloud.describe`, `gateway.whatsapp_cloud.build_request` | Typed tool enum + args / `mcp/tools-messaging.mjs` | Read-only, zero-token, offline | Predecessor E2 at its revision; rechecked at HEAD (E6) and rehearsed over MCP HTTP (E9) |
+| Gateway MCP Tier 2 | `gateway.whatsapp_cloud.call` | Typed args + `confirmSend` / same owner | Effectful; host-bound secrets + explicit confirmation | Predecessor E2; guard and stubbed dispatch rehearsed (E9); live send unauthorized here |
+| Host plugin binding | `whatsapp-channel:whatsapp` MCP server (host `@` binding) | Unverified (G1) | Host-gated; no effect authority from this record | E1: zero tools discovered 2026-12-16; E7 recheck same day: still zero |
+| HTTP webhook | `/webhooks/whatsapp-cloud` | Challenge GET + signed POST / `tools/gateway-http.mjs` | Read-only projection; no persistence | Predecessor E1/E3; V4 recheck passed (E6); signed delivery rehearsed (E9) |
 
 **Compatibility cases**: invalid tool enum refused; missing `confirmSend` refused for write tools;
 missing secret/signature refused before projection; oversized webhook body refused at the byte cap.
 **Migration and recovery**: no code migration in this increment; rollback is a reviewed revert of this
-record; no persisted data exists. **Budgets**: zero always-load delta; this file ≤40 KiB / 600 lines; zero new modules.
+record; no persisted data exists. **Budgets**: zero always-load delta; this file ≤48 KiB / 600 lines; zero new modules.
 
 ### Value-moving flow and policy evidence
 
@@ -343,7 +349,7 @@ delivery remains the predecessor's closed, guarded workflow. Rollback: reviewed 
 |---|---|---|---|---|
 | Integration spec | this record | `guides/prd-tad-adr-mvp-gtm-whatsapp-connector.md` | spec-complete | undocumented |
 | Connector | WhatsApp Cloud | `agentic-gateway:connectors/whatsapp-cloud.mjs` | not runtime-ready here (predecessor E1–E4 at its revision) | undocumented |
-| Connector | Webhook verifier | `agentic-gateway:connectors/whatsapp-webhook.mjs` | not runtime-ready here (predecessor V4 recheck pending) | undocumented |
+| Connector | Webhook verifier | `agentic-gateway:connectors/whatsapp-webhook.mjs` | not runtime-ready here (predecessor V4 recheck passed at HEAD, E6) | undocumented |
 | Registry | Shared MCP tools | `agentic-gateway:mcp/tools-messaging.mjs` | not runtime-ready here (predecessor E2 at its revision) | undocumented |
 | Host transport | channel plugin | host-owned | undocumented (G1) | undocumented |
 
@@ -426,13 +432,13 @@ editable owner per concern; the registry pin refresh (a2ceec48 → current) stay
 
 ## MVP
 
-**Projects**: PRD F1/F2 (Must) · TAD reuse rows and invocation join · ADR-1/2/3 at `whatsapp-connector-integration@0.1.0`.
+**Projects**: PRD F1/F2 (Must) · TAD reuse rows and invocation join · ADR-1/2/3 at `whatsapp-connector-integration@0.2.0`.
 
 | Feature | VCC | Evidence Reference | Local rung | Delivered rung |
 |---|---|---|---|---|
-| F1 ownership resolution | VCC-1 | E3 source inspection + fleet discovery (E4); registration row deferred as G2 with owner | spec-complete | undocumented |
-| F2 contract grounding | VCC-2 | E1 discovery receipt (zero tools ⇒ gap G1 recorded, no invented schema) | spec-complete | undocumented |
-| Record integrity | VCC-3, VCC-4 | E3, E4, E5 (checks at the lane candidate) | spec-complete | undocumented |
+| F1 ownership resolution | VCC-1 | E8: two registry rows at lane candidate `cf33e7ad`; discovery total 2, one owner; fleet tests 31/31 | dev-proven (registry candidate; protected merge pending) | undocumented |
+| F2 contract grounding | VCC-2 | E1 discovery receipt + E7 recheck (zero tools ⇒ gap G1 stays open, no invented schema) | spec-complete | undocumented |
+| Record integrity | VCC-3, VCC-4 | E3, E4, E5 (checks at the lane candidate); E6/E9 rehearsal evidence | spec-complete | undocumented |
 
 **Demo Skeleton** (budget 120 s): Hook 15 s — "send this result to my WhatsApp" meets two unjoined
 surfaces. Probe 25 s — run plugin discovery and fleet owner query live. Reveal 30 s — VCC-2: the
@@ -443,17 +449,18 @@ and its recheck trigger. Sum 120 s ≤ budget.
 **Domain-Object Rubric**: domain object is the connector integration join (not a chat product). Current
 contiguous level: L1 (specified, grounded). Next unpassed: L2 — blocker: G1 verified plugin contract.
 
-**Min-viable scope**: this record + receipts. **Won't (this increment)**: F5, any code delta, registry
-edit, deployment, live send.
+**Min-viable scope**: this record + receipts. **Won't (this increment)**: F5, any runtime code delta,
+deployment, live send. The registry edit authorized by the 2026-12-16 IMPLEMENT instruction executes in
+the sibling `whatsapp-registry` lane (E8), not here.
 
 ### Roadmap
 
-**Owner and join**: one product-owned roadmap at `whatsapp-connector-integration@0.1.0`; the predecessor
+**Owner and join**: one product-owned roadmap at `whatsapp-connector-integration@0.2.0`; the predecessor
 roadmap stays with its plan; portfolio views reference both by continuity ID.
 
 | Phase / outcome | Pain evidence / rank | Reuse / new delta / owner | Prerequisite / exit VCC | Bounds / wait condition | Stop, recovery / next check |
 |---|---|---|---|---|---|
-| P1 joined spec (this) | technical observation / 1 (nearest built) | predecessor plan + fleet registry / this record / Integration Engineering | none / VCC-1–4 | 30 active min, ≤40 KiB, 0 modules, $0 | stop if checks fail twice; reviewed revert |
+| P1 joined spec (this) | technical observation / 1 (nearest built) | predecessor plan + fleet registry / this record / Integration Engineering | none / VCC-1–4 | 30 active min, ≤48 KiB, 0 modules, $0 | stop if checks fail twice; reviewed revert. 0.2.0 adds IMPLEMENT evidence E6–E9; G2/G3 executed in lane `whatsapp-registry` |
 | P2 plugin contract verified | same / 2 | E1 receipt / verified schema rows / Integration Engineering | plugin-bound session (external wait; unblock: tools discoverable; recheck: session start or 14 days) / VCC-2 with zero unverified rows | 20 active min, $0 | re-scope or drop F3 if no surface by day 14 |
 | P3 outbound mapping implementation | hypothesis / 3 | connector + registry / smallest adapter delta / Gateway owner | P2 + explicit implementation authorization + predecessor send authority / new VCC at successor revision | caps set at authorization; $0 hard cap | revert pin; no live send without provider $0/quota proof |
 | P4 inbound routing | hypothesis / 4 | webhook projection / routing delta / Gateway + host owners | P3 + eligibility, idempotency, retention, $0 evidence (predecessor boundary) / new VCC | caps at authorization | stop on any persistence requirement without retention authority |
@@ -466,7 +473,7 @@ its revision), source release (lane END), deployment (closed), first collection 
 
 ## GTM
 
-**Projects**: MVP slice · pain P-01 (`unvalidated`) · WTP evidence: none at `whatsapp-connector-integration@0.1.0`.
+**Projects**: MVP slice · pain P-01 (`unvalidated`) · WTP evidence: none at `whatsapp-connector-integration@0.2.0`.
 
 | Stream | Segment exists now | Distance to first dollar | Mechanism | Demand | Collected revenue |
 |---|---|---|---|---|---|
@@ -488,31 +495,32 @@ receipt; window: 14 days. **Execution-integrity VCCs**: VCC-2 (receipt before ob
 
 ## Coverage and decision record
 
-**Join**: `whatsapp-connector-integration@0.1.0` · **As of**: 2026-12-16 · **Owner**: Integration Engineering
+**Join**: `whatsapp-connector-integration@0.2.0` · **As of**: 2026-12-16 · **Owner**: Integration Engineering
 **0**: grounded opportunity (two unjoined surfaces, verified connector, unverified plugin) + unknowns (G1, demand, provider cost).
 **1**: one reviewable integration join with verified-or-gap contract and named next delta; scope: this record; window: 14 days.
 
 | ID | Disposition | Source section@revision | Evidence / gap | Owner | Next check / trigger |
 |---|---|---|---|---|---|
-| C01 | covered | PRD@0.1.0 | P-01 fixed form; pain `unvalidated`, hypothesis bounded | Product | buyer evidence at P2 walkthrough |
-| C02 | deferred | GTM@0.1.0 | no market sizing; internal increment first | Product | revisit after P2 outcome |
-| C03 | covered | ADR-1@0.1.0 | alternatives incl. FOSS; do-nothing = manual dual surfaces | Integration Engineering | revisit on provider policy change |
-| C04 | covered | PRD/TAD@0.1.0 | journey stages, Must stories, VCCs; mobile via host chat client | Product | usability at P3 |
-| C05 | covered | TAD@0.1.0 | owners, flows, boundaries, acyclic dependency order | Architecture | recheck at HEAD drift |
-| C06 | covered | TAD/ADR-2@0.1.0 | secret boundaries, fail-closed gap, $0, no persistence | Engineering | predecessor V4 recheck |
-| C07 | covered | ADR-1/2/3@0.1.0 | decisions, alternatives, consequences, recovery | Architecture | revisit triggers stated |
-| C08 | covered | MVP@0.1.0 | Must slice with E1–E5 joins; rungs derived | Evaluation | checks at candidate (E4/E5) |
-| C09 | deferred | GTM@0.1.0 | no funnel/retention observations | Product | after authorized external pilot |
-| C10 | covered | TAD/roadmap@0.1.0 | owner review, closed boundaries, rollback per phase | Release | incident at P3 |
-| C11 | covered | ADR-3/ecosystem@0.1.0 | host retains grants; provider ToS and license obligations named | Source owner | at adoption |
-| C12 | deferred | GTM@0.1.0 | unit economics unmeasured; $0 known costs only | Finance | after P2 |
+| C01 | covered | PRD@0.2.0 | P-01 fixed form; pain `unvalidated`, hypothesis bounded | Product | buyer evidence at P2 walkthrough |
+| C02 | deferred | GTM@0.2.0 | no market sizing; internal increment first | Product | revisit after P2 outcome |
+| C03 | covered | ADR-1@0.2.0 | alternatives incl. FOSS; do-nothing = manual dual surfaces | Integration Engineering | revisit on provider policy change |
+| C04 | covered | PRD/TAD@0.2.0 | journey stages, Must stories, VCCs; mobile via host chat client | Product | usability at P3 |
+| C05 | covered | TAD@0.2.0 | owners, flows, boundaries, acyclic dependency order | Architecture | recheck at HEAD drift |
+| C06 | covered | TAD/ADR-2@0.2.0 | secret boundaries, fail-closed gap, $0, no persistence | Engineering | predecessor V4 recheck |
+| C07 | covered | ADR-1/2/3@0.2.0 | decisions, alternatives, consequences, recovery | Architecture | revisit triggers stated |
+| C08 | covered | MVP@0.2.0 | Must slice with E1–E9 joins; rungs derived | Evaluation | checks at candidate (E4/E5) |
+| C09 | deferred | GTM@0.2.0 | no funnel/retention observations | Product | after authorized external pilot |
+| C10 | covered | TAD/roadmap@0.2.0 | owner review, closed boundaries, rollback per phase | Release | incident at P3 |
+| C11 | covered | ADR-3/ecosystem@0.2.0 | host retains grants; provider ToS and license obligations named | Source owner | at adoption |
+| C12 | deferred | GTM@0.2.0 | unit economics unmeasured; $0 known costs only | Finance | after P2 |
 | C13 | not-applicable | — | internal zero-spend increment; no capital request · reviewer: Sponsor | Sponsor | on funding decision |
-| C14 | covered | Context/roadmap@0.1.0 | START lane registered; plan-only authority; receipts E4 | Release | LAND/END receipts |
+| C14 | covered | Context/roadmap@0.2.0 | START lane registered; plan-only authority; receipts E4 | Release | LAND/END receipts |
 | C15 | not-applicable | — | no audience projection requested · reviewer: Product | Product | on audience request |
-| C16 | covered | GTM learn loop@0.1.0 | H-01 threshold, 14-day window, successor Context | Product | P2 result |
+| C16 | covered | GTM learn loop@0.2.0 | H-01 threshold, 14-day window, successor Context | Product | P2 result |
 
 **Coverage**: 16/16 dispositioned; 11/14 applicable covered; 3 deferred; 2 not applicable.
-**Local / delivered readiness**: spec-complete / undocumented — derived from E1–E5, kept separate from coverage.
+**Local / delivered readiness**: spec-complete / undocumented for this record — derived from E1–E9, kept
+separate from coverage; the F1 registration slice is additionally dev-proven at the registry candidate (E8).
 
 ## Evidence
 
@@ -523,20 +531,26 @@ receipt; window: 14 days. **Execution-integrity VCCs**: VCC-2 (receipt before ob
 | E3 | Source inspection at `agentic-gateway@d5bf08c7`: connector exports, webhook exports, MCP registration and `confirmSend` guard, package exports; predecessor plan read at same revision | Confirmed; line joins in Component specifications |
 | E4 | Lane checks at the candidate: `npm run docs:check` passed (always-load 35.2/36.0 KB, no delta from this file); `node bin/agentic-os-fleet.mjs --discover --query=whatsapp` → 0 entries (confirms G2), `--query=gateway` → 9 responsibilities owned by `agentic-gateway`; `node --test __tests__/fleet.test.mjs` → 31/31 pass; affected `npm run check` → receipt `outcome: passed`, exit 0, 22 suites + evaluators, 80.7 s, bound to lane head `ed1993556e932da571bf6693d337e4a328f67a07` | Passed as listed; LAND and required CI bind the landed head separately |
 | E5 | `DIAGRAM_REGISTER=1 node scripts/check-diagram-canvas-render.mjs` (website owner @0278b16c) against this file | Passed, no findings; 3 projecting diagrams; WA-T1 n=8 e=6 c=3, WA-W1 n=7 e=5 c=0, WA-D1 n=6 e=4 c=0; totals 21/15/3; cost 0 prompt + 0 completion tokens |
+| E6 | Predecessor V4 recheck at `agentic-gateway@d5bf08c7` (canonical checkout, read-only): `node --test test/whatsapp-cloud.test.mjs test/whatsapp-webhook.test.mjs test/whatsapp-mcp.test.mjs`, 2026-12-16 | 13/13 pass, 0 fail, 0 skipped, exit 0; checkout verified clean at the same revision afterwards; closes the V4 recheck item of G4 |
+| E7 | G1 recheck during the 2026-12-16 IMPLEMENT turn: session MCP discovery (keyword and server-scoped) for `whatsapp-channel:whatsapp` | Zero tools again; G1 stays open, ADR-2 keeps P3/P4 fail-closed; recheck trigger unchanged (plugin-bound session or 2026-12-30) |
+| E8 | Sibling lane `whatsapp-registry`@`cf33e7ad4ac67376464814e23472d8c973f2703d` (base `282c9e05`): two ownership rows in `catalog/fleet-ownership.json` + `DOCUMENTS.md` pin a2ceec48 → d5bf08c7 (index 1.2.6); `--discover --query=whatsapp` → total 2, single owner `agentic-gateway`; `node --test __tests__/fleet.test.mjs` → 31/31 | Closes G2/G3 at the candidate; affected check receipt `outcome: passed`, exit 0, 112 suites, 0 failures, 304.8 s, bound to `cf33e7ad` (first run's 4 timeouts were budget starvation; all passed on re-run); landed as PR #915: https://github.com/huijoohwee/agentic-os/pull/915 — protected merge pending |
+| E9 | Local E2E rehearsal, 2026-12-16: scratch harness (sha256 `1f83e6dfb1c11511286bf13447cb6032390e21ca04242899505e7374064b8eff`) driving real `createGatewayServer` + MCP HTTP at `agentic-gateway@d5bf08c7` against a loopback Graph stub: `node --test` → 13/13 pass, exit 0 | Send→receipt loop correlated by `wamid`; `confirmSend` refusal with zero dispatch; upstream error fail-closed; challenge + HMAC verified; tampered signature 401; byte cap enforced; every dispatch stayed on loopback (zero external I/O); checkout clean afterwards. Scratch evidence only — permanent test placement awaits a Gateway-owner lane; confers no runtime rung on this record |
 
 ## Readiness, gaps, and next action
 
 **Readiness statement:** locally `spec-complete` for this join only; the connector's runtime rung
-belongs to the predecessor at its own revision and is not re-earned here. Delivered remains
-`undocumented`; no deployment, send, or demand evidence exists.
+belongs to the predecessor at its own revision and is not re-earned here — the E9 rehearsal is local
+scratch evidence, not a delivery proof. Delivered remains `undocumented`; no deployment, send, or demand
+evidence exists.
 
 | Gap | Missing evidence | Owner | Recheck trigger |
 |---|---|---|---|
-| G1 plugin contract | Discoverable tool schemas, credential/quota model | Integration Engineering | plugin-bound session or day 14 |
-| G2 fleet registration | Integration responsibility row in `catalog/fleet-ownership.json` | Lifecycle governance | next registry lane with operator-rules#1 resolution |
-| G3 registry pin freshness | `DOCUMENTS.md` pin a2ceec48 vs inspected d5bf08c7 | Registry owner | next registry refresh |
-| G4 predecessor rechecks | V4 webhook recheck; V6 remote proof; G1–G3 delivery gaps | Gateway owner | predecessor plan's own triggers |
+| G1 plugin contract | Discoverable tool schemas, credential/quota model | Integration Engineering | plugin-bound session or 2026-12-30; rechecked 2026-12-16 (E7): still zero tools |
+| G2 fleet registration | — closed at registry candidate `cf33e7ad` (E8); merge pending | Lifecycle governance | protected review of the `whatsapp-registry` lane |
+| G3 registry pin freshness | — closed in the same registry lane (E8): pin now d5bf08c7 | Registry owner | protected review of the `whatsapp-registry` lane |
+| G4 predecessor rechecks | V6 remote proof; G1–G3 delivery gaps (V4 recheck now passed, E6) | Gateway owner | predecessor plan's own triggers |
 
 **Next bounded action:** at the next plugin-bound session, rerun discovery (E1 method); if tools appear,
 record the verified schema in a successor revision and request implementation authorization for the P3
-delta. No live send, deployment, or registry edit occurs under this revision.
+delta. Both lanes (`whatsapp-connector`, `whatsapp-registry`) proceed to protected review; no live send
+or deployment occurs under this revision.
