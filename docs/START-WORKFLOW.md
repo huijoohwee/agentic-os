@@ -11,20 +11,17 @@ Routine work needs no mission; navigation never enrolls a task.
 Resume an open, unqueued PR with history intact. Scope expansion is explicit.
 Follow [fleet rules](../guides/prd-tad-adr-mvp-gtm-fleet-registry.md#operator-rules).
 
-For material work pass `--plan` with a protected PRD or untracked Markdown ≤128,000 B.
-Bind repo/base/path/bytes; plans grant no effects. Resume via `--mission`.
-A native allocation can recover a missing cache row; conflicts or unknown bytes need recovery.
+For END requests, close only listed lanes before starting new work; do not open downstream pin or
+consumer lanes. See:
+[cross-repository END](../guides/prd-tad-adr-mvp-gtm-coordinated-repo-closeout.md#cross-repository-end-runner).
 
-At capacity, reuse scope or reconcile its allocation; never exceed the repo limit.
+For material work, use a protected PRD or untracked Markdown plan. Bind repo/base/path/bytes; plans grant
+no effects. Resume via `--mission`. A native allocation can recover a missing cache row; conflicts
+or unknown bytes need recovery. Keep plan hash fixed; recover scope drift.
 
-Refresh a clean stopped lane with `local-readmit --stopped` only if base/head precede current base,
-intervening paths avoid its reservation, and candidate paths stay reserved. Run from canonical:
+At capacity, reconcile allocations; never exceed the repo limit.
 
-```sh
-npm run release:common -- local-readmit --stopped --ref=<lane> \
-  --expected-head=<candidate> --expected-base=<current-base>
-```
-
-Then run `npm run land` in the lane.
+Use `local-readmit` for clean stopped lanes, exact head/base and disjoint reserved paths.
+After checks, run `npm run land` in the lane.
 
 Workspace, memory, fleet, recovery and deployment are on demand.
