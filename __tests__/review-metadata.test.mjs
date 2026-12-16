@@ -7,6 +7,8 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { git } from '../src/git.mjs';
 import { validateReviewMetadata } from '../bin/agentic-os-review-body.mjs';
+import { createPrAgentInvocation, publishPrAgentReview } from '../lib/local-review-publisher.mjs';
+import { closeoutPrdBase, verifyCloseoutPrd } from '../lib/dev-release.mjs';
 
 function fixture(t) {
   const root=mkdtempSync(join(tmpdir(),'review-metadata-'));
@@ -52,4 +54,122 @@ test('invalid body, duplicate identity, wrong checkout and repository fail close
   f.event.pull_request.body=original+'\nSource-Head: '+f.event.pull_request.head.sha;assert.throws(f.validate,/review-identity/);
   f.event.pull_request.body=original;f.environment.GITHUB_SHA='0'.repeat(40);assert.throws(f.validate,/ci-checkout/);
   f.environment.GITHUB_SHA=f.event.pull_request.head.sha;f.event.repository.full_name='other/repo';assert.throws(f.validate,/identity/);
+});
+
+const reviewBase = 'a'.repeat(40), reviewHead = 'b'.repeat(40), modelSha256 = 'c'.repeat(64), runtimeSha256 = 'd'.repeat(64);
+const localModel = { id: 'openai/mlx-community/Qwen3.5-9B-4bit', endpoint: 'http://127.0.0.1:8080/v1', modelSha256,
+  runtimeSha256, contextTokens: 12_000, license: 'Apache-2.0', verified: true };
+const reviewDiff = 'diff --git a/src/a.mjs b/src/a.mjs\n--- a/src/a.mjs\n+++ b/src/a.mjs\n@@ -1 +1 @@\n-old\n+new unsafe path\n';
+const reviewRequest = { repository: 'owner/repo', number: 7, base: reviewBase, head: reviewHead, model: localModel, diff: reviewDiff,
+  plan: { path: 'docs/plan.md', revision: reviewBase, sha256: 'e'.repeat(64), criteria: ['LAR-10'] },
+  artifactPaths: { diffPath: '/tmp/review/diff.patch', markdownPath: '/tmp/review/review.md', jsonPath: '/tmp/review/review.json' } };
+const reviewPolicy = { schema: 'agentic-os/independent-review-policy/v1', status: 'accepted', repository: reviewRequest.repository,
+  revision: 'f'.repeat(40), sha256: '1'.repeat(64), reviewerLogin: 'review-app[bot]', toolCommit: 'e34269a',
+  procedureRevision: '5f41392ac6f64741e87b445ff78765ac6b794a40', modelId: localModel.id, modelSha256,
+  runtimeSha256, modelLicense: localModel.license, endpoint: localModel.endpoint, exactHead: true, commentOnly: true, noApproval: true };
+const reviewSnapshot = (overrides = {}) => ({ repository: reviewRequest.repository, number: reviewRequest.number, state: 'open',
+  baseSha: reviewBase, headSha: reviewHead, ...overrides });
+const agentResult = (overrides = {}) => ({ schema: 'agentic-os/pr-agent-local-result/v1', toolVersion: 'v0.51.0',
+  toolCommit: 'e34269a', repository: reviewRequest.repository, base: reviewBase, head: reviewHead, planSha256: reviewRequest.plan.sha256,
+  procedureRevision: reviewPolicy.procedureRevision, modelId: localModel.id, modelSha256, runtimeSha256,
+  modelLicense: localModel.license, endpoint: localModel.endpoint,
+  coverage: { total_chunks: 1, failed_chunks: 0, files_not_reviewed: [], files_partially_reviewed: [] },
+  usage: { prompt_tokens: 100, completion_tokens: 100 },
+  review: { key_issues_to_review: [{ relevant_file: 'src/a.mjs', issue_header: '[major] Input escapes root',
+    issue_content: 'criterion=LAR-10 | impact=Untrusted input reaches a file write | remedy=Reject traversal before resolving the path',
+    start_line: 1, end_line: 1 }] }, ...overrides });
+const reviewAdapters = ({ snapshots = [reviewSnapshot(), reviewSnapshot(), reviewSnapshot()], policies = [reviewPolicy, reviewPolicy], report = agentResult() } = {}) => {
+  let reads = 0, policyReads = 0, writes = [];
+  return { writes, reader: { identity: 'readonly-review-reader',
+    permissions: { actions: 'none', checks: 'none', contents: 'none', pullRequests: 'read' },
+    getPullRequest: async () => snapshots[reads++] },
+    publisher: { identity: reviewPolicy.reviewerLogin,
+      permissions: { actions: 'none', checks: 'none', contents: 'none', pullRequests: 'write' },
+      submitReview: async value => { writes.push(value); return { id: 9, commit_id: reviewHead, state: 'COMMENTED', user: { login: reviewPolicy.reviewerLogin } }; } },
+    loadPolicy: async () => policies[policyReads++], runPrAgent: async input => {
+      assert.equal(input.diff, reviewDiff); return { ...report, diffSha256: input.diffSha256 };
+    } };
+};
+
+test('PR-Agent invocation uses a bounded local model without a GitHub token', () => {
+  const call = createPrAgentInvocation({ model: localModel, criteria: ['LAR-10'], ...reviewRequest.artifactPaths });
+  assert.equal(call.env.CONFIG__FALLBACK_MODELS, '[]'); assert.equal(call.env.CONFIG__ENABLE_AUTO_APPROVAL, 'false');
+  assert.equal(call.env.CONFIG__MAX_OUTPUT_TOKENS, '2000');
+  assert.equal(call.env.OPENAI__API_BASE, localModel.endpoint); assert.equal(call.env.OPENAI__KEY, 'local-only');
+  assert.equal(Object.keys(call.env).some(key => /GITHUB|GH_TOKEN|ACCESS_TOKEN|API_KEY|SECRET|PASSWORD/u.test(key)), false);
+  assert.throws(() => createPrAgentInvocation({ model: { ...localModel, endpoint: 'https://remote.example' },
+    criteria: ['LAR-10'], ...reviewRequest.artifactPaths }), { code: 'local-model-endpoint-not-loopback' });
+  assert.throws(() => createPrAgentInvocation({ model: { ...localModel, endpoint: 'http://127.0.0.1:8080' },
+    criteria: ['LAR-10'], ...reviewRequest.artifactPaths }), { code: 'local-model-endpoint-not-loopback' });
+  assert.throws(() => createPrAgentInvocation({ model: { ...localModel, id: 'unsupported/qwen-local' },
+    criteria: ['LAR-10'], ...reviewRequest.artifactPaths }), { code: 'local-model-unverified' });
+});
+
+test('publishes one exact-head COMMENT only after policy, coverage and changed-line checks', async () => {
+  const a = reviewAdapters(), receipt = await publishPrAgentReview({ request: reviewRequest, ...a });
+  assert.equal(receipt.status, 'published'); assert.equal(receipt.authorizesEffects, false);
+  assert.equal(a.writes.length, 1); assert.equal(a.writes[0].event, 'COMMENT');
+  assert.equal(a.writes[0].commit_id, reviewHead); assert.match(a.writes[0].body, /Evidence 1: `new unsafe path`/u);
+});
+
+test('stale candidate, incomplete coverage and changed policy produce no write', async () => {
+  for (const a of [reviewAdapters({ snapshots: [reviewSnapshot({ headSha: '9'.repeat(40) })] }),
+    reviewAdapters({ report: agentResult({ coverage: { total_chunks: 1, failed_chunks: 1, files_not_reviewed: [], files_partially_reviewed: [] } }) }),
+    reviewAdapters({ policies: [reviewPolicy, { ...reviewPolicy, sha256: '2'.repeat(64) }] })]) {
+    await assert.rejects(publishPrAgentReview({ request: reviewRequest, ...a })); assert.equal(a.writes.length, 0);
+  }
+  for (const reader of [
+    { identity: reviewPolicy.reviewerLogin, permissions: { actions: 'none', checks: 'none', contents: 'none', pullRequests: 'read' } },
+    { identity: 'readonly-review-reader', permissions: { actions: 'none', checks: 'none', contents: 'none', pullRequests: 'write' } },
+  ]) {
+    const a = reviewAdapters(); Object.assign(a.reader, reader);
+    await assert.rejects(publishPrAgentReview({ request: reviewRequest, ...a }),
+      { code: 'reader-identity-or-permissions-invalid' }); assert.equal(a.writes.length, 0);
+  }
+});
+
+test('head movement before write blocks; movement after write invalidates the receipt', async () => {
+  const drift = reviewSnapshot({ headSha: '9'.repeat(40) }), before = reviewAdapters({ snapshots: [reviewSnapshot(), drift] });
+  await assert.rejects(publishPrAgentReview({ request: reviewRequest, ...before })); assert.equal(before.writes.length, 0);
+  const after = reviewAdapters({ snapshots: [reviewSnapshot(), reviewSnapshot(), drift] });
+  const receipt = await publishPrAgentReview({ request: reviewRequest, ...after });
+  assert.equal(receipt.status, 'invalidated'); assert.equal(receipt.writeOccurred, true);
+  assert.equal(receipt.authorizesEffects, false); assert.equal(after.writes.length, 1);
+});
+
+test('END binds its PRD comparison to the exact open PR, lane, and protected base', () => {
+  const base = 'a'.repeat(40), head = 'b'.repeat(40), repository = 'owner/repo';
+  const pull = { number: 7, state: 'open', head: { sha: head, repo: { full_name: repository } },
+    base: { sha: base, ref: 'main', repo: { full_name: repository } } };
+  assert.equal(closeoutPrdBase(pull, { repository, protectedBranch: 'main', expectedNumber: 7,
+    expectedHead: head, laneBase: base, currentBase: base }), base);
+  const merged = { ...pull, state: 'closed', merged: true, base: { ...pull.base, sha: 'c'.repeat(40) } };
+  assert.equal(closeoutPrdBase(merged,
+    { repository, protectedBranch: 'main', expectedNumber: 7, expectedHead: head, laneBase: base, currentBase: 'c'.repeat(40) }), base);
+  assert.throws(() => closeoutPrdBase({ ...merged, base: { ...merged.base, sha: 'invalid' } },
+    { repository, protectedBranch: 'main', expectedNumber: 7, expectedHead: head, laneBase: base, currentBase: 'c'.repeat(40) }),
+  { reason: 'blocked-closeout-prd-base' });
+  assert.throws(() => closeoutPrdBase({ ...pull, state: 'closed', merged: false },
+    { repository, protectedBranch: 'main', expectedNumber: 7, expectedHead: head, laneBase: base, currentBase: base }),
+  { reason: 'blocked-closeout-prd-base' });
+  assert.throws(() => closeoutPrdBase(pull, { repository, protectedBranch: 'main', expectedNumber: 7,
+    expectedHead: head, laneBase: 'c'.repeat(40), currentBase: base }),
+  { reason: 'blocked-closeout-prd-base' });
+  assert.throws(() => closeoutPrdBase(null, { repository, protectedBranch: 'main', expectedNumber: 7,
+    expectedHead: head, laneBase: base, currentBase: base }),
+  { reason: 'blocked-closeout-prd-base' });
+});
+
+test('END reads only current PRDs when the original plan path was deleted', () => {
+  const baseRevision = 'a'.repeat(40), head = 'b'.repeat(40);
+  const guide = 'guides/prd-tad-adr-mvp-gtm-pr-agent-local-review-publisher-plan.md';
+  const result = verifyCloseoutPrd({ baseRevision, head, cwd: '.' }, (_cwd, ...args) => {
+    if (args[0] === 'diff') {
+      assert.ok(args.includes('--diff-filter=ACMRT'));
+      return `${guide}\0`;
+    }
+    assert.equal(args[1], `${head}:${guide}`);
+    return 'Shared-skill disposition: no-change — no reusable skill source changed\n';
+  });
+  assert.deepEqual(result, { path: guide, disposition: 'no-change', detail: 'no reusable skill source changed' });
 });
