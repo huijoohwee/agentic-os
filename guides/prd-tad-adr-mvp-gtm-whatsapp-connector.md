@@ -61,7 +61,7 @@ next session where the plugin's tools are discoverable, or 14 days, whichever fi
 authority. Implementation of any mapped delta requires explicit scope authorization per the native
 feature inspiration default (`guides/PRD-TAD-ADR-MVP-GTM.md#native-feature-inspiration-default`).
 
-**DIR-WA-01** — Context: the predecessor plan proves a locally runtime-ready WhatsApp Cloud connector
+**DIR-WA-01** — Context: the predecessor plan records local runtime proof for the WhatsApp Cloud connector
 while the host plugin surface is unverified and no fleet ownership join exists for the integration.
 Intent: one operator can trace a WhatsApp delivery route to exactly one owner per capability with a
 verified-or-gap contract. Directive: author the joined integration record, resolve ownership in the
@@ -342,9 +342,9 @@ delivery remains the predecessor's closed, guarded workflow. Rollback: reviewed 
 | Layer | Component | File / Module | Local rung | Delivered rung |
 |---|---|---|---|---|
 | Integration spec | this record | `guides/prd-tad-adr-mvp-gtm-whatsapp-connector.md` | spec-complete | undocumented |
-| Connector | WhatsApp Cloud | `agentic-gateway:connectors/whatsapp-cloud.mjs` | runtime-ready (predecessor evidence, its revision) | undocumented |
-| Connector | Webhook verifier | `agentic-gateway:connectors/whatsapp-webhook.mjs` | runtime-ready (V4 recheck pending) | undocumented |
-| Registry | Shared MCP tools | `agentic-gateway:mcp/tools-messaging.mjs` | runtime-ready (predecessor evidence) | undocumented |
+| Connector | WhatsApp Cloud | `agentic-gateway:connectors/whatsapp-cloud.mjs` | not runtime-ready here (predecessor E1–E4 at its revision) | undocumented |
+| Connector | Webhook verifier | `agentic-gateway:connectors/whatsapp-webhook.mjs` | not runtime-ready here (predecessor V4 recheck pending) | undocumented |
+| Registry | Shared MCP tools | `agentic-gateway:mcp/tools-messaging.mjs` | not runtime-ready here (predecessor E2 at its revision) | undocumented |
 | Host transport | channel plugin | host-owned | undocumented (G1) | undocumented |
 
 ### Deploy Boundary Register
@@ -526,8 +526,8 @@ receipt; window: 14 days. **Execution-integrity VCCs**: VCC-2 (receipt before ob
 
 ## Readiness, gaps, and next action
 
-**Readiness statement:** locally `spec-complete` for this join only; the connector's `runtime-ready`
-rung belongs to the predecessor at its own revision and is not re-earned here. Delivered remains
+**Readiness statement:** locally `spec-complete` for this join only; the connector's runtime rung
+belongs to the predecessor at its own revision and is not re-earned here. Delivered remains
 `undocumented`; no deployment, send, or demand evidence exists.
 
 | Gap | Missing evidence | Owner | Recheck trigger |
