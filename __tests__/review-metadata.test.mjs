@@ -142,6 +142,9 @@ test('END binds its PRD comparison to the exact open PR, lane, and protected bas
   assert.throws(() => closeoutPrdBase(pull, { repository, protectedBranch: 'main', expectedNumber: 7,
     expectedHead: head, laneBase: 'c'.repeat(40), currentBase: base }),
   { reason: 'blocked-closeout-prd-base' });
+  assert.throws(() => closeoutPrdBase(null, { repository, protectedBranch: 'main', expectedNumber: 7,
+    expectedHead: head, laneBase: base, currentBase: base }),
+  { reason: 'blocked-closeout-prd-base' });
 });
 
 test('END reads only current PRDs when the original plan path was deleted', () => {
