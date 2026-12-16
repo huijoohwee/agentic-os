@@ -46,13 +46,14 @@ verified pre-swap dependency stage after HEAD movement, a fresh exact plan may c
 source hashes, object alternates, live target and staged manifests still match; it preserves the original
 plan and binds the new head/plan in the existing operation. Any partial swap or other drift stays blocked.
 
-MVP acceptance: **AC-S11** reconcile accepted native requests with registry/payload absence and protected
-versions/data; **AC-S12** verify detached-payload recovery/locators while preserving path-dependent native
-receipts; **AC-S13** check tool capabilities and peak space before copying, then reconcile net allocation
-including evidence/staging and exclude prior cleanup; **AC-S14** bind dependency alternates, reject drift and keep Git compaction fail-closed; **AC-S15** resume a verified pre-swap copy after HEAD-only movement under fresh plan, identical lock inputs/manifests, and idle checks; reject other drift. Review these cases against private
-artifacts `macintosh-hd-reclaim-20261003` (14.84 GiB selected allocation removed) and
-`quarantine-reclaim-20261004` (1.23 GiB net after recovery); keep their final verification receipts.
-Archive bytes/modes/links passed; application/provenance restoration remains untested. Local observations
+MVP acceptance: **AC-S11** reconciles accepted native requests with registry/payload absence and protected
+versions/data; **AC-S12** verifies detached-payload recovery and locators while preserving path-dependent
+receipts; **AC-S13** checks tool capability and peak space before copying, then reconciles net allocation
+including evidence/staging and prior cleanup; **AC-S14** binds dependency alternates and rejects drift;
+**AC-S15** resumes a verified pre-swap copy only after HEAD-only movement with a fresh plan, unchanged
+lock inputs/manifests, and idle checks. Review these cases against exact operation receipts and recovery
+manifests. The observed archive run passed bytes, modes, and links; application/provenance restoration
+remains untested. These observations do not establish cross-device performance or promised savings.
 establish no cross-device benchmark or promised saving. Budget: four existing files, under 20 KiB changed,
 45 active minutes, zero new modules, dependencies or always-load bytes; measure actual net reclaim separately.
 GTM: measure phase/restore costs before another pass; retain eligible warm caches when eviction costs more.
@@ -69,12 +70,20 @@ no dependencies, polling, background worker or recurring job. The operator must 
 and stop writers across the shared clone before applying. `--stopped` records that assertion; the shared
 cleanup lock coordinates cooperative callers but cannot exclude uncooperative processes.
 
-Choose the effect from the measured target. Before `kind=git`, compare a complete `git-objects` report
-with `git count-objects -v`; zero `prune-packable` objects and zero `size-garbage` do not justify a
-repack that also retains a recovery copy. [`git gc`](https://git-scm.com/docs/git-gc) does not retire
-custom quarantine payloads, and [`git worktree prune`](https://git-scm.com/docs/git-worktree) removes
-stale worktree administration, not the checkout data. Use the exact `dependencies` plan below for a
-quarantined `projection/node_modules`; deleting a projection requires separate lifecycle retirement authority.
+Choose the effect from a complete report for the exact target and its owner. Whole-repository size alone
+does not establish reclaimable bytes. Keep object-store compaction, worktree-registration cleanup,
+quarantine compression, and lifecycle retirement as distinct effects with their own evidence. A compaction
+that retains a recovery copy must include that copy in net-benefit accounting. Compression preserves a
+projection; retirement removes it and requires separate lifecycle authority.
+
+### Reference implementation: Git diagnostics
+
+For a Git object-store target, compare a complete `git-objects` report with `git count-objects -v` before
+planning compaction. Zero `prune-packable` objects and zero `size-garbage` do not justify a repack that
+retains another recovery copy. [`git gc`](https://git-scm.com/docs/git-gc) does not retire custom
+quarantine payloads. [`git worktree prune`](https://git-scm.com/docs/git-worktree) removes stale worktree
+administration, not checkout data. For a retained dependency projection, use the exact `dependencies`
+plan below; projection retirement remains a separate lifecycle effect.
 
 ```sh
 node bin/agentic-os-storage.mjs plan --repository=/absolute/repository --kind=git > /private/git-plan.json
@@ -305,9 +314,9 @@ the same current inventory, without claiming scan-time or disk savings. Sprint b
 files, under 20 KiB changed, zero new modules/dependencies/always-load bytes, one focused check and one
 affected repository check.
 
-Observed Graph read-only sample on 2026-10-18 (280 operations, 3 follow-ups): output fell from 57,112
-to 1,181 bytes (97.9%). One process run measured 283 ms versus 146 ms; this includes startup and does
-not establish scan-time or disk savings.
+One local read-only inventory sample (280 operations, 3 follow-ups) reduced output from 57,112 to
+1,181 bytes (97.9%). A single process run measured 283 ms versus 146 ms including startup; it does not
+establish scan-time or disk savings.
 
 GTM: use compact output for summaries and handoffs; retain the detailed inventory when a native plan or
 restore requires exact record evidence. No storage effect or cleanup decision follows from this flag.
@@ -327,7 +336,7 @@ its plan, catalog record and verified restore receipt. Native verification runs 
 is temporary verification, not installation into a checkout. Restore refuses existing destinations,
 store-internal destinations, aliases and changed payloads. A failed restore retains its partial copy;
 choose another new directory after diagnosis. Live Git refs, reflogs, packages, databases, pinned offline
-data and active graph output roots remain owned by their applications. Recovery records contain enough
+data and active application output roots remain owned by their applications. Recovery records contain enough
 manifest and original evidence to support manual recovery if the source clone becomes unavailable;
 the command currently requires the original clone and its immutable operation receipts.
 

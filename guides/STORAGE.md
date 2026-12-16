@@ -30,10 +30,10 @@ gtm_revision: "1.12.0"
 disk and cache diagnosis, economical maintenance, compaction and recoverable effects; see
 [quarantine triage](STORAGE-QUARANTINE-INVENTORY.md).
 
-Large collaboration-ledger revisions left as loose Git objects and quarantined dependency installations
-can consume GiB in a small product repository. Reduce allocated storage while preserving source, recovery
-objects, refs, reflogs, and original quarantine receipts. Existing lifecycle cleanup still owns retirement
-and quarantine; storage maintenance does not infer integration, retirement or deletion authority.
+Large ledgers, loose Git objects, and retained dependency projections can consume substantial storage.
+Use owner reports to identify the exact target while preserving source, recovery objects, refs, reflogs,
+and quarantine receipts. Lifecycle owners retain authority for retirement; storage observations do not
+infer integration, retirement, or deletion authority.
 
 ## Economic maintenance order
 
@@ -80,7 +80,7 @@ same volume, and removes the retained original only after readback. Require `con
 other writers stopped through completion. Measure restore/check time only when the tree is needed;
 never run this on every checkout or infer deletion authority.
 
-GTM: One Commerce quarantine sample on 2026-11-11 compressed 8,705 entries (937,218,102 logical bytes)
+GTM: One local quarantine sample on 2026-11-11 compressed 8,705 entries (937,218,102 logical bytes)
 from 959,299,584 to 325,287,936 allocated bytes: 634,011,648 net bytes in about 13 seconds. Its
 receipt verified the original manifest and preserved quarantine metadata. Restore time and volume
 free-space change were not measured; this single host sample is not a performance guarantee.
@@ -92,14 +92,12 @@ memory or logical file size with disk allocation.
 
 ## Storage diagnosis — STORAGE-001@1.1.0
 
-PRD: distinguish retained archives from live Git objects before recommending expensive maintenance.
-The 2026-09-14 Graph observation measured 34.5 GiB in `.git`, including 34.19 GiB in
-`agentic-user-authorized-archive`; it is historical. On 2026-12-16, a local Graph checkout measured
-44.8 GiB before and 42.5 GiB after three exact quarantine dependency compressions. Final `.git` size
-was 40.1 GiB: 37.9 GiB across 33 present cleanup-quarantine projections, 1.69 GiB of storage-operation
-state and 123 MiB of Git objects. Three receipts reported 2,407,161,856 net allocated bytes; a prior
-200,000-entry scan was partial, and volume-free-space gain was not isolated. These are local observations;
-demand, cash savings and cross-device performance remain unmeasured.
+PRD: distinguish retained recovery data from live Git objects before selecting maintenance. A total
+checkout or `.git` size is a discovery signal, not a diagnosis or reclaimable-byte estimate. Use a
+complete category report to identify the exact owner and target; record scan scope, coverage, allocated
+bytes, retained recovery cost, and effect receipts with that operation. Target-specific evidence belongs
+with its report and receipt, not in reusable policy. One local measurement does not establish demand,
+cash savings, or cross-device performance.
 
 TAD/ADR: extend the existing storage CLI with a metadata-only report and one on-demand module.
 Shallow discovery is the default. Recursive accounting is explicit, globally bounded and never opens
@@ -184,14 +182,14 @@ Acceptance/evidence plan for this successor (PRD → TAD/ADR → MVP):
   refusals are exercised by `node --test __tests__/storage-report.test.mjs`; run `npm run check` for
   affected storage/recovery, packaging and repository contracts. CI binds the final committed candidate.
 
-GTM: pilot this command on the existing Graph archive; report actual elapsed time and coverage.
+GTM: pilot this command on one exact, owner-approved retained archive; report elapsed time and coverage.
 Resource savings and restore correctness are not established by diagnostics. No automatic archive
 import, expiry or Git repack follows from the report. Source owners: `bin/agentic-os-storage.mjs`,
 `bin/agentic-os-storage-report.mjs`, `__tests__/storage-report.test.mjs`; original retention/protection
 contracts remain owned by the existing storage and cleanup modules. This adds one lazy CLI module,
 zero runtime dependencies and zero always-loaded documentation bytes.
 
-Pilot evidence (2026-09-14, macOS arm64/Node 24, authoring surface): Graph shallow discovery took
+Pilot evidence (2026-09-14, macOS arm64/Node 24, authoring surface): shallow repository discovery took
 38 ms for 50 nodes; the selected Git-object scan took 79 ms and completed that row (1,050 nodes,
 92,872,704 allocated bytes). The archive scan reached its 20,000-node cap in 757 ms and correctly
 returned partial coverage. All three read zero payload bytes. These single-run observations are not
@@ -288,10 +286,10 @@ existing storage receipts.
 
 GTM: pilot one exact cache report and compare elapsed time, visited entries and filesystem
 availability with the prior shallow view. Do not claim speedup, resource or monetary savings from
-one observation, or infer deletion savings from allocated size on APFS. A 2026-09-23 local pilot on
-Graph Canvas `.vite` scanned 1,691 entries in 67 ms with zero payload bytes read; the selected row
-completed, its parent coverage stayed partial, and it granted no cleanup authority. These are
-single-run diagnostic observations, not a benchmark or an eviction receipt.
+one observation, or infer deletion savings from allocated size. A 2026-09-23 local development-cache
+scan visited 1,691 entries in 67 ms with zero payload bytes read; the selected row completed, parent
+coverage stayed partial, and the report granted no cleanup authority. This is a single-run diagnostic,
+not a benchmark or an eviction receipt.
 
 ## Retiring development data — STORAGE-001@1.4.0
 
@@ -398,8 +396,8 @@ recent activity: folder age was unsuitable. Backup readback passed; app-level re
 | Backup and full readback | 25.83 seconds |
 | Final serial native pass, 1,709 requests | 1,656.70 seconds |
 
-Private evidence is retained in the workspace artifact `codex-session-retirement-20260925`:
-`REPORT.md`, `final-verification.json`, `backup-verification.json` and per-effect receipts. The final
+Private evidence remains with the exact operator run: report, final-verification, backup-verification,
+and per-effect receipts. The final
 pass excludes earlier batches and discovery; it is not total operator time. A four-request concurrency
 trial showed no observed improvement and was discontinued. These are historical observations, not
 cross-device benchmarks, application recovery proof or cash savings.
@@ -421,169 +419,44 @@ justifies that cost. Demand, willingness to pay, support cost and monetary savin
 
 See [Storage recovery and retirement](STORAGE-RECOVERY.md) for the exact retirement, preservation and recovery procedures.
 
-## Local artifact cache triage — STORAGE-001@1.11.0
+## Local artifact and cache triage — STORAGE-001@1.11.0
 
-PRD: reduce oversized local artifacts at low measurement cost without losing Graph-owned evidence.
-Run a content-free exact-child report first; scope any later history comparison to that selected child.
+PRD: distinguish rebuildable caches, retained evidence, and application state with the lowest complete
+observation. A large path or reachable Git object does not establish obsolescence, ownership, or recovery.
+
+TAD: begin with a bounded, content-free report of the exact directory. Deep-scan one selected child only
+when it changes the decision. Record coverage, logical and allocated bytes, elapsed time, visited entries,
+and content bytes read. A partial scan is not a full-size estimate; an allocated-byte change does not
+prove equivalent volume free-space gain.
+
+ADR: use the owning verifier or lifecycle operation for effects. Hash only an exact, owner-approved target
+when content identity changes the recovery decision. Bind retirement to its manifest and retain the plan,
+journal, authorization, and effect receipt. A reachable object can establish byte recovery from that object
+store; it cannot establish that a path is obsolete or disposable. Names, age, size, ignore rules, and hashes
+alone grant no removal authority. Keep offline data when verified rebuild or restore costs exceed measured
+benefit.
+
+### Reference implementation: on-demand storage report
 
 ```sh
 node /absolute/path/to/agentic-os/bin/agentic-os-storage.mjs report \
-  --directory=/absolute/workspace/.workspace/.artifacts --deep \
+  --directory=/absolute/workspace/artifacts --deep \
   --name=<exact-child> --max-entries=100000 --max-ms=15000
 ```
 
-Use `selectedChildComplete` and the selected row's `status` for coverage; top-level `status=partial`
-is expected when siblings were not selected. Record logical/allocated bytes, elapsed time, visited
-entries and `contentBytesRead`. This report grants no authority or reclaimable-byte estimate. Begin
-with default bounds and raise them only for that child; rerun after material changes, not on every
-invocation. A local 2026-10-21 report covered 45,913 entries in 561 ms, observed 657,522,771 logical
-and 488,681,472 allocated bytes, and read zero content bytes.
-The full local artifact-root pass covered 88,605 entries in 2,474 ms and observed 1,755,042,686 logical
-and 1,146,216,448 allocated bytes, with zero content bytes read. This is filesystem allocation, not
-exclusive physical use or expected deletion savings.
+Use the selected child's completeness and status. Record elapsed time, visited entries, logical and
+allocated bytes, and `contentBytesRead`. Start with default bounds; raise them only for the exact child.
+Repeat after material change, not on every invocation. Reports grant no effect authority or reclaimable
+byte estimate.
 
-An exact match to a locally reachable Git blob proves byte recovery from that object database only;
-it does not prove the current path is obsolete or that its owner permits deletion. Hash only a
-selected target when it changes an owner-approved recovery decision. A one-time broader survey took
-18.6 seconds to hash 79,308 files (1,755,025,388 bytes), finding 1,442 matches (211,779,584 allocated
-bytes). Existing artifact policy preserves records, so history matches alone are never deletion
-candidates. If an owner explicitly approves a retirement, bind it to the exact manifest digest and
-listed paths; retain that manifest, plan, per-file journal and effect receipt under
-`.git/agentic-os-storage/<planDigest>/`. Approval does not carry to a later manifest or authorize Git
-object pruning. Do not repeat the full scan while inputs and refs are unchanged. Hashing, allocated
-size and local history do not establish independent backup or physical space savings.
+MVP: **AC-S17** exact-child scans stay bounded, read no payload bytes for metadata-only reports, and state
+coverage; partial results are not presented as full size or reclaimable bytes. Content matches never imply
+disposal. Reuse existing storage and lifecycle owners; add no index, cache, module, dependency, timer, or
+always-load guidance.
 
-One owner-approved retirement on 2026-10-21 unlinked 1,442 exact paths (283,734,034 logical bytes;
-211,783,680 allocated bytes) after approval of manifest
-`16d72202432a16d8bbc5d2a96f4a74e87ec7c36e858d372e60d3ad9a0e2b78ea`. The complete artifact-root
-report observed allocated bytes drop from 1,146,216,448 to 934,432,768; `statfs` available bytes
-rose by 193,130,496 during the same interval. These are observed values, not isolated causal savings.
-Plan issuance through final receipt took 67 seconds, including reconciliation; the operation read
-567,468,068 content bytes for two exact verification passes. The zero-content metadata reports took
-4,818 ms before and 1,240 ms after. These are execution measurements, not performance guarantees.
-The durable receipt is `.git/agentic-os-storage/a2e096975b522dad70d30590ca13c2106a19b0fb34219bbc90abe1bdf85f4d39`.
-
-A follow-up in-place compression on the remaining largest child,
-`.artifacts/agent-observability-economy-20260916`, preserved its 44,966-entry, 379,442,549-byte
-manifest (`3abaee99a92a5f4f1b6d7b02958ac35400f76c6dc4a25cccc9c76f9bef0a9028`) and reclaimed only
-24,576 allocated bytes from 283,254,784 (<0.01%) in 122.9 seconds from plan issue through receipt.
-The post-operation exact-child metadata report took 345 ms, visited 44,966 entries and read zero
-content bytes. A complete artifact-root metadata pass then observed 87,163 entries, 1,471,308,732
-logical bytes and 934,408,192 allocated bytes in 2,179 ms, also reading zero content bytes. The
-receipt is `.git/agentic-os-storage/241df790267c6d1c072ea8f12d4244460d96d76cd86aa47e26401ec87f369633/receipt.json`.
-Do not repeat compression on unchanged contents; only reconsider after material new uncompressed
-data arrives. For larger savings, fix the owning generator or pursue a separately approved exact
-retirement after confirming its recovery path. Both reports are observations without snapshot consistency.
-
-### Remaining local state audit — 2026-10-21
-
-The next largest paths are not interchangeable cache candidates. Before the exact retirement below,
-`.git/agentic-os-cleanup-quarantine` accounted for 115,609,600 allocated bytes across 14,397 visited
-entries (81,012,550 logical bytes). Its largest exact coordinate accounted for 8,534,133 logical and
-10,059,776 allocated bytes across 753 entries. That recovery branch tip was not in local `main`, and
-the quarantined worktree's Git pointer no longer resolved after its original worktree was removed.
-
-After explicit owner approval, retirement plan `e0c48e7c0af1023d4e613611bd4b2943dad487f03c078579312a6783d699827e`
-removed only coordinate `2a8cfe25b720eb5f0b437e663f535b1e2d3f28dc53b0c5f120057f398da1a732`.
-Its receipt records 8,458,243 logical bytes unlinked, recovery bytes discarded, registration retained,
-and no branch-ref or object-database mutation. `du -sk` observed the quarantine directory fall from
-112,900 KiB to 103,180 KiB (9,953,280 fewer allocated bytes); this does not prove physical free-space
-increase. Available volume space was lower at the later observation. The durable receipt is
-`.git/agentic-os-cleanup-quarantine/2a8cfe25b720eb5f0b437e663f535b1e2d3f28dc53b0c5f120057f398da1a732/retirement.json`.
-
-The next largest projection was coordinate
-`5741fa0ac15897a5ea051967f7e7baa8511c83ff077c3814a00b1579f1204fb8`: 8,444,465 logical bytes,
-751 entries and 9,820 KiB allocated. Its branch existed in local and remote-tracking refs but was not
-an ancestor of local `main`. After separate explicit owner approval, plan
-`12e83bee7f8cea54d1c210e456a57abe637d1dd3c7cb4d0ae8b7e318119b6e82` retired only that coordinate.
-Its receipt confirms registration and branch refs retained and no object-database mutation. `du -sk`
-observed the quarantine directory fall from 103,180 KiB to 93,468 KiB (9,945,088 fewer allocated
-bytes); physical free-space increase is not proven. The receipt is
-`.git/agentic-os-cleanup-quarantine/5741fa0ac15897a5ea051967f7e7baa8511c83ff077c3814a00b1579f1204fb8/retirement.json`.
-
-After separate explicit owner approval, plan
-`8adda321b8a49bc5b8f8c9c6a7887ae2b2f063cfdab2ba00066d5901173ffd2b` retired only coordinate
-`8ce65881c0dedcfdaffe2b4d5a2d1c65754e10d7ca27d0afabf6e6816b74b929`. The bound projection had
-digest `c3042324541e0c8abad221ef245083d8428bfcca592f2938309f2259b67ceca5`, 748 entries and
-8,343,472 logical bytes; `du -sk` measured its projection at 9,708 KiB before retirement. The receipt
-records those logical bytes unlinked, recovery data discarded, registration and branch refs retained,
-and no object-database mutation. `du -sk` observed the quarantine root fall from 93,468 to 83,868 KiB
-(9,600 KiB less); this does not prove physical free-space increase. The receipt is
-`.git/agentic-os-cleanup-quarantine/8ce65881c0dedcfdaffe2b4d5a2d1c65754e10d7ca27d0afabf6e6816b74b929/retirement.json`.
-
-After separate explicit owner approval, plan
-`b5953953da3970457bb3ba5ee126b4911cffd2467be083de64211ac2f0a1eda9` retired only coordinate
-`5636396a8c4ed78c562276f1526f734f190a75a92aee31c79dfcba1cea3d5fc1`. The bound projection had
-digest `32797649b89f3535fa32b3ba3cb9a8ccbb2919698ebaf17a4c1260f910f1ef48`, 748 entries and
-8,314,312 logical bytes; `du -sk` measured it at 9,572 KiB before retirement. The receipt records
-recovery data discarded, registration and branch refs retained, and no object-database mutation.
-`du -sk` observed the quarantine root fall from 83,868 to 74,300 KiB (9,568 KiB less); physical free
-space increase remains unproven. The receipt is
-`.git/agentic-os-cleanup-quarantine/5636396a8c4ed78c562276f1526f734f190a75a92aee31c79dfcba1cea3d5fc1/retirement.json`.
-
-Two larger remaining projections, coordinates `4b73b84c47d82b1ec6f4a70ce06e8c1ea1a56ac6e48000dbbaebeac944d505f6`
-and `683477102aa12521e6348bece7fafd49628b303dd937330d04205c07d9d224c5`, measured 9,132 KiB and
-8,676 KiB allocated respectively. The exact retirement planner refused both with
-`retirement-evidence`: each detached registration's `HEAD` log records only its initial commit and
-does not bind a lane ref. The first projection manifest is `f19470840fd3f04c0ff43898d2af1f727c29c020d08bb2ebdbba621679850ab8`
-(735 entries, 7,897,102 logical bytes); its detached HEAD is `3846c48dba4b40702451640e3e78e6bcc91408f4`.
-The second manifest is `59e8fcf4ab18cb667ae11a4923cd894851e70086c0f57c73c54cab36772155d4`
-(713 entries, 7,478,179 logical bytes); its detached HEAD is `1d3e803f9c28c33ab41f3bf6755e760426e1c956`.
-Their operation records contain no branch field, and 375 and 528 local/remote refs respectively
-contain those commits. The old checkout path names are hints only. Without an authoritative record
-binding a lane ref to each projection, the tool cannot prove which branch owns it. A fresh fetch showed
-both detached HEAD commits are ancestors of `origin/main` at `1e9c972bc0ffc85dff0e528792b8a2ba0610485f`.
-For each projection, the retained index exactly matches its detached HEAD tree, the projection matches
-that index, and Git reports no untracked or ignored files. Thus no working-tree file changes outside
-those committed trees were observed. The old checkout directories are absent and neither appears in
-`git worktree list`. Even from the clean canonical `main`, the exact retirement planner still refuses
-both coordinates with `retirement-evidence`: the detached HEAD logs do not bind a lane ref. Keep both
-intact; do not infer source-lane ownership from commit ancestry or path names, and do not bypass the
-owner planner. Resume only if the owner supplies verifiable source registration evidence or the owner
-adds a reviewed merged-snapshot retirement path, then generate a fresh exact plan and obtain separate
-approval. Four approved retirements unlinked 33,560,492 logical bytes total; the quarantine root's measured allocation
-fell from 112,900 to 74,300 KiB. This cumulative local observation does not establish volume-level free space.
-
-A complete metadata-only report of the canonical repository covered 26,052 entries in 768 ms,
-observed 869,036,032 allocated bytes and read no content. It found no cache or generated-output
-category. A name-targeted scan found no `.cache`, `__pycache__`, test-cache or bundler-cache paths;
-the only dependency directory found was `node_modules` at 4,644,864 allocated bytes across 1,145
-entries. Keep it for offline use: removing it offers less than 5 MB and would require a verified
-locked reinstall before builds or checks can run.
-
-The configured npm cache was a larger, separate local target. Before maintenance, `/Users/huijoohwee/.npm/_cacache`
-used 3,037,060 KiB allocated. `npm cache verify` ran offline in 6.115 seconds, verified 2,818 content
-entries (2,074,524,477 bytes), collected 323 garbage entries (1,008,884,486 logical bytes), and
-checked 3,483 index entries. Afterward, `_cacache` used 2,045,412 KiB, an observed allocation drop
-of 991,648 KiB; the whole `.npm` directory dropped from 3,898,048 to 2,906,396 KiB. Retain the
-verified remaining cache for offline installs. This used npm's integrity-checking garbage collector,
-not a full cache clean; [npm documents `cache verify`](https://docs.npmjs.com/cli-commands/cache.html)
-as usable offline and as collecting unneeded data. These local size samples do not guarantee a
-volume-level free-space increase.
-
-`.git/agentic-runtime/models` accounts for 639,447,040 allocated bytes for one local GGUF model.
-The runtime docs treat model provisioning as optional and do not establish an automatic or offline
-rehydration path. Preserve this model for local/offline use until its owner identifies a verified
-replacement or explicitly approves losing it. Do not read or compress the full model merely to test
-for savings while that recovery requirement remains unresolved; first establish an owner-approved
-replacement and a worthwhile expected gain.
-
-The repository's Git object directory accounts for 10,932,224 allocated bytes; `git count-objects -v`
-reports 355 loose objects, three packs, zero prune-packable objects and zero garbage. Git pruning has
-no measured target here, and repacking this small store would add work without a demonstrated material
-gain. The enclosing `Documents/GitHub/.workspace` repository's object directory accounts for
-247,177,216 allocated bytes across four packs, with 10 loose objects and zero prune-packable objects
-or garbage. Its storage is workspace state; the count shows no unreachable-object cleanup target.
-Repacking could consolidate packs, but the existing safe path retains a full recovery pack, so first
-measure a material reason to expect savings. Recheck only after material object growth. These findings
-are local observations, not new retention policy or deletion authority.
-
-MVP: **AC-S17** exact-child triage reports bounded metadata, zero content bytes and explicit coverage;
-history matches never imply disposal. Reuse the existing report command, with no index, cache, module,
-dependency, timer or always-load addition. Compare elapsed time, visited entries and content bytes;
-the samples above are local observations, not promised performance or savings.
-
-See [Storage recovery and retirement](STORAGE-RECOVERY.md) for the exact retirement, preservation and recovery procedures.
+GTM: compare net allocated bytes with scan, verification, recovery, and rebuild effort for each authorized
+target. Measurements support that operation only; they establish no general performance, demand, or
+monetary claim.
 
 ## MVP — reference implementation
 
