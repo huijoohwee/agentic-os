@@ -19,6 +19,7 @@ Adapter-only; no live runner/App/model or review receipt.
 Changed: lib/local-review-publisher.mjs; __tests__/review-metadata.test.mjs;
 guides/LOCAL-REVIEW-PUBLISHER.md; guides/prd-tad-adr-mvp-gtm-pr-agent-local-review-publisher-plan.md.
 Inherited claims unchanged. Fake adapters; exact-head test and budgets CI required.
-Open: secure distinct App/model/policy and installation; exact-head COMMENT and
-separate owner approval remain. LAR-10 unverified; $0 provider spend; hardware
-cost unknown.
+KIV/future roadmap: install secure distinct App/model/policy and launch the
+runner for exact-head COMMENT. LAR-10 and hardware cost remain unverified; no
+provider spend occurred. Future source promotion still needs separate owner
+approval.
