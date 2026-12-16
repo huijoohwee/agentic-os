@@ -154,11 +154,12 @@ export function completeToolkitRun(record, request, limits, at) {
   return touch(record, limits, at);
 }
 
-function sameEvaluationRequest(evaluation, operationId, evidence) {
-  return evaluation.operationId === operationId && same(evaluation.subjectEvidence, evidence);
+function sameEvaluationRequest(evaluation, operationId, evidence, suite) {
+  return evaluation.operationId === operationId && same(evaluation.subjectEvidence, evidence)
+    && (evaluation.suite?.digest ?? null) === (suite?.digest ?? null);
 }
 
-export function reserveToolkitEvaluation(record, { operationId, evidence, limits, at, spanId, subjectDigest }) {
+export function reserveToolkitEvaluation(record, { operationId, evidence, limits, at, spanId, subjectDigest, suite, leaseMs }) {
   if (subjectDigest !== undefined && subjectDigest !== toolkitSubjectDigest(record, spanId)) throw new AgentToolkitBlock('evaluation_subject_changed', 'Evaluation subject changed.');
   if (spanId !== undefined) {
     const span = record.spans.find(s => s.spanId === spanId);
@@ -169,7 +170,7 @@ export function reserveToolkitEvaluation(record, { operationId, evidence, limits
   }
   if (!record.completion) throw new AgentToolkitBlock("run_not_terminal", "Complete the observed run before evaluation.");
   if (record.evaluation.status === "reported" || record.evaluation.status === "unreported") {
-    if (!sameEvaluationRequest(record.evaluation, operationId, evidence)) {
+    if (!sameEvaluationRequest(record.evaluation, operationId, evidence, suite)) {
       throw new AgentToolkitBlock("evaluation_reused", "Evaluation operation identity or source evidence changed.");
     }
     return { record: touch(record, limits, at), replay: true, reservationId: null };
@@ -179,10 +180,13 @@ export function reserveToolkitEvaluation(record, { operationId, evidence, limits
     throw new AgentToolkitBlock("evaluation_busy", "Evaluation is already running.");
   }
   if (record.evaluation.subjectEvidence
-    && !sameEvaluationRequest(record.evaluation, operationId, evidence)) {
+    && !sameEvaluationRequest(record.evaluation, operationId, evidence, suite)) {
     throw new AgentToolkitBlock("evaluation_reused", "Evaluation operation identity or source evidence changed.");
   }
-  if (record.expiresAt <= at + limits.evaluationLeaseMs + limits.storeClaimTtlMs) {
+  const selectedLeaseMs = leaseMs ?? limits.evaluationLeaseMs;
+  if (!Number.isSafeInteger(selectedLeaseMs) || selectedLeaseMs < limits.evaluationLeaseMs
+    || selectedLeaseMs > 10 * 60_000 + limits.storeClaimTtlMs * 2) throw new AgentToolkitBlock('evaluation_lease_invalid', 'Evaluation lease exceeds the suite bound.');
+  if (record.expiresAt <= at + selectedLeaseMs + limits.storeClaimTtlMs) {
     throw new AgentToolkitBlock("run_deadline_capacity", "Run retention cannot cover another evaluation lease.");
   }
   const idempotencyKey = record.evaluation.idempotencyKey
@@ -210,7 +214,8 @@ export function reserveToolkitEvaluation(record, { operationId, evidence, limits
     reservationId,
     idempotencyKey,
     subjectEvidence: evidence,
-    leaseExpiresAt: at + limits.evaluationLeaseMs,
+    ...(suite ? { suite } : {}),
+    leaseExpiresAt: at + selectedLeaseMs,
   };
   return { record: touch(record, limits, at), replay: false, reservationId, idempotencyKey };
 }
@@ -231,11 +236,13 @@ export function commitToolkitEvaluation(record, reservationId, outcome, limits, 
   }
   record.evaluation = {
     status: outcome.status,
-    ...pick(record.evaluation, ['attempts', 'operationId', 'idempotencyKey', 'subjectEvidence'], true),
+    ...pick(record.evaluation, ['attempts', 'operationId', 'idempotencyKey', 'subjectEvidence', 'suite']),
     metric: outcome.metric,
     ...(outcome.status === "reported" ? { score: outcome.score } : {}),
     evidence: outcome.evidence,
     cost: aggregateCosts([outcome.costLog], 1),
+    ...(outcome.caseResults ? { caseResults: outcome.caseResults } : {}),
+    ...(outcome.suiteSummary ? { suiteSummary: outcome.suiteSummary } : {}),
     completedAt: iso(at),
   };
   return touch(record, limits, at);
@@ -251,7 +258,7 @@ export function failToolkitEvaluation(record, reservationId, reasonCode, limits,
   const exhausted = !uncertain && record.evaluation.attempts >= limits.maxEvaluationAttempts;
   record.evaluation = {
     status: uncertain ? "in_doubt" : exhausted ? "unreported" : "pending",
-    ...pick(record.evaluation, ['attempts', 'operationId', 'idempotencyKey', 'subjectEvidence'], true),
+    ...pick(record.evaluation, ['attempts', 'operationId', 'idempotencyKey', 'subjectEvidence', 'suite']),
     reasonCode,
     ...(uncertain ? pick(record.evaluation, ['reservationId', 'leaseExpiresAt'], true) : {}),
     ...(exhausted ? { completedAt: iso(at) } : {}),
@@ -335,8 +342,14 @@ export function appendToolkitSample(cohort, run, limits, at) {
   const sample = sampleFromRun(run);
   const index = cohort.samples.findIndex(candidate => candidate.runId === run.runId);
   const validated = () => {
-    if (sample.quality.status !== 'pending' && cohort.samples.some(candidate => candidate.runId !== run.runId
-      && candidate.quality?.subjectEvidence?.digest === sample.quality.subjectEvidence?.digest))
+    const sampleEvidence = [sample.quality.subjectEvidence?.digest,
+      ...(sample.quality.caseResults?.map(item => item.evidenceRef?.digest) ?? [])].filter(Boolean);
+    const priorEvidence = cohort.samples.filter(candidate => candidate.runId !== run.runId).flatMap(candidate => [
+      candidate.quality?.subjectEvidence?.digest,
+      ...(candidate.quality?.caseResults?.map(item => item.evidenceRef?.digest) ?? []),
+    ]).filter(Boolean);
+    if (sample.quality.status !== 'pending' && (new Set(sampleEvidence).size !== sampleEvidence.length
+      || sampleEvidence.some(digest => priorEvidence.includes(digest))))
       sample.quality = { ...sample.quality, status: 'invalid', reasonCode: 'evidence_reused' };
     return sample;
   };
@@ -395,6 +408,9 @@ export function compareToolkitCohort(cohort, request) {
     coverage: counts(e => ({ population: e.population, excluded: e.exclusions })),
   };
   const hold = reasonCode => Object.freeze({ ...common, status: 'insufficient-evidence', reasonCode, recommendation: 'hold' });
+  const comparableSamples = [...evidence.baseline.samples, ...evidence.candidate.samples];
+  const suiteDigests = new Set(comparableSamples.map(sample => sample.quality.suiteSummary?.digest ?? null));
+  if (suiteDigests.size > 1) return hold('suite_mismatch');
   const enough = predicate => sides.every(k => evidence[k].samples.filter(predicate).length >= request.policy.minSamples);
   if (!enough(() => true)) return hold('trusted_sample_count');
   if (!enough(s => s.quality.status === 'reported')) return hold('quality_unreported');
