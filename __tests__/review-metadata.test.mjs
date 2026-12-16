@@ -143,9 +143,10 @@ test('END binds its PRD comparison to the exact open PR, lane, and protected bas
     base: { sha: base, ref: 'main', repo: { full_name: repository } } };
   assert.equal(closeoutPrdBase(pull, { repository, protectedBranch: 'main', expectedNumber: 7,
     expectedHead: head, laneBase: base, currentBase: base }), base);
-  assert.equal(closeoutPrdBase({ ...pull, state: 'closed', merged: true },
+  const merged = { ...pull, state: 'closed', merged: true, base: { ...pull.base, sha: 'c'.repeat(40) } };
+  assert.equal(closeoutPrdBase(merged,
     { repository, protectedBranch: 'main', expectedNumber: 7, expectedHead: head, laneBase: base, currentBase: 'c'.repeat(40) }), base);
-  assert.throws(() => closeoutPrdBase({ ...pull, state: 'closed', merged: true, base: { ...pull.base, sha: 'c'.repeat(40) } },
+  assert.throws(() => closeoutPrdBase({ ...merged, base: { ...merged.base, sha: 'invalid' } },
     { repository, protectedBranch: 'main', expectedNumber: 7, expectedHead: head, laneBase: base, currentBase: 'c'.repeat(40) }),
   { reason: 'blocked-closeout-prd-base' });
   assert.throws(() => closeoutPrdBase({ ...pull, state: 'closed', merged: false },
