@@ -17,9 +17,13 @@ lifecycle_status: proposed
 Exact-head PR-Agent v0.51.0 COMMENT; pinned procedure, loopback Ollama.
 Adapter-only; no live runner/App/model or review receipt.
 Changed: lib/local-review-publisher.mjs; __tests__/review-metadata.test.mjs;
-guides/LOCAL-REVIEW-PUBLISHER.md; guides/prd-tad-adr-mvp-gtm-pr-agent-local-review-publisher-plan.md.
+lib/dev-release.mjs; bin/agentic-os-completion-close.mjs; __tests__/closeout-prd.test.mjs;
+guides/LOCAL-REVIEW-PUBLISHER.md;
+guides/prd-tad-adr-mvp-gtm-pr-agent-local-review-publisher-plan.md.
 Inherited claims unchanged. Fake adapters; exact-head test and budgets CI required.
 KIV/future roadmap: install secure distinct App/model/policy and launch the
 runner for exact-head COMMENT. LAR-10 and hardware cost remain unverified; no
 provider spend occurred. Future source promotion still needs separate owner
 approval.
+Shared-skill disposition: no-change — this publisher and closeout guard use the
+existing pinned procedure; no reusable skill source changed.
