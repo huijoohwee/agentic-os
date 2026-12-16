@@ -1,62 +1,213 @@
 ---
 title: "Coordinated repository work without repeated closeout"
-doc_type: PRD-TAD-ADR-MVP-GTM
-version: 0.2.0
-continuity_id: AGENTIC-OS-CROSS-REPO-ECONOMY-001
-owner: agentic-os
-date: 2026-11-11
-load_policy: on-demand
-upstream: PRD-TAD-ADR-ADLC-PIPELINE-001
-prd_revision: "0.2.0"
-tad_revision: "0.2.0"
-adr_revision: "0.2.0"
-mvp_revision: "0.2.0"
-gtm_revision: "0.2.0"
+doc_type: "PRD-TAD-ADR-MVP-GTM"
+version: "0.4.0"
+revision: "0.4.0"
+date: "2026-12-16"
+lang: "en"
+frontmatter_contract: "required"
+continuity_id: "AGENTIC-OS-CROSS-REPO-ECONOMY-001"
+owner: "ADLC execution lifecycle"
+lane: "authoring"
+universal_scope: false
+local_rung: "spec-complete"
+delivered_rung: "undocumented"
+load_policy: "on-demand"
+assumption_ids: ["A01", "A02", "A03", "A04"]
+prd_revision: "0.4.0"
+tad_revision: "0.4.0"
+adr_revision: "0.4.0"
+mvp_revision: "0.4.0"
+gtm_revision: "0.4.0"
 ---
 
 # Coordinated repository work without repeated closeout
 
 ## PRD
 
-**Pain:** A coordinated change across repositories can serialize independent edits, checks, approvals,
-main syncs and cleanup, while remote drift triggers repeated whole-task review.
+**Pain.** Coordinated source work can repeat review and checks after drift, omit the current plan from
+the candidate, or leave a reusable skill change without a recorded disposition. END can also keep
+polling an open PR after authorization while protected checks are still running, even when the
+repository supports an exact-head auto-merge or merge queue. A protected skill change can be called
+complete before its automatic projection workflow finishes.
 
-**Outcome:** One bounded execution plan groups independent repo work, requests exact uncovered effects
-together, and limits drift rechecks to the affected repo.
+**Outcome.** Each hosted END binds a changed applicable planning record and one shared-skill
+disposition. END requires the exact protected source refresh only when that disposition is `updated`.
+`no-change` is an explicit, auditable result and creates no synthetic skill edit or refresh wait. For
+an authorized PR with pending checks, END arms provider auto-merge or a tested merge queue only when
+live policy proves the exact required checks and ordering mode; it then returns for an event instead
+of repeatedly polling. Direct merge remains bound to the exact reviewed head and green checks.
 
-### Acceptance
+**Users.** Repository maintainers and agents closing authorized source changes. The work reduces
+avoidable rechecks and repeated wait polling; time savings, adoption, and willingness to pay remain
+unmeasured hypotheses. TTV target: ≤1 minute to receive a local no-change disposition; a supported
+pending PR returns an exact queued/armed state after one policy observation. Measure both from END
+invocation.
 
-- One preflight inventory records each repo's canonical/base head, active lane or PR, paths, dependency
-  order, required checks, and uncovered effects.
-- Reuse one unpublished lane/open PR per repo and one required check run per final candidate. Split only
-  when a real dependency or reserved-path conflict requires it; preserve published history.
-- Batch disjoint edits and checks within resource caps. Merge exact reviewed heads in dependency order.
-- Present all ready exact-effect approvals together. Reuse grants only for the same target, candidate,
-  effect and parameters. Drift refreshes only the affected plan and checks.
-- Sync each repo's canonical branch once after its final merge; perform one cleanup pass after merges,
-  retaining every native per-effect receipt and user-authored byte.
-- Keep protected checks, exact authority, effect separation, delivery gates and fail-closed behavior.
-- Finish authorized unfinished source and affected checks, LAND/publish, then END. Clean but unpublished
-  commits remain unfinished; parking or abandonment requires a separate explicit owner decision.
-- Batch END names finish-and-publish for an exact admitted unfinished lane. It never performs those
-  source edits, invents authority, or treats detached/unmanaged recovery checkouts as admitted lanes.
+Shared-skill disposition: updated — skills/adlc-closeout/SKILL.md
 
-## TAD and ADR
+| Pain-point field | Record |
+|---|---|
+| Pain point / hook | Closeout can repeat checks or omit a reusable update; an END request starts the flow. |
+| Break / fix / close | Missing plan or stale proof blocks; record one disposition and gate refresh conditionally; close after exact evidence and cleanup. |
+| Min-time-resource-max-value | Reuse current closeout and provider-ordering owners; observe ordering only for pending checks; no new service or model call; measure time only after use. |
 
-Reuse START, existing per-lane `complete-adlc`, provider checks and native receipts. No coordinator,
-multi-repo transaction, approval inference, new ledger, module, dependency or service is added: GitHub
-merges, canonical syncs and local cleanup are independent effects and cannot be made atomic. The shared
-runtime prompt is the sole universal rule; consumers use it instead of copying variants.
+### Acceptance criteria and VCCs
 
-## MVP and resource cap
+| ID | Priority | Acceptance criterion | VCC | Evidence reference |
+|---|---|---|---|---|
+| AC01 | Must | START binds an applicable plan, and the exact candidate changes it. | END rejects a candidate without a changed family plan. | `completion-close.test.mjs`; required CI on reviewed head |
+| AC02 | Must | The changed plan records exactly one valid disposition with a reason. | Parser accepts one `updated` path or one `no-change` reason and rejects missing, duplicate, or malformed records. | `governance-contract.test.mjs`; required CI |
+| AC03 | Must | `no-change` does not require or query protected skill-source evidence. | A no-change END records a disposition receipt and proceeds without a remote provider read. | `governance-contract.test.mjs`, `completion-close.test.mjs`; candidate check |
+| AC04 | Must | `updated` names a portable skill present at protected source `main`. | The named path and blob resolve at the exact protected source SHA. | `governance-contract.test.mjs`; protected push workflow |
+| AC05 | Must | An updated skill waits for source checks and refresh on the same current protected push run. | All required jobs succeed for one run/attempt/SHA, and `main` remains at that SHA across verification. | `governance-contract.test.mjs`; protected push workflow |
+| AC06 | Must | Pending, failed, stale, or unbound refresh proof holds END before cleanup. | Cleanup is not called until the exact updated-source proof passes; a bounded wait can resume on the same run. | `completion-close.test.mjs`, `governance-contract.test.mjs`; required CI |
+| AC07 | Must | Refresh evidence grants no generated-source merge, deployment, or rollback authority. | Source promotion and delivery remain separate owner workflows and receipts. | `RELEASE-WORKFLOW.md`; release contract checks |
+| AC08 | Should | Coordinated work reuses valid checks and exact grants, then syncs and cleans each eligible lane once. | Independent effects retain separate receipts; conflicts preserve other lanes and bytes. | `completion-close.test.mjs`; required CI |
+| AC09 | Must | END never polls repeatedly after an exact PR has been authorized and provider auto-merge or a tested merge queue is armed. | Pending checks select `auto` only when live repository identity, auto-merge, required-check names, and either strict fresh-base protection or the profile-selected queue plus merge-group CI are verified. The plan binds repository, PR, head, base, check run IDs, ordering evidence, and digest; apply requires the exact head authorization and preview. Unsupported, stale, failed, or incomplete observations remain waiting or blocked with no merge. Direct squash uses `--match-head-commit=<head>` only after current checks pass; queue submission uses the configured queue merge method and never bypasses it. | `source-promotion.test.mjs`, `completion-close.test.mjs`; exact-head PR checks |
 
-Update existing AOS instructions, release guidance and the native closeout projection with affected tests.
-Keep the always-loaded prompt at its existing 999-byte contract and authored additions below 15 KiB. Use required repo-owned
-checks once on final source; do not add or run broad suites for unchanged repos. No new module,
-dependency, paid capacity or background observer.
+### Demo skeleton
 
-## GTM and rollback
+| Beat | Target bound | Reveal / VCC |
+|---|---:|---|
+| Hook | 10 s | Start one exact END candidate. |
+| Probe | 20 s | Show changed plan and single disposition. |
+| Reveal | 20 s | `no-change` avoids skill-source reads; `updated` binds a path and SHA. |
+| Domain action | 30 s | Show exact-head authorization and one verified auto-merge/queue handoff, or the conservative wait fallback. |
+| Close | 10 s | Show separate receipts, event recheck, and pending delivery boundary. |
 
-Expected benefit is fewer operator waits and redundant checks; time, token and cash savings are unknown
-until compared with another task of similar repo count and change scope. Free/FOSS only. Roll back with
-an ordinary reviewed source revert, retaining prior work and receipts.
+### Product, pain, and economic boundary
+
+The product is a headless closeout contract for local, device, and protected Git work. Offline use can
+prepare the plan and run local checks; protected review and refresh proof pause until network access
+returns. Pending checks use one additional bounded ordering observation only when needed; an armed
+provider merge waits outside the local process and END resumes on a later event. No mobile interface
+or edge runtime is claimed. Use existing portable text and provider adapters; add no model call, paid
+service, runtime dependency, or background worker.
+
+The nearest alternative is the existing per-repository closeout performed manually. The increment
+adds conditional refresh evidence, explicit no-change recording, and an event-driven protected-merge
+handoff to that path. Internal use is free
+and FOSS only. No price, first-dollar path, demand, savings, or cash-cost result is claimed. If a
+provider cannot prove zero-cost capacity or deny paid overage, the dependent protected effect remains
+blocked.
+
+## TAD
+
+| Owner | Responsibility | Interface and boundary | VCC / evidence |
+|---|---|---|---|
+| Lifecycle runtime | Bind the changed plan, parse one disposition, gate cleanup, and select one safe provider merge-ordering mode. | Local Git diff and existing provider adapter; no skill-source read for `no-change`; no ordering observation after checks have passed. | AC01–AC03, AC06, AC09 |
+| GitHub merge owner | Arm auto-merge/queue for one exact head only after explicit authority and live policy proof. | Reuse `sourcePromotionOrdering`, monotonic check progress, squash preference, and exact `--match-head-commit`; queue policy controls queued merge method. | AC09 |
+| Portable skill catalog | Own reusable operator guidance and validate its exact source revision. | A changed skill must exist at protected `main`; names use portable `skills/<name>/SKILL.md`. | AC04–AC05 |
+| Projection owner | Run the automatic source comparison and expose its refresh result. | Refresh is required only for a changed reusable skill; resulting promotion is separate. | AC05, AC07 |
+| Repository closeout | Merge, sync, and recoverably clean only with exact authorization and receipts. | Each effect is independent, reviewed, and resumable; deploy stays closed. | AC06, AC08 |
+
+### Flow and lifecycle classification
+
+| Flow | Decision |
+|---|---|
+| User journey | Maintainer starts from canonical, inspects the exact candidate, and receives a closeout result. |
+| Workflow | START → LAND → exact review/checks → END → sync → recoverable cleanup; deployment remains separate. |
+| Data | Read plan text, source SHA, workflow/job outcomes, and owner receipts; never read secret values. |
+| Orchestration / harness | Sequential owner workflow; one bounded provider-ordering read arms supported auto-merge/queue and returns for an event. No model or agent loop is added. |
+| Topology | Local headless CLI plus provider read adapter; offline preparation resumes after network is available. No new `/`, `#`, or `@` route. |
+
+Keep the plan, candidate diff, required checks, provider ordering evidence, merge/queue receipt,
+canonical sync, and cleanup receipt bound to exact revisions. On drift, refresh only affected
+evidence. No multi-repo transaction, parallel ledger, approval inference, or duplicate coordinator
+is introduced. Consumers use their pinned Agentic OS owner; they do not copy merge logic. Update
+consumer pins only after the protected owner revision is integrated.
+
+### Budgets, TCO, and boundaries
+
+| Model | Cost boundary | Current proof | State |
+|---|---|---|---|
+| Local/offline authoring | $0 cash and 0 model tokens by design; time is bounded per task. | Local check result; no external call required for `no-change`. | Available |
+| Protected source verification | Existing free/FOSS capacity only; paid plans and overages are prohibited. | Exact provider quota and run evidence required for each effect. Pending checks add one bounded ordering observation; provider waits occur outside the process. | Unknown cost blocks the effect |
+| Projection or deployment | No automatic deployment or projection merge. | Separate source PR, authority, and deploy receipt if later requested. | Closed by default |
+
+Sprint target: 30 active minutes. Cap: 30 active minutes, 32 KiB changed text, two existing modules plus one small helper,
+16k model tokens. Load detailed lifecycle guidance only when needed. External waits state the blocker
+and event that triggers recheck, not a completion ETA. These are planning caps, not measured actuals.
+
+## ADR
+
+Keep the existing closeout state machine and provider read adapter. Parse the disposition from the
+candidate plan; skip remote skill-source proof for `no-change`; for `updated`, require the exact protected
+skill blob and successful jobs from the exact push run. For a pending PR, reuse the existing provider
+ordering and check-progress owners: permit auto mode only when the exact repository, auto-merge setting,
+required checks, and strict fresh-base or selected tested-queue policy are live and valid. Bind the plan
+to exact PR/head/base/check-run IDs and ordering evidence. Apply requires the normal exact-head grant or
+authorization and review preview; use `--match-head-commit` for direct merges. After an auto-merge or
+queue handoff, return a waiting receipt and let GitHub run checks; END resumes on a later event without
+polling. If policy or identity is unknown, keep the existing fail-closed wait. Never use admin bypass,
+rewrite a published head, or substitute branch names for commit identity. This preserves local/offline
+closeout when no shared skill changed and protects the generated projection when one did. A separate
+coordinator or state store would duplicate ownership without making independent repository effects
+atomic. Recovery is to retain the lane and rerun END after exact evidence becomes current.
+
+## MVP
+
+The smallest slice is: a changed plan, one disposition, one protected-source proof only for
+`updated`, plus exact-head auto-merge/queue handoff for pending checks when policy is observable.
+Tests cover supported ordering, unsupported fallback, progress drift, exact-head authorization, and
+no repeat merge after the queue is armed. Cleanup remains held until source integration and applicable
+proof pass. The merged protected CI and refresh run are still required for delivered readiness; the
+current candidate is not production or deployment evidence.
+
+## GTM
+
+### Roadmap
+
+| Phase / outcome | Pain evidence / rank | Reuse / new delta / owner | Prerequisite / exit VCC | Bounds / wait | Stop, recovery / next check |
+|---|---|---|---|---|---|
+| Conditional shared-skill and protected-merge closeout | Repeated checks and missing dispositions are observed failure modes; polling savings are unmeasured. | Reuse completion, provider ordering, and check-progress owners; lifecycle owner. | AC01–AC09; exact candidate checks pass. | 30 active minutes, 32 KiB, existing modules only; wait outside END after exact auto-merge/queue handoff. | Stop on stale SHA or failed job; preserve lane and retry on a new event. |
+
+### Monetization and rollback
+
+This is an internal capability with no external buyer or paid package in this increment. A01: explicit
+disposition reduces missed reusable updates. A02: conditional checks reduce unnecessary provider
+waits. A03: exact run binding makes projection status reproducible. A04: event-driven auto-merge
+reduces repeated END polling and base-refresh cycles when repository policy supports it. All are
+hypotheses until measured over a bounded number of closeouts; no revenue, retention, or time-saved
+claim is made.
+
+Rollback through a reviewed source revert. Retain prior skill pins, open PRs, workflow runs, and
+receipts. Never infer deployment or erase a lane to clear a failed proof.
+
+## C01–C16 coverage
+
+Counts: 16/16 dispositioned; 10/12 applicable covered; 2 deferred; 4 not applicable. Source revision
+for this table is continuity `AGENTIC-OS-CROSS-REPO-ECONOMY-001@0.4.0`; evidence is limited to the
+candidate and named checks until protected runs complete.
+
+| ID | Disposition | Source / revision | Owner | Evidence or explicit gap | Next check |
+|---|---|---|---|---|---|
+| C01 Purpose, user, pain | covered | PRD@0.4.0 | Lifecycle product owner | Manual closeout/recheck pain; magnitude unmeasured. | Measure next 10 closeouts. |
+| C02 Market and timing | not-applicable | GTM@0.4.0 | Lifecycle product owner | Internal workflow only; reviewed 2026-12-16. | Revisit if offered externally. |
+| C03 Offer and alternatives | covered | PRD/GTM@0.4.0 | Lifecycle product owner | Existing manual closeout is the alternative; no paid offer. | Revisit on external buyer evidence. |
+| C04 Product and experience | covered | PRD@0.4.0 | Lifecycle runtime owner | Headless local and protected flow; mobile UI not claimed. | Check offline and network resume. |
+| C05 Architecture and data | covered | TAD@0.4.0 | Lifecycle runtime owner | Existing state machine and provider read seam; no new store. | Check affected contracts. |
+| C06 Quality, security, and AI | covered | TAD/MVP@0.4.0 | Lifecycle runtime owner | Exact SHA/jobs/order proof, fail-closed cleanup; no model call. | Require protected CI. |
+| C07 Decisions and tradeoffs | covered | ADR@0.4.0 | Lifecycle runtime owner | Conditional verifier and exact-head ordering chosen; alternatives recorded above. | Revisit if owner contracts change. |
+| C08 Smallest validated slice | covered | MVP@0.4.0 | Lifecycle runtime owner | Candidate contract checks; delivered rung remains undocumented. | Protected check on exact head. |
+| C09 Acquisition through retention | deferred | GTM@0.4.0 | Lifecycle product owner | No external acquisition or repeat-use evidence; defer until external pilot. | Revisit at first external pilot. |
+| C10 Business operations | covered | TAD/GTM@0.4.0 | Lifecycle maintainer | Existing checks, owner workflows, and receipts. | Review after first protected closeout. |
+| C11 Organization and obligations | not-applicable | TAD@0.4.0 | Lifecycle owner | No new entity, hiring, or external data obligation; reviewed 2026-12-16. | Revisit before public service. |
+| C12 Financial viability | covered | GTM@0.4.0 | Lifecycle product owner | No paid runtime; provider capacity and savings remain unknown. | Verify $0 cap before each effect. |
+| C13 Capital and milestones | not-applicable | GTM@0.4.0 | Lifecycle owner | No funding ask or capitalization; reviewed 2026-12-16. | Revisit if monetized. |
+| C14 ADLC execution | covered | TAD/MVP@0.4.0 | Lifecycle runtime owner | Exact review, check progress, provider ordering, sync, and cleanup boundaries. | Validate protected closeout receipts. |
+| C15 Audience projections | not-applicable | GTM@0.4.0 | Lifecycle owner | No external deck, plan, or financial model; reviewed 2026-12-16. | Revisit before audience handoff. |
+| C16 Learning and next increment | deferred | GTM@0.4.0 | Lifecycle product owner | No bounded-use observations yet. | Review after 10 closeouts. |
+
+## Reference implementation
+
+Non-binding repo paths and names are listed here so the contract remains portable. The lifecycle
+runtime is `agentic-os`; its skill source is `agentic-skills`; the generated projection owner is
+`agentic-gateway`. Relevant files are `lib/shared-skills-closeout.mjs`, `lib/dev-release.mjs`,
+`docs/RELEASE-WORKFLOW.md`, and `skills/adlc-closeout/SKILL.md`. The protected push run requires
+`check`, `test`, and `gateway-refresh`. The shared authoring source is
+`huijoohwee.github.io/guidelines/prd-tad-adr-mvp-gtm-guidelines.md`@3.5.5. Source baselines at START were
+`agentic-os@e3d9ea02b7c3c40f9905b57db493fcd30751c9d2` and
+`agentic-skills@1a5d559025ec909f16d62cbe486be3fca9339ba5`; candidate revisions remain subject to
+their exact protected checks and owner approval.

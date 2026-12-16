@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { integrate, retire, governanceDigest } from '../src/governance.mjs';
 import { effectPlanByteDigest, encodeEffectPlan } from '../src/completion.mjs';
 import { createCostVerifiedTransitionReceipt as createAuthenticatedTransitionOperationReceipt,
@@ -16,6 +17,7 @@ import { validateCompletionCloseArguments, validateCompletionCloseBundle,
   runCoreCloseout } from '../bin/agentic-os-completion-close.mjs';
 import { validateCommandArguments } from '../bin/agentic-os-argv.mjs';
 import { buildCompletionBundleScaffold, validateCompletionScaffoldArguments } from '../bin/agentic-os-completion-scaffold.mjs';
+import { startWorkflow } from '../bin/agentic-os-workflow.mjs';
 
 const REF = 'agent/device/feature';
 const hash = char => char.repeat(64);
@@ -310,6 +312,26 @@ test('END combines selected effects, keeps receipts separate, and leaves product
   f.calls.length = 0; assert.equal(await runAuthorizedCloseout(f.input), 0);
   assert.deepEqual(f.calls, ['classify', 'release']); // Native release is idempotent; local receipts never authorize skipping proof.
 });
+test('cleanup-only GitHub END records no-change without requiring a Skills refresh or Dev release policy', async () => {
+  const head = 'a'.repeat(40), closeoutPrd = { disposition: 'no-change', detail: 'no reusable skill changed' };
+  const events = []; let cleaned = false, summary;
+  const observe = () => ({ ref: REF, head, reviewHead: head, reviewState: 'MERGED', canonicalCurrent: true,
+    sourceComplete: true, mounted: !cleaned, clean: true, cleanupSatisfied: cleaned, closeoutPrd });
+  const blocked = await runAuthorizedCloseout({ ref: REF, expectedHead: head, effects: ['cleanup'], stopped: true,
+    observe, integrate() {}, cleanup: () => assert.fail('cleanup requires Skills proof'), out: line => { summary = JSON.parse(line); } });
+  assert.equal(blocked, 2); assert.equal(summary.nextAction, 'verify-skills-refresh');
+  const code = await runAuthorizedCloseout({ ref: REF, expectedHead: head, effects: ['cleanup'], stopped: true,
+    observe, integrate() {}, verifySkills: () => { events.push('proof'); return { disposition: { kind: 'no-change' } }; },
+    cleanup: () => { events.push('cleanup'); cleaned = true; return { code: 0, receipt: { quarantined: head } }; },
+    readReceipt: async () => null, saveReceipt: name => { if (name === 'shared-skill-disposition') events.push(name); },
+    release: () => ({ released: true }) });
+  assert.equal(code, 0); assert.deepEqual(events, ['proof', 'shared-skill-disposition', 'cleanup']);
+});
+test('GitHub END wires shared Skills proof for every repository and keeps Dev verification optional', () => {
+  const source = readFileSync(new URL('../bin/agentic-os-completion-close.mjs', import.meta.url), 'utf8');
+  assert.match(source, /verifySkills:\s*\(state, wait\) => verifySharedSkillsCloseout/u);
+  assert.match(source, /verifyDev:\s*hasDevReleasePolicy\(profile\.repository\)/u);
+});
 test('END timing diagnostics count observed stages without changing effects or receipts', async () => {
   const f = coreFixture(), metrics = []; let time = 0;
   f.input.now = () => time;
@@ -396,7 +418,8 @@ for (const autonomous of [false, true]) test(`native END binds its plan, merges 
   const oldPath = process.env.PATH;
   try {
     git(root, 'init', '--quiet', '--initial-branch=main'); git(root, 'config', 'user.name', 'Fixture'); git(root, 'config', 'user.email', 'fixture@example.invalid'); git(root, 'config', 'commit.gpgsign', 'false');
-    writeFileSync(join(root, '.agentic-os.json'), JSON.stringify(profile)); writeFileSync(join(root, 'business.md'), 'base\n');
+    const planningPath = 'prd-tad-adr-mvp-gtm-core.md', planning = '---\ndoc_type: PRD-TAD-ADR-MVP-GTM\n---\n# Core task\n';
+    writeFileSync(join(root, '.agentic-os.json'), JSON.stringify(profile)); writeFileSync(join(root, 'business.md'), 'base\n'); writeFileSync(join(root, planningPath), planning);
     if (autonomous) {
       mkdirSync(join(root, '.agentic-os'));
       writeFileSync(join(root, '.agentic-os/autonomous-merge'), 'docs-only\n');
@@ -404,9 +427,17 @@ for (const autonomous of [false, true]) test(`native END binds its plan, merges 
     git(root, 'add', '.'); git(root, 'commit', '--quiet', '-m', 'base');
     const base = git(root, 'rev-parse', 'HEAD');
     git(root, 'init', '--bare', '--quiet', bare); git(root, 'remote', 'add', 'origin', url); git(root, 'push', '--quiet', bare, 'main'); git(root, 'update-ref', 'refs/remotes/origin/main', base);
-    git(root, 'worktree', 'add', '--quiet', '-b', ref, lane); writeFileSync(join(lane, 'business.md'), 'updated\n'); git(lane, 'commit', '--quiet', '-am', 'change');
+    git(root, 'worktree', 'add', '--quiet', '-b', ref, lane);
+    const worktreeId = 'core-e2e';
+    startWorkflow(root, profile.repository, { revision: base, planningPath, worktreeId,
+      execution: { version: 1, checkoutLimit: 1, dependencies: { version: 1, edges: [] } },
+      allocation: { worktreeId, ref, path: lane, baseRevision: base, headRevision: base,
+        writeDigest: 'a'.repeat(64), state: 'active', operation: 'create' } });
+    writeFileSync(join(lane, 'business.md'), 'updated\n');
+    writeFileSync(join(lane, planningPath), `${planning}\nShared-skill disposition: no-change — fixture has no reusable portable skill change\n`);
+    git(lane, 'add', 'business.md', planningPath); git(lane, 'commit', '--quiet', '-m', 'change');
     const head = git(lane, 'rev-parse', 'HEAD'); git(root, 'push', '--quiet', bare, ref);
-    store.put({ ...store.newRecord({ ref, device: 'device', scope: 'core-e2e', base: 'refs/remotes/origin/main', baseSha: base, worktree: lane, writePaths: ['business.md'] }), state: 'published', head, pr: 1 }, root);
+    store.put({ ...store.newRecord({ ref, device: 'device', scope: 'core-e2e', base: 'refs/remotes/origin/main', baseSha: base, worktree: lane, writePaths: ['business.md', planningPath] }), state: 'published', head, pr: 1 }, root);
     const statePath = join(parent, 'provider.json'); writeFileSync(statePath, JSON.stringify({ base, head, ref, bare, realGit, merged: false, merges: 0, strict: false }));
     writeFileSync(join(support, 'git'), `#!/usr/bin/env node\nconst {execFileSync}=require('node:child_process');let a=process.argv.slice(2);a=a.map(v=>v===${JSON.stringify(url)}||v==='origin'&&a.some(x=>['fetch','push','ls-remote'].includes(x))?${JSON.stringify(bare)}:v);try{process.stdout.write(execFileSync(${JSON.stringify(realGit)},a,{encoding:'utf8',input:require('node:fs').readFileSync(0)}));}catch(e){process.stderr.write(String(e.stderr||e));process.exit(e.status||1);}\n`, { mode: 0o700 });
     writeFileSync(join(support, 'gh'), `#!/usr/bin/env node
@@ -415,6 +446,9 @@ for (const autonomous of [false, true]) test(`native END binds its plan, merges 
   let value;if(a[0]==='pr'&&a[1]==='list')value=[view];
   else if(a[0]==='pr'&&a[1]==='merge'){if(a[a.indexOf('--match-head-commit')+1]!==s.head)process.exit(2);s.merged=true;s.merges++;cp.execFileSync(s.realGit,['--git-dir',s.bare,'update-ref','refs/heads/main',s.head]);fs.writeFileSync(p,JSON.stringify(s));process.exit(0);}
   else if(a[0]==='api'&&a[1].endsWith('/pulls/1'))value={number:1,state:s.merged?'closed':'open',merged:s.merged,head:{sha:s.head,repo:{full_name:'example/core'}},base:{sha:s.base,ref:'main',repo:{full_name:'example/core'}},merge_commit_sha:s.merged?s.head:null};
+  else if(a[0]==='api'&&a[1]==='repos/huijoohwee/agentic-skills/branches/main')value={commit:{sha:'f'.repeat(40)}};
+  else if(a[0]==='api'&&a[1].includes('/workflows/validate.yml/runs?')){const sha=new URLSearchParams(a[1].split('?')[1]).get('head_sha');value={workflow_runs:[{event:'push',head_branch:'main',head_sha:sha,repository:{full_name:'huijoohwee/agentic-skills'},path:'.github/workflows/validate.yml',id:83,run_attempt:1,html_url:'https://github.com/huijoohwee/agentic-skills/actions/runs/83',status:'completed',conclusion:'success'}]};}
+  else if(a[0]==='api'&&a[1].includes('/attempts/1/jobs')){const sha='f'.repeat(40);value={total_count:3,jobs:['check','test','gateway-refresh'].map(name=>({name,status:'completed',conclusion:'success',head_sha:sha,run_id:83}))};}
   else if(a[0]==='api'&&a[1].includes('/check-runs'))value={total_count:1,check_runs:[{name:'test',id:9,status:'completed',conclusion:'success',started_at:'2026-11-05T00:00:00Z',completed_at:'2026-11-05T00:01:00Z',app:{slug:'github-actions',id:15368}}]};
   else if(a[0]==='api'&&a[1].endsWith('/branches/main/protection'))value={enforce_admins:{enabled:true},allow_force_pushes:{enabled:false},required_pull_request_reviews:{},required_status_checks:{strict:s.strict,contexts:['test']}};
   else {console.error('unexpected fixture provider call',a);process.exit(3);}process.stdout.write(JSON.stringify(value));
