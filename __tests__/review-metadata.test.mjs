@@ -93,6 +93,7 @@ const reviewAdapters = ({ snapshots = [reviewSnapshot(), reviewSnapshot(), revie
 test('PR-Agent invocation uses a bounded local model without a GitHub token', () => {
   const call = createPrAgentInvocation({ model: localModel, criteria: ['LAR-10'], ...reviewRequest.artifactPaths });
   assert.equal(call.env.CONFIG__FALLBACK_MODELS, '[]'); assert.equal(call.env.CONFIG__ENABLE_AUTO_APPROVAL, 'false');
+  assert.equal(call.env.CONFIG__MAX_OUTPUT_TOKENS, '2000');
   assert.equal(call.env.OLLAMA__API_BASE, localModel.endpoint);
   assert.equal(Object.keys(call.env).some(key => /GITHUB|GH_TOKEN|ACCESS_TOKEN|API_KEY|SECRET|PASSWORD/u.test(key)), false);
   assert.throws(() => createPrAgentInvocation({ model: { ...localModel, endpoint: 'https://remote.example' },
