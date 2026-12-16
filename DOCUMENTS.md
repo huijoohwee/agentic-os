@@ -1,8 +1,8 @@
 ---
 title: "Workspace Document Owners"
 doc_type: "Index"
-version: "1.2.5"
-date: "2026-12-06"
+version: "1.2.6"
+date: "2026-12-16"
 lang: "en-US"
 owner: "agentic-os"
 frontmatter_contract: "required"
@@ -151,7 +151,7 @@ A repeated continuity ID can identify related documents or revisions. Use the ex
 | `huijoohwee/agentic-commerce-os` · `source` | [E2E Storage Management Route](https://github.com/huijoohwee/agentic-commerce-os/blob/4c6345e366cab69e240b69a15f661883c63b6891/docs/prd-tad-adr-mvp-gtm-storage-management-route.md) (`docs/prd-tad-adr-mvp-gtm-storage-management-route.md`) | `agentic-commerce-os` · `COMMERCE-STORAGE-MANAGEMENT-ROUTE-001` · `0.1.0` |
 | `huijoohwee/agentic-commerce-os` · `source` | [Student Housing Comparison Workspace](https://github.com/huijoohwee/agentic-commerce-os/blob/4c6345e366cab69e240b69a15f661883c63b6891/docs/prd-tad-adr-mvp-gtm-student-housing-workspace.md) (`docs/prd-tad-adr-mvp-gtm-student-housing-workspace.md`) | `Commerce product function` · `HOUSING-COMPARISON-001` · `0.3.1` |
 | `huijoohwee/agentic-design-system` · `source` | [Agentic Design System — Shared Ownership and Singleton Tokens](https://github.com/huijoohwee/agentic-design-system/blob/d449aaeef5aed019b480b6f73eb64c70c928f503/prd-tad-adr-mvp-gtm-agentic-design-system.md) (`prd-tad-adr-mvp-gtm-agentic-design-system.md`) | `Design-system product function` · `DESIGN-TOKEN-ADOPTION-001` · `0.9.32` |
-| `huijoohwee/agentic-gateway` · `source` | [Capability gateway — reference implementation: agentic-gateway WhatsApp Cloud](https://github.com/huijoohwee/agentic-gateway/blob/a2ceec4834c85722104fae76e712caa6e6b6caf4/docs/prd-tad-adr-mvp-gtm-agentic-gateway-whatsapp-cloud.md) (`docs/prd-tad-adr-mvp-gtm-agentic-gateway-whatsapp-cloud.md`) | `Integration Engineering` · `portable-capability-gateway-whatsapp-cloud` · `1.1.0` |
+| `huijoohwee/agentic-gateway` · `source` | [Capability gateway — reference implementation: agentic-gateway WhatsApp Cloud](https://github.com/huijoohwee/agentic-gateway/blob/d5bf08c7d3dd12fd4a10863eafbfa92a6af91954/docs/prd-tad-adr-mvp-gtm-agentic-gateway-whatsapp-cloud.md) (`docs/prd-tad-adr-mvp-gtm-agentic-gateway-whatsapp-cloud.md`) | `Integration Engineering` · `portable-capability-gateway-whatsapp-cloud` · `1.1.0` |
 | `huijoohwee/agentic-gateway` · `source` | [Capability gateway — reference implementation: agentic-gateway](https://github.com/huijoohwee/agentic-gateway/blob/a2ceec4834c85722104fae76e712caa6e6b6caf4/docs/prd-tad-adr-mvp-gtm-agentic-gateway.md) (`docs/prd-tad-adr-mvp-gtm-agentic-gateway.md`) | `Integration Engineering` · `portable-capability-gateway` · `1.1.0` |
 | `huijoohwee/agentic-gateway` · `source` | [Portable table handoff — reference implementation: Lark Suite](https://github.com/huijoohwee/agentic-gateway/blob/a2ceec4834c85722104fae76e712caa6e6b6caf4/docs/prd-tad-adr-mvp-gtm-lark-suites.md) (`docs/prd-tad-adr-mvp-gtm-lark-suites.md`) | `Integration Engineering` · `portable-table-handoff` · `1.0.1` |
 | `huijoohwee/agentic-graph` · `source` | [Geo+XR Cinema Aigeddon — Product, Architecture, Decisions, MVP, and GTM](https://github.com/huijoohwee/agentic-graph/blob/0783a585a46d312218d6bd499fe8c6865ce4f4d2/docs/documents/prd-tad-adr-mvp-gtm-agentic-graph-geo-xr-cinema-aigeddon.md) (`docs/documents/prd-tad-adr-mvp-gtm-agentic-graph-geo-xr-cinema-aigeddon.md`) | `Product architecture` · `PLAN-GEO-XR-CINEMA-AIGEDDON` · `0.12.0` |
