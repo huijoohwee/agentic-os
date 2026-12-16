@@ -2,7 +2,7 @@
 import { lstatSync, readFileSync, realpathSync } from 'node:fs';
 import { isAbsolute, resolve, join, dirname } from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { pathToFileURL } from 'node:url';
 import { TextDecoder } from 'node:util';
 
 const schema = 'agentic-os/cross-repo-end-manifest/v1', PASS_BUDGET_MS = 300_000;
@@ -239,8 +239,7 @@ export async function main(args = process.argv.slice(2), { out = line, err = mes
   }
   try {
     const verifyInvocation = () => validateInvocation(), cliPath = verifyInvocation();
-    const sourceRoot = dirname(dirname(fileURLToPath(import.meta.url))), laneIdPath = join(sourceRoot, 'src/lane-id.mjs'),
-      { isLaneRef } = await import(pathToFileURL(laneIdPath).href);
+    const { isLaneRef } = await import('../src/lane-id.mjs');
     const entries = readManifest(manifestArg.slice('--manifest='.length), isLaneRef);
     const timings = args.includes('--timings');
     return (await runCrossRepoEnd(entries, { out, cliPath, verifyInvocation, observe: statusFor, apply: (entry, remaining, verify) => {

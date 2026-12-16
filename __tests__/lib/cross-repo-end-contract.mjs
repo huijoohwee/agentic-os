@@ -30,7 +30,7 @@ test('canonical runtime verification rejects exact-blob drift and hidden index f
   mkdirSync(join(root, 'bin'), { recursive: true }); mkdirSync(join(root, 'src'), { recursive: true });
   writeFileSync(join(root, '.agentic-os.json'), JSON.stringify({ canonical: { localRef: 'refs/heads/main', remoteRef: 'refs/remotes/origin/main' } }));
   writeFileSync(join(root, 'package.json'), JSON.stringify({ type: 'module', dependencies: {} }));
-  writeFileSync(join(root, 'bin/agentic-os.mjs'), "import '../src/lane-id.mjs';\n");
+  writeFileSync(join(root, 'bin/agentic-os.mjs'), '// canonical CLI fixture\n');
   writeFileSync(join(root, path), original); run('add', '.'); run('commit', '--quiet', '--message', 'protected runtime');
   const revision = run('rev-parse', 'HEAD');
   assert.equal(verifyProtectedRuntime(root, revision).canonical.localRef, 'refs/heads/main');
