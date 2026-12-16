@@ -1,8 +1,8 @@
 ---
 title: "Coordinated repository work without repeated closeout"
 doc_type: "PRD-TAD-ADR-MVP-GTM"
-version: "0.4.3"
-revision: "0.4.3"
+version: "0.4.4"
+revision: "0.4.4"
 date: "2026-12-16"
 lang: "en"
 frontmatter_contract: "required"
@@ -14,11 +14,12 @@ local_rung: "spec-complete"
 delivered_rung: "undocumented"
 load_policy: "on-demand"
 assumption_ids: ["A01", "A02", "A03", "A04"]
-prd_revision: "0.4.3"
-tad_revision: "0.4.3"
-adr_revision: "0.4.3"
-mvp_revision: "0.4.3"
-gtm_revision: "0.4.3"
+prd_revision: "0.4.4"
+tad_revision: "0.4.4"
+adr_revision: "0.4.4"
+mvp_revision: "0.4.4"
+gtm_revision: "0.4.4"
+worktree_id: "device-0232231d4a19--agent-toolkit-stale-result"
 ---
 
 # Coordinated repository work without repeated closeout
@@ -49,7 +50,11 @@ unmeasured hypotheses. TTV target: ≤1 minute to receive a local no-change disp
 pending PR returns an exact queued/armed state after one policy observation. Measure both from END
 invocation.
 
-Shared-skill disposition: no-change — this runner changes no portable skill source; its operator rule is recorded in docs/START-WORKFLOW.md.
+Shared-skill disposition: no-change — neither this closeout regression nor the Agent Toolkit test changes portable skill source; the runner's operator rule remains in docs/START-WORKFLOW.md.
+
+### Agent Toolkit stale-reservation regression — AGENT-TOOLKIT-EVAL-001@0.1.6
+PRD/TAD/ADR: Expired suite reservations remain unknown and unscored, cannot enter comparisons, and cannot create optimizer proposals. Reuse the existing Agent Toolkit evaluator and suite/case contract; this is a regression test only, with no new runtime module, dependency, always-loaded bytes, or paid resource.
+MVP/verification: `__tests__/agent-toolkit.test.mjs` covers the stale reservation. Run its affected checks and the exact candidate's hosted checks and independent review before source closeout. Runtime quality, deployment, demand, and revenue remain separate evidence.
 
 | Pain-point field | Record |
 |---|---|
