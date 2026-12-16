@@ -39,8 +39,9 @@ an authorized PR with pending checks, END arms provider auto-merge or a tested m
 live policy proves the exact required checks and ordering mode; it then returns for an event instead
 of repeatedly polling. Direct merge remains bound to the exact reviewed head and green checks. For a
 multi-repository END request, a bounded explicit manifest delegates sequentially to each native
-repository status/END command; complete lanes are skipped, dirty lanes are preserved, and unrelated
-consumer pin work is never discovered or started by the runner.
+repository status/END command through the clean, committed canonical Agentic OS CLI; the selected
+repository is the process working directory, and its local CLI executable is never run. Complete lanes
+are skipped, dirty lanes are preserved, and unrelated consumer pin work is never discovered or started.
 
 **Users.** Repository maintainers and agents closing authorized source changes. The work reduces
 avoidable rechecks and repeated wait polling; time savings, adoption, and willingness to pay remain
@@ -70,7 +71,7 @@ Shared-skill disposition: no-change — this runner changes no portable skill so
 | AC08 | Should | Coordinated work reuses valid checks and exact grants, then syncs and cleans each eligible lane once. | Independent effects retain separate receipts; conflicts preserve other lanes and bytes. | `completion-close.test.mjs`; required CI |
 | AC09 | Must | END never polls repeatedly after an exact PR has been authorized and provider auto-merge or a tested merge queue is armed. | Pending checks select `auto` only when live repository identity, auto-merge, required-check names, and either strict fresh-base protection or the profile-selected queue plus merge-group CI are verified. The plan binds repository, PR, head, base, check run IDs, ordering evidence, and digest; apply requires the exact head authorization and preview. Unsupported, stale, failed, or incomplete observations remain waiting or blocked with no merge. Direct squash uses `--match-head-commit=<head>` only after current checks pass; queue submission uses the configured queue merge method and never bypasses it. | `source-promotion.test.mjs`, `completion-close.test.mjs`; exact-head PR checks |
 
-| AC10 | Must | A cross-repository END manifest is bounded, explicit, sequential, resumable, and delegates every effect to each repository's native END. | Validate every repo/ref/expected-head/effects row before effects; preflight exact heads and clean observable lane state; skip completed lanes; preserve dirty or unobservable lanes; continue independent rows; defer rows when its 5-minute pass budget expires. Reject authority fields and never pass `--authority-head`; exact owner approval remains a separate native promotion step after green checks. Reruns invoke only incomplete native lanes. The runner creates no authority, transaction, or second receipt ledger. | `cross-repo-end-contract.mjs`; native completion contracts |
+| AC10 | Must | A cross-repository END manifest is bounded, explicit, sequential, resumable, and delegates every effect to each repository's native END. | Validate every repo/ref/expected-head/effects row before effects; preflight exact heads and clean observable lane state; use only the clean, committed canonical Agentic OS CLI with the selected repository as cwd; never execute a selected repo's CLI. Skip completed lanes; preserve dirty or unobservable lanes; continue independent rows; defer rows when its 5-minute pass budget expires. Reject authority fields and never pass `--authority-head`; exact owner approval remains a separate native promotion step after green checks. Reruns invoke only incomplete native lanes. The runner creates no authority, transaction, or second receipt ledger. | `cross-repo-end-contract.mjs`; native completion contracts |
 | AC11 | Must | END scope stays limited to the exact selected worktrees. | Guidance forbids opening downstream pin or consumer lanes as a side effect of ending listed lanes. | `release-common-complete.test.mjs`; lifecycle workflow review |
 
 ### Demo skeleton
@@ -104,7 +105,7 @@ blocked.
 | Owner | Responsibility | Interface and boundary | VCC / evidence |
 |---|---|---|---|
 | Lifecycle runtime | Bind the changed plan, parse one disposition, gate cleanup, and select one safe provider merge-ordering mode. | Local Git diff and existing provider adapter; no skill-source read for `no-change`; no ordering observation after checks have passed. | AC01–AC03, AC06, AC09 |
-| Cross-repository END runner | Select an explicit bounded list of exact lanes and invoke each repository's local native status and END commands in order. | Absolute repo path, lane ref, expected head, effects and stopped-writer assertion; no discovery, effect implementation, approval field, authority, transaction, receipt ledger or downstream pin refresh. | AC10–AC11 |
+| Cross-repository END runner | Select an explicit bounded list of exact lanes and invoke status and END in order through the committed canonical Agentic OS CLI. | Absolute repo path, lane ref, expected head, effects and stopped-writer assertion; target repo is cwd but its executable is never run; no discovery, effect implementation, approval field, authority, transaction, receipt ledger or downstream pin refresh. | AC10–AC11 |
 | GitHub merge owner | Arm auto-merge/queue for one exact head only after explicit authority and live policy proof. | Keep CLI argv ownership; use the 67-line `lib/source-promotion.mjs` helper for plan validation, safe ordering selection, and exact auto-merge request verification. Reuse monotonic check progress, squash preference, and exact `--match-head-commit`; queue policy controls queued merge method. | AC09 |
 | Portable skill catalog | Own reusable operator guidance and validate its exact source revision. | A changed skill must exist at protected `main`; names use portable `skills/<name>/SKILL.md`. | AC04–AC05 |
 | Projection owner | Run the automatic source comparison and expose its refresh result. | Refresh is required only for a changed reusable skill; resulting promotion is separate. | AC05, AC07 |
@@ -124,8 +125,10 @@ blocked.
 
 Run `node scripts/agentic-os-cross-repo-end.mjs --manifest=<absolute-json> [--timings]` from the
 Agentic OS canonical checkout. In one 5-minute pass, the runner preflights rows before any effects,
-then invokes each target repository's native status and END commands sequentially. It skips complete
-and dirty lanes, continues independent rows, and preserves receipts in their owning repositories.
+then invokes native status and END sequentially through the committed Agentic OS CLI from a clean
+canonical checkout aligned with its configured remote-tracking revision, using each target repository
+as the process working directory. It never runs an executable from a selected repository. It skips
+complete and dirty lanes, continues independent rows, and preserves receipts in their owning repositories.
 Rows past the time budget are deferred. Rerun the same manifest after a blocker changes; native END
 resumes from its own receipts. This is not a multi-repository transaction.
 
@@ -185,8 +188,8 @@ rewrite a published head, or substitute branch names for commit identity. This p
 closeout when no shared skill changed and protects the generated projection when one did. A separate
 state store or duplicated effect coordinator would duplicate ownership without making independent
 repository effects atomic. A thin sequential runner is permitted only as a manifest validator and
-native-command dispatcher; recovery retains dirty lanes and reruns the same manifest after exact
-evidence becomes current.
+trusted canonical-command dispatcher; it never executes target-repository code. Recovery retains
+dirty lanes and reruns the same manifest after exact evidence becomes current.
 
 ## MVP
 

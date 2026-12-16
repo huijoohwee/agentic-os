@@ -15,12 +15,13 @@ For END requests, close only listed lanes before starting new work; do not open 
 consumer lanes. See:
 [cross-repository END](../guides/prd-tad-adr-mvp-gtm-coordinated-repo-closeout.md#cross-repository-end-runner).
 
-For material work, bind a protected PRD or untracked Markdown plan to repo/base/path/bytes. Plans grant
-no effects; resume via `--mission`. Use native recovery for missing cache rows, conflicts or unknown bytes.
+For material work, use a protected PRD or untracked Markdown plan. Bind repo/base/path/bytes; plans grant
+no effects. Resume via `--mission`. A native allocation can recover a missing cache row; conflicts
+or unknown bytes need recovery. Keep plan hash fixed; recover scope drift.
 
 At capacity, reconcile allocations; never exceed the repo limit.
 
-Use native `local-readmit` only for a clean stopped lane with exact head/base and disjoint reserved paths.
+Use `local-readmit` for clean stopped lanes, exact head/base and disjoint reserved paths.
 After checks, run `npm run land` in the lane.
 
-Load workspace and delivery guidance on demand.
+Workspace, memory, fleet, recovery and deployment are on demand.
