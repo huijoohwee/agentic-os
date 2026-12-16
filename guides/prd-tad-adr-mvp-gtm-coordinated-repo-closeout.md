@@ -1,8 +1,8 @@
 ---
 title: "Coordinated repository work without repeated closeout"
 doc_type: "PRD-TAD-ADR-MVP-GTM"
-version: "0.4.2"
-revision: "0.4.2"
+version: "0.4.3"
+revision: "0.4.3"
 date: "2026-12-16"
 lang: "en"
 frontmatter_contract: "required"
@@ -14,11 +14,11 @@ local_rung: "spec-complete"
 delivered_rung: "undocumented"
 load_policy: "on-demand"
 assumption_ids: ["A01", "A02", "A03", "A04"]
-prd_revision: "0.4.2"
-tad_revision: "0.4.2"
-adr_revision: "0.4.2"
-mvp_revision: "0.4.2"
-gtm_revision: "0.4.2"
+prd_revision: "0.4.3"
+tad_revision: "0.4.3"
+adr_revision: "0.4.3"
+mvp_revision: "0.4.3"
+gtm_revision: "0.4.3"
 ---
 
 # Coordinated repository work without repeated closeout
@@ -73,6 +73,7 @@ Shared-skill disposition: no-change — this runner changes no portable skill so
 
 | AC10 | Must | A cross-repository END manifest is bounded, explicit, sequential, resumable, and delegates every effect to each repository's native END. | Validate every repo/ref/expected-head/effects row before effects; preflight exact heads and clean observable lane state; use only the clean, committed canonical Agentic OS CLI with the selected repository as cwd; never execute a selected repo's CLI. Skip completed lanes; preserve dirty or unobservable lanes; continue independent rows; defer rows when its 5-minute pass budget expires. Reject authority fields and never pass `--authority-head`; exact owner approval remains a separate native promotion step after green checks. Reruns invoke only incomplete native lanes. The runner creates no authority, transaction, or second receipt ledger. | `cross-repo-end-contract.mjs`; native completion contracts |
 | AC11 | Must | END scope stays limited to the exact selected worktrees. | Guidance forbids opening downstream pin or consumer lanes as a side effect of ending listed lanes. | `release-common-complete.test.mjs`; lifecycle workflow review |
+| AC12 | Must | Before repository-owned imports execute, the canonical runner proves its runtime matches the protected commit. | Match runtime-root blobs and modes to Git, require a clean index with normal flags, and recheck before every CLI spawn. Bound verification to 2,048 files, 2 MiB each, and 32 MiB total. | `cross-repo-end-contract.mjs`; required CI |
 
 ### Demo skeleton
 
@@ -124,11 +125,11 @@ blocked.
 ### Cross-repository END runner
 
 Run `node scripts/agentic-os-cross-repo-end.mjs --manifest=<absolute-json> [--timings]` from the
-Agentic OS canonical checkout. In one 5-minute pass, the runner preflights rows before any effects,
-then invokes native status and END sequentially through the committed Agentic OS CLI from a clean
-canonical checkout aligned with its configured remote-tracking revision, using each target repository
-as the process working directory. It never runs an executable from a selected repository. It skips
-complete and dirty lanes, continues independent rows, and preserves receipts in their owning repositories.
+Agentic OS canonical checkout. Before local imports and each CLI spawn, it hashes tracked files under
+`bin/`, `lib/`, `runtime/`, `scripts/`, and `src/` against protected Git blobs and checks the index,
+hidden flags, metadata, and clean status. Bounds: 2,048 files and 32 MiB. In one 5-minute pass it
+preflights rows, then invokes native status and END sequentially with each target as cwd; it never
+runs target code and keeps receipts in their owner repositories.
 Rows past the time budget are deferred. Rerun the same manifest after a blocker changes; native END
 resumes from its own receipts. This is not a multi-repository transaction.
 
@@ -167,9 +168,10 @@ and do not copy merge logic.
 | Protected source verification | Existing free/FOSS capacity only; paid plans and overages are prohibited. | Exact provider quota and run evidence required for each effect. Pending checks add one bounded ordering observation; provider waits occur outside the process. | Unknown cost blocks the effect |
 | Projection or deployment | No automatic deployment or projection merge. | Separate source PR, authority, and deploy receipt if later requested. | Closed by default |
 
-Sprint target: 30 active minutes. Cap: 30 active minutes, 24 KiB changed text, two new files and 250
-added lines total for the thin runner and contract tests, 16k model tokens. Manifest: at most 32
-repositories and 64 KiB, with a five-minute execution pass. Load detailed lifecycle guidance only when
+Sprint target: 20 active minutes. Cap: 20 active minutes, 24 KiB changed text, three existing files
+and 350 added lines, no new runtime dependency, 16k model tokens. Runtime verification is bounded to
+2,048 files and 32 MiB. Manifest: at most 32 repositories and 64 KiB, with a
+five-minute execution pass. Load detailed lifecycle guidance only when
 needed. External waits state the blocker
 and event that triggers recheck, not a completion ETA. These are planning caps, not measured actuals.
 
@@ -185,8 +187,11 @@ authorization and review preview; use `--match-head-commit` for direct merges. A
 queue handoff, return a waiting receipt and let GitHub run checks; END resumes on a later event without
 polling. If policy or identity is unknown, keep the existing fail-closed wait. Never use admin bypass,
 rewrite a published head, or substitute branch names for commit identity. This preserves local/offline
-closeout when no shared skill changed and protects the generated projection when one did. A separate
-state store or duplicated effect coordinator would duplicate ownership without making independent
+closeout when no shared skill changed and protects the generated projection when one did. The runner
+uses only built-in Node modules and repository-owned code; it verifies every tracked file under the
+runtime roots before any repository import and rechecks before each CLI
+spawn. It does not attest the host Node or Git executables. A separate state store or duplicated effect
+coordinator would duplicate ownership without making independent
 repository effects atomic. A thin sequential runner is permitted only as a manifest validator and
 trusted canonical-command dispatcher; it never executes target-repository code. Recovery retains
 dirty lanes and reruns the same manifest after exact evidence becomes current.
@@ -195,8 +200,9 @@ dirty lanes and reruns the same manifest after exact evidence becomes current.
 
 The smallest slice is: a changed plan, one disposition, one protected-source proof only for
 `updated`, exact-head auto-merge/queue handoff for pending checks when policy is observable, and an
-explicit sequential manifest runner that delegates to each repo's native END. Tests cover supported
-ordering, unsupported fallback, progress drift, exact-head authorization, manifest bounds, preflight,
+explicit sequential manifest runner that delegates to each repo's native END only after exact runtime
+blob and index verification. Checks cover supported ordering, unsupported fallback, progress drift,
+exact-head authorization, manifest bounds, preflight, hidden-index rejection, runtime byte drift,
 dirty-lane preservation, completion skipping, and retry after waits. Cleanup remains held until source
 integration and applicable proof pass. The merged protected CI and refresh run are still required for
 delivered readiness; the current candidate is not production or deployment evidence.
@@ -207,7 +213,7 @@ delivered readiness; the current candidate is not production or deployment evide
 
 | Phase / outcome | Pain evidence / rank | Reuse / new delta / owner | Prerequisite / exit VCC | Bounds / wait | Stop, recovery / next check |
 |---|---|---|---|---|---|
-| Conditional shared-skill and protected-merge closeout | Repeated checks and missing dispositions are observed failure modes; polling savings are unmeasured. | Reuse completion, provider ordering, and check-progress owners; lifecycle owner. | AC01–AC09; exact candidate checks pass. | 30 active minutes, 32 KiB, two existing modules plus one 67-line helper; wait outside END after exact auto-merge/queue handoff. | Stop on stale SHA or failed job; preserve lane and retry on a new event. |
+| Conditional shared-skill and protected-merge closeout | Repeated checks and missing dispositions are observed failure modes; polling savings are unmeasured. | Reuse completion, provider ordering, and check-progress owners; lifecycle owner. | AC01–AC12; exact candidate checks pass. | 20 active minutes, 24 KiB, three existing files and ≤350 added lines; runtime verification ≤32 MiB; wait outside END after exact auto-merge/queue handoff. | Stop on stale SHA or failed job; preserve lane and retry on a new event. |
 
 ### Monetization and rollback
 
@@ -224,7 +230,7 @@ receipts. Never infer deployment or erase a lane to clear a failed proof.
 ## C01–C16 coverage
 
 Counts: 16/16 dispositioned; 10/12 applicable covered; 2 deferred; 4 not applicable. Source revision
-for this table is continuity `AGENTIC-OS-CROSS-REPO-ECONOMY-001@0.4.2`; evidence is limited to the
+for this table is continuity `AGENTIC-OS-CROSS-REPO-ECONOMY-001@0.4.3`; evidence is limited to the
 candidate and named checks until protected runs complete.
 
 | ID | Disposition | Source / revision | Owner | Evidence or explicit gap | Next check |
@@ -233,8 +239,8 @@ candidate and named checks until protected runs complete.
 | C02 Market and timing | not-applicable | GTM@0.4.2 | Lifecycle product owner | Internal workflow only; reviewed 2026-12-16. | Revisit if offered externally. |
 | C03 Offer and alternatives | covered | PRD/GTM@0.4.2 | Lifecycle product owner | Existing manual closeout is the alternative; no paid offer. | Revisit on external buyer evidence. |
 | C04 Product and experience | covered | PRD@0.4.2 | Lifecycle runtime owner | Headless local and protected flow; mobile UI not claimed. | Check offline and network resume. |
-| C05 Architecture and data | covered | TAD@0.4.2 | Lifecycle runtime owner | Existing state machine and provider read seam; no new store. | Check affected contracts. |
-| C06 Quality, security, and AI | covered | TAD/MVP@0.4.2 | Lifecycle runtime owner | Exact SHA/jobs/order proof, fail-closed cleanup; no model call. | Require protected CI. |
+| C05 Architecture and data | covered | TAD@0.4.3 | Lifecycle runtime owner | Existing state machine plus exact Git blob checks; no new store. | Check affected contracts. |
+| C06 Quality, security, and AI | covered | TAD/MVP@0.4.3 | Lifecycle runtime owner | Exact runtime blobs, index flags, SHA/jobs/order proof; no model call. | Require protected CI. |
 | C07 Decisions and tradeoffs | covered | ADR@0.4.2 | Lifecycle runtime owner | Conditional verifier and exact-head ordering chosen; alternatives recorded above. | Revisit if owner contracts change. |
 | C08 Smallest validated slice | covered | MVP@0.4.2 | Lifecycle runtime owner | Candidate contract checks; delivered rung remains undocumented. | Protected check on exact head. |
 | C09 Acquisition through retention | deferred | GTM@0.4.2 | Lifecycle product owner | No external acquisition or repeat-use evidence; defer until external pilot. | Revisit at first external pilot. |
@@ -242,7 +248,7 @@ candidate and named checks until protected runs complete.
 | C11 Organization and obligations | not-applicable | TAD@0.4.2 | Lifecycle owner | No new entity, hiring, or external data obligation; reviewed 2026-12-16. | Revisit before public service. |
 | C12 Financial viability | covered | GTM@0.4.2 | Lifecycle product owner | No paid runtime; provider capacity and savings remain unknown. | Verify $0 cap before each effect. |
 | C13 Capital and milestones | not-applicable | GTM@0.4.2 | Lifecycle owner | No funding ask or capitalization; reviewed 2026-12-16. | Revisit if monetized. |
-| C14 ADLC execution | covered | TAD/MVP@0.4.2 | Lifecycle runtime owner | Exact review, check progress, provider ordering, sync, and cleanup boundaries. | Validate protected closeout receipts. |
+| C14 ADLC execution | covered | TAD/MVP@0.4.3 | Lifecycle runtime owner | Exact review, pre-spawn checks, provider ordering, sync, cleanup. | Validate protected closeout receipts. |
 | C15 Audience projections | not-applicable | GTM@0.4.2 | Lifecycle owner | No external deck, plan, or financial model; reviewed 2026-12-16. | Revisit before audience handoff. |
 | C16 Learning and next increment | deferred | GTM@0.4.2 | Lifecycle product owner | No bounded-use observations yet. | Review after 10 closeouts. |
 
