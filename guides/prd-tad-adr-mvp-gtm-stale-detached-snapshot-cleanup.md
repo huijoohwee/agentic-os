@@ -30,6 +30,8 @@ Extend the existing `snapshotPolicy` owner in `bin/agentic-os-cleanup-recovery.m
 
 Accept a detached snapshot only if its full commit SHA is an ancestor of current protected main. Reject unrelated and descendant commits. Preserve exact-head plan authorization, current remote-main verification, projection and registration inventories, stop acknowledgement, quarantine, and retained refs/object guarantees. This is not lane integration evidence or provider/deployment authority.
 
+Shared-skill disposition: no-change — this cleanup plan changes no reusable portable skill source.
+
 ## MVP and acceptance
 
 - A fixture whose detached target is an older ancestor of clean current main gets a valid plan and recoverable quarantine receipt.
