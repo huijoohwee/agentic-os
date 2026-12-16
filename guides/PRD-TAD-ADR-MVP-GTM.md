@@ -1,8 +1,8 @@
 ---
 title: "Reference Implementation — As-Built ADLC Pipeline"
 doc_type: "PRD-TAD-ADR-MVP-GTM"
-version: "1.4.58"
-date: "2026-12-12"
+version: "1.4.59"
+date: "2026-12-16"
 lang: "en-US"
 owner: "ADLC pipeline architecture"
 local_rung: "spec-complete"
@@ -11,18 +11,18 @@ lane: "authoring"
 universal_scope: false
 frontmatter_contract: "required"
 continuity_id: "PRD-TAD-ADR-ADLC-PIPELINE-001"
-prd_revision: "1.4.58"
-tad_revision: "1.4.58"
-adr_revision: "1.4.58"
+prd_revision: "1.4.59"
+tad_revision: "1.4.59"
+adr_revision: "1.4.59"
 guideline_revision: "1.4.9"
-worktree_id: "device-0232231d4a19--adlc-guide-continuity"
+worktree_id: "device-0232231d4a19--agent-toolkit-stale-result"
 agent_id: "aos-ops"
 load_policy: "on-demand"
 verification_scope: "Owner handoff, exact evidence reuse, protected source and separate delivery"
 guideline_source: "../docs/adlc-runtime-rules.md"
-reviewed_source_revision: "f847f8173c046a93a2eb07c63a4dd25da8016afc"
-mvp_revision: "1.4.58"
-gtm_revision: "1.4.58"
+reviewed_source_revision: "b02b9857b00934ccd8b1c6e316cf3a630c595025"
+mvp_revision: "1.4.59"
+gtm_revision: "1.4.59"
 ---
 # Reference implementation — As-built ADLC pipeline
 This document owns source-to-completion governance; acceptance grants no deployment authority. Current pins live in [`catalog/composition-source-lock.json`](../catalog/composition-source-lock.json); [TECH-STACK.md](TECH-STACK.md) owns refresh commands. Admission checkpoint (2026-09-24): a new Graph task inherited an exhausted prior mission through default navigation. This successor fixes new-task selection at OS base `0433c86a3528f2130d952a1b63c9e40feb41fde3`; validation and protected integration bind the actual candidate separately. Continuity checkpoint (2026-10-01): successor 1.4.15 adopts the merged [authoring guideline 3.4.0][guideline] from website PR #281 across the pipeline, document routing and cost register. The [lifecycle process][process] joins validated learning and audience projections to ADLC receipts and reuses valid decisions for the same effect. The website record checker proves structural continuity only; demand, financial correctness and production remain separate evidence. The runtime prompt stays at `guides/SYSTEM-PROMPT-RUNTIME.md`; its Git LF rule follows that owner. No runtime behavior or always-load guidance is added.
@@ -551,9 +551,9 @@ TAD: extend the existing release-common completion owner, native CLI and argv on
 ADR: checks must be green before integration. A digest-bound plan may capture pending run identities only when GitHub auto-merge is enabled and read-only policy observation proves strict fresh-base checks or the selected tested queue with merge-group support. Apply accepts only the same runs without failure or regression, rechecks exact PR/head/base and policy, then issues one `gh pr merge --auto --match-head-commit` request; GitHub waits for required checks and reviews before merging. Direct merge remains available for an already-green exact plan. Recheck base immediately before effect, but do not claim a provider base CAS. Preserve and reobserve uncertain effects; never blindly repeat them. Do not alter provider settings, approve reviews, bypass protections, add a poller, or retry automatically. An armed request is not an integration receipt; existing protected integration proof remains mandatory.
 MVP/VCC E18: exercise trusted-runtime binding, missing confirmation, stale plan/head/base/policy, failed/pending checks, exact check-run identity and monotonic completion, auto-merge policy refusal, authority-head mismatch, exact direct merge, one native auto-merge arm, already-merged replay and uncertain provider results. Reuse the native `pipeline` observer and `check:plan`; `check -- --ci-run=<id>` reuses only verified exact-source CI coverage. CI remains fresh; input drift invalidates reuse. Run focused source-promotion cases then affected checks and protected CI; plan/digest validity or an armed request alone proves no integration or delivery.
 Budget: eight admitted files, 20 KiB additions and 30 active minutes. The original source-promotion slice added 148 bin lines across three owners; this extension adds 72 lines to the existing completion owner (561 lines, below 600). The aggregate bin cap increases by exactly 72 to keep this logic in its current owner rather than add a module. No dependency, always-load byte or paid resource is added. External waits carry a blocker and recheck condition, not an ETA. Scope is source promotion only; retain failed/unknown effects and source-bound receipts through handoff.
+E18 implementation amendment (2026-12-16; supersedes the no-new-module and +72-bin-cap choices above): keep the CLI as the argv and command owner, and move source-promotion plan validation, safe ordering selection, and exact auto-merge request verification into one 67-line `lib/source-promotion.mjs` helper. This replaces the planned 72-line completion-owner addition; the bin cap stays at 26,288 lines (current candidate: 26,280/26,288). No dependency, always-load byte, paid capacity, or background observer is added. Exact repository, PR, head, base, required-check identity, review, authority, integration, and separate effect receipts remain enforced. Savings remain unmeasured.
 GTM/rollback: use this authorized source-release loop as the free/FOSS pilot; measure active time, provider waits and avoided executions separately. The completion-status fixture avoids two repeated Git reads (8 launches to 6); elapsed/cash savings remain unmeasured. Revert through protected release; retain candidates and effect evidence. The December 3 docs-only pilot enrolled Agentic OS on protected `main`. Its acceptance tests covered a single exact-head merge, replay, missing fresh-base protection, and changes outside the lane reservation. [Implementation and checks](https://github.com/huijoohwee/agentic-os/pull/790).
 E19 / VALIDATION-STOP-001@0.1.0. PRD: forbid a completed full smoke rerun on unchanged source/test inputs; retain the failure receipt and require changed inputs or a named unresolved diagnostic question. TAD/ADR: reuse the existing validation identity, exit readiness polling on terminal UI errors, keep required provider checks mandatory, and allow focused diagnostics without duplicating full runs. MVP: verify unchanged-run refusal, terminal-error preemption, one full run after a relevant change, failure retention, and unchanged gate coverage. Evidence: Graph PR #1588's Integration Gate attempts took 9m36 and 13m51, with about 1h40 between; local candidate and clean main both hit the same terminal source error after 30s. Budget/GTM: documentation and focused checks only; no new dependency, spend, service, or always-load bytes. Report no savings until a compatible after-measurement; provider queue delay remains external.
-
 [release-readiness]: https://github.com/huijoohwee/huijoohwee.github.io/blob/f2f031b300bf7e45b04d19974113b645d183c345/guidelines/adlc-production-release-lifecycle.md#readiness-and-next-steps
 ### Programmatic Drone Flight catalog owner — DRONE-CATALOG-001
 PRD: Home Catalog and Chat Prompt Presets must expose the local drone learning workspace through the existing `/python.learning @canvas #learning` inspection route. Demo opens an editable nine-second takeoff, hover, flight and landing example. Selection and Demo make no provider call and never run code.
@@ -595,5 +595,5 @@ PRD/TAD/ADR/MVP/GTM/rollback: Align `docs/adlc-runtime-rules.md` (`1.4.8`) with 
 PRD/TAD/ADR/MVP/GTM/rollback: Converge `DOCUMENTS.md`, `catalog/prompt-preset-source.json`, `catalog/owner-reuse.json`, `catalog/composition-source-lock.json` (`agentic-commerce-os@f2acab8f`), and this plan onto Wave 3.1/3.2 canonical `main` revisions (`huijoohwee.github.io@f2f031b3`, `agentic-gateway@030ba2b6`, `agentic-os@cbf17d51`). Budget: 5 existing files, zero new modules, dependencies, CLI lines, always-load bytes (40,672 B unchanged), or paid resources, and <600 lines / <128 kB; verify via `evals`, `check-owner-reuse.mjs`, `check-fleet-reuse.mjs`, and `composition:runtime:check`; revert via scoped protected revert preserving refs and receipts.
 ### END ADLC workspace lock convergence — ADLC-COHERENCE-003@1.4.57
 PRD/TAD/ADR/MVP/GTM/rollback: Snap `DOCUMENTS.md` (`1.2.5`), `catalog/prompt-preset-source.json`, `catalog/owner-reuse.json` (`agentic-gateway@b7f09173`, `agentic-design-system@d4cc9369`, `agentic-sheets@b35eb221`, `agentic-base@dadc550e`), `catalog/composition-source-lock.json` (`agentic-canvas-os@f6c10c7b`, `agentic-commerce-os@a51e7a9e`), and this plan onto protected `main` after closing all open ADLC integration lanes. Budget: 5 existing files, zero new modules, dependencies, CLI lines, always-load bytes (39.7 KB / 40.0 KB unchanged), or paid resources, and 598 lines (<600) / <128 kB; verify via `evals`, `check-owner-reuse.mjs`, `check-fleet-reuse.mjs`, and `composition:runtime:check`; revert via scoped protected revert preserving refs and receipts.
-### Cross-repository continuity — ADLC-COHERENCE-004@1.4.58
-Carry the same requirement and acceptance check across owners. Merge the owner first, pin its protected revision, then verify affected consumers. Reuse current evidence for unchanged inputs. On drift, reopen affected claims. Check the rules with `npm run evals` and the runtime budget tests. Revert this change as a unit if the handoff fails.
+### Cross-repository continuity and Agent Toolkit stale reservation — ADLC-COHERENCE-004@1.4.58 / AGENT-TOOLKIT-EVAL-001@0.1.6
+Shared-skill disposition: no-change — this regression changes AOS reservation-expiry accounting only; no portable skill contract changes. Agent Toolkit acceptance: expired reservations remain unknown and unscored, cannot enter comparisons, and cannot create optimizer proposals; `__tests__/agent-toolkit.test.mjs` covers the stale reservation. Reuse the existing evaluator and suite contract; add no module, dependency, always-load bytes, or paid resource. Run the focused test and exact candidate CI before source closeout; runtime quality, deployment, and demand remain separate. Carry the same requirement and acceptance check across owners. Merge the owner first, pin its protected revision, then verify affected consumers. Reuse current evidence for unchanged inputs. On drift, reopen affected claims. Check the rules with `npm run evals` and the runtime budget tests. Revert this change as a unit if the handoff fails.

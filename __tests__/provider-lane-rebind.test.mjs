@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { get, put } from '../src/lane-records.mjs';
 import { applyProviderLaneRefresh, planProviderLaneRefresh } from '../bin/agentic-os-lane-alignment.mjs';
+import { applyDirtyProviderTree } from '../bin/agentic-os-provider-refresh-dirty.mjs';
 import { validateCommandArguments } from '../bin/agentic-os-argv.mjs';
 import { readSelectedWorkflow, startWorkflow } from '../bin/agentic-os-workflow.mjs';
 
@@ -15,7 +16,8 @@ const write = (root, path, value) => {
   writeFileSync(join(root, path), value);
 };
 function fixture(t, { collidingUntracked = false, canonicalUntracked = false, wrongTree = false,
-  integratedCandidate = false, workflow = false, sequentialMerges = false, extraSourceCommit = false } = {}) {
+  integratedCandidate = false, workflow = false, sequentialMerges = false, extraSourceCommit = false,
+  baseFeature = null, candidateFeature = 'feature\n', upstreamFeature = null } = {}) {
   const parent = realpathSync(mkdtempSync(join(tmpdir(), 'provider-rebind-'))), root = join(parent, 'repo'), lane = join(parent, 'lane');
   mkdirSync(root, { recursive: true });
   t.after(() => rmSync(parent, { recursive: true, force: true }));
@@ -23,14 +25,16 @@ function fixture(t, { collidingUntracked = false, canonicalUntracked = false, wr
   for (const [key, value] of [['user.name', 'Fixture'], ['user.email', 'fixture@example.invalid'], ['commit.gpgsign', 'false']])
     git(root, 'config', key, value);
   git(root, 'remote', 'add', 'origin', 'https://github.com/example/agentic-os.git');
-  write(root, 'base.txt', 'base\n'); if (workflow) write(root, 'native-prd-tad-adr-mvp-gtm.md', '# Native plan\n');
+  write(root, 'base.txt', 'base\n'); if (baseFeature !== null) write(root, 'owned/feature.txt', baseFeature);
+  if (workflow) write(root, 'native-prd-tad-adr-mvp-gtm.md', '# Native plan\n');
   git(root, 'add', '--all'); git(root, 'commit', '--quiet', '-m', 'base');
   const base0 = git(root, 'rev-parse', 'HEAD'), ref = 'agent/test-device/provider-refresh';
   git(root, 'worktree', 'add', '--quiet', '-b', ref, lane, base0);
-  write(lane, 'owned/feature.txt', 'feature\n'); git(lane, 'add', '--all'); git(lane, 'commit', '--quiet', '-m', 'published candidate');
+  write(lane, 'owned/feature.txt', candidateFeature); git(lane, 'add', '--all'); git(lane, 'commit', '--quiet', '-m', 'published candidate');
   const oldHead = git(lane, 'rev-parse', 'HEAD');
   if (integratedCandidate) git(root, 'merge', '--ff-only', ref);
   write(root, 'base.txt', 'advanced base\n');
+  if (upstreamFeature !== null) write(root, 'owned/feature.txt', upstreamFeature);
   if (collidingUntracked) write(root, 'provider-added.txt', 'new base file\n');
   git(root, 'add', '--all'); git(root, 'commit', '--quiet', '-m', 'protected base update');
   const baseBeforeSecondUpdate = git(root, 'rev-parse', 'HEAD'); let base1 = baseBeforeSecondUpdate;
@@ -208,6 +212,69 @@ test('provider refresh resumes after the lane ref advanced but before checkout a
   assert.equal(git(f.lane, 'show', 'HEAD:base.txt'), 'advanced base');
   assert.equal(get(f.ref, f.root).head, f.head);
   assert.equal(get(f.ref, f.root).baseSha, f.base1);
+});
+
+test('provider refresh preserves reservation-bound tracked edits and records the recovery ref', t => {
+  const f = fixture(t), local = 'reserved local edit\n'; write(f.lane, 'owned/feature.txt', local);
+  const planValue = plan(f), planPath = save(f, planValue);
+  assert.deepEqual(planValue.dirtyRefresh.dirty.map(row => row.path), ['owned/feature.txt']);
+  const receipt = applyProviderLaneRefresh({ cwd: f.root, planPath, profile: f.profile,
+    provider: f.provider, remoteReader: f.remoteReader, authorization: `agentic-os:provider-lane-rebind:${planValue.digest}`, stopped: true });
+  assert.deepEqual(receipt.preservedDirtyPaths, ['owned/feature.txt']);
+  assert.equal(git(f.root, 'rev-parse', receipt.dirtyRecoveryRef), planValue.dirtyRefresh.resultCommit);
+  assert.equal(readFileSync(join(f.lane, 'owned/feature.txt'), 'utf8'), local);
+  assert.equal(git(f.lane, 'diff', '--cached', '--name-only', 'HEAD', '--'), '');
+  assert.equal(git(f.lane, 'diff', '--name-only', 'HEAD', '--'), 'owned/feature.txt');
+});
+
+test('provider refresh merges non-overlapping tracked edits within one reserved file', t => {
+  const f = fixture(t, { baseFeature: 'base one\nbase two\nbase three\nbase four\nsource five\nbase six\nbase seven\nbase eight\nbase nine\n',
+    candidateFeature: 'base one\nbase two\nbase three\nbase four\ncandidate five\nbase six\nbase seven\nbase eight\nbase nine\n',
+    upstreamFeature: 'upstream one\nbase two\nbase three\nbase four\nsource five\nbase six\nbase seven\nbase eight\nbase nine\n' });
+  write(f.lane, 'owned/feature.txt', 'base one\nbase two\nbase three\nbase four\ncandidate five\nbase six\nbase seven\nbase eight\nlocal nine\n');
+  const planValue = plan(f), planPath = save(f, planValue);
+  applyProviderLaneRefresh({ cwd: f.root, planPath, profile: f.profile,
+    provider: f.provider, remoteReader: f.remoteReader, authorization: `agentic-os:provider-lane-rebind:${planValue.digest}`, stopped: true });
+  assert.equal(readFileSync(join(f.lane, 'owned/feature.txt'), 'utf8'),
+    'upstream one\nbase two\nbase three\nbase four\ncandidate five\nbase six\nbase seven\nbase eight\nlocal nine\n');
+});
+
+test('provider refresh resumes after interruption between unlink and install', t => {
+  const base = 'base one\nbase two\nbase three\nbase four\nsource five\nbase six\nbase seven\nbase eight\nbase nine\n';
+  const candidate = base.replace('source five', 'candidate five');
+  const f = fixture(t, { baseFeature: base, candidateFeature: candidate,
+    upstreamFeature: base.replace('base one', 'upstream one') });
+  write(f.lane, 'owned/feature.txt', candidate.replace('base nine', 'local nine'));
+  const planValue = plan(f), options = { cwd: f.lane, plan: planValue.dirtyRefresh,
+    changedPaths: planValue.changedPaths };
+  assert.throws(() => applyDirtyProviderTree({ ...options,
+    afterUnlink: () => { throw new Error('simulated interruption'); } }), /simulated interruption/u);
+  assert.throws(() => readFileSync(join(f.lane, 'base.txt'), 'utf8'), { code: 'ENOENT' });
+  applyDirtyProviderTree(options);
+  assert.equal(readFileSync(join(f.lane, 'base.txt'), 'utf8'), 'advanced base\n');
+  assert.equal(readFileSync(join(f.lane, 'owned/feature.txt'), 'utf8'),
+    'upstream one\nbase two\nbase three\nbase four\ncandidate five\nbase six\nbase seven\nbase eight\nlocal nine\n');
+});
+
+test('provider refresh refuses conflicting reserved edits before advancing refs', t => {
+  const f = fixture(t, { baseFeature: 'base one\nbase two\nbase three\nbase four\nsource five\nbase six\nbase seven\nbase eight\nbase nine\n',
+    candidateFeature: 'base one\nbase two\nbase three\nbase four\ncandidate five\nbase six\nbase seven\nbase eight\nbase nine\n',
+    upstreamFeature: 'upstream one\nbase two\nbase three\nbase four\nsource five\nbase six\nbase seven\nbase eight\nbase nine\n' });
+  const local = 'local one\nbase two\nbase three\nbase four\ncandidate five\nbase six\nbase seven\nbase eight\nbase nine\n';
+  write(f.lane, 'owned/feature.txt', local);
+  assert.throws(() => plan(f), error => error.reason === 'blocked-lane-provider-rebind-conflict');
+  assert.equal(git(f.root, 'rev-parse', `refs/heads/${f.ref}`), f.oldHead);
+  assert.equal(readFileSync(join(f.lane, 'owned/feature.txt'), 'utf8'), local);
+});
+
+test('provider refresh refuses unreserved or staged tracked edits', t => {
+  const unreserved = fixture(t); write(unreserved.lane, 'base.txt', 'local base\n');
+  assert.throws(() => plan(unreserved), error => error.reason === 'blocked-lane-provider-rebind-unreserved-dirty');
+  assert.equal(git(unreserved.root, 'rev-parse', `refs/heads/${unreserved.ref}`), unreserved.oldHead);
+  const staged = fixture(t); write(staged.lane, 'owned/feature.txt', 'staged edit\n');
+  git(staged.lane, 'add', '--', 'owned/feature.txt');
+  assert.throws(() => plan(staged), error => error.reason === 'blocked-lane-provider-rebind-index-drift');
+  assert.equal(git(staged.root, 'rev-parse', `refs/heads/${staged.ref}`), staged.oldHead);
 });
 
 test('provider refresh recovery preserves concurrent tracked edits on paths changed by the provider update', t => {

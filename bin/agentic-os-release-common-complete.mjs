@@ -14,7 +14,6 @@ import { cleanupWorkflowContext, releaseCommonLocalCleanupPolicy, removeInactive
 export { runReleaseCommonSuccessorComplete };
 import { isLaneRef } from '../src/lane-id.mjs';
 import { dirname, isAbsolute, resolve } from 'node:path';
-import { createHash } from 'node:crypto';
 import { realpathSync } from 'node:fs';
 import { createWorkflowEffectGuard } from './agentic-os-workflow.mjs';
 import { get } from '../src/lane-records.mjs';
@@ -22,47 +21,20 @@ import { option } from './agentic-os-argv.mjs';
 import { classifyPromotion } from './agentic-os-auxiliary.mjs';
 import { verifyReviewPreview } from '../lib/review-preview.mjs';
 import { sourcePromotionChecks, sourcePromotionCheckProgress } from '../lib/dev-release.mjs';
+import { observe as observeRepositoryMergePolicy } from '../src/queue.mjs';
+import { digest, promotionFail, requestSourcePromotionAutoMerge, sourcePromotionOrdering,
+  validateSourcePromotionPlan, SOURCE_PROMOTION_SCHEMA } from '../lib/source-promotion.mjs';
 export { sourcePromotionChecks, sourcePromotionCheckProgress };
+export { sourcePromotionOrdering, validateSourcePromotionPlan, SOURCE_PROMOTION_SCHEMA };
 
 export const RELEASE_COMMON_COMPLETE_SCHEMA = 'agentic-os/release-common-complete-observation/v1';
-export const SOURCE_PROMOTION_SCHEMA = 'agentic-os/authorized-source-promotion/v1';
-
-const digest = (value) => createHash('sha256').update(JSON.stringify(value)).digest('hex');
-const promotionFail = (reason, message) => fail(`blocked-source-promotion-${reason}`, message);
-
-export function validateSourcePromotionPlan(plan, { repository, ref, head, base, profileDigest, requiredChecks }) {
-  const { digest: supplied, ...core } = plan ?? {};
-  if (plan?.schema !== SOURCE_PROMOTION_SCHEMA || plan.repository !== repository
-    || plan.ref !== ref || plan.head !== head || plan.base !== base || plan.profileDigest !== profileDigest
-    || plan.method !== 'squash' || !['direct', 'auto'].includes(plan.mode ?? 'direct')
-    || (plan.mode === 'auto' && (!plan.ordering || plan.ordering.autoMerge !== true
-      || !['fresh-base', 'merge-queue'].includes(plan.ordering.mode)))
-    || JSON.stringify(plan.requiredChecks) !== JSON.stringify([...requiredChecks].sort())
-    || supplied !== digest(core))
-    promotionFail('plan-binding', 'promotion plan does not match current repository, source, base, or required checks');
-  return plan;
-}
-
-export function sourcePromotionOrdering(observation, profile) {
-  const requiredChecks = [...profile.requiredChecks].sort();
-  const visibleChecks = [...(observation?.requiredChecks ?? [])].sort();
-  const queueSelected = profile.capabilities?.includes('tested-protected-ordering:merge-queue') === true;
-  const mode = observation?.strict === true ? 'fresh-base'
-    : queueSelected && observation?.queueEnabled === true && observation?.queuePolicySatisfied === true
-      && observation?.mergeGroupSupported === true ? 'merge-queue' : null;
-  if (!observation || observation.available !== true || observation.identityBound !== true
-    || observation.repo !== profile.repository || observation.observationErrors?.length !== 0
-    || observation.autoMerge !== true || !requiredChecks.every((check) => visibleChecks.includes(check)) || !mode)
-    promotionFail('auto-merge-policy', 'pending checks require enabled auto-merge, exact required checks, and observed fresh-base or tested queue protection');
-  return { repository: observation.repo, mode, strict: observation.strict, autoMerge: observation.autoMerge,
-    requiredChecks: visibleChecks, queueEnabled: observation.queueEnabled,
-    queuePolicySatisfied: observation.queuePolicySatisfied, mergeGroupSupported: observation.mergeGroupSupported };
-}
 
 export async function runSourcePromotion({ root, argv, profile,
   provider = (args, json = true) => gh(args, { cwd: root, json }), out = (line) => process.stdout.write(`${line}\n`),
-  now = Date.now } = {}) {
+  now = Date.now, observeOrdering = null, reviewObserver = observeGitHubReview } = {}) {
   const operation = argv[0];
+  const readOrdering = () => observeOrdering
+    ? observeOrdering({ root, profile }) : observeRepositoryMergePolicy({ cwd: root, profile });
   const api = (path) => {
     const result = provider(['api', path]);
     if (result === null || result === undefined) promotionFail('provider-unavailable', `provider read failed: ${path}`);
@@ -94,14 +66,20 @@ export async function runSourcePromotion({ root, argv, profile,
       out(JSON.stringify({ schema: SOURCE_PROMOTION_SCHEMA, state: 'blocked', reason: error.message, authority: false }));
       return 2;
     }
-    if (selected.some((check) => check.status !== 'completed')) {
-      out(JSON.stringify({ schema: SOURCE_PROMOTION_SCHEMA, state: 'waiting', reason: 'Wait for required checks before requesting review and merge approval', authority: false }));
-      return 2;
+    const pending = selected.some((check) => check.status !== 'completed');
+    let mode = 'direct', ordering = null;
+    if (pending) {
+      try { ordering = sourcePromotionOrdering(await readOrdering(), profile); }
+      catch (error) {
+        out(JSON.stringify({ schema: SOURCE_PROMOTION_SCHEMA, state: 'waiting', reason: error.message, authority: false }));
+        return 2;
+      }
+      mode = 'auto';
     }
     const authorityClass = classifyPromotion(root, base, head).class;
     const core = { schema: SOURCE_PROMOTION_SCHEMA, repository, ref, pr: pull.number, head, base,
-      profileDigest: profile.profileDigest, authorityClass, requiredChecks, checks: selected, mode: 'direct', ordering: null,
-      method: 'squash', createdAt: now(), expiresAt: now() + 300_000 };
+      profileDigest: profile.profileDigest, authorityClass, requiredChecks, checks: selected, mode, ordering,
+      method: mode === 'auto' ? ordering.mergeMethod : 'squash', createdAt: now(), expiresAt: now() + 300_000 };
     const plan = { ...core, digest: digest(core) };
     out(JSON.stringify({ plan, confirmation: `sha256:${plan.digest}`, authority: false }));
     return 0;
@@ -118,7 +96,6 @@ export async function runSourcePromotion({ root, argv, profile,
   if (head !== plan.head || record.pr !== plan.pr) promotionFail('head-changed', 'published lane head or PR changed');
   validateSourcePromotionPlan(plan, { repository, ref, head, base: plan.base, profileDigest: profile.profileDigest,
     requiredChecks: profile.requiredChecks });
-  if (plan.mode === 'auto') promotionFail('preview-approval-required', 'Create a fresh plan after required checks pass');
   if (!Number.isSafeInteger(plan.expiresAt) || plan.expiresAt < now())
     promotionFail('plan-expired', 'promotion plan expired; create a fresh plan');
   const pull = api(`repos/${repository}/pulls/${plan.pr}`);
@@ -134,13 +111,24 @@ export async function runSourcePromotion({ root, argv, profile,
   if (!Number.isSafeInteger(checks?.total_count) || checks.total_count > 100 || !Array.isArray(checks.check_runs)
     || checks.total_count !== checks.check_runs.length) promotionFail('checks-incomplete', 'required check inventory is incomplete');
   let selected;
-  try { selected = sourcePromotionChecks(checks.check_runs, plan.requiredChecks); }
+  try { selected = sourcePromotionChecks(checks.check_runs, plan.requiredChecks, { allowPending: plan.mode === 'auto' }); }
   catch (error) {
     if (error.reason !== 'blocked-source-promotion-checks-pending') throw error;
     out(JSON.stringify({ schema: SOURCE_PROMOTION_SCHEMA, state: 'waiting', reason: error.message, authority: false }));
     return 2;
   }
-  if (JSON.stringify(selected) !== JSON.stringify(plan.checks))
+  if (plan.mode === 'auto') {
+    sourcePromotionCheckProgress(plan.checks, selected);
+    if (selected.every((check) => check.status === 'completed')) {
+      out(JSON.stringify({ schema: SOURCE_PROMOTION_SCHEMA, state: 'waiting', reason: 'Required checks completed; create a fresh direct plan', authority: false }));
+      return 2;
+    }
+    let ordering;
+    try { ordering = sourcePromotionOrdering(await readOrdering(), profile); }
+    catch (error) { promotionFail('auto-merge-policy', error.message); }
+    if (digest(ordering) !== digest(plan.ordering))
+      promotionFail('auto-merge-policy-changed', 'protected merge ordering changed; create a fresh plan');
+  } else if (JSON.stringify(selected) !== JSON.stringify(plan.checks))
     promotionFail('checks-changed', 'required check evidence changed; create a fresh plan');
   if (option(argv, 'authority-head') !== null && option(argv, 'authority-head') !== plan.head)
     promotionFail('authority-head', 'authority-head must exactly match candidate source');
@@ -155,6 +143,10 @@ export async function runSourcePromotion({ root, argv, profile,
   if (before?.state !== 'open' || before?.head?.sha !== plan.head || before?.head?.repo?.full_name !== repository
       || before?.base?.repo?.full_name !== repository || before?.base?.sha !== plan.base)
     promotionFail('pre-effect-drift', 'source or base moved before the protected merge effect');
+  if (plan.mode === 'auto') {
+    out(JSON.stringify(requestSourcePromotionAutoMerge({ plan, profile, root, provider, api, reviewObserver })));
+    return 0;
+  }
   let mergeResult;
   try { mergeResult = provider(['pr', 'merge', String(plan.pr), '--repo', repository,
     '--squash', '--match-head-commit', plan.head], false); } catch { mergeResult = null; }

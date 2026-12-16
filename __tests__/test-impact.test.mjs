@@ -198,6 +198,11 @@ test('actual source covers known budget/packaging regressions and preserves a sm
   assert.equal(localReview.mode, 'affected');
   assert.ok(paths(localReview).includes('__tests__/model-providers.test.mjs'));
   assert.ok(localReview.suites.length < localReview.available / 3);
+  const dirtyRefresh = selectTests({ before: s.before, after: s.after,
+    changed: ['bin/agentic-os-provider-refresh-dirty.mjs'] });
+  assert.equal(dirtyRefresh.mode, 'affected');
+  assert.ok(paths(dirtyRefresh).includes('__tests__/provider-lane-rebind.test.mjs'));
+  assert.ok(dirtyRefresh.suites.length < dirtyRefresh.available / 3);
   const independent = select(['runtime/cache-context.mjs']);
   assert.ok(paths(independent).includes('__tests__/cache-context.test.mjs'));
   assert.ok(independent.suites.length < independent.available / 3);
