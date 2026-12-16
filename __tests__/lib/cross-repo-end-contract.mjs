@@ -2,7 +2,8 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { validateEndManifest, runCrossRepoEnd, main } from '../../scripts/agentic-os-cross-repo-end.mjs';
+import { isLaneRef } from '../../src/lane-id.mjs';
+import { validateEndManifest, verifyProtectedRuntime, runCrossRepoEnd, main } from '../../scripts/agentic-os-cross-repo-end.mjs';
 
 export function registerCrossRepoEndTests(test, assert) {
 const head = 'a'.repeat(40), entry = (repository, overrides = {}) => ({
@@ -11,12 +12,40 @@ const head = 'a'.repeat(40), entry = (repository, overrides = {}) => ({
   lane: { head, mounted: true, clean: true, dirtyState: 'clean' }, closeout: { adlcState: 'continuable' }, ...overrides });
 
 test('manifest is strict, bounded, one exact lane per repo, and cannot carry authority', () => {
-  assert.equal(validateEndManifest({ schema: 'agentic-os/cross-repo-end-manifest/v1', entries: [entry('/repo/a')] }).length, 1);
+  const validate = value => validateEndManifest(value, { isLaneRef });
+  assert.equal(validate({ schema: 'agentic-os/cross-repo-end-manifest/v1', entries: [entry('/repo/a')] }).length, 1);
   const invalid = [{ ...entry('/repo/a'), authorityHead: head }, { ...entry('relative/repo') }, { ...entry('/repo/a'), writersStopped: false }, { ...entry('/repo/a'), expectedHead: undefined }];
-  for (const row of invalid) assert.throws(() => validateEndManifest({ schema: 'agentic-os/cross-repo-end-manifest/v1', entries: [row] }));
+  for (const row of invalid) assert.throws(() => validate({ schema: 'agentic-os/cross-repo-end-manifest/v1', entries: [row] }));
   for (const manifest of [{ extra: true, entries: [entry('/repo/a')] }, { entries: [null] }, { entries: [entry('/repo/a'), entry('/repo/a')] },
     { entries: Array.from({ length: 33 }, (_, i) => entry(`/repo/${i}`)) }])
-    assert.throws(() => validateEndManifest({ schema: 'agentic-os/cross-repo-end-manifest/v1', ...manifest }));
+    assert.throws(() => validate({ schema: 'agentic-os/cross-repo-end-manifest/v1', ...manifest }));
+});
+
+test('canonical runtime verification rejects exact-blob drift and hidden index flags', (t) => {
+  const root = realpathSync(mkdtempSync(join(tmpdir(), 'agentic-os-cross-repo-runtime-'))), path = 'src/lane-id.mjs',
+    original = "export const isLaneRef = () => 'a';\n", drift = "export const isLaneRef = () => 'b';\n",
+    run = (...args) => execFileSync('git', args, { cwd: root, encoding: 'utf8' }).trim();
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  run('init', '--quiet', '--initial-branch=main'); run('config', 'user.email', 'test@example.invalid'); run('config', 'user.name', 'ADLC Test');
+  mkdirSync(join(root, 'bin'), { recursive: true }); mkdirSync(join(root, 'src'), { recursive: true });
+  writeFileSync(join(root, '.agentic-os.json'), JSON.stringify({ canonical: { localRef: 'refs/heads/main', remoteRef: 'refs/remotes/origin/main' } }));
+  writeFileSync(join(root, 'package.json'), JSON.stringify({ type: 'module', dependencies: {} }));
+  writeFileSync(join(root, 'bin/agentic-os.mjs'), '// canonical CLI fixture\n');
+  writeFileSync(join(root, path), original); run('add', '.'); run('commit', '--quiet', '--message', 'protected runtime');
+  const revision = run('rev-parse', 'HEAD');
+  assert.equal(verifyProtectedRuntime(root, revision).canonical.localRef, 'refs/heads/main');
+
+  writeFileSync(join(root, path), drift); run('add', path);
+  assert.throws(() => verifyProtectedRuntime(root, revision), error => error.reason === 'blocked-cross-repo-end-index-drift');
+  run('reset', '--quiet', 'HEAD', '--', path); writeFileSync(join(root, path), drift);
+  assert.throws(() => verifyProtectedRuntime(root, revision), error => error.reason === 'blocked-cross-repo-end-runtime-bytes');
+  for (const [flag, clear] of [['--assume-unchanged', '--no-assume-unchanged'], ['--skip-worktree', '--no-skip-worktree']]) {
+    writeFileSync(join(root, path), original); run('update-index', flag, path); writeFileSync(join(root, path), drift);
+    assert.equal(run('status', '--porcelain'), '', `${flag} hides working-tree content from status`);
+    assert.throws(() => verifyProtectedRuntime(root, revision), error => error.reason === 'blocked-cross-repo-end-hidden-index');
+    writeFileSync(join(root, path), original); run('update-index', clear, path);
+  }
+  assert.equal(verifyProtectedRuntime(root, revision).canonical.localRef, 'refs/heads/main');
 });
 
 test('preflights all rows, preserves dirty lanes, skips completed rows, and resumes only eligible native END', async () => {
@@ -75,8 +104,10 @@ test('CLI uses the canonical Agentic OS executable with target cwd and dispatche
   `);
   const manifestPath = join(parent, 'manifest.json');
   writeFileSync(manifestPath, JSON.stringify({ schema: 'agentic-os/cross-repo-end-manifest/v1', entries: [entry(repository)] }));
-  const out = [], errors = [], code = await main([`--manifest=${manifestPath}`, '--timings'], { out: value => out.push(value), err: value => errors.push(value), validateInvocation: () => trustedCli });
+  const out = [], errors = []; let validations = 0;
+  const code = await main([`--manifest=${manifestPath}`, '--timings'], { out: value => out.push(value), err: value => errors.push(value), validateInvocation: () => { validations += 1; return trustedCli; } });
   assert.equal(code, 0, errors.join('\n')); assert.deepEqual(errors, []);
+  assert.equal(validations, 3, 'the canonical runtime is revalidated before each CLI spawn');
   const nativeEnd = out.map(value => { try { return JSON.parse(value); } catch { return null; } }).find(value => value?.event === 'native-end');
   assert.ok(nativeEnd);
   assert.ok(nativeEnd.args.includes(`--ref=agent/device/lane`)); assert.ok(nativeEnd.args.includes(`--expected-head=${head}`));
