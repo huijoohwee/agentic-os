@@ -26,7 +26,7 @@ agenticOsCanvas2dRenderer: "flowchart"
 surfaces:
   - "2d canvas"
 source_docs:
-  - "huijoohwee.github.io@0278b16ceca237aaf8265adadcf37174e7ad973e:guidelines/prd-tad-adr-mvp-gtm-guidelines.md"
+  - "https://github.com/huijoohwee/agentic-gateway/blob/d5bf08c7d3dd12fd4a10863eafbfa92a6af91954/references/README.md#guidelineprd-tad-adr-mvp-gtm"
   - "agentic-gateway@d5bf08c7d3dd12fd4a10863eafbfa92a6af91954:docs/prd-tad-adr-mvp-gtm-agentic-gateway-whatsapp-cloud.md"
 ---
 
@@ -41,7 +41,9 @@ connector without creating a second messaging owner. It consumes — and does no
 inspected at `d5bf08c7d3dd12fd4a10863eafbfa92a6af91954`; the `DOCUMENTS.md` registry pin was refreshed to
 that revision in the sibling `whatsapp-registry` lane, E8).
 Placement follows `DOCUMENTS.md#document-placement-and-lifecycle`: lifecycle plans belong to OS; the
-WhatsApp Cloud product plan stays with its product owner.
+WhatsApp Cloud product plan stays with its product owner. The authoring guidelines were inspected at
+website HEAD `0278b16c` (v3.5.5); the `source_docs` citation resolves through the Gateway registered
+reference, which currently pins v3.5.2 — advancing that reference is a Gateway-owner follow-up.
 
 **0:** An operator running the stack in a host agent desktop has two unjoined WhatsApp surfaces: the
 enabled host channel plugin (reference implementation: `whatsapp-channel@qoder-marketplace`, declaring MCP
