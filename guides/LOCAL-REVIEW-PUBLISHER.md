@@ -6,8 +6,9 @@
 and the `agentic-skills` code-review procedure pinned to
 `5f41392ac6f64741e87b445ff78765ac6b794a40`.
 The review input is one caller-provided base/head diff, bounded to 12,000 bytes and 300 changed
-lines. The model profile binds an Ollama model ID, loopback endpoint, license, model digest and
-runtime digest. The generated environment contains no GitHub credentials, model fallback,
+lines. The model profile binds an OpenAI-compatible model ID, loopback `/v1` endpoint, license,
+model digest and runtime digest. The endpoint can be served by a local MLX-compatible runtime;
+this adapter does not select or install a model server. The generated environment contains no GitHub credentials, model fallback,
 repository or global configuration, or auto-approval.
 The structured result is accepted only when it binds the repository, base, head, diff digest,
 procedure, model/runtime digests, complete coverage, bounded token usage and changed-line findings.
@@ -27,7 +28,7 @@ allowlisted environment, then removes output files. This module does not spawn t
 candidate files.
 ## Readiness and cost
 
-Tests use fake adapters. No PR-Agent executable, local Ollama model, reviewer App, installation
+Tests use fake adapters. No PR-Agent executable, local MLX model server, reviewer App, installation
 token, accepted live policy or GitHub review receipt has been verified. Model quality, hardware
 cost and electricity are unmeasured; LAR-10 remains pending. No paid service, hosted model or
 fallback is configured.

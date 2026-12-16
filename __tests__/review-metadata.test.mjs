@@ -57,7 +57,7 @@ test('invalid body, duplicate identity, wrong checkout and repository fail close
 });
 
 const reviewBase = 'a'.repeat(40), reviewHead = 'b'.repeat(40), modelSha256 = 'c'.repeat(64), runtimeSha256 = 'd'.repeat(64);
-const localModel = { id: 'ollama/qwen-local', endpoint: 'http://127.0.0.1:11434', modelSha256,
+const localModel = { id: 'openai/mlx-community/Qwen3.5-9B-4bit', endpoint: 'http://127.0.0.1:8080/v1', modelSha256,
   runtimeSha256, contextTokens: 12_000, license: 'Apache-2.0', verified: true };
 const reviewDiff = 'diff --git a/src/a.mjs b/src/a.mjs\n--- a/src/a.mjs\n+++ b/src/a.mjs\n@@ -1 +1 @@\n-old\n+new unsafe path\n';
 const reviewRequest = { repository: 'owner/repo', number: 7, base: reviewBase, head: reviewHead, model: localModel, diff: reviewDiff,
@@ -95,10 +95,14 @@ test('PR-Agent invocation uses a bounded local model without a GitHub token', ()
   const call = createPrAgentInvocation({ model: localModel, criteria: ['LAR-10'], ...reviewRequest.artifactPaths });
   assert.equal(call.env.CONFIG__FALLBACK_MODELS, '[]'); assert.equal(call.env.CONFIG__ENABLE_AUTO_APPROVAL, 'false');
   assert.equal(call.env.CONFIG__MAX_OUTPUT_TOKENS, '2000');
-  assert.equal(call.env.OLLAMA__API_BASE, localModel.endpoint);
+  assert.equal(call.env.OPENAI__API_BASE, localModel.endpoint); assert.equal(call.env.OPENAI__KEY, 'local-only');
   assert.equal(Object.keys(call.env).some(key => /GITHUB|GH_TOKEN|ACCESS_TOKEN|API_KEY|SECRET|PASSWORD/u.test(key)), false);
   assert.throws(() => createPrAgentInvocation({ model: { ...localModel, endpoint: 'https://remote.example' },
     criteria: ['LAR-10'], ...reviewRequest.artifactPaths }), { code: 'local-model-endpoint-not-loopback' });
+  assert.throws(() => createPrAgentInvocation({ model: { ...localModel, endpoint: 'http://127.0.0.1:8080' },
+    criteria: ['LAR-10'], ...reviewRequest.artifactPaths }), { code: 'local-model-endpoint-not-loopback' });
+  assert.throws(() => createPrAgentInvocation({ model: { ...localModel, id: 'unsupported/qwen-local' },
+    criteria: ['LAR-10'], ...reviewRequest.artifactPaths }), { code: 'local-model-unverified' });
 });
 
 test('publishes one exact-head COMMENT only after policy, coverage and changed-line checks', async () => {
@@ -139,6 +143,14 @@ test('END binds its PRD comparison to the exact open PR, lane, and protected bas
     base: { sha: base, ref: 'main', repo: { full_name: repository } } };
   assert.equal(closeoutPrdBase(pull, { repository, protectedBranch: 'main', expectedNumber: 7,
     expectedHead: head, laneBase: base, currentBase: base }), base);
+  assert.equal(closeoutPrdBase({ ...pull, state: 'closed', merged: true },
+    { repository, protectedBranch: 'main', expectedNumber: 7, expectedHead: head, laneBase: base, currentBase: 'c'.repeat(40) }), base);
+  assert.throws(() => closeoutPrdBase({ ...pull, state: 'closed', merged: true, base: { ...pull.base, sha: 'c'.repeat(40) } },
+    { repository, protectedBranch: 'main', expectedNumber: 7, expectedHead: head, laneBase: base, currentBase: 'c'.repeat(40) }),
+  { reason: 'blocked-closeout-prd-base' });
+  assert.throws(() => closeoutPrdBase({ ...pull, state: 'closed', merged: false },
+    { repository, protectedBranch: 'main', expectedNumber: 7, expectedHead: head, laneBase: base, currentBase: base }),
+  { reason: 'blocked-closeout-prd-base' });
   assert.throws(() => closeoutPrdBase(pull, { repository, protectedBranch: 'main', expectedNumber: 7,
     expectedHead: head, laneBase: 'c'.repeat(40), currentBase: base }),
   { reason: 'blocked-closeout-prd-base' });

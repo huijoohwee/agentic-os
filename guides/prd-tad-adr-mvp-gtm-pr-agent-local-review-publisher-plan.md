@@ -14,7 +14,7 @@ delivered_rung: undocumented
 demand_status: unvalidated
 lifecycle_status: proposed
 ---
-Exact-head PR-Agent v0.51.0 COMMENT; pinned procedure, loopback Ollama.
+Exact-head PR-Agent v0.51.0 COMMENT; pinned procedure, OpenAI-compatible loopback `/v1` endpoint.
 Adapter-only; no live runner/App/model or review receipt.
 Changed: lib/local-review-publisher.mjs; __tests__/review-metadata.test.mjs;
 lib/dev-release.mjs; bin/agentic-os-completion-close.mjs;
