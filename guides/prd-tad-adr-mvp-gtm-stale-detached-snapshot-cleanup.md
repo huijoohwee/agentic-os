@@ -3,6 +3,11 @@ doc_type: PRD-TAD-ADR-MVP-GTM
 version: 0.1.0
 owner: agentic-os
 continuity_id: AOS-STALE-DETACHED-SNAPSHOT-CLEANUP-001
+prd_revision: 0.1.0
+tad_revision: 0.1.0
+adr_revision: 0.1.0
+mvp_revision: 0.1.0
+gtm_revision: 0.1.0
 load_policy: on-demand
 universal_scope: false
 ---
