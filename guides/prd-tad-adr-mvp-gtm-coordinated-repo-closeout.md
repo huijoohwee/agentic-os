@@ -1,8 +1,8 @@
 ---
 title: "Coordinated repository work without repeated closeout"
 doc_type: "PRD-TAD-ADR-MVP-GTM"
-version: "0.4.0"
-revision: "0.4.0"
+version: "0.4.1"
+revision: "0.4.1"
 date: "2026-12-16"
 lang: "en"
 frontmatter_contract: "required"
@@ -14,11 +14,11 @@ local_rung: "spec-complete"
 delivered_rung: "undocumented"
 load_policy: "on-demand"
 assumption_ids: ["A01", "A02", "A03", "A04"]
-prd_revision: "0.4.0"
-tad_revision: "0.4.0"
-adr_revision: "0.4.0"
-mvp_revision: "0.4.0"
-gtm_revision: "0.4.0"
+prd_revision: "0.4.1"
+tad_revision: "0.4.1"
+adr_revision: "0.4.1"
+mvp_revision: "0.4.1"
+gtm_revision: "0.4.1"
 ---
 
 # Coordinated repository work without repeated closeout
@@ -97,7 +97,7 @@ blocked.
 | Owner | Responsibility | Interface and boundary | VCC / evidence |
 |---|---|---|---|
 | Lifecycle runtime | Bind the changed plan, parse one disposition, gate cleanup, and select one safe provider merge-ordering mode. | Local Git diff and existing provider adapter; no skill-source read for `no-change`; no ordering observation after checks have passed. | AC01–AC03, AC06, AC09 |
-| GitHub merge owner | Arm auto-merge/queue for one exact head only after explicit authority and live policy proof. | Reuse `sourcePromotionOrdering`, monotonic check progress, squash preference, and exact `--match-head-commit`; queue policy controls queued merge method. | AC09 |
+| GitHub merge owner | Arm auto-merge/queue for one exact head only after explicit authority and live policy proof. | Keep CLI argv ownership; use the 67-line `lib/source-promotion.mjs` helper for plan validation, safe ordering selection, and exact auto-merge request verification. Reuse monotonic check progress, squash preference, and exact `--match-head-commit`; queue policy controls queued merge method. | AC09 |
 | Portable skill catalog | Own reusable operator guidance and validate its exact source revision. | A changed skill must exist at protected `main`; names use portable `skills/<name>/SKILL.md`. | AC04–AC05 |
 | Projection owner | Run the automatic source comparison and expose its refresh result. | Refresh is required only for a changed reusable skill; resulting promotion is separate. | AC05, AC07 |
 | Repository closeout | Merge, sync, and recoverably clean only with exact authorization and receipts. | Each effect is independent, reviewed, and resumable; deploy stays closed. | AC06, AC08 |
@@ -126,7 +126,7 @@ consumer pins only after the protected owner revision is integrated.
 | Protected source verification | Existing free/FOSS capacity only; paid plans and overages are prohibited. | Exact provider quota and run evidence required for each effect. Pending checks add one bounded ordering observation; provider waits occur outside the process. | Unknown cost blocks the effect |
 | Projection or deployment | No automatic deployment or projection merge. | Separate source PR, authority, and deploy receipt if later requested. | Closed by default |
 
-Sprint target: 30 active minutes. Cap: 30 active minutes, 32 KiB changed text, two existing modules plus one small helper,
+Sprint target: 30 active minutes. Cap: 30 active minutes, 32 KiB changed text, two existing modules plus one 67-line helper,
 16k model tokens. Load detailed lifecycle guidance only when needed. External waits state the blocker
 and event that triggers recheck, not a completion ETA. These are planning caps, not measured actuals.
 
@@ -161,7 +161,7 @@ current candidate is not production or deployment evidence.
 
 | Phase / outcome | Pain evidence / rank | Reuse / new delta / owner | Prerequisite / exit VCC | Bounds / wait | Stop, recovery / next check |
 |---|---|---|---|---|---|
-| Conditional shared-skill and protected-merge closeout | Repeated checks and missing dispositions are observed failure modes; polling savings are unmeasured. | Reuse completion, provider ordering, and check-progress owners; lifecycle owner. | AC01–AC09; exact candidate checks pass. | 30 active minutes, 32 KiB, existing modules only; wait outside END after exact auto-merge/queue handoff. | Stop on stale SHA or failed job; preserve lane and retry on a new event. |
+| Conditional shared-skill and protected-merge closeout | Repeated checks and missing dispositions are observed failure modes; polling savings are unmeasured. | Reuse completion, provider ordering, and check-progress owners; lifecycle owner. | AC01–AC09; exact candidate checks pass. | 30 active minutes, 32 KiB, two existing modules plus one 67-line helper; wait outside END after exact auto-merge/queue handoff. | Stop on stale SHA or failed job; preserve lane and retry on a new event. |
 
 ### Monetization and rollback
 
@@ -178,33 +178,34 @@ receipts. Never infer deployment or erase a lane to clear a failed proof.
 ## C01–C16 coverage
 
 Counts: 16/16 dispositioned; 10/12 applicable covered; 2 deferred; 4 not applicable. Source revision
-for this table is continuity `AGENTIC-OS-CROSS-REPO-ECONOMY-001@0.4.0`; evidence is limited to the
+for this table is continuity `AGENTIC-OS-CROSS-REPO-ECONOMY-001@0.4.1`; evidence is limited to the
 candidate and named checks until protected runs complete.
 
 | ID | Disposition | Source / revision | Owner | Evidence or explicit gap | Next check |
 |---|---|---|---|---|---|
-| C01 Purpose, user, pain | covered | PRD@0.4.0 | Lifecycle product owner | Manual closeout/recheck pain; magnitude unmeasured. | Measure next 10 closeouts. |
-| C02 Market and timing | not-applicable | GTM@0.4.0 | Lifecycle product owner | Internal workflow only; reviewed 2026-12-16. | Revisit if offered externally. |
-| C03 Offer and alternatives | covered | PRD/GTM@0.4.0 | Lifecycle product owner | Existing manual closeout is the alternative; no paid offer. | Revisit on external buyer evidence. |
-| C04 Product and experience | covered | PRD@0.4.0 | Lifecycle runtime owner | Headless local and protected flow; mobile UI not claimed. | Check offline and network resume. |
-| C05 Architecture and data | covered | TAD@0.4.0 | Lifecycle runtime owner | Existing state machine and provider read seam; no new store. | Check affected contracts. |
-| C06 Quality, security, and AI | covered | TAD/MVP@0.4.0 | Lifecycle runtime owner | Exact SHA/jobs/order proof, fail-closed cleanup; no model call. | Require protected CI. |
-| C07 Decisions and tradeoffs | covered | ADR@0.4.0 | Lifecycle runtime owner | Conditional verifier and exact-head ordering chosen; alternatives recorded above. | Revisit if owner contracts change. |
-| C08 Smallest validated slice | covered | MVP@0.4.0 | Lifecycle runtime owner | Candidate contract checks; delivered rung remains undocumented. | Protected check on exact head. |
-| C09 Acquisition through retention | deferred | GTM@0.4.0 | Lifecycle product owner | No external acquisition or repeat-use evidence; defer until external pilot. | Revisit at first external pilot. |
-| C10 Business operations | covered | TAD/GTM@0.4.0 | Lifecycle maintainer | Existing checks, owner workflows, and receipts. | Review after first protected closeout. |
-| C11 Organization and obligations | not-applicable | TAD@0.4.0 | Lifecycle owner | No new entity, hiring, or external data obligation; reviewed 2026-12-16. | Revisit before public service. |
-| C12 Financial viability | covered | GTM@0.4.0 | Lifecycle product owner | No paid runtime; provider capacity and savings remain unknown. | Verify $0 cap before each effect. |
-| C13 Capital and milestones | not-applicable | GTM@0.4.0 | Lifecycle owner | No funding ask or capitalization; reviewed 2026-12-16. | Revisit if monetized. |
-| C14 ADLC execution | covered | TAD/MVP@0.4.0 | Lifecycle runtime owner | Exact review, check progress, provider ordering, sync, and cleanup boundaries. | Validate protected closeout receipts. |
-| C15 Audience projections | not-applicable | GTM@0.4.0 | Lifecycle owner | No external deck, plan, or financial model; reviewed 2026-12-16. | Revisit before audience handoff. |
-| C16 Learning and next increment | deferred | GTM@0.4.0 | Lifecycle product owner | No bounded-use observations yet. | Review after 10 closeouts. |
+| C01 Purpose, user, pain | covered | PRD@0.4.1 | Lifecycle product owner | Manual closeout/recheck pain; magnitude unmeasured. | Measure next 10 closeouts. |
+| C02 Market and timing | not-applicable | GTM@0.4.1 | Lifecycle product owner | Internal workflow only; reviewed 2026-12-16. | Revisit if offered externally. |
+| C03 Offer and alternatives | covered | PRD/GTM@0.4.1 | Lifecycle product owner | Existing manual closeout is the alternative; no paid offer. | Revisit on external buyer evidence. |
+| C04 Product and experience | covered | PRD@0.4.1 | Lifecycle runtime owner | Headless local and protected flow; mobile UI not claimed. | Check offline and network resume. |
+| C05 Architecture and data | covered | TAD@0.4.1 | Lifecycle runtime owner | Existing state machine and provider read seam; no new store. | Check affected contracts. |
+| C06 Quality, security, and AI | covered | TAD/MVP@0.4.1 | Lifecycle runtime owner | Exact SHA/jobs/order proof, fail-closed cleanup; no model call. | Require protected CI. |
+| C07 Decisions and tradeoffs | covered | ADR@0.4.1 | Lifecycle runtime owner | Conditional verifier and exact-head ordering chosen; alternatives recorded above. | Revisit if owner contracts change. |
+| C08 Smallest validated slice | covered | MVP@0.4.1 | Lifecycle runtime owner | Candidate contract checks; delivered rung remains undocumented. | Protected check on exact head. |
+| C09 Acquisition through retention | deferred | GTM@0.4.1 | Lifecycle product owner | No external acquisition or repeat-use evidence; defer until external pilot. | Revisit at first external pilot. |
+| C10 Business operations | covered | TAD/GTM@0.4.1 | Lifecycle maintainer | Existing checks, owner workflows, and receipts. | Review after first protected closeout. |
+| C11 Organization and obligations | not-applicable | TAD@0.4.1 | Lifecycle owner | No new entity, hiring, or external data obligation; reviewed 2026-12-16. | Revisit before public service. |
+| C12 Financial viability | covered | GTM@0.4.1 | Lifecycle product owner | No paid runtime; provider capacity and savings remain unknown. | Verify $0 cap before each effect. |
+| C13 Capital and milestones | not-applicable | GTM@0.4.1 | Lifecycle owner | No funding ask or capitalization; reviewed 2026-12-16. | Revisit if monetized. |
+| C14 ADLC execution | covered | TAD/MVP@0.4.1 | Lifecycle runtime owner | Exact review, check progress, provider ordering, sync, and cleanup boundaries. | Validate protected closeout receipts. |
+| C15 Audience projections | not-applicable | GTM@0.4.1 | Lifecycle owner | No external deck, plan, or financial model; reviewed 2026-12-16. | Revisit before audience handoff. |
+| C16 Learning and next increment | deferred | GTM@0.4.1 | Lifecycle product owner | No bounded-use observations yet. | Review after 10 closeouts. |
 
 ## Reference implementation
 
 Non-binding repo paths and names are listed here so the contract remains portable. The lifecycle
 runtime is `agentic-os`; its skill source is `agentic-skills`; the generated projection owner is
 `agentic-gateway`. Relevant files are `lib/shared-skills-closeout.mjs`, `lib/dev-release.mjs`,
+`lib/source-promotion.mjs`,
 `docs/RELEASE-WORKFLOW.md`, and `skills/adlc-closeout/SKILL.md`. The protected push run requires
 `check`, `test`, and `gateway-refresh`. The shared authoring contract uses Gateway reference
 [`guideline/prd-tad-adr-mvp-gtm`](https://github.com/huijoohwee/agentic-gateway/blob/b7f09173f7d6178327ed4797a86166ede7559ad1/references/README.md#guidelineprd-tad-adr-mvp-gtm), pinned in this baseline to version `3.5.2`; the source guideline labels itself `3.5.5`, so updating the Gateway pin remains a separate owner task. Source baselines at START were
