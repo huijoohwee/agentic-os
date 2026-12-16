@@ -206,4 +206,3 @@ try {
   process.stdout.write(`${JSON.stringify(cliRefusal('cli-arguments-invalid'), null, 2)}\n`);
   process.exitCode = 2;
 }
-
