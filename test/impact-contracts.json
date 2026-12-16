@@ -37,8 +37,8 @@
     },
     {
       "id": "local-review-cli",
-      "inputs": ["bin/agentic-os-review.mjs"],
-      "tests": ["model-providers.test.mjs"]
+      "inputs": ["bin/agentic-os-review.mjs", "bin/agentic-os-invocation.mjs", "bin/agentic-os-argv.mjs", "bin/agentic-os.mjs", "lib/portable-agent.mjs", "scripts/project-portable-agent.mjs", "src/local-review.mjs", "catalog/portable-agent-pins/", "catalog/invocation.json", "skills/code-reviewer/", "runtime/agents/docs/SKILLS.md"],
+      "tests": ["model-providers.test.mjs", "invocation.test.mjs", "portable-skills.test.mjs", "public-api.test.mjs"]
     },
     {
       "id": "workspace-enrollment",
@@ -117,7 +117,9 @@
     "__tests__/invocation-core.test.mjs": ["catalog/dictionaries/"],
     "__tests__/hook-runtime-trust.test.mjs": ["__tests__/fixtures/"],
     "__tests__/composition-architecture.test.mjs": ["src/compat/"],
-    "__tests__/portable-skills.test.mjs": ["skills/"],
+    "__tests__/portable-skills.test.mjs": ["skills/", "lib/portable-agent.mjs", "scripts/project-portable-agent.mjs", "catalog/portable-agent-pins/", "runtime/agents/docs/SKILLS.md"],
+    "__tests__/invocation.test.mjs": ["bin/agentic-os-argv.mjs", "bin/agentic-os-invocation.mjs", "catalog/invocation.json"],
+    "__tests__/model-providers.test.mjs": ["src/local-review.mjs", "bin/agentic-os-invocation.mjs", "lib/portable-agent.mjs"],
     "__tests__/central-test-assets.test.mjs": ["test/"],
     "__tests__/check-discovery.test.mjs": ["bin/agentic-os-checks.mjs", "test/repositories.json"],
     "__tests__/clonability.test.mjs": ["bin/agentic-os-hooks.mjs", "bin/composition-runtime-check.mjs"],

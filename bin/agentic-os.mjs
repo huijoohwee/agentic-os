@@ -9,7 +9,7 @@ import { legalEvents, pipelineView, providerPolicy } from '../src/lane-state.mjs
 import * as store from '../src/lane-records.mjs';
 import { inspectRegistered, reapLaneBranches, staleWorktrees, worktreeFor, parseWritePaths, runPublishedLaneSuccessor } from '../src/worktree.mjs';
 import { integrationProof, surveyLanes } from '../src/patch-identity.mjs';
-import { dispatchInvocation, isInvocationTuple, readPortableSkill, resolveInvocation, runAgentCommand } from './agentic-os-invocation.mjs';
+import { dispatchInvocation, isInvocationTuple, readPortableAgent, readPortableSkill, resolveInvocation, runAgentCommand } from './agentic-os-invocation.mjs';
 import { isBoundLane } from '../src/guard-main.mjs';
 import { consumerReleaseCompatibilityGate, providerKind } from '../lib/consumer-release-enforcement.mjs';
 import * as report from './agentic-os-report.mjs';
@@ -334,8 +334,8 @@ export async function main(allowedCommands = null) {
   if (command === 'release-common' && argv.length === 0) return cmdReleaseCommonHelp();
   if (command === 'release-common' && argv[0] === 'help') return cmdReleaseCommonHelp({ advanced: flag(argv.slice(1), 'advanced') });
   if (command === 'release-common' && ['--help', '-h'].includes(argv[0])) return cmdReleaseCommonHelp();
-  if (command === 'skill') {
-    const result = readPortableSkill(argv[0], option(argv, 'skill'));
+  if (command === 'skill' || command === 'agent') {
+    const result = (command === 'skill' ? readPortableSkill : readPortableAgent)(argv[0], option(argv, command));
     out(JSON.stringify(result));
     return result.ok ? 0 : 1;
   }

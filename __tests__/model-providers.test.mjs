@@ -300,6 +300,10 @@ test('local review consumes the pinned skill and binds plan, candidate, artifact
   assert.equal(result.base, f.base); assert.equal(result.head, f.head); assert.equal(result.findings[0].severity, 'major');
   assert.equal(result.findings[0].evidence, 'export function add(a,b){return a+b;}');
   assert.equal(result.evaluation.status, 'unvalidated'); assert.equal(calls, 1);
+  assert.equal(result.schema, 'agentic-os/local-review/v3');
+  assert.equal(result.agent.id, 'code-reviewer');
+  assert.equal(result.independentReview, false);
+  assert.match(observed.request.agent, /^---\nname: "code-reviewer"/u);
   assert.match(observed.request.procedure, /^---\nname: "code-review"/u);
   assert.equal(observed.request.diff.includes('return a+b'), true);
   assert.equal(run(f.repo, 'git', 'status', '--porcelain'), before);
