@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import {
   AgentToolkitBlock,
+  assertExactKeys,
   assertIdentifier,
   normalizeAccessContext,
   normalizeAuthorization,
@@ -218,6 +219,9 @@ export function createAgentToolkitRuntime({
     return guarded(async () => {
       assertToolkitOwner(initial, context.principalId);
       await authorizeAction("evaluate", request, context);
+      const suiteRuntime = request.suite ? await import('../agent-evaluation/suite.js') : null;
+      if (suiteRuntime) await suiteRuntime.assertSuiteRunBinding(request.suite, initial);
+      const suiteDeadline = suiteRuntime ? instant() + suiteRuntime.AGENT_TOOLKIT_SUITE_TIMEOUT_MS : null;
       let reservationId;
       const reserved = await claimRecord(
         runRecordId(context.principalId, request.runId),
@@ -226,7 +230,8 @@ export function createAgentToolkitRuntime({
         const reservation = reserveToolkitEvaluation(record, {
           operationId: request.operationId,
           evidence: request.evidence, spanId: request.spanId, subjectDigest: request.subjectDigest,
-          limits,
+          limits, ...(request.suite ? { suite: request.suite,
+            leaseMs: suiteRuntime.AGENT_TOOLKIT_SUITE_TIMEOUT_MS + limits.storeClaimTtlMs * 2 } : {}),
           at,
         });
         reservationId = reservation.reservationId;
@@ -241,40 +246,43 @@ export function createAgentToolkitRuntime({
 
       let outcome, resourceReservation, resourceStartedAt;
       try {
-        if (initial.context) {
-          if (!resources) throw new AgentToolkitBlock("allocation_unconfigured", "Evaluation requires resource admission.");
-          resourceReservation = await resources.reserve({ context: initial.context, principalId: context.principalId,
-            runId: initial.runId, agentId: initial.target.id, operationId: reserved.value.idempotencyKey, phase: "evaluate" });
-          if (resourceReservation.replay) throw new AgentToolkitBlock("allocation_usage_unknown", "Read prior evaluator usage before retry.");
-          resourceStartedAt = instant();
-        }
         const expectedMetric = normalizeJson(reserved.record.profile.metric, "expected evaluation metric");
-        const evaluatorMetadata = normalizeJson({
-          target: reserved.record.target,
-          candidate: reserved.record.candidate,
-          adapter: reserved.record.adapter,
-          profile: reserved.record.profile,
-          evidence: request.evidence,
-          subject: { runId: initial.runId, principalId: context.principalId, ...(request.spanId ? { spanId: request.spanId } : {}), digest: toolkitSubjectDigest(reserved.record, request.spanId) },
-          ...(resourceReservation ? { resourceBounds: resourceReservation.bounds } : {}),
-          idempotencyKey: reserved.value.idempotencyKey,
-        }, "evaluator input");
-        const controller = new AbortController();
-        const raw = await withDeadline(
-          () => evaluateAdapter(Object.freeze({
-            ...evaluatorMetadata,
-            signal: controller.signal,
-          })),
-          request.signal,
-          Math.min(limits.operationTimeoutMs, resourceReservation?.bounds.elapsedMs ?? limits.operationTimeoutMs),
-          controller,
-        );
-        outcome = normalizeEvaluationOutcome(raw, expectedMetric);
-        if (resourceReservation) {
-          if (outcome.costLog?.estimated_cost_usd > 0) throw new AgentToolkitBlock('paid_execution_forbidden', 'Free execution required.');
-          const settled = await resources.settle(resourceReservation, context.principalId, outcome.costLog ? {
-            inputTokens: outcome.costLog.prompt_tokens, outputTokens: outcome.costLog.completion_tokens, attempts: 1, elapsedMs: instant() - resourceStartedAt } : null);
-          if (settled.state !== 'settled') throw new AgentToolkitBlock('allocation_usage_unknown', 'Reconcile evaluator usage.');
+        if (suiteRuntime) outcome = await suiteRuntime.evaluateSuiteCases({ request, initial, context, reservation: reserved.value,
+          metric: expectedMetric, deadline: suiteDeadline, evaluateAdapter, resources, instant });
+        else {
+          if (initial.context) {
+            if (!resources) throw new AgentToolkitBlock("allocation_unconfigured", "Evaluation requires resource admission.");
+            resourceReservation = await resources.reserve({ context: initial.context, principalId: context.principalId,
+              runId: initial.runId, agentId: initial.target.id, operationId: reserved.value.idempotencyKey, phase: "evaluate" });
+            if (resourceReservation.replay) throw new AgentToolkitBlock("allocation_usage_unknown", "Read prior evaluator usage before retry.");
+            resourceStartedAt = instant();
+          }
+          const evaluatorMetadata = normalizeJson({
+            target: reserved.record.target,
+            candidate: reserved.record.candidate,
+            adapter: reserved.record.adapter,
+            profile: reserved.record.profile,
+            evidence: request.evidence,
+            subject: { runId: initial.runId, principalId: context.principalId,
+              ...(request.spanId ? { spanId: request.spanId } : {}), digest: toolkitSubjectDigest(reserved.record, request.spanId) },
+            ...(resourceReservation ? { resourceBounds: resourceReservation.bounds } : {}),
+            idempotencyKey: reserved.value.idempotencyKey,
+          }, "evaluator input");
+          const controller = new AbortController();
+          const raw = await withDeadline(
+            () => evaluateAdapter(Object.freeze({ ...evaluatorMetadata, signal: controller.signal })),
+            request.signal,
+            Math.min(limits.operationTimeoutMs, resourceReservation?.bounds.elapsedMs ?? limits.operationTimeoutMs),
+            controller,
+          );
+          outcome = normalizeEvaluationOutcome(raw, expectedMetric);
+          if (resourceReservation) {
+            if (outcome.costLog?.estimated_cost_usd > 0) throw new AgentToolkitBlock('paid_execution_forbidden', 'Free execution required.');
+            const settled = await resources.settle(resourceReservation, context.principalId, outcome.costLog ? {
+              inputTokens: outcome.costLog.prompt_tokens, outputTokens: outcome.costLog.completion_tokens,
+              attempts: 1, elapsedMs: instant() - resourceStartedAt } : null);
+            if (settled.state !== 'settled') throw new AgentToolkitBlock('allocation_usage_unknown', 'Reconcile evaluator usage.');
+          }
         }
       } catch (error) {
         if (resourceReservation && !resourceReservation.replay) await resources.settle(resourceReservation, context.principalId, null).catch(() => {});
@@ -404,8 +412,20 @@ export function createAgentToolkitRuntime({
     return result;
   }
 
+  const normalizeToolkitEvaluation = async value => {
+    if (!value || typeof value !== 'object' || Array.isArray(value) || !Object.hasOwn(value, 'suite')) return normalizeEvaluateRequest(value);
+    assertExactKeys(value, ['runId', 'operationId', 'evidence', 'signal', 'spanId', 'subjectDigest', 'suite'], 'request');
+    const descriptor = Object.getOwnPropertyDescriptor(value, 'suite');
+    if (!descriptor?.enumerable || !Object.hasOwn(descriptor, 'value')) throw new TypeError('request.suite must be a data property.');
+    const { suite: _suite, ...base } = value, request = normalizeEvaluateRequest(base);
+    if (descriptor.value === undefined) return request;
+    if (request.spanId !== undefined) throw new TypeError('Suite evaluation applies to the completed run, not a span.');
+    const suiteSnapshot = normalizeJson(descriptor.value, 'request.suite');
+    const { normalizeSuiteDescriptor } = await import('../agent-evaluation/suite.js');
+    return Object.freeze({ ...request, suite: normalizeSuiteDescriptor(suiteSnapshot) });
+  };
   const observed = (action, normalize, identity, operation) => async (value, access = {}) => {
-    const request = normalize(value), context = normalizeAccessContext(access);
+    const request = await normalize(value), context = normalizeAccessContext(access);
     return executeObserved(action, identity(request), context, () => operation(request, context));
   };
   const runIdentity = request => ({ runId: request.runId });
@@ -416,7 +436,7 @@ export function createAgentToolkitRuntime({
     startSpan: observed('start-span', normalizeSpanStartRequest, runIdentity, startSpan),
     finishSpan: observed('finish-span', normalizeSpanFinishRequest, runIdentity, finishSpan),
     complete: observed('complete', normalizeCompleteRequest, runIdentity, complete),
-    evaluate: observed('evaluate', normalizeEvaluateRequest, runIdentity, evaluate),
+    evaluate: observed('evaluate', normalizeToolkitEvaluation, runIdentity, evaluate),
     query: observed('query', normalizeTraceQuery, () => ({}), query),
     trace: observed('trace', v => normalizeTraceQuery(v, true), runIdentity, trace),
     status: observed('status', v => assertIdentifier(v, 'runId'), runId => ({ runId }), status),
