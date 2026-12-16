@@ -17,9 +17,11 @@
    Pin scope with `--expected-head=<sha> --effects=merge,sync,cleanup --stopped`.
    Add `--timings` to emit one JSON line per measured stage to stderr, outside receipts.
 
-Squash merge needs green CI, review and zero-cost effects. Pending-check auto-merge/queue:
-[PRD](../guides/prd-tad-adr-mvp-gtm-coordinated-repo-closeout.md). END binds the configured grant,
-profile, head, paths and base; outside grants, require exact-head approval after CI.
+Merge requires green checks, [candidate review](../guides/REVIEW-PREVIEW.md) and verified zero-cost provider effects.
+[Pending-check policy](../guides/prd-tad-adr-mvp-gtm-coordinated-repo-closeout.md).
+`docs-only` or `behavioral` in `.agentic-os/autonomous-merge` on protected `main`;
+fresh-base checks enforced for admins.
+Outside the grant, get exact approval after CI before passing `--authority-head=<sha>`.
 
 Exit `2` reports a wait or missing grant. Resume END after the condition changes.
 Receipts grant no authority. Merge, sync, recoverable cleanup

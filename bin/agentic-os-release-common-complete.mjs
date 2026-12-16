@@ -14,7 +14,6 @@ import { cleanupWorkflowContext, releaseCommonLocalCleanupPolicy, removeInactive
 export { runReleaseCommonSuccessorComplete };
 import { isLaneRef } from '../src/lane-id.mjs';
 import { dirname, isAbsolute, resolve } from 'node:path';
-import { createHash } from 'node:crypto';
 import { realpathSync } from 'node:fs';
 import { createWorkflowEffectGuard } from './agentic-os-workflow.mjs';
 import { get } from '../src/lane-records.mjs';
@@ -23,56 +22,12 @@ import { classifyPromotion } from './agentic-os-auxiliary.mjs';
 import { verifyReviewPreview } from '../lib/review-preview.mjs';
 import { sourcePromotionChecks, sourcePromotionCheckProgress } from '../lib/dev-release.mjs';
 import { observe as observeRepositoryMergePolicy } from '../src/queue.mjs';
+import { digest, promotionFail, requestSourcePromotionAutoMerge, sourcePromotionOrdering,
+  validateSourcePromotionPlan, SOURCE_PROMOTION_SCHEMA } from '../lib/source-promotion.mjs';
 export { sourcePromotionChecks, sourcePromotionCheckProgress };
+export { sourcePromotionOrdering, validateSourcePromotionPlan, SOURCE_PROMOTION_SCHEMA };
 
 export const RELEASE_COMMON_COMPLETE_SCHEMA = 'agentic-os/release-common-complete-observation/v1';
-export const SOURCE_PROMOTION_SCHEMA = 'agentic-os/authorized-source-promotion/v1';
-
-const digest = (value) => createHash('sha256').update(JSON.stringify(value)).digest('hex');
-const promotionFail = (reason, message) => fail(`blocked-source-promotion-${reason}`, message);
-
-export function validateSourcePromotionPlan(plan, { repository, ref, head, base, profileDigest, requiredChecks }) {
-  const { digest: supplied, ...core } = plan ?? {};
-  if (plan?.schema !== SOURCE_PROMOTION_SCHEMA || plan.repository !== repository
-    || plan.ref !== ref || plan.head !== head || plan.base !== base || plan.profileDigest !== profileDigest
-    || !['merge', 'rebase', 'squash'].includes(plan.method) || !['direct', 'auto'].includes(plan.mode ?? 'direct')
-    || (plan.mode !== 'auto' && plan.method !== 'squash')
-    || (plan.mode === 'auto' && (!plan.ordering || plan.ordering.autoMerge !== true
-      || !['fresh-base', 'merge-queue'].includes(plan.ordering.mode)
-      || plan.method !== plan.ordering.mergeMethod))
-    || JSON.stringify(plan.requiredChecks) !== JSON.stringify([...requiredChecks].sort())
-    || supplied !== digest(core))
-    promotionFail('plan-binding', 'promotion plan does not match current repository, source, base, or required checks');
-  return plan;
-}
-
-export function sourcePromotionOrdering(observation, profile) {
-  const requiredChecks = [...profile.requiredChecks].sort();
-  const visibleChecks = [...(observation?.requiredChecks ?? [])].sort();
-  const queueSelected = profile.capabilities?.includes('tested-protected-ordering:merge-queue') === true
-    || observation?.policy?.mergeQueueRequired === true;
-  const queueMethodName = observation?.queueRuleset?.rules?.find((rule) => rule.type === 'merge_queue')
-    ?.parameters?.merge_method?.toUpperCase();
-  const queueMethod = ({ MERGE: 'merge', REBASE: 'rebase', SQUASH: 'squash' })[queueMethodName] ?? null;
-  const queueReady = queueSelected && observation?.queueEnabled === true
-    && observation?.queuePolicySatisfied === true && observation?.mergeGroupSupported === true && queueMethod !== null;
-  const queueRequired = observation?.policy?.mergeQueueRequired === true;
-  const mode = queueReady ? 'merge-queue'
-    : !queueRequired && observation?.strict === true
-      && observation?.effectiveMergeMethods?.includes('squash') ? 'fresh-base' : null;
-  const mergeMethod = mode === 'merge-queue' ? queueMethod : mode === 'fresh-base' ? 'squash' : null;
-  if (!observation || observation.available !== true || observation.identityBound !== true
-    || observation.repo !== profile.repository || observation.observationErrors?.length !== 0
-    || (observation.blockingObservationErrors?.length ?? 0) !== 0
-    || observation.autoMerge !== true || observation.handoffPolicySatisfied !== true
-    || observation.pullRequestRequired !== true || observation.pullRequestPolicySatisfied !== true
-    || !requiredChecks.every((check) => visibleChecks.includes(check)) || !mode || !mergeMethod)
-    promotionFail('auto-merge-policy', 'pending checks require enabled auto-merge, exact required checks, and observed fresh-base or tested queue protection');
-  return { repository: observation.repo, mode, mergeMethod, strict: observation.strict, autoMerge: observation.autoMerge,
-    pullRequestRequired: observation.pullRequestRequired, pullRequestPolicySatisfied: observation.pullRequestPolicySatisfied,
-    requiredChecks, queueEnabled: observation.queueEnabled, queuePolicySatisfied: observation.queuePolicySatisfied,
-    mergeGroupSupported: observation.mergeGroupSupported };
-}
 
 export async function runSourcePromotion({ root, argv, profile,
   provider = (args, json = true) => gh(args, { cwd: root, json }), out = (line) => process.stdout.write(`${line}\n`),
@@ -189,28 +144,7 @@ export async function runSourcePromotion({ root, argv, profile,
       || before?.base?.repo?.full_name !== repository || before?.base?.sha !== plan.base)
     promotionFail('pre-effect-drift', 'source or base moved before the protected merge effect');
   if (plan.mode === 'auto') {
-    const mergeFlag = { merge: '--merge', rebase: '--rebase', squash: '--squash' }[plan.method];
-    let mergeResult;
-    try { mergeResult = provider(['pr', 'merge', String(plan.pr), '--repo', repository, '--auto', mergeFlag,
-      '--match-head-commit', plan.head], false); } catch { mergeResult = null; }
-    const after = api(`repos/${repository}/pulls/${plan.pr}`);
-    if (after?.merged === true && after?.head?.sha === plan.head) {
-      out(JSON.stringify({ schema: SOURCE_PROMOTION_SCHEMA, state: 'merged', head: plan.head,
-        mergeCommit: after.merge_commit_sha ?? null, authority: false }));
-      return 0;
-    }
-    const observed = reviewObserver({ ref: plan.ref, expectedHead: plan.head, profile, cwd: root });
-    const exact = observed?.sourceHeadBound === true && observed.review?.number === plan.pr
-      && observed.review?.headRefOid === plan.head && observed.review?.state === 'OPEN';
-    const armed = observed?.review?.autoMergeRequest != null || observed?.review?.mergeQueueEntry != null
-      || observed?.review?.mergeStateStatus === 'QUEUED';
-    if (!exact || !armed || after?.head?.sha !== plan.head || after?.base?.sha !== plan.base)
-      promotionFail(mergeResult === null ? 'provider-rejected' : 'auto-merge-unverified',
-        'Provider did not verify an auto-merge or merge-queue request for the exact PR head');
-    out(JSON.stringify({ schema: SOURCE_PROMOTION_SCHEMA, state: 'auto-merge-armed', head: plan.head,
-      pr: plan.pr, mode: plan.ordering.mode, method: plan.method,
-      queueState: observed.review.mergeQueueEntry?.state ?? observed.review.mergeStateStatus ?? 'waiting',
-      authority: false }));
+    out(JSON.stringify(requestSourcePromotionAutoMerge({ plan, profile, root, provider, api, reviewObserver })));
     return 0;
   }
   let mergeResult;
