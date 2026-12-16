@@ -383,6 +383,10 @@ test('END returns a bounded waiting state and recovers cleanup after its effect 
   interrupted.state.mounted = false; interrupted.receipts.set('cleanup-plan', { retained: true });
   assert.equal(await runAuthorizedCloseout(interrupted.input), 0); assert.ok(interrupted.calls.includes('cleanup'));
 });
+test('END returns after a verified protected merge handoff and resumes on a later event', async () => {
+  const f = coreFixture(); let sleeps = 0; f.input.timeoutMs = 30_000; f.input.sleep = async () => { sleeps += 1; }; f.input.promote = async () => ({ code: 0, receipt: { state: 'auto-merge-armed', head: f.state.head, mode: 'fresh-base' } });
+  assert.equal(await runAuthorizedCloseout(f.input), 2); assert.equal(sleeps, 0); assert.deepEqual([...f.receipts.keys()], ['merge-request']); assert.deepEqual(f.calls, []); assert.equal(f.summaries.at(-1).nextAction, 'await-protected-merge');
+});
 test('END CLI requires exact selection and stopped writers; authority override must match the candidate', () => {
   const argv = ['complete-adlc', '--apply', `--ref=${REF}`, `--expected-head=${'a'.repeat(40)}`, '--effects=merge,sync,cleanup', '--stopped'];
   assert.equal(validateCommandArguments('release-common', argv), null);

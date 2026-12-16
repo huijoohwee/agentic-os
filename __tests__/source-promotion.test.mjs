@@ -57,9 +57,16 @@ test('source promotion admits only monotonic exact check progress under observed
   const profile = { repository: 'github.com/owner/repo', requiredChecks: ['test'] };
   const observation = { available: true, identityBound: true, repo: profile.repository,
     observationErrors: [], autoMerge: true, strict: true, requiredChecks: ['test'],
+    blockingObservationErrors: [], effectiveMergeMethods: ['squash'], handoffPolicySatisfied: true,
+    pullRequestRequired: true, pullRequestPolicySatisfied: true, policy: { mergeQueueRequired: false },
     queueEnabled: false, queuePolicySatisfied: false, mergeGroupSupported: null };
   assert.equal(sourcePromotionOrdering(observation, profile).mode, 'fresh-base');
   assert.throws(() => sourcePromotionOrdering({ ...observation, strict: false }, profile), /fresh-base or tested queue/u);
+  const queueProfile = { ...profile, capabilities: ['tested-protected-ordering:merge-queue'] };
+  const queueOrdering = sourcePromotionOrdering({ ...observation, strict: false, policy: { mergeQueueRequired: true },
+    effectiveMergeMethods: ['squash'], queueEnabled: true, queuePolicySatisfied: true, mergeGroupSupported: true,
+    queueRuleset: { rules: [{ type: 'merge_queue', parameters: { merge_method: 'REBASE' } }] } }, queueProfile);
+  assert.equal(queueOrdering.mode, 'merge-queue'); assert.equal(queueOrdering.mergeMethod, 'rebase');
 });
 
 test('release-common exposes only explicit plan and confirmed apply grammars', () => {
@@ -129,7 +136,7 @@ test('source promotion applies one exact, protected merge only after current req
   assert.equal(readFileSync(planPath, 'utf8').includes(head), true);
 });
 
-test('source promotion waits for checks in repositories without a Dev adapter', async (t) => {
+test('source promotion arms an exact protected auto-merge while required checks are pending', async (t) => {
   const parent = mkdtempSync(join(tmpdir(), 'aos-source-auto-merge-'));
   t.after(() => rmSync(parent, { recursive: true, force: true }));
   const root = join(parent, 'repo'), ref = 'agent/test-device/authorized-auto-merge';
@@ -149,6 +156,8 @@ test('source promotion waits for checks in repositories without a Dev adapter', 
   git('switch', '-qc', ref); writeFileSync(join(root, 'README.md'), 'after\n');
   git('add', 'README.md'); git('commit', '-qm', 'docs update');
   const head = git('rev-parse', 'HEAD'); git('switch', '-q', 'main');
+  const lane = join(parent, 'lane'); git('worktree', 'add', lane, ref);
+  await prepareReviewPreview({ repository: profile.repository, cwd: realpathSync(lane), base });
   put({ ref, device: 'test-device', scope: 'authorized-auto-merge', state: 'published', pr: 42,
     baseSha: base, head, createdAt: new Date(0).toISOString() }, root);
   let armed = false;
@@ -166,11 +175,27 @@ test('source promotion waits for checks in repositories without a Dev adapter', 
     if (args[0] === 'pr' && args[1] === 'merge') { armed = true; return ''; }
     assert.fail(`unexpected provider call: ${args.join(' ')}`);
   };
+  const ordering = { available: true, identityBound: true, repo: profile.repository, observationErrors: [],
+    blockingObservationErrors: [], autoMerge: true, strict: true, effectiveMergeMethods: ['squash'],
+    handoffPolicySatisfied: true, pullRequestRequired: true, pullRequestPolicySatisfied: true,
+    requiredChecks: ['budgets', 'test'], queueEnabled: false, queuePolicySatisfied: false,
+    mergeGroupSupported: null, policy: { mergeQueueRequired: false } };
+  const reviewObserver = ({ ref: observedRef, expectedHead }) => ({ sourceHeadBound: observedRef === ref && expectedHead === head,
+    review: { number: 42, state: 'OPEN', headRefOid: head,
+      autoMergeRequest: armed ? { enabledAt: '2026-10-05T10:02:00Z' } : null, mergeQueueEntry: null } });
   const output = [];
   assert.equal(await runSourcePromotion({ root, argv: ['plan', `--ref=${ref}`], profile, provider,
-    out: (line) => output.push(JSON.parse(line)), now: () => 1000 }), 2);
-  assert.equal(output[0].state, 'waiting');
-  assert.equal(armed, false);
+    observeOrdering: () => ordering, out: (line) => output.push(JSON.parse(line)), now: () => 1000 }), 0);
+  const planned = output[0].plan;
+  assert.equal(planned.mode, 'auto'); assert.equal(planned.ordering.mode, 'fresh-base');
+  assert.equal(planned.checks.find(check => check.name === 'test').id, 4);
+  const planPath = join(parent, 'plan.json'); writeFileSync(planPath, JSON.stringify(output[0]));
+  assert.equal(await runSourcePromotion({ root, argv: ['apply', `--plan=${planPath}`,
+    `--authorize=${output[0].confirmation}`, `--authority-head=${head}`], profile, provider,
+    observeOrdering: () => ordering, reviewObserver, out: (line) => output.push(JSON.parse(line)), now: () => 1001 }), 0);
+  assert.equal(output.at(-1).state, 'auto-merge-armed'); assert.equal(armed, true);
+  assert.deepEqual(calls.find(args => args[0] === 'pr' && args[1] === 'merge'),
+    ['pr', 'merge', '42', '--repo', 'owner/repo', '--auto', '--squash', '--match-head-commit', head]);
 });
 
 test('source promotion surfaces a provider rejection after one exact reobservation', async (t) => {

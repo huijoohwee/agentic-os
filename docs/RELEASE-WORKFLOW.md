@@ -17,8 +17,13 @@
    Pin scope with `--expected-head=<sha> --effects=merge,sync,cleanup --stopped`.
    Add `--timings` to emit one JSON line per measured stage to stderr, outside receipts.
 
-Merge requires green checks, [candidate review](../guides/REVIEW-PREVIEW.md) and verified zero-cost
-provider effects. END merge grants use `docs-only` or `behavioral` in
+Direct squash merge requires green checks, [candidate review](../guides/REVIEW-PREVIEW.md) and verified zero-cost
+provider effects. With pending checks, END may arm provider auto-merge only after one live observation binds
+the repository, required checks, exact PR, and either strict fresh-base protection or the profile-selected
+merge queue with supported merge-group checks. It pins the exact head with `--match-head-commit` and uses
+the queue's configured merge method. END returns `await-protected-merge` without polling; rerun it after a
+provider event. A handoff receipt does not mean the PR merged. Stale, failed, unsupported, or incomplete
+policy observations remain waiting or blocked. END merge grants use `docs-only` or `behavioral` in
 `.agentic-os/autonomous-merge` on protected `main`. END checks live profile, head, paths and base;
 fresh-base checks enforced for admins. GitHub enforces required reviews.
 Outside the grant, get exact approval after CI before passing `--authority-head=<sha>`.
