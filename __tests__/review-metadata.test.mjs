@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtempSync, writeFileSync, readFileSync, rmSync } from 'node:fs';
+import { createHash } from 'node:crypto';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { spawnSync } from 'node:child_process';
@@ -63,31 +64,37 @@ const reviewDiff = 'diff --git a/src/a.mjs b/src/a.mjs\n--- a/src/a.mjs\n+++ b/s
 const reviewRequest = { repository: 'owner/repo', number: 7, base: reviewBase, head: reviewHead, model: localModel, diff: reviewDiff,
   plan: { path: 'docs/plan.md', revision: reviewBase, sha256: 'e'.repeat(64), criteria: ['LAR-10'] },
   artifactPaths: { diffPath: '/tmp/review/diff.patch', markdownPath: '/tmp/review/review.md', jsonPath: '/tmp/review/review.json' } };
+const reviewFilesSha256 = createHash('sha256').update(JSON.stringify(['src/a.mjs'])).digest('hex');
 const reviewPolicy = { schema: 'agentic-os/independent-review-policy/v1', status: 'accepted', repository: reviewRequest.repository,
   revision: 'f'.repeat(40), sha256: '1'.repeat(64), reviewerLogin: 'review-app[bot]', toolCommit: 'e34269a',
   procedureRevision: '5f41392ac6f64741e87b445ff78765ac6b794a40', modelId: localModel.id, modelSha256,
   runtimeSha256, modelLicense: localModel.license, endpoint: localModel.endpoint, exactHead: true, commentOnly: true, noApproval: true };
 const reviewSnapshot = (overrides = {}) => ({ repository: reviewRequest.repository, number: reviewRequest.number, state: 'open',
-  baseSha: reviewBase, headSha: reviewHead, ...overrides });
+  baseSha: reviewBase, headSha: reviewHead, changedFiles: 1, ...overrides });
+const reviewDiffSource = (overrides = {}) => ({ repository: reviewRequest.repository, number: reviewRequest.number,
+  baseSha: reviewBase, headSha: reviewHead, complete: true, truncated: false,
+  fileCount: 1, files: ['src/a.mjs'], diff: reviewDiff, ...overrides });
 const agentResult = (overrides = {}) => ({ schema: 'agentic-os/pr-agent-local-result/v1', toolVersion: 'v0.51.0',
   toolCommit: 'e34269a', repository: reviewRequest.repository, base: reviewBase, head: reviewHead, planSha256: reviewRequest.plan.sha256,
-  procedureRevision: reviewPolicy.procedureRevision, modelId: localModel.id, modelSha256, runtimeSha256,
+  procedureRevision: reviewPolicy.procedureRevision, modelId: localModel.id, modelSha256, runtimeSha256, filesSha256: reviewFilesSha256,
   modelLicense: localModel.license, endpoint: localModel.endpoint,
-  coverage: { total_chunks: 1, failed_chunks: 0, files_not_reviewed: [], files_partially_reviewed: [] },
+  coverage: { total_chunks: 1, failed_chunks: 0, files_reviewed: ['src/a.mjs'], files_not_reviewed: [], files_partially_reviewed: [] },
   usage: { prompt_tokens: 100, completion_tokens: 100 },
   review: { key_issues_to_review: [{ relevant_file: 'src/a.mjs', issue_header: '[major] Input escapes root',
     issue_content: 'criterion=LAR-10 | impact=Untrusted input reaches a file write | remedy=Reject traversal before resolving the path',
     start_line: 1, end_line: 1 }] }, ...overrides });
-const reviewAdapters = ({ snapshots = [reviewSnapshot(), reviewSnapshot(), reviewSnapshot()], policies = [reviewPolicy, reviewPolicy], report = agentResult() } = {}) => {
-  let reads = 0, policyReads = 0, writes = [];
-  return { writes, reader: { identity: 'readonly-review-reader',
+const reviewAdapters = ({ snapshots = [reviewSnapshot(), reviewSnapshot(), reviewSnapshot(), reviewSnapshot()],
+  diffs = [reviewDiffSource()], policies = [reviewPolicy, reviewPolicy], report = agentResult() } = {}) => {
+  let reads = 0, diffReads = 0, policyReads = 0, writes = []; const runs = { model: 0 };
+  return { writes, runs, reader: { identity: 'readonly-review-reader',
     permissions: { actions: 'none', checks: 'none', contents: 'none', pullRequests: 'read' },
-    getPullRequest: async () => snapshots[reads++] },
+    getPullRequest: async () => snapshots[reads++], getPullRequestDiff: async () => diffs[diffReads++] },
     publisher: { identity: reviewPolicy.reviewerLogin,
       permissions: { actions: 'none', checks: 'none', contents: 'none', pullRequests: 'write' },
       submitReview: async value => { writes.push(value); return { id: 9, commit_id: reviewHead, state: 'COMMENTED', user: { login: reviewPolicy.reviewerLogin } }; } },
     loadPolicy: async () => policies[policyReads++], runPrAgent: async input => {
-      assert.equal(input.diff, reviewDiff); return { ...report, diffSha256: input.diffSha256 };
+      runs.model++; assert.equal(input.diff, reviewDiff); assert.deepEqual(input.files, ['src/a.mjs']);
+      assert.equal(input.filesSha256, reviewFilesSha256); return { ...report, diffSha256: input.diffSha256 };
     } };
 };
 
@@ -110,11 +117,32 @@ test('publishes one exact-head COMMENT only after policy, coverage and changed-l
   assert.equal(receipt.status, 'published'); assert.equal(receipt.authorizesEffects, false);
   assert.equal(a.writes.length, 1); assert.equal(a.writes[0].event, 'COMMENT');
   assert.equal(a.writes[0].commit_id, reviewHead); assert.match(a.writes[0].body, /Evidence 1: `new unsafe path`/u);
+  assert.match(a.writes[0].body, new RegExp(`Files SHA-256: \`${reviewFilesSha256}\``));
+});
+
+test('publisher requires the complete provider diff and exact changed-file inventory', async () => {
+  const incompleteSources = [
+    reviewDiffSource({ complete: false }), reviewDiffSource({ truncated: true }),
+    reviewDiffSource({ fileCount: 2 }), reviewDiffSource({ files: ['src/other.mjs'] }),
+    reviewDiffSource({ files: ['src/a.mjs', 'src/a.mjs'], fileCount: 2 }),
+  ];
+  for (const source of incompleteSources) {
+    const a = reviewAdapters({ diffs: [source] });
+    await assert.rejects(publishPrAgentReview({ request: reviewRequest, ...a }));
+    assert.equal(a.runs.model, 0); assert.equal(a.writes.length, 0);
+  }
+  const countDrift = reviewAdapters({ snapshots: [reviewSnapshot(), reviewSnapshot({ changedFiles: 2 })] });
+  await assert.rejects(publishPrAgentReview({ request: reviewRequest, ...countDrift }), { code: 'review-diff-file-set-mismatch' });
+  assert.equal(countDrift.runs.model, 0); assert.equal(countDrift.writes.length, 0);
+  const a = reviewAdapters(), truncated = { ...reviewRequest, diff: reviewDiff.slice(0, -8) };
+  await assert.rejects(publishPrAgentReview({ request: truncated, ...a }), { code: 'review-diff-mismatch' });
+  assert.equal(a.runs.model, 0); assert.equal(a.writes.length, 0);
 });
 
 test('stale candidate, incomplete coverage and changed policy produce no write', async () => {
   for (const a of [reviewAdapters({ snapshots: [reviewSnapshot({ headSha: '9'.repeat(40) })] }),
-    reviewAdapters({ report: agentResult({ coverage: { total_chunks: 1, failed_chunks: 1, files_not_reviewed: [], files_partially_reviewed: [] } }) }),
+    reviewAdapters({ report: agentResult({ coverage: { total_chunks: 1, failed_chunks: 1, files_reviewed: ['src/a.mjs'], files_not_reviewed: [], files_partially_reviewed: [] } }) }),
+    reviewAdapters({ report: agentResult({ coverage: { total_chunks: 1, failed_chunks: 0, files_reviewed: ['src/other.mjs'], files_not_reviewed: [], files_partially_reviewed: [] } }) }),
     reviewAdapters({ policies: [reviewPolicy, { ...reviewPolicy, sha256: '2'.repeat(64) }] })]) {
     await assert.rejects(publishPrAgentReview({ request: reviewRequest, ...a })); assert.equal(a.writes.length, 0);
   }
@@ -129,9 +157,9 @@ test('stale candidate, incomplete coverage and changed policy produce no write',
 });
 
 test('head movement before write blocks; movement after write invalidates the receipt', async () => {
-  const drift = reviewSnapshot({ headSha: '9'.repeat(40) }), before = reviewAdapters({ snapshots: [reviewSnapshot(), drift] });
+  const drift = reviewSnapshot({ headSha: '9'.repeat(40) }), before = reviewAdapters({ snapshots: [reviewSnapshot(), reviewSnapshot(), drift] });
   await assert.rejects(publishPrAgentReview({ request: reviewRequest, ...before })); assert.equal(before.writes.length, 0);
-  const after = reviewAdapters({ snapshots: [reviewSnapshot(), reviewSnapshot(), drift] });
+  const after = reviewAdapters({ snapshots: [reviewSnapshot(), reviewSnapshot(), reviewSnapshot(), drift] });
   const receipt = await publishPrAgentReview({ request: reviewRequest, ...after });
   assert.equal(receipt.status, 'invalidated'); assert.equal(receipt.writeOccurred, true);
   assert.equal(receipt.authorizesEffects, false); assert.equal(after.writes.length, 1);
