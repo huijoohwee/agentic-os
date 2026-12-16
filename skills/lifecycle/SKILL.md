@@ -14,6 +14,9 @@ For an enrolled local bare remote, use the installed CLI. `airvio status --pipel
 
 Run `npm run lane -- <scope> --write=<paths> --plan=<plan>` in canonical.
 Supply comma-separated owning paths and the repository-relative plan. Omit the plan for routine work.
+Any source lane intended for GitHub END must bind an applicable PRD-TAD-ADR-MVP-GTM plan. END requires
+that PRD to change in the exact candidate and record one Shared-skill disposition. Name the portable
+Skills path when updated; otherwise record no-change and why. Do not create a skill change without reuse value.
 This is the scoped CLI form of `/lane`. Keep the printed lane ref and switch to its printed worktree.
 The local CLI opens a routine change with `airvio start <scope> --write=<paths>` in the primary checkout.
 For `blocked-base-not-fetched`, restore access to the configured protected ref and retry START.
@@ -52,6 +55,9 @@ For `blocked-provider-handoff` wait for the provider's receipt for this exact he
 ## Integrate and close (`integrate`)
 
 After required checks, reviews and effect grants cover this head, return to canonical.
+Before cleanup, END verifies the current protected Skills source push with successful check, test, and
+gateway-refresh jobs. Wait for the automatic refresh after a Skills source change; the Gateway review
+and merge and any deployment remain separate.
 For the local provider use `airvio integrate --ref=<lane> --expected-head=<sha>`
 and `airvio finish --ref=<lane>` to verify the integrated lane. For hosted source closeout, follow the steps below.
 Run `npm run release:common -- complete-adlc --apply --ref=<lane> --expected-head=<sha> --stopped`

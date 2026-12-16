@@ -1,5 +1,6 @@
-import { protectedPushEvidence, verifyDevRelease } from '../lib/dev-release.mjs';
+import { protectedPushEvidence, verifyCloseoutPrd, verifyDevRelease, verifySkillsRefresh } from '../lib/dev-release.mjs';
 import { runAuthorizedCloseout } from '../bin/agentic-os-completion-close.mjs';
+import { verifySharedSkillsCloseout } from '../lib/shared-skills-closeout.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
@@ -556,6 +557,25 @@ const repository = 'huijoohwee/agentic-os';
 const revision = 'c'.repeat(40), expectedHead = 'b'.repeat(40);
 const args = { repository, revision, pr: 14, expectedHead, requiredChecks: ['test'], cwd: '.' };
 const url = 'https://github.com/' + repository + '/actions/runs/71';
+const skillsRevision = 'f'.repeat(40);
+function skillsProvider(change = () => {}) {
+  return (path) => {
+    let result;
+    if (path.includes('/branches/main')) result = { commit: { sha: skillsRevision } };
+    else if (path.includes('/workflows/validate.yml/runs?')) {
+      result = { workflow_runs: [{ event: 'push', head_branch: 'main', head_sha: skillsRevision,
+        repository: { full_name: 'huijoohwee/agentic-skills' }, path: '.github/workflows/validate.yml',
+        id: 83, run_attempt: 1, html_url: 'https://github.com/huijoohwee/agentic-skills/actions/runs/83',
+        status: 'completed', conclusion: 'success' }] };
+    } else if (path.includes('/attempts/1/jobs')) {
+      result = { total_count: 3, jobs: ['check', 'test', 'gateway-refresh'].map(name => ({
+        name, status: 'completed', conclusion: 'success', head_sha: skillsRevision, run_id: 83,
+      })) };
+    } else assert.fail('Unexpected Skills route ' + path);
+    change(result, path);
+    return result;
+  };
+}
 function provider(change = () => {}, merge = revision) {
   return path => {
     let result;
@@ -574,10 +594,61 @@ function provider(change = () => {}, merge = revision) {
 }
 const readGit = (_cwd, command) => ({ branch: 'main', 'rev-parse': revision, 'merge-base': '', status: '' })[command];
 
+test('END accepts one exact changed PRD with a reusable skill disposition', () => {
+  const baseRevision = 'a'.repeat(40), head = 'b'.repeat(40);
+  const result = verifyCloseoutPrd({ baseRevision, head, cwd: '.' }, (_cwd, ...args) => args[0] === 'diff'
+    ? 'guides/prd-tad-adr-mvp-gtm-closeout.md\0'
+    : 'Shared-skill disposition: updated — agentic-skills/skills/adlc-closeout/SKILL.md\n');
+  assert.deepEqual(result, { path: 'guides/prd-tad-adr-mvp-gtm-closeout.md',
+    disposition: 'updated', detail: 'agentic-skills/skills/adlc-closeout/SKILL.md',
+    skillPath: 'skills/adlc-closeout/SKILL.md' });
+  const noChange = verifyCloseoutPrd({ baseRevision, head, cwd: '.' }, (_cwd, ...args) => args[0] === 'diff'
+    ? 'docs/prd-tad-adr-mvp-gtm-task.md\0'
+    : 'Shared-skill disposition: no-change — no reusable skill changed in this task\n');
+  assert.equal(noChange.disposition, 'no-change');
+  assert.throws(() => verifyCloseoutPrd({ baseRevision, head, cwd: '.' }, () => ''),
+    /changed applicable prd-tad-adr-mvp-gtm/);
+  assert.throws(() => verifyCloseoutPrd({ baseRevision, head, cwd: '.' }, (_cwd, ...args) => args[0] === 'diff'
+    ? 'prd-tad-adr-mvp-gtm.md\0' : ''), /changed applicable prd-tad-adr-mvp-gtm/);
+  assert.throws(() => verifyCloseoutPrd({ baseRevision, head, cwd: '.' }, (_cwd, ...args) => args[0] === 'diff'
+    ? 'docs/prd-tad-adr-mvp-gtm-task.md\0' : 'Shared-skill disposition: updated — no path named\n'),
+  /must name its portable Skills file/);
+});
+
+test('END verifies check, test, and gateway-refresh for the same protected Skills SHA', async () => {
+  const proof = await verifySkillsRefresh(skillsProvider(), '.', {});
+  assert.deepEqual(proof, { revision: skillsRevision, evidence: {
+    revision: skillsRevision, url: 'https://github.com/huijoohwee/agentic-skills/actions/runs/83',
+    attempt: 1, jobs: ['check', 'test', 'gateway-refresh'],
+  } });
+  await assert.rejects(verifySkillsRefresh(skillsProvider(result => {
+    if (result.jobs) result.jobs[2].conclusion = 'skipped';
+  }), '.', {}), /Required job gateway-refresh did not pass/);
+  let branchReads = 0;
+  await assert.rejects(verifySkillsRefresh(skillsProvider((result, path) => {
+    if (path.includes('/branches/main') && ++branchReads === 2) result.commit.sha = 'e'.repeat(40);
+  }), '.', {}), /changed during refresh verification/);
+});
+
 test('accepts a completed protected push with exact required jobs', async () => {
   const result = await verifyDevRelease(args, { read: provider(), readGit });
   assert.equal(result.port, null);
   assert.deepEqual(result.evidence, [{ revision, url, attempt: 2, jobs: ['test'] }]);
+});
+test('an updated disposition binds the named portable skill at the protected Skills SHA', async () => {
+  const path = 'skills/adlc-closeout/SKILL.md';
+  const read = route => route.includes('/contents/') ? { path, sha: 'a'.repeat(40) }
+    : route.includes('/agentic-skills/') ? skillsProvider()(route) : provider()(route);
+  const proof = await verifySharedSkillsCloseout({ cwd: '.', closeoutPrd: { disposition: 'updated', skillPath: path,
+    detail: 'agentic-skills/skills/adlc-closeout/SKILL.md' } }, { read });
+  assert.deepEqual(proof.sharedSkill, { path, sourceRevision: skillsRevision, blob: 'a'.repeat(40) });
+  assert.equal(proof.skillsRefresh.revision, skillsRevision);
+  const unchanged = await verifySharedSkillsCloseout({ cwd: '.', closeoutPrd: { disposition: 'no-change',
+    detail: 'no reusable skill changed in this task' } }, { read: () => assert.fail('no-change must not wait on Skills or Gateway') });
+  assert.deepEqual(unchanged.skillsRefresh, { status: 'not-required', reason: 'no reusable skill changed' });
+  await assert.rejects(verifySharedSkillsCloseout({ cwd: '.', closeoutPrd: { disposition: 'updated',
+    skillPath: '../unbound.md', detail: 'agentic-skills/../unbound.md' } }, { read }),
+  /not bound to a portable Skills file/);
 });
 test('END observes pending pushes only, then brackets jobs with two exact successful reads', async () => {
   const calls = [];

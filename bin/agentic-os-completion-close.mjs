@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /** Provider-authenticated closeout and native zero-candidate lane quarantine. */
 import { realpathSync, mkdirSync, readdirSync } from 'node:fs'; import { join } from 'node:path'; import { pathToFileURL } from 'node:url'; import { TextDecoder } from 'node:util';
-import { runAuthorizedCloseout, hasDevReleasePolicy, verifyDevRelease, verifyAutonomousMergeProtection } from '../lib/dev-release.mjs';
+import { runAuthorizedCloseout, hasDevReleasePolicy, verifyDevRelease, verifyAutonomousMergeProtection, verifyCloseoutPrd } from '../lib/dev-release.mjs'; import { verifySharedSkillsCloseout } from '../lib/shared-skills-closeout.mjs';
 export { runAuthorizedCloseout };
 import { canonicalJson, governanceDigest } from '../src/governance.mjs';
 import { repoRoot, currentBranch, headSha, isAncestor, observeGit, decodeNulFields, worktreeInventory, acquireOperationLock, finishOperationLock, commonDir, fetch as gitFetch } from '../src/git.mjs';
@@ -112,7 +112,6 @@ export async function applyCompletionClose(root, ref, bundle, planned, authoriza
   if (!stopped) fail('blocked-completion-stop-acknowledgement', 'stop writers before applying cleanup'); const { canonical, status, profile } = context(root, ref), bundleDigest = completionCloseBundleDigest(bundle), runtime = materializeCompletionCloseBundle(bundle, { now, status, profile }); validateCompletionCloseBundle(runtime, status); exact(planned, ['schema', 'ref', 'repository', 'targetPath', 'canonicalRevision', 'laneHead', 'bundleDigest', 'eligibility', 'authorizationDigest', 'effectsAuthorized'], 'completion plan');
   if (planned.schema !== PLAN_SCHEMA || planned.ref !== ref || planned.repository !== status.repository || planned.targetPath !== status.lane.path || planned.canonicalRevision !== status.canonicalRevision || planned.laneHead !== status.lane.head || planned.bundleDigest !== bundleDigest || planned.authorizationDigest !== planned.eligibility?.eligibilityDigest || authorization !== planned.authorizationDigest || planned.effectsAuthorized !== false) fail('blocked-completion-plan-drift', 'exact plan, bundle and authorization must agree'); return executeWorktreeCleanup({ ...runtime.cleanup, eligibility: planned.eligibility, authorizationDigest: authorization }, options(canonical, runtime, token, now));
 }
-
 function emptyLaneBinding(root, ref, profile) {
   const branch = profile?.canonical?.localRef?.match(/^refs\/heads\/(.+)$/u)?.[1]; if (!isLaneRef(ref)) fail('blocked-empty-active-lane-retirement-ref', 'retirement requires one exact --ref=<lane>'); if (!branch) fail('blocked-empty-active-lane-retirement-profile', 'profile must bind refs/heads/<branch> as canonical source'); if (currentBranch(root) !== branch) fail('blocked-empty-active-lane-retirement-canonical', `retirement runs from canonical ${branch}`);
   const canonical = headSha(profile.canonical.localRef, root), tracking = headSha(profile.canonical.remoteRef, root), record = get(ref, root); if (!sha(canonical) || canonical !== tracking || observeGit(['status', '--porcelain', '--untracked-files=all'], { cwd: root }) !== '') fail('blocked-empty-active-lane-retirement-canonical', 'canonical source must be current and clean');
@@ -142,7 +141,6 @@ function applyEmptyActiveLaneRetirement(plan, { root, profile, now = Date.now } 
 }
 function emptyLaneLocked(root, operation) { const lock = acquireOperationLock('agentic-os-empty-active-lane-retirement', root); if (!lock) fail('blocked-empty-active-lane-retirement-busy', 'another empty active lane retirement is in progress'); let result, error; try { result = operation(); } catch (caught) { error = caught; } return finishOperationLock(lock, { label: 'empty active lane retirement', result, error, artifacts: error?.operationArtifacts ?? null }); }
 export function runEmptyActiveLaneRetirement({ root, argv, profile, out = line => process.stdout.write(`${line}\n`), err = line => process.stderr.write(`${line}\n`), now = Date.now } = {}) { try { return emptyLaneLocked(root, () => { const plan = planEmptyActiveLaneRetirement({ root, ref: option(argv, 'ref'), profile, issuedAt: now() }); out(JSON.stringify(plan)); out(JSON.stringify(applyEmptyActiveLaneRetirement(plan, { root, profile, now }))); return 0; }); } catch (error) { err(`${error.reason ?? 'blocked-empty-active-lane-retirement'}: ${error.message}`); return 1; } }
-/** Bounded private evidence, never authority. Each retry reobserves native owners. */
 function closeoutEvidence(root, ref, head) {
   const directory = join(commonDir(root), `agentic-os-closeout-${governanceDigest({ ref, head })}`);
   try { mkdirSync(directory, { mode: 0o700 }); } catch (error) { if (error.code !== 'EEXIST') throw error; }
@@ -182,6 +180,8 @@ export async function runCoreCloseout({ root, argv, policy, profile, integrate, 
     const { gh, observeGitHubReview } = await import('../src/github-provider.mjs'); let checkWorkflow;
     const observe = async () => {
       let reviewRef = ref, inheritedReview = false, observed = observeGitHubReview({ ref, expectedHead, profile, cwd: root });
+      const workflow = (await import('./agentic-os-workflow.mjs')).readSelectedWorkflow(root, profile.repository, { ref, required: true, navigation: false });
+      const closeoutPrd = verifyCloseoutPrd({ baseRevision: workflow.manifest.source.revision, head: expectedHead, cwd: root }, (cwd, ...args) => observeGit(args, { cwd }));
       if (!observed.sourceHeadBound && observed.reason === 'review-not-found') { const successor = get(ref, root), prior = sameHeadSuccessorPredecessor({ root, ref, observed: successor, targetPath: successor?.worktree, head: expectedHead });
         if (!prior) fail('blocked-closeout-preflight-review', 'No exact lane review or eligible same-head successor predecessor is available; no effects attempted');
         if (effects.length !== 1 || effects[0] !== 'cleanup') fail('blocked-closeout-inherited-review-effects', 'An inherited predecessor review authorizes cleanup only; select --effects=cleanup');
@@ -200,15 +200,16 @@ export async function runCoreCloseout({ root, argv, policy, profile, integrate, 
         catch (error) { fail('blocked-closeout-preflight-checks', `PR #${observed.review.number} at ${expectedHead}: ${error.reason ?? error.message}; run exact required checks before END`); }
       }
       return { ref, pr: observed.review.number, revision: status.canonicalRevision, head: status.lane.head, reviewHead: observed.review.headRefOid, reviewState: observed.review.state,
-        canonicalCurrent: status.closeout.canonicalCurrent, mounted: status.lane.mounted, clean: status.lane.clean,
-        cleanupSatisfied: status.closeout.cleanupSatisfied, sourceComplete: status.closeout.sourceState === 'source_complete', deliveryState: status.closeout.deliveryState };
+        canonicalCurrent: status.closeout.canonicalCurrent, mounted: status.lane.mounted, clean: status.lane.clean, cleanupSatisfied: status.closeout.cleanupSatisfied,
+        sourceComplete: status.closeout.sourceState === 'source_complete', deliveryState: status.closeout.deliveryState, closeoutPrd };
     };
     const capture = callback => line => { const value = JSON.parse(line); callback(value); out(line); };
     result = await runAuthorizedCloseout({ ref, expectedHead, effects, stopped: flag(argv, 'stopped'), authorityHead: option(argv, 'authority-head'), timeoutMs: Number(option(argv, 'timeout-ms') ?? 0), onStageMetric: flag(argv, 'timings') ? metric => err(JSON.stringify(metric)) : undefined,
+      verifySkills: (state, wait) => verifySharedSkillsCloseout({ closeoutPrd: state.closeoutPrd, cwd: root }, { ...wait, read: (path, cwd) => gh(['api', path, '--hostname', 'github.com'], { cwd }) }),
       verifyDev: hasDevReleasePolicy(profile.repository) ? (state, wait) => verifyDevRelease({
-        repository: profile.repository.replace(/^github\.com\//u, ''), revision: state.revision,
-        pr: state.pr, expectedHead, requiredChecks: profile.requiredChecks, cwd: root,
-      }, wait) : undefined,
+        repository: profile.repository.replace(/^github\.com\//u, ''), revision: state.revision, pr: state.pr,
+        expectedHead, requiredChecks: profile.requiredChecks, cwd: root,
+      }, { ...wait, read: (path, cwd) => gh(['api', path, '--hostname', 'github.com'], { cwd }) }) : undefined,
       observe, readReceipt: journal.read, saveReceipt: journal.save, out,
       promote: async ({ authorityHead }) => {
         const complete = await import('./agentic-os-release-common-complete.mjs');
@@ -277,7 +278,6 @@ export async function runCoreCloseout({ root, argv, policy, profile, integrate, 
   } catch (caught) { error = caught; }
   return finishOperationLock(lock, { label: 'closeout', result, error });
 }
-
 async function runLocalRetainedCloseout({ root, argv, ref, expectedHead, effects, policy, profile, integrate, out, err }) {
   const lock = acquireOperationLock('agentic-os-closeout', root);
   if (!lock) fail('blocked-closeout-concurrent', 'Another closeout owns this clone');
