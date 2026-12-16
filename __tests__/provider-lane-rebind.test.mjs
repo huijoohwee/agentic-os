@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { get, put } from '../src/lane-records.mjs';
 import { applyProviderLaneRefresh, planProviderLaneRefresh } from '../bin/agentic-os-lane-alignment.mjs';
+import { applyDirtyProviderTree } from '../bin/agentic-os-provider-refresh-dirty.mjs';
 import { validateCommandArguments } from '../bin/agentic-os-argv.mjs';
 import { readSelectedWorkflow, startWorkflow } from '../bin/agentic-os-workflow.mjs';
 
@@ -234,6 +235,23 @@ test('provider refresh merges non-overlapping tracked edits within one reserved 
   const planValue = plan(f), planPath = save(f, planValue);
   applyProviderLaneRefresh({ cwd: f.root, planPath, profile: f.profile,
     provider: f.provider, remoteReader: f.remoteReader, authorization: `agentic-os:provider-lane-rebind:${planValue.digest}`, stopped: true });
+  assert.equal(readFileSync(join(f.lane, 'owned/feature.txt'), 'utf8'),
+    'upstream one\nbase two\nbase three\nbase four\ncandidate five\nbase six\nbase seven\nbase eight\nlocal nine\n');
+});
+
+test('provider refresh resumes after interruption between unlink and install', t => {
+  const base = 'base one\nbase two\nbase three\nbase four\nsource five\nbase six\nbase seven\nbase eight\nbase nine\n';
+  const candidate = base.replace('source five', 'candidate five');
+  const f = fixture(t, { baseFeature: base, candidateFeature: candidate,
+    upstreamFeature: base.replace('base one', 'upstream one') });
+  write(f.lane, 'owned/feature.txt', candidate.replace('base nine', 'local nine'));
+  const planValue = plan(f), options = { cwd: f.lane, plan: planValue.dirtyRefresh,
+    changedPaths: planValue.changedPaths };
+  assert.throws(() => applyDirtyProviderTree({ ...options,
+    afterUnlink: () => { throw new Error('simulated interruption'); } }), /simulated interruption/u);
+  assert.throws(() => readFileSync(join(f.lane, 'base.txt'), 'utf8'), { code: 'ENOENT' });
+  applyDirtyProviderTree(options);
+  assert.equal(readFileSync(join(f.lane, 'base.txt'), 'utf8'), 'advanced base\n');
   assert.equal(readFileSync(join(f.lane, 'owned/feature.txt'), 'utf8'),
     'upstream one\nbase two\nbase three\nbase four\ncandidate five\nbase six\nbase seven\nbase eight\nlocal nine\n');
 });

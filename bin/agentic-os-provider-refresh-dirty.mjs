@@ -10,7 +10,7 @@ import { installStagedEntries, removeStagedTree, stageTreeEntries } from '../src
 
 const ENTRY = 1024 * 1024, TOTAL = 4 * ENTRY, PATHS = 1024;
 const digest = bytes => createHash('sha256').update(bytes).digest('hex');
-const block = reason => { throw Object.assign(new Error(`provider dirty refresh blocked: ${reason}`), { reason: `blocked-lane-provider-rebind-${reason}` }); };
+const block = reason => { throw Object.assign(new Error(`dirty refresh blocked: ${reason}`), { reason: `blocked-lane-provider-rebind-${reason}` }); };
 const paths = value => decodeNulFields(value ?? Buffer.alloc(0)).sort();
 function tree(cwd, revision) {
   return parseTreeEntries(paths(git(['ls-tree', '-r', '-l', '-z', revision], { cwd, binary: true, maxBuffer: 4 * TOTAL })), 50_000);
@@ -18,8 +18,8 @@ function tree(cwd, revision) {
 function fingerprint(cwd, path) {
   assertDirectoryAncestors(path, cwd); const absolute = join(cwd, path), stat = lstatSync(absolute, { throwIfNoEntry: false });
   if (!stat) return { path, present: false, mode: null, size: 0, sha256: null, oid: null };
-  if (!stat.isFile() || stat.isSymbolicLink()) block('path-kind'); const identity = pathIdentity(absolute, 'provider dirty file'); if (identity.kind !== 'file') block('path-kind');
-  const value = snapshotWorktreeEntry(absolute, { maxBytes: ENTRY, aggregateBytes: TOTAL, label: 'provider dirty file' }); assertPathIdentity(identity, 'provider dirty file');
+  if (!stat.isFile() || stat.isSymbolicLink()) block('path-kind'); const identity = pathIdentity(absolute, 'dirty file'); if (identity.kind !== 'file') block('path-kind');
+  const value = snapshotWorktreeEntry(absolute, { maxBytes: ENTRY, aggregateBytes: TOTAL, label: 'dirty file' }); assertPathIdentity(identity, 'dirty file');
   return { path, present: true, mode: value.mode, size: value.bytes.length, sha256: digest(value.bytes), oid: git(['hash-object', '--stdin'], { cwd, input: value.bytes }), identity };
 }
 function dirtyInput(cwd, head, reservation) {
@@ -34,7 +34,7 @@ function dirtyInput(cwd, head, reservation) {
     if (base.size > ENTRY) block('file-limit'); const stat = lstatSync(join(cwd, path), { throwIfNoEntry: false });
     if (!stat) manifest.push({ path, status: 'deleted', mode: null, size: 0, sha256: null });
     else {
-      const value = snapshotWorktreeEntry(join(cwd, path), { maxBytes: ENTRY, aggregateBytes: TOTAL, budget, label: 'provider dirty file' });
+      const value = snapshotWorktreeEntry(join(cwd, path), { maxBytes: ENTRY, aggregateBytes: TOTAL, budget, label: 'dirty file' });
       if (value.kind !== 'file') block('path-kind');
       manifest.push({ path, status: 'modified', mode: value.mode, size: value.bytes.length, sha256: digest(value.bytes) }); files.set(path, value.bytes);
     }
@@ -51,7 +51,7 @@ function commit(cwd, treeOid, parents, dateHead, message) {
 }
 function indexTree(cwd, head, snapshot) {
   const dir = mkdtempSync(join(commonDir(cwd), 'agentic-os-provider-dirty-index-')),
-    root = privateDirectoryIdentity(dir, 'provider dirty index'), index = join(dir, 'index'), env = { GIT_INDEX_FILE: index };
+    root = privateDirectoryIdentity(dir, 'dirty index'), index = join(dir, 'index'), env = { GIT_INDEX_FILE: index };
   if (!root) block('index-stage');
   try {
     git(['read-tree', head], { cwd, env });
@@ -65,7 +65,7 @@ function indexTree(cwd, head, snapshot) {
     return git(['write-tree'], { cwd, env });
   } finally {
     const entries = readdirSync(dir).map(name => join(dir, name));
-    removeExactTree(root, captureExactTree(root, entries, 'provider dirty index'), 'provider dirty index');
+    removeExactTree(root, captureExactTree(root, entries, 'dirty index'), 'dirty index');
   }
 }
 function treeState(cwd, path, entry) {
@@ -80,7 +80,7 @@ function checkPaths(pathsToCheck) {
 export function planDirtyProviderRefresh({ cwd, previousHead, targetHead, reservation, changedPaths }) {
   const snapshot = dirtyInput(cwd, previousHead, reservation); if (!snapshot.manifest.length) return null;
   const installPaths = [...new Set([...changedPaths, ...snapshot.manifest.map(row => row.path)])].sort(); checkPaths(installPaths);
-  const snapshotTree = indexTree(cwd, previousHead, snapshot), snapshotCommit = commit(cwd, snapshotTree, [previousHead], previousHead, 'agentic-os saved reserved worktree edits');
+  const snapshotTree = indexTree(cwd, previousHead, snapshot), snapshotCommit = commit(cwd, snapshotTree, [previousHead], previousHead, 'save reserved worktree edits');
   let mergedTree;
   try { mergedTree = observeGit(['merge-tree', '--write-tree', snapshotCommit, targetHead], { cwd, allowFail: true })?.trim().split(/\s+/u)[0]; }
   catch { mergedTree = null; }
@@ -90,25 +90,26 @@ export function planDirtyProviderRefresh({ cwd, previousHead, targetHead, reserv
   const covered = path => reservation.some(parent => path === parent || path.startsWith(`${parent}/`));
   if (resultPaths.some(path => !covered(path))) block('unreserved-result');
   let total = 0; for (const path of installPaths) { const entry = merged.get(path); if (entry) { if (entry.type !== 'blob' || !['100644', '100755'].includes(entry.mode) || !Number.isSafeInteger(entry.size) || entry.size > ENTRY || entry.size > TOTAL - total) block('file-limit'); total += entry.size; } }
-  const resultCommit = commit(cwd, mergedTree, [snapshotCommit, targetHead], previousHead, 'agentic-os merged reserved worktree edits');
+  const resultCommit = commit(cwd, mergedTree, [snapshotCommit, targetHead], previousHead, 'merge reserved worktree edits');
   return { dirty: snapshot.manifest, snapshotCommit, resultCommit, resultTree: mergedTree };
 }
 export function assertDirtyProviderInput({ cwd, previousHead, reservation, expected }) {
   const actual = dirtyInput(cwd, previousHead, reservation).manifest;
   if (JSON.stringify(actual) !== JSON.stringify(expected)) block('dirty-drift');
 }
-export function applyDirtyProviderTree({ cwd, plan, changedPaths }) {
+export function applyDirtyProviderTree({ cwd, plan, changedPaths, afterUnlink }) {
   const installPaths = [...new Set([...changedPaths, ...plan.dirty.map(row => row.path)])].sort(); checkPaths(installPaths);
   const beforeTree = tree(cwd, plan.snapshotCommit), resultTree = tree(cwd, plan.resultTree), current = new Map();
   for (const path of installPaths) {
     const actual = fingerprint(cwd, path), target = treeState(cwd, path, resultTree.get(path)), before = treeState(cwd, path, beforeTree.get(path));
-    if (!matches(actual, target) && !matches(actual, before)) block('dirty-drift');
+    if (!matches(actual, target) && !matches(actual, before)
+      && !(!actual.present && before.present && target.present && !matches(before, target))) block('dirty-drift');
     current.set(path, actual);
   }
   for (const path of installPaths) {
     const actual = current.get(path), target = treeState(cwd, path, resultTree.get(path));
     if (actual.present && !matches(actual, target)) {
-      unlinkExactPath(actual.identity, 'provider dirty source');
+      unlinkExactPath(actual.identity, 'dirty source'); afterUnlink?.(path);
     }
   }
   const entries = installPaths.map(path => ({ path, entry: resultTree.get(path) }))
@@ -117,7 +118,7 @@ export function applyDirtyProviderTree({ cwd, plan, changedPaths }) {
   let staging = null;
   try {
     if (entries.length) {
-      staging = stageTreeEntries('agentic-os-provider-refresh-dirty', plan.resultTree, entries,
+      staging = stageTreeEntries('provider-dirty-refresh', plan.resultTree, entries,
         { maxEntryBytes: ENTRY, maxAggregateBytes: TOTAL, maxParentDirectories: PATHS }, cwd);
       installStagedEntries(staging.path, entries, cwd,
         { maxEntryBytes: ENTRY, maxAggregateBytes: TOTAL, maxParentDirectories: PATHS });
