@@ -52,9 +52,9 @@ invocation.
 
 Shared-skill disposition: no-change — neither this closeout regression nor the Agent Toolkit test changes portable skill source; the runner's operator rule remains in docs/START-WORKFLOW.md.
 
-### Agent Toolkit stale-reservation regression — AGENT-TOOLKIT-EVAL-001@0.1.6
-PRD/TAD/ADR: Expired suite reservations remain unknown and unscored, cannot enter comparisons, and cannot create optimizer proposals. Reuse the existing Agent Toolkit evaluator and suite/case contract; this is a regression test only, with no new runtime module, dependency, always-loaded bytes, or paid resource.
-MVP/verification: `__tests__/agent-toolkit.test.mjs` covers the stale reservation. Run its affected checks and the exact candidate's hosted checks and independent review before source closeout. Runtime quality, deployment, demand, and revenue remain separate evidence.
+### Agent Toolkit bounded evaluation suites and stale reservations — AGENT-TOOLKIT-EVAL-001@0.1.7
+PRD/TAD/ADR: Extend the existing Agent Toolkit evaluator to accept immutable digest-bound suite descriptors with 1–20 unique cases and a 64 KiB descriptor cap. Cap each case at 30,000 ms and the full suite at 10 minutes. Bind target, adapter, evaluator, dataset, and metric digests to the admitted run. Return deterministic per-case results with explicit passed, failed, blocked, unscored, error, timeout, or cancelled states; timeout and cancellation stop later evaluations. Expired reservations remain unknown and unscored and cannot enter comparisons or optimizer proposals. Reuse `runtime/agent-evaluation/suite.js`; add no dependency, provider, paid resource, or always-loaded bytes.
+MVP/verification: `__tests__/agent-toolkit.test.mjs` covers descriptor and provenance validation, bounds, stale reservations, timeout, cancellation, and settlement. Require exact-head CI and independent review before source closeout. Runtime quality, deployment, demand, and revenue remain separate evidence.
 
 | Pain-point field | Record |
 |---|---|
