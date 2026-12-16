@@ -141,7 +141,7 @@
       "sourceSha256": "3aca53931271e6e892069a430892560d876032ac84a9f82b74d18800042cbb64",
       "destination": "runtime/agents/docs/SKILLS.md",
       "export": "./agent-docs/SKILLS.md",
-      "sha256": "187b6273ce67d1e60b28a72bef15d622c7c83da320cbf053cfedf8d737ef9ff4"
+      "sha256": "af98d432902d3a6a153550d83d55903e0e48b5e1287fda98a6f69f5e4baecbda"
     },
     {
       "source": "docs/PROMPT-PRESETS.md",

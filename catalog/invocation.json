@@ -1,7 +1,7 @@
 {
   "schema": "agentic-os-invocation-catalog/v1",
   "entryCount": 41,
-  "digest": "sha256:eb6941da16c823c0e8caa06558798c97c5c58bd4e4f076c30cd78e72374c773b",
+  "digest": "sha256:c594070d2a550940464d31184b945f18523311fcf4bfa6bdc4b0afcbb006eb78",
   "entries": [
     {
       "token": "/setup",
@@ -280,6 +280,6 @@
     {"token":"/agent.discover","kind":"command","action":"agent","argv":["discover"],"semantic":"read-only","accepts":["agent"],"summary":"Read pinned portable agent role metadata offline."},
     {"token":"/agent.load","kind":"command","action":"agent","argv":["load"],"semantic":"read-only","accepts":["agent"],"requires":["agent"],"summary":"Read one verified portable agent definition offline."},
     {"token":"@skill:","kind":"binding","name":"skill","mode":"option","summary":"Select a portable skill by its published identity.","descriptor":{"id":"trading","name":"trading","owner":"agentic-os","description":"Set up provider-neutral API/MCP trading workflows for research, paper-account review, packaging, schedules, dashboards and independent risk review. Use for read-only gateway checks or guarded paper rehearsal, never live orders.","source":"skill/trading","digest":"sha256:5a10ce4fb2af9382569c8c53eb2534491fcdf054ff2932a6f9e0dcf15a32ec5c"},"localDescriptors":[{"id":"web-app","name":"web-app","owner":"agentic-os","description":"Build and verify offline-capable local web apps with a typed device-local application flow; guidance only.","source":"skill/web-app","digest":"sha256:4694c5591ccc8253b882f8e219b1ea08eae6e4a4d8977883980a7127e80bbcf8"}],"sharedDescriptors":[{"id":"code-review","name":"code-review","owner":"github.com/huijoohwee/agentic-skills","description":"Review a bounded change against an accepted plan; report evidence-backed defects and verify feedback. Use for read-only review or review-comment disposition.","source":"skills/code-review/SKILL.md","revision":"5f41392ac6f64741e87b445ff78765ac6b794a40","digest":"sha256:29adc9082762cad484eb314c8f64ff6990eec4fcb4301ebdd7fc70558e33b21e","packagePath":"skills/code-review/portable/SKILL.md"}]},
-    {"token":"@agent:","kind":"binding","name":"agent","mode":"option","summary":"Select a portable role definition; the host retains execution and authority.","descriptor":{"id":"code-reviewer","name":"code-reviewer","owner":"github.com/huijoohwee/agentic-skills","description":"Review an exact, bounded change read-only against an accepted plan and the shared code-review procedure.","source":"agents/code-reviewer/AGENT.md","revision":"ae872f05c64f8c1e835c647294e2047e74eae384","digest":"sha256:996b0f0a72797458a687de849e99a658543eb1aead34c6fe4c231997153d0719","packagePath":"skills/code-reviewer/AGENT.md","skills":["code-review"]}}
+    {"token":"@agent:","kind":"binding","name":"agent","mode":"option","summary":"Select a portable role definition; the host retains execution and authority.","descriptor":{"id":"code-reviewer","name":"code-reviewer","owner":"github.com/huijoohwee/agentic-skills","description":"Review an exact, bounded change read-only against an accepted plan and the shared code-review procedure.","source":"agents/code-reviewer/AGENT.md","revision":"d63025ea9c734012bc6240fe0c86376f2177edd7","digest":"sha256:996b0f0a72797458a687de849e99a658543eb1aead34c6fe4c231997153d0719","packagePath":"skills/code-reviewer/AGENT.md","skills":["code-review"]}}
   ]
 }

@@ -118,4 +118,3 @@ cost are unknown. Reassess after ten observed uses or before proposing an extern
 | C14 ADLC execution | covered | Exact source pin, source checks, consumer checks, and PR closeout are separated. | Record protected merge and canonical receipts. |
 | C15 Audience projections | not-applicable | No deck, business plan, or financial model is produced. | Revisit before audience handoff. |
 | C16 Learning and next increment | deferred | No ten-use adoption sample exists. | Review after ten observed uses. |
-
