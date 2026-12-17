@@ -166,8 +166,7 @@ export function readSelectedWorkflow(root, repository, { input = null, required 
   }
   if (!/^[a-f0-9]{40}$/u.test(manifest.source.revision ?? '')
     || observeGit(['rev-parse', `${manifest.source.revision}^{tree}`], { cwd: root }) !== manifest.source.tree) fail('source-binding');
-  if (manifest.planning?.source === 'working-tree' && manifest.planning.snapshotFile !== 'planning.md') fail('planning-binding');
-  validatePlanning(root, repository, manifest.planning, true, manifest.planning?.source === 'working-tree' ? read(join(dirname(path), 'planning.md'), 128000) : null); verifyGroupRelease(manifest, path);
+  validatePlanning(root, repository, manifest.planning, true, manifest.planning?.source === 'working-tree' ? read(join(dirname(path), 'planning.md'), 128000) : null, true); verifyGroupRelease(manifest, path);
   const load = groupLoader(root, repository);
   workflowGroup(manifest, load, { adviceOnly: true });
   const members = manifest.members.map(ref => {
@@ -356,22 +355,21 @@ function planningDocument(path, text) {
   const frontmatter = text.slice(4, end);
   return /^doc_type:[\t ]*(?:"PRD-TAD-ADR-MVP-GTM"|'PRD-TAD-ADR-MVP-GTM'|PRD-TAD-ADR-MVP-GTM)[\t ]*$/mu.test(frontmatter);
 }
-function validatePlanning(root, repository, planning, checkDigest = true, snapshotContent = null) {
+function validatePlanning(root, repository, planning, checkDigest = true, snapshotContent = null, allowLegacyDraft = false) {
   const path = planning?.path;
   if (!planning || planning.repository !== repository || !/^[a-f0-9]{40}$/u.test(planning.revision ?? '')
     || typeof path !== 'string' || /[\\\x00-\x1f]/u.test(path) || path.startsWith('/')
     || path.split('/').some(part => !part || part === '..' || part === '.')) fail('planning-binding');
-  const tracked = observeGit(['ls-tree', planning.revision, '--', path], { cwd: root });
-  const draft = planning?.source === 'working-tree' || planning?.source === undefined && tracked === '';
+  const workspaceDraft = path.startsWith('.workspace/.artifacts/plans/'), workspacePath = workspaceDraft ? path.slice('.workspace/'.length) : null, planningRoot = workspaceDraft ? workflowPaths(root, repository).workspace : root, tracked = workspaceDraft ? '' : observeGit(['ls-tree', planning.revision, '--', path], { cwd: root }), draft = planning?.source === 'working-tree' || planning?.source === undefined && tracked === '';
   if (checkDigest && !/^[a-f0-9]{64}$/u.test(planning.digest ?? '') || planning.source !== undefined && planning.source !== 'working-tree'
-    || draft && (planning.source === 'working-tree' ? planning.snapshotFile !== 'planning.md' : planning.snapshotFile !== undefined) || !draft && planning.snapshotFile !== undefined) fail('planning-binding');
+    || draft && (planning.source === 'working-tree' ? planning.snapshotFile !== 'planning.md' : planning.snapshotFile !== undefined)
+    || !draft && planning.snapshotFile !== undefined) fail('planning-binding');
+  if (draft && (!workspaceDraft || !path.endsWith('.md')) && !allowLegacyDraft) fail('planning-location');
   if (draft ? tracked !== '' : !/^100644 blob [a-f0-9]{40}\t/u.test(tracked ?? '')) fail('planning-file');
-  let file; try { file = draft && snapshotContent === null ? readRegular(root, path, 128000) : null; } catch { fail('planning-file'); }
-  const content = draft ? snapshotContent ?? file.text : null;
-  const planned = draft ? content : observeGit(['show', `${planning.revision}:${path}`], { cwd: root });
+  let file; try { file = draft && snapshotContent === null ? readRegular(planningRoot, workspacePath, 128000) : null; } catch { fail('planning-file'); }
+  const content = draft ? snapshotContent ?? file.text : null, planned = draft ? content : observeGit(['show', `${planning.revision}:${path}`], { cwd: root });
   if (Buffer.byteLength(planned) > 128000 || !planningDocument(path, planned)) fail('planning-binding');
-  if (file && hash(content) !== file.digest) fail('planning-encoding');
-  if (checkDigest && hash(planned) !== planning.digest) fail('planning-digest');
+  if (file && hash(content) !== file.digest) fail('planning-encoding'); if (checkDigest && hash(planned) !== planning.digest) fail('planning-digest');
   return { planning: { repository, revision: planning.revision, path, digest: hash(planned), ...(draft ? { source: 'working-tree', snapshotFile: 'planning.md' } : {}) }, content };
 }
 export const validateWorkflowPlanning = (root, repository, { revision, planningPath, digest } = {}) => validatePlanning(root, repository, { repository, revision, path: planningPath, ...(digest === undefined ? {} : { digest }) }, digest !== undefined);
@@ -475,10 +473,8 @@ function assertGroupSuccessor(root, manifest, older, members, load, checkSequenc
 function collectGroup(root, repository, manifest, inputPath, draftText = null) {
   const paths=workflowPaths(root,repository),load=groupLoader(root,repository),files=new Map(),previous=manifest.previous&&{...manifest.previous,file:relative(paths.workspace,resolve(dirname(inputPath),manifest.previous.file))},
     older=previous&&load(previous).manifest,sequence=older?older.sequence+1:1,originalPlanning=manifest.planning,draft=originalPlanning?.source==='working-tree';
-  if(draft&&draftText===null)draftText=older?(older.planning?.snapshotFile==='planning.md'?load(previous).read('planning.md'):fail('planning-binding')):readRegular(root,originalPlanning.path,128000).text;
-  const resolved=validatePlanning(root,repository,originalPlanning,true,draftText),planning=resolved.planning;if(resolved.content!==null)files.set(planning.snapshotFile,resolved.content);
-  if(!Array.isArray(manifest.members))fail('members');
-  const members=manifest.members.map(ref=>{
+  if(draft&&draftText===null&&older)draftText=older.planning?.snapshotFile==='planning.md'?load(previous).read('planning.md'):fail('planning-binding'); const resolved=validatePlanning(root,repository,originalPlanning,true,draftText,Boolean(older)),planning=resolved.planning;if(resolved.content!==null)files.set(planning.snapshotFile,resolved.content);
+  if(!Array.isArray(manifest.members))fail('members'); const members=manifest.members.map(ref=>{
     const normalized={...ref,file:relative(paths.workspace,resolve(dirname(inputPath),ref.file))};
     load(normalized); return normalized;
   });

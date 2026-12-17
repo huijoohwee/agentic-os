@@ -70,20 +70,20 @@ test('START snapshots an explicit untracked planning draft and successors reuse 
  const git=(...args)=>execFileSync('git',args,{cwd:root,encoding:'utf8'}).trim();
  git('init','--quiet','--initial-branch=main');git('config','user.name','Test');git('config','user.email','test@example.invalid');
  writeFileSync(join(root,'source'),'base');git('add','source');git('commit','--quiet','-m','base');
- const plan='undocumented-draft/prd-tad-adr-mvp-gtm-local.md',content='---\ndoc_type: PRD-TAD-ADR-MVP-GTM\n---\n# Local draft\n';
- mkdirSync(join(root,'undocumented-draft'));writeFileSync(join(root,plan),content);
+ const plans=join(parent,'.workspace','.artifacts','plans'),plan='.workspace/.artifacts/plans/prd-tad-adr-mvp-gtm-local.md',content='---\ndoc_type: PRD-TAD-ADR-MVP-GTM\n---\n# Local draft\n';
+ mkdirSync(plans,{recursive:true});writeFileSync(join(plans,'prd-tad-adr-mvp-gtm-local.md'),content);
  const repository='github.com/example/draft',revision=git('rev-parse','HEAD'),worktreeId='device--draft';
- const bomPlan='undocumented-draft/bom.md';
- writeFileSync(join(root,bomPlan),Buffer.concat([Buffer.from([0xef,0xbb,0xbf]),Buffer.from(content)]));
+ const bomPlan='.workspace/.artifacts/plans/bom.md';
+ writeFileSync(join(plans,'bom.md'),Buffer.concat([Buffer.from([0xef,0xbb,0xbf]),Buffer.from(content)]));
  assert.throws(()=>validateWorkflowPlanning(root,repository,{revision,planningPath:bomPlan}),/blocked-workflow-planning-encoding/);
  const first=startWorkflow(root,repository,{revision,planningPath:plan,worktreeId}),manifest=JSON.parse(readFileSync(first.manifest,'utf8'));
  assert.equal(manifest.planning.source,'working-tree');assert.equal(manifest.planning.snapshotFile,'planning.md');
  assert.equal(manifest.planning.digest,createHash('sha256').update(content).digest('hex'));
  assert.deepEqual(validateWorkflowPlanning(root,repository,{revision,planningPath:plan}).planning,manifest.planning);
  assert.equal(readFileSync(join(dirname(first.manifest),'planning.md'),'utf8'),content);
- symlinkSync(plan,join(root,'linked-prd.md'));
- assert.throws(()=>validateWorkflowPlanning(root,repository,{revision,planningPath:'linked-prd.md'}),/blocked-test-file|planning-file/);
- writeFileSync(join(root,plan),'changed after START');
+ symlinkSync('prd-tad-adr-mvp-gtm-local.md',join(plans,'linked-prd.md'));
+ assert.throws(()=>validateWorkflowPlanning(root,repository,{revision,planningPath:'.workspace/.artifacts/plans/linked-prd.md'}),/blocked-test-file|planning-file/);
+ writeFileSync(join(plans,'prd-tad-adr-mvp-gtm-local.md'),'changed after START');
  const selected=readSelectedWorkflow(root,repository,{input:first.manifest,required:true});
  assert.equal(selected.manifest.planning.digest,manifest.planning.digest);
  const next=collectWorkflowValue(root,repository,{...selected.manifest,
