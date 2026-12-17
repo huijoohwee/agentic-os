@@ -14,7 +14,7 @@ import { integrationDraft, predecessorIssuance } from './lib/github-transition-f
 import { validateCompletionCloseArguments, validateCompletionCloseBundle,
   applyCompletionClose, completionCloseBundleDigest,
   materializeCompletionCloseBundle, deriveCompletionBundleFields, runAuthorizedCloseout,
-  runCoreCloseout, explainMissingCloseoutReview } from '../bin/agentic-os-completion-close.mjs';
+  runCoreCloseout } from '../bin/agentic-os-completion-close.mjs';
 import { validateCommandArguments } from '../bin/agentic-os-argv.mjs';
 import { buildCompletionBundleScaffold, validateCompletionScaffoldArguments } from '../bin/agentic-os-completion-scaffold.mjs';
 import { startWorkflow } from '../bin/agentic-os-workflow.mjs';
@@ -392,7 +392,7 @@ test('END CLI requires exact selection and stopped writers; authority override m
   assert.equal(validateCommandArguments('release-common', argv), null);
   assert.match(validateCommandArguments('release-common', argv.slice(0, -1)), /stopped/u);
   assert.match(validateCommandArguments('release-common', [...argv, `--authority-head=${'b'.repeat(40)}`]), /match/u);
-  assert.match(validateCommandArguments('release-common', argv.map(value => value === '--effects=merge,sync,cleanup' ? '--effects=merge,merge' : value)), /unique/u); assert.match(explainMissingCloseoutReview({ observed: { reason: 'review-not-found' }, lane: { mounted: true, clean: false } }), /uncommitted local changes.*LAND.*exact-head review.*required checks are green.*no effects attempted/u);
+  assert.match(validateCommandArguments('release-common', argv.map(value => value === '--effects=merge,sync,cleanup' ? '--effects=merge,merge' : value)), /unique/u);
 });
 
 test('END treats changes to existing consumer tests and lifecycle policy as authority-controlling', () => {

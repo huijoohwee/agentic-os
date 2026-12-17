@@ -24,7 +24,9 @@ the repository policy has no matching autonomous grant. Do not infer authority f
 
 END keeps merge, sync, recoverable cleanup, and allocation release under their existing owners and
 receipts. Refs, objects, and unrelated bytes stay. Retained dirty work is preserved for recovery.
-For an explicit multi-repository list, use the bounded [cross-repository END runner](../guides/prd-tad-adr-mvp-gtm-coordinated-repo-closeout.md#cross-repository-end-runner); it delegates one lane at a time and does not discover downstream consumers or pins.
+For explicit multi-repository lists, use the bounded [END runner][cross-repo-end].
+It delegates one lane at a time and does not discover downstream consumers or pins.
+[cross-repo-end]: ../guides/prd-tad-adr-mvp-gtm-coordinated-repo-closeout.md#cross-repository-end-runner
 
 Source closure never implies product delivery. See [DEPLOY](../guides/DEPLOY-WORKFLOW.md).
 
