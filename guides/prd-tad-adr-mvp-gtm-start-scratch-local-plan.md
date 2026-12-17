@@ -105,6 +105,9 @@ START guide drops 43 bytes (1,551 to 1,508); the always-load total drops from
 36,149 to 36,106 bytes and remains below 40,960 B, as checked by
 __tests__/runtime-budgets.test.mjs.
 
+Shared-skill disposition: no-change — this lane changes START planning and
+workflow fixtures, not portable skill files.
+
 Verify canonical admission, scratch-clone refusal before fetch, shared worktree
 placement, protected and workspace-draft plan admission, rejection of other
 untracked plans, exact snapshot capture, repository-wide ignore checks, drift
