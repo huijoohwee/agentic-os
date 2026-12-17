@@ -325,6 +325,10 @@ Dispositioned: 16/16; covered applicable: 12/16; deferred: 4; not applicable: 0.
 reuse existing findings (`unimplemented-guideline`, `unresolvable-reference`, `unproven-claim`,
 `duplicate-owner`). Structural inspection is not exhaustive conformance; block dependent transitions only.
 
+## Shared-skill disposition
+
+Shared-skill disposition: no-change — This lane updates Agentic OS storage and recovery guidance; no portable skill changed.
+
 [guideline]: https://github.com/huijoohwee/huijoohwee.github.io/blob/987dd1d1e6d25761f2279d49a53c40a210466679/guidelines/prd-tad-adr-mvp-gtm-guidelines.md
 [frontmatter]: https://github.com/huijoohwee/huijoohwee.github.io/blob/987dd1d1e6d25761f2279d49a53c40a210466679/guidelines/runtime-frontmatter-guidelines.md
 [templates]: https://github.com/huijoohwee/huijoohwee.github.io/blob/987dd1d1e6d25761f2279d49a53c40a210466679/guidelines/prd-tad-adr-mvp-gtm-templates.md
