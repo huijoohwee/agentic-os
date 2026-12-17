@@ -44,6 +44,11 @@
       "id": "workspace-enrollment",
       "inputs": [".agentic-os-workspace.json"],
       "tests": ["workspace-startup.test.mjs", "workspace-sync.test.mjs", "workspace-check.test.mjs", "startup-memory.test.mjs"]
+    },
+    {
+      "id": "local-review-evaluation-cli",
+      "inputs": ["scripts/agentic-os-review-evaluate.mjs"],
+      "tests": ["model-providers.test.mjs"]
     }
   ],
   "deferred": [

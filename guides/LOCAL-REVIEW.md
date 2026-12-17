@@ -114,9 +114,43 @@ exact changed line. Unknown severities, missing evidence, unsupported output, or
 refuse. Empty findings are not proof of correctness; model evaluation, independent review, and
 release gates remain separate.
 
+## Version-bound quality evaluation
+
+Run the separate evaluator only when an owner has supplied a local dataset and verified profile:
+
+```sh
+node scripts/agentic-os-review-evaluate.mjs \
+  --dataset=/private/local-review-dataset.json \
+  --profile=/private/local-review-profile.json
+```
+
+The canonical JSON dataset uses schema `agentic-os/local-review-dataset/v1`. It contains exactly 20
+unique cases: ten `known-defect` and ten `clean`. Each case binds a canonical local repository path,
+repository identity, plan path and SHA-256, selected criteria, full base/head commit IDs, and expected
+changed-line anchors. A known-defect case needs at least one expected anchor; a clean case has none.
+Duplicate candidate revisions are refused so repeated examples cannot inflate the score. Keep the
+dataset bytes with the receipt because `datasetSha256` binds the exact case labels and revisions.
+
+The evaluator runs the existing local review API sequentially once per case. It verifies the profile
+bytes before each pass and after the run, and requires the procedure, model, runtime, and profile
+digests to stay fixed. It emits only case IDs, labels, detection booleans, finding counts, exact
+artifact revisions/digests, thresholds, and elapsed time; it does not persist the dataset, prompt,
+diff, or findings. The default total deadline is two hours and `--timeout-ms` may lower it. A timeout,
+cancellation, refusal, stale plan/head, or binding drift returns `blocked`; a completed run returns
+`passed` only at 8/10 known defects detected and no more than one finding across all clean cases.
+Threshold failure returns `failed`. The receipt remains local advisory evidence with
+`authorizesEffects: false` and `independentReview: false`; it cannot approve, merge, deploy, or satisfy
+an independent-review policy.
+
+No dataset or model profile is shipped or selected. The normal `review:local` command remains an
+experimental advisory path and reports an unvalidated evaluation unless its profile contains an
+operator-supplied, unverified claim. The evaluation runner does not write that profile or promote a
+model automatically.
+
 ## Validation and readiness
 
-Contract tests use a fake adapter and never load model weights. No model download, performance run,
-offline-network experiment, or 20-case quality evaluation is part of source implementation. The
-adapter stays an unvalidated advisory until a user supplies an immutable profile and the required
-labeled-set receipt. Tuning, energy claims, buyer demand, and production readiness remain unmeasured.
+Contract tests use a fake adapter and never load model weights. The evaluator implements the local
+20-case measurement path, but no labeled set or compatible model was supplied and no quality score,
+performance run, or offline-network experiment was produced by this source change. The adapter stays
+unvalidated until the exact model/runtime profile and labeled-set receipt are supplied and the
+threshold passes. Tuning, energy claims, buyer demand, and production readiness remain unmeasured.

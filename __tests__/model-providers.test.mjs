@@ -441,6 +441,38 @@ test('MLX-VLM adapter kills its owned process on cancellation', async t => {
   await assert.rejects(review, error => error.code === 'cancelled'); assert.equal(killed, true);
 });
 
+test('local review evaluation CLI refuses an under-balanced dataset with a privacy-safe receipt', t => {
+  const root = realpathSync(mkdtempSync(join(tmpdir(), 'agentic-os-local-review-evaluation-test-')));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const datasetPath = join(root, 'dataset.json'), profilePath = join(root, 'profile.json');
+  const datasetText = `${JSON.stringify({ schema: 'agentic-os/local-review-dataset/v1', cases: [] }, null, 2)}\n`;
+  const profileText = '{}\n';
+  writeFileSync(datasetPath, datasetText, { mode: 0o600 });
+  writeFileSync(profilePath, profileText, { mode: 0o600 });
+  const cli = fileURLToPath(new URL('../scripts/agentic-os-review-evaluate.mjs', import.meta.url));
+  const result = spawnSync(process.execPath, [cli, `--dataset=${datasetPath}`, `--profile=${profilePath}`], { encoding: 'utf8' });
+  assert.equal(result.status, 2, result.stderr);
+  const receipt = JSON.parse(result.stdout);
+  assert.equal(receipt.status, 'blocked');
+  assert.equal(receipt.refusal.code, 'dataset-schema-invalid');
+  assert.equal(receipt.authority, false);
+  assert.equal(receipt.authorizesEffects, false);
+  assert.equal(receipt.independentReview, false);
+  assert.equal(receipt.datasetSha256, sha(datasetText));
+  assert.equal(receipt.profileSha256, sha(profileText));
+  assert.equal(JSON.stringify(receipt).includes(root), false);
+});
+
+test('local review evaluation CLI rejects deadlines above the fixed maximum', () => {
+  const cli = fileURLToPath(new URL('../scripts/agentic-os-review-evaluate.mjs', import.meta.url));
+  const result = spawnSync(process.execPath, [cli, '--timeout-ms=7200001'], { encoding: 'utf8' });
+  assert.equal(result.status, 2);
+  const receipt = JSON.parse(result.stdout);
+  assert.equal(receipt.status, 'blocked');
+  assert.equal(receipt.refusal.code, 'cli-arguments-invalid');
+  assert.equal(receipt.authorizesEffects, false);
+});
+
 test('local review CLI exposes explicit inputs and refuses an unbound request', () => {
   const cli = fileURLToPath(new URL('../bin/agentic-os-review.mjs', import.meta.url));
   const help = spawnSync(process.execPath, [cli, '--help'], { encoding: 'utf8' });
@@ -452,4 +484,9 @@ test('local review CLI exposes explicit inputs and refuses an unbound request', 
   assert.equal(report.status, 'refused');
   assert.equal(report.authorizesEffects, false);
   assert.equal(report.refusal.code, 'request-input-missing');
+  const evaluator = fileURLToPath(new URL('../scripts/agentic-os-review-evaluate.mjs', import.meta.url));
+  const evaluatorHelp = spawnSync(process.execPath, [evaluator, '--help'], { encoding: 'utf8' });
+  assert.equal(evaluatorHelp.status, 0, evaluatorHelp.stderr);
+  assert.match(evaluatorHelp.stdout, /--dataset=/u);
+  assert.match(evaluatorHelp.stdout, /--profile=/u);
 });
