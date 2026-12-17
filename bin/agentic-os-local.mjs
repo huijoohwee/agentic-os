@@ -165,7 +165,8 @@ export function runLocal({ root, command, argv, profile, out, projectCache }, di
     if (command === 'start' || command === 'release-common' && argv[0] === 'start') {
       if (worktrees(root)[0]?.path !== root || !option(argv, 'write')) fail('admission', 'start in the primary checkout with declared write paths');
     }
-    if (['setup', 'guard-install', 'git-configure', 'start', 'land', 'status', 'doctor', 'finish', 'reap', 'canonical-sync'].includes(command)
+    if (command === 'completion' && argv[0] === 'status'
+      || ['setup', 'guard-install', 'git-configure', 'start', 'land', 'status', 'doctor', 'finish', 'reap', 'canonical-sync'].includes(command)
       || command === 'release-common' && ['start', 'publish', 'finish'].includes(argv[0])) return dispatch();
     fail('operation', 'unsupported operation for the local provider: ' + command);
   }, { url: transport.fetchUrl, directory });
