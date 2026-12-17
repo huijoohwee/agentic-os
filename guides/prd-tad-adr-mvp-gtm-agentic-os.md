@@ -69,6 +69,8 @@ This increment changes one document only. It does not change runtime code, expor
 
 The supplied 0.3.1 archive was used as working material for the personas, alternatives, ADRs, and coverage below. It is not a committed archive output. The registered Gateway reference currently resolves to guideline version 3.5.2. The website checkout at `5f67e1c5c1bc284fb4ec3e226f8d82f3313ef679` reports version 3.6.0 and proposes an active/archive pair, but Gateway has not registered those bytes yet. This record does not treat that proposal as an adopted schema or validator contract; reconcile the pin before relying on 3.6.0-specific requirements.
 
+Shared-skill disposition: no-change — this plan-only documentation increment changes no portable shared skill source or instruction.
+
 ## PRD
 
 ### Problem and intended user
