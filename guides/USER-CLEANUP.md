@@ -1,13 +1,13 @@
 ---
 title: "Explicit local-consent worktree cleanup"
 doc_type: "PRD-TAD-ADR-MVP-GTM"
-version: "1.4.11"
-date: "2026-11-09"
+version: "1.4.12"
+date: "2026-12-17"
 owner: "agentic-os"
 continuity_id: "USER-CLEANUP-001"
-prd_revision: "1.4.11"
-tad_revision: "1.4.11"
-adr_revision: "1.4.11"
+prd_revision: "1.4.12"
+tad_revision: "1.4.12"
+adr_revision: "1.4.12"
 load_policy: "on-demand"
 lang: "en-US"
 frontmatter_contract: "required"
@@ -19,9 +19,9 @@ worktree_id: "device-0232231d4a19--reversible-clone-archive"
 agent_id: "codex-01a09db4"
 guideline_revision: "1.4.9"
 guideline_source: "../docs/adlc-runtime-rules.md"
-reviewed_source_revision: "f2caf5a852348768b84bca9be3dc5cc511a9eb37"
-mvp_revision: "1.4.11"
-gtm_revision: "1.4.11"
+reviewed_source_revision: "46b00d25ce029a77ebabdbe7cb3d9539296b5467"
+mvp_revision: "1.4.12"
+gtm_revision: "1.4.12"
 ---
 
 # Explicit local-consent worktree cleanup
@@ -184,12 +184,11 @@ and its registration into the quarantine paths in the receipt. Keep the plan and
 the quarantine directory. Use `agentic-os completion status --ref=<lane>` to verify closeout.
 The committed retention policy and Git refs continue to apply to every lane.
 
-## Exact detached main snapshot
+## Detached main snapshot cleanup
 
-The unified `cleanup` command supports a clean detached worktree that is an exact snapshot of the
-currently published `main`. This is for redundant checkout projections with no lane ref or review record;
-it does not infer a lane, merge, claim, or release. It uses the same clone-private quarantine mechanics
-and local cleanup lock as other modes.
+The unified `cleanup` command supports a clean detached worktree at current `main` or an older commit still
+retained in current `main`. This is for redundant projections with no lane ref or review record; it does not
+infer a lane, merge, claim, or release. Existing clone-private quarantine and local cleanup locking apply.
 
 From the surviving canonical root, prepare an exact, short-lived plan:
 
@@ -197,10 +196,10 @@ From the surviving canonical root, prepare an exact, short-lived plan:
 agentic-os cleanup plan --mode=local-snapshot --target=<absolute-worktree-path> --expected-head=<full-commit-sha>
 ```
 
-The plan requires a clean canonical `main`, matching `origin/main`, a live `origin/main` advertisement,
-and one clean detached worktree whose head and canonical `main` equal the supplied full SHA. It binds the
-repository profile, remote, target inventory, peer registrations, shared refs and object-store inventory.
-Review the printed path, head, policy, inventory and expiry; stop all processes using the target.
+The plan requires clean canonical `main`, matching `origin/main`, a live advertisement, and a clean detached
+target at the supplied full SHA. That SHA must be an ancestor of current `main`; unrelated history is refused.
+It binds both heads, profile, remote, target inventory, peers, shared refs and object-store inventory. Review
+the printed path, heads, inventory and expiry; stop all processes using the target.
 
 Apply only that plan with explicit local-owner authorization and stop acknowledgement:
 
@@ -209,11 +208,10 @@ agentic-os cleanup apply --plan=<saved-json> \
   --authorize=agentic-os:local-snapshot-cleanup:<planDigest> --stopped
 ```
 
-The projection and Git worktree registration move into `.git/agentic-os-cleanup-quarantine/<planDigest>/`;
-their bytes remain recoverable. The receipt records the quarantine paths and confirms that refs, objects,
-provider authority and deployment authority were not changed or granted. Drift, aliases, dirty files,
-attached branches, a nonidentical head, stale remote `main`, or an expired plan fail closed. This uses the
-existing unified cleanup entry point and does not add another cleanup command or local enrollment variant.
+The projection and registration move into `.git/agentic-os-cleanup-quarantine/<planDigest>/`; their bytes
+remain recoverable. Refs and objects stay unchanged; no provider or deployment authority is granted. Drift,
+aliases, dirty files, attached branches, nonancestor heads, stale remote `main`, or expired plans fail closed.
+The existing unified cleanup entry point and local enrollment policy remain unchanged.
 
 Admission requires the existing valid clone trust anchor and committed Git/GitHub profile, equal clean
 local/tracking/live main, and every profile-required check. Each selected check must belong to the exact
