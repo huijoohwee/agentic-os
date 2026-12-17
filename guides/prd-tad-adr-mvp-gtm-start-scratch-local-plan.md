@@ -101,8 +101,8 @@ operator/specification documents, and the regression fixtures. CI fixes cover
 the affected startup/adoption fixtures for the committed `.DS_Store` policy.
 Budget: 16 existing paths, zero new
 modules or dependencies, under 24 KiB, 25 active minutes, USD 0 spend. The
-START guide drops 43 bytes (1,551 to 1,508); the always-load total drops from
-36,149 to 36,106 bytes and remains below 40,960 B, as checked by
+START guide drops 2 bytes (1,551 to 1,549); the always-load total drops from
+36,149 to 36,147 bytes and remains below 36,864 B, as checked by
 __tests__/runtime-budgets.test.mjs.
 
 Shared-skill disposition: no-change — this lane changes START planning and
