@@ -27,7 +27,7 @@ Defer lower-value always-load text.
 | Modules in `src/` | 54 | `bin/agentic-os-module-budget.mjs` |
 | Authored lines in `src/` | 17,685 | `bin/agentic-os-module-budget.mjs` |
 | CLI modules in `bin/` | 117 | `bin/agentic-os-module-budget.mjs` |
-| Authored lines in `bin/` | 26,425 | `bin/agentic-os-module-budget.mjs` |
+| Authored lines in `bin/` | 26,461 | `bin/agentic-os-module-budget.mjs` |
 | Runtime modules in `runtime/` | 98 | `bin/agentic-os-module-budget.mjs` |
 | Authored lines in `runtime/` | 23,389 | `bin/agentic-os-module-budget.mjs` |
 | Lines in one module | 450 | `bin/agentic-os-module-budget.mjs` |
@@ -40,6 +40,8 @@ New behavior belongs in the state table or an existing responsibility owner.
 2026-12-14: +1 module/+225 CLI max for local task writes; no deps or remote write.
 2026-12-15: +323 src/+4 CLI lines for the optional local MLX advisory adapter; no dependency.
 2026-12-16: +1 lazy bin module; no dependency or runtime delta.
+2026-12-17: +36 cleanup-owner lines for unpublished archive-ref quarantine.
+No module, dependency, or runtime delta.
 module_count, per_file, runtime, and always_load caps remain unchanged.
 
 ## Reading the failure
