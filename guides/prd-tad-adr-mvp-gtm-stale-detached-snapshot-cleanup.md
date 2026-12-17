@@ -66,7 +66,7 @@ Two Markdown paths, under 10 KiB authored, 30 active minutes, no runtime module 
 
 PR #920 at head `61eb5deb3478b46d6b962a460a74fc4373f252cf` merged into `main` as `c070ce4303af0c885ea088daf2c1a67409493c07` on 2026-12-16. Its source checks passed; no detached checkout cleanup, deployment, or production proof is claimed here.
 
-The earlier canonical draft is preserved byte-for-byte in [the 0.1.0 archive](archive/prd-tad-adr-mvp-gtm-stale-detached-snapshot-cleanup-plan-v0.1.0.md), SHA-256 `54d50deb78a240d66e9c8a66b94695f4fb529ee72d78b5dd2682c442fb417c17`.
+The earlier canonical draft is preserved byte-for-byte in [the 0.1.0 archive](archive/prd-tad-adr-mvp-gtm-stale-detached-snapshot-cleanup-plan-v0.1.0.md.txt), SHA-256 `54d50deb78a240d66e9c8a66b94695f4fb529ee72d78b5dd2682c442fb417c17`.
 
 ## C01–C16 coverage
 
