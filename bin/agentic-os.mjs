@@ -353,8 +353,8 @@ export async function main(allowedCommands = null) {
   const cwd = process.cwd(); let root;
   try { root = repoRoot(cwd); } catch { err('not inside a git repository.'); return 1; }
   if (command === 'start') {
-    if (!repositoryWideMacIgnore(root)) return (err('blocked-start-ds-store-policy: add an unanchored `.DS_Store` rule to the committed root .gitignore or Git global ignore; clone-local .git/info/exclude alone is insufficient.'), 1);
     const found = startProblems(root, (await import('./agentic-os-auxiliary.mjs')).trustedRepositoryProfile); if (found.length > 1) { err(`blocked-start-refusals: ${found.length} start refusals, nothing was created:\n- ${found.join('\n- ')}`); return 1; }
+    if (found.length === 0 && !repositoryWideMacIgnore(root)) return (err('blocked-start-ds-store-policy: add an unanchored `.DS_Store` rule to the committed root .gitignore or Git global ignore; clone-local .git/info/exclude alone is insufficient.'), 1);
   }
   if (command === 'profile') return (await import('./agentic-os-profile.mjs')).runProfileInit(root, argv, out);
   if (command === 'cleanup-user') return (await import('./agentic-os-cleanup-user.mjs')).runUserCleanup(root, argv, out);

@@ -97,7 +97,7 @@ owners remain unchanged.
 ## MVP and verification
 
 Scope: existing checkout admission, workflow planning validation, and the
-existing operator/specification documents. Budget: 7 existing paths, zero new
+existing operator/specification documents. Budget: 8 existing paths, zero new
 modules or dependencies, under 24 KiB, 25 active minutes, USD 0 spend. The
 START guide drops 43 bytes (1,551 to 1,508); the always-load total drops from
 36,149 to 36,106 bytes and remains below 40,960 B, as checked by

@@ -28,6 +28,7 @@ function fixture(t) {
     canonical: { localRef: 'refs/heads/main', remoteRef: policy.protectedRef },
     adapters: { repository: { id: 'git', version: '1' }, provider: null } });
   const plan = 'native-prd-tad-adr-mvp-gtm.md';
+  writeFileSync(join(root, '.gitignore'), '.DS_Store\n');
   writeFileSync(join(root, plan), '# Existing joined plan\n');
   writeFileSync(join(root, '.agentic-os.json'), JSON.stringify(profile));
   writeFileSync(join(root, 'owned.txt'), 'owned\n');
