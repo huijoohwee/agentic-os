@@ -110,12 +110,16 @@ and required checks stay intact. An isolated pass suggests contention but proves
 
 ## Planning-bound startup evidence (WORKFLOW-OBS-006)
 
-Pass `--plan=<repository-relative-prd-tad-adr-mvp-gtm.md>` to the existing `agentic-os start`
-command to capture the initial immutable group root after preflight/context hydration and before
-worktree provisioning. The path must name a regular committed planning document at the fetched
-base revision; mixed-case native filenames are accepted. No path or plan is guessed. Calls without
-this option retain their existing behavior. A local non-host-qualified profile cannot opt into
-this GitHub-bound collector. Use the returned `workflow` JSON's `manifest` locator directly.
+Pass `--plan=<repository-relative-prd-tad-adr-mvp-gtm.md>` for a committed PRD, or
+`--plan=.workspace/.artifacts/plans/<name>.md` for an untracked draft in the configured shared workspace,
+to `agentic-os start`. The workspace namespace defaults to the sibling `.workspace`; START captures the
+initial immutable group root after preflight/context hydration and before worktree provisioning. A
+committed path must name a regular planning document at the fetched base revision; a workspace draft must
+be regular Markdown, non-symlink, and no larger than 128,000 bytes. The draft path, fetched base, and exact
+draft digest are bound separately from the protected source tree. Mixed-case committed filenames are
+accepted. No path or plan is guessed. Calls without this option retain their existing behavior. A local
+non-host-qualified profile cannot opt into this GitHub-bound collector. Use the returned `workflow` JSON's
+`manifest` locator directly.
 
 The initial child contains every expected lifecycle phase as missing and unreported resources as
 unknown. It is a planning snapshot, not a successful preparation/admission receipt. If provisioning
@@ -126,9 +130,11 @@ workflow/worktree identity, collect actual phase receipts at their original revi
 these roots immediately. Production targets remain incomplete until separate deployment/runtime
 receipts are captured and independently verified by their owners. No stream polling is installed.
 
-Acceptance: initial root exists before provisioning; planning digest and tree match committed source;
-all absent phases and release evidence remain incomplete; repeated start capture reuses its root;
-invalid, absent or symbolic-link planning input fails before capture. Test: workflow collection suite.
+Acceptance: initial root exists before provisioning; committed planning digest matches its fetched tree
+entry, workspace draft digest matches its immutable `planning.md` snapshot, and the protected source tree
+matches the fetched base; all absent phases and release evidence remain incomplete; repeated start capture
+reuses its root; invalid, absent or symbolic-link planning input fails before capture. Test: workflow
+collection suite.
 Rollback: omit `--plan` or revert startup integration; preserve all already collected evidence.
 
 
