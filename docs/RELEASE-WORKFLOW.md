@@ -19,6 +19,7 @@
 
 Merge requires green checks, [candidate review](../guides/REVIEW-PREVIEW.md) and verified zero-cost provider effects.
 [Pending-check policy](../guides/prd-tad-adr-mvp-gtm-coordinated-repo-closeout.md).
+END binds PRD checks to the exact PR base when the admitted base is its ancestor and the reviewed head contains it; an open PR must still target the current protected head.
 `docs-only` or `behavioral` in `.agentic-os/autonomous-merge` on protected `main`;
 fresh-base checks enforced for admins.
 Outside the grant, get exact approval after CI before passing `--authority-head=<sha>`.
