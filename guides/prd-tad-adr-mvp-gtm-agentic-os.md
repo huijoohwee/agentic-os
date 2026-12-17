@@ -137,8 +137,8 @@ No new executable check is admitted in this documentation revision. The followin
 
 | Measure | Baseline | Target | State |
 |---|---|---|---|
-| Packed archive | 2,755,438 bytes; 816 entries at current main `ac8d0a9` | Smaller candidate with all owner checks unchanged and storage triage showing realizable savings | Candidate not built |
-| Unpacked archive | 10,806,066 bytes at current main `ac8d0a9` | Smaller candidate with all active imports intact | Candidate not built |
+| Packed archive | 2,755,438 bytes; 816 entries at AOS main `ac8d0a9` on 2026-12-17 | Smaller candidate with all owner checks unchanged and storage triage showing realizable savings | Candidate not built |
+| Unpacked archive | 10,806,066 bytes at AOS main `ac8d0a9` on 2026-12-17 | Smaller candidate with all active imports intact | Candidate not built |
 | Installed package copies | 10 physical directories; 124,452 KiB by `du -sk`; seven exact pins; one Canvas symlink | Report per-pin before/after directory bytes; count savings only after an exact consumer adopts the candidate pin | Local workspace observation; physical reclaimable bytes unknown |
 | Export paths | 197 at 1853f17 | Derive from imports and owner contracts | No target count accepted |
 | Runtime dependencies | 0 | 0 | Current package manifest |
@@ -160,7 +160,7 @@ No new executable check is admitted in this documentation revision. The followin
 
 The pinned fleet registry contains 16 repository rows. A top-level local workspace scan on 2026-12-17 found 20 direct package-pin manifests and 11 direct `node_modules/agentic-os` paths: ten physical directories and one Canvas symlink to the canonical checkout. Four local manifests are not active rows in that pinned registry. These observations are not a fleet receipt; classify owners and exact imports before changing any pin.
 
-The initial source package at `1853f17` contains 891 tracked files and measured 816 archive entries, 2,767,906 packed bytes, and 10,844,813 unpacked bytes. A refreshed `npm pack --dry-run --ignore-scripts --json` at current canonical main `ac8d0a9badb09713f121813d896757fbb42634dd` measured 816 entries, 2,755,438 packed bytes, and 10,806,066 unpacked bytes. The current local install snapshot is:
+The initial source package at `1853f17` contains 891 tracked files and measured 816 archive entries, 2,767,906 packed bytes, and 10,844,813 unpacked bytes. A refreshed `npm pack --dry-run --ignore-scripts --json` on 2026-12-17 at AOS main `ac8d0a9badb09713f121813d896757fbb42634dd` measured 816 entries, 2,755,438 packed bytes, and 10,806,066 unpacked bytes. The local install snapshot is:
 
 | Consumer repository | Exact lockfile pin | `du -sk` KiB |
 |---|---|---:|
@@ -176,7 +176,7 @@ The initial source package at `1853f17` contains 891 tracked files and measured 
 | agentic-design-system | `f847f8173c046a93a2eb07c63a4dd25da8016afc` | 12,528 |
 | agentic-canvas-os | `24622c839d24af4ba5ca7b0aad6b28a8920aff05`; symlink to canonical checkout | excluded |
 
-The ten physical directories sum to 124,452 KiB (about 121.5 MiB) across seven exact pins. `du -sk` reports directory usage; filesystem deduplication and bytes actually reclaimable were not measured. The Canvas lockfile records pin `24622c839d24af4ba5ca7b0aad6b28a8920aff05`, while its local `node_modules/agentic-os` symlink resolves to the canonical AOS checkout at `ac8d0a9badb09713f121813d896757fbb42634dd`; treat that path as a local development projection, not as an installed copy of the lockfile pin. These observations do not show that any file or install is unused. Export count does not mean every export is loaded at runtime, and exact pins provide per-repository reproducibility.
+The ten physical directories sum to 124,452 KiB (about 121.5 MiB) across seven exact pins. `du -sk` reports directory usage; filesystem deduplication and bytes actually reclaimable were not measured. The Canvas lockfile records pin `24622c839d24af4ba5ca7b0aad6b28a8920aff05`, but its local `node_modules/agentic-os` path is a symlink to the canonical AOS checkout, not an installation of that locked pin; exclude it from the physical package total. These observations do not show that any file or install is unused. Export count does not mean every export is loaded at runtime, and exact pins provide per-repository reproducibility.
 
 ### Existing invariant owners
 
@@ -264,7 +264,7 @@ The only evidenced user is the maintainer. There is no recorded outside adopter,
 | Item | Current observation | Limit |
 |---|---|---|
 | Repeated package storage | 124,452 KiB by `du -sk` across ten physical directories, seven exact pins; Canvas is a symlink | Local workspace only; directory usage, not reclaimable bytes |
-| Packed and unpacked package | 2,755,438 / 10,806,066 bytes at current main `ac8d0a9` | Dry-run measurement, not a performance benchmark or installed-size saving |
+| Packed and unpacked package | 2,755,438 / 10,806,066 bytes at AOS main `ac8d0a9` on 2026-12-17 | Dry-run measurement, not a performance benchmark or installed-size saving |
 | Realizable storage reduction | Unknown | Confirm exact consumer pin adoption and per-pin installed bytes before claiming savings |
 | Build and support time | Unmeasured | Record active time per evidence slice |
 | Runtime dependency and model cost | Zero runtime dependencies; this plan makes no model call | Actual total ownership cost remains unknown |
