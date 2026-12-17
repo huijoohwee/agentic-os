@@ -213,7 +213,19 @@ export async function runCrossRepoEnd(entries, { observe = statusFor, apply, val
       if (remaining <= 0) result = { ...result, status: 'deferred', reason: 'manifest-time-budget' };
       else try {
         const code = await apply(item.entry, remaining, verifyInvocation);
-        result = { ...result, status: code === 0 ? 'complete' : code === 2 ? 'waiting' : 'blocked', exitCode: code };
+        if (code !== 0) result = { ...result, status: code === 2 ? 'waiting' : 'blocked', exitCode: code };
+        else {
+          const postRemaining = Math.ceil(deadline - now());
+          if (postRemaining <= 0) result = { ...result, status: 'waiting', reason: 'post-end-status-deferred', exitCode: 2 };
+          else {
+            const settled = preflight(item.entry, await observe(item.entry, postRemaining, cliPath, verifyInvocation));
+            result = settled.state === 'complete'
+              ? { ...result, status: 'complete', reason: null, exitCode: 0 }
+              : ['blocked', 'stale', 'dirty'].includes(settled.state)
+                ? { ...result, status: 'blocked', reason: `post-end-${settled.reason}`, exitCode: 1 }
+                : { ...result, status: 'waiting', reason: 'native-end-postcondition-not-complete', exitCode: 2 };
+          }
+        }
       } catch (error) { result = { ...result, status: 'blocked', reason: error.reason ?? 'native-end-failed' }; }
     }
     results.push(result);
