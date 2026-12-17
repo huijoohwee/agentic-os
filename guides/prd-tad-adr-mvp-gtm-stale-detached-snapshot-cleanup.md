@@ -22,7 +22,6 @@ universal_scope: false
 worktree_id: device-0232231d4a19--stale-detached-main-snapshot-cleanup
 agent_id: codex
 guideline_revision: 3.5.5
-guideline_source: https://github.com/huijoohwee/huijoohwee.github.io/blob/0278b16ceca237aaf8265adadcf37174e7ad973e/guidelines/prd-tad-adr-mvp-gtm-guidelines.md
 ---
 # Stale detached main snapshot cleanup
 
