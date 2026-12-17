@@ -491,7 +491,6 @@ test('ignored leading-space collisions are rejected before recovery or overwrite
   collision.run(['switch', '--quiet', 'main']);
   write(join(collision.dir, '.git', 'info', 'exclude'), `${path}\n`);
   write(join(collision.dir, path), 'owned ignored bytes\n');
-
   assert.throws(
     () => canonicalPlan(collision.dir),
     (error) => reason(error, 'blocked-ignored-target-collision'),
@@ -519,6 +518,7 @@ test('root ignore additions are scoped to literal paths and unsafe drift preserv
   const safeTarget = targetWithIgnore('.cache/\n/unrelated-local-data/\n', 'add unrelated ignore rule');
   write(join(rules.dir, '.cache', 'keep.bin'), 'owned ignored bytes\n');
   assert.equal(canonicalPlan(rules.dir).expectedTargetSha, safeTarget);
+  const commentOnlyTarget = targetWithIgnore('.cache/\n# Existing cache rule.\n\n', 'document cache ignore rule'); assert.equal(canonicalPlan(rules.dir).expectedTargetSha, commentOnlyTarget);
   const assertBlocked = () => assert.throws(() => canonicalPlan(rules.dir), (error) => reason(error, 'blocked-ignore-rules-drift'));
   targetWithIgnore('.cache/\n/unrelated-local-data/\n/.cache/\n', 'add matching ignore rule');
   assertBlocked();
