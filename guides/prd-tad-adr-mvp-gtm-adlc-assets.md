@@ -1,18 +1,18 @@
 ---
 title: "Lifecycle assets: keep what the development life cycle reads, give the rest one owner"
 doc_type: "PRD-TAD-ADR-MVP-GTM"
-version: "0.4.1"
-revision: "0.4.1"
+version: "0.4.2"
+revision: "0.4.2"
 date: "2026-12-18"
 lang: "en-US"
 frontmatter_contract: "required"
 owner: "ADLC pipeline architecture"
 continuity_id: "ADLC-ASSET-001"
-prd_revision: "0.4.1"
-tad_revision: "0.4.1"
-adr_revision: "0.4.1"
-mvp_revision: "0.4.1"
-gtm_revision: "0.4.1"
+prd_revision: "0.4.2"
+tad_revision: "0.4.2"
+adr_revision: "0.4.2"
+mvp_revision: "0.4.2"
+gtm_revision: "0.4.2"
 local_rung: "dev-proven"
 delivered_rung: "undocumented"
 lifecycle_status: "proposed"
@@ -49,7 +49,7 @@ source_docs:
 
 A lifecycle harness collects assets around its commands: rules, registers, guidelines, schemas, prompts, dictionaries, agent definitions and skills. An audit on 2026-11-30 sorted these into twelve families. A lifecycle stage reads four of them. A fifth, the planning guideline, is read before a change is opened. The other seven describe products or process, and no lifecycle stage reads them. At the audit baseline, the harness lacked a workflow skill and two different rule documents shared a title. This artifact tracks the changes that give an agent one skill for the workflow, each rule document its own title, and every shared asset its recorded consumers and one owner.
 
-This artifact is one joined record at `ADLC-ASSET-001@0.4.1`. Product, repository, host, registry and tool names appear only in the sections labelled reference implementation.
+This artifact is one joined record at `ADLC-ASSET-001@0.4.2`. Product, repository, host, registry and tool names appear only in the sections labelled reference implementation.
 
 ## Scope and join
 
@@ -381,7 +381,7 @@ Human gates are stated: each open question, each receiver's acceptance, lane adm
 
 ### Roadmap
 
-**Owner and join:** ADLC pipeline architecture · `ADLC-ASSET-001@0.4.1`. These rows sequence this companion's increments; on admission they join the product roadmap owned by the governing artifact. Time figures are unmeasured estimates. Spend cap is 0 and model-token cap is 0 in every phase.
+**Owner and join:** ADLC pipeline architecture · `ADLC-ASSET-001@0.4.2`. These rows sequence this companion's increments; on admission they join the product roadmap owned by the governing artifact. Time figures are unmeasured estimates. Spend cap is 0 and model-token cap is 0 in every phase.
 
 | Phase / outcome | Pain evidence / rank | Reuse / new delta / owner | Prerequisite / exit VCC | Bounds / wait condition | Stop, recovery / next check |
 |---|---|---|---|---|---|
@@ -552,6 +552,8 @@ Count: 0 present, 6 partial, 5 absent, 1 not exercised of 12.
 | Readiness is overclaimed | low | unproven-claim | Rungs derive from evidence only; each implemented VCC requires its own source evidence | Product |
 
 ## Implementation handoff — reference implementation
+
+Shared-skill disposition: no-change — This lane refreshes only the owner-local Skills catalog projection and its migration metadata; no portable `skills/<name>/SKILL.md` changed, so shared-skill source refresh is not required.
 
 | Evidence | Authoring check and observation |
 |---|---|
