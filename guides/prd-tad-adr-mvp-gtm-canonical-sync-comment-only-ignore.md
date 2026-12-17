@@ -3,12 +3,24 @@ title: Canonical sync with comment-only root ignore edits
 doc_type: PRD-TAD-ADR-MVP-GTM
 version: 0.1.0
 revision: 0.1.0
+date: "2026-12-17"
+lang: en-US
+frontmatter_contract: required
 owner: agentic-os lifecycle
 continuity_id: agentic-os.canonical-comment-only-ignore-sync
+prd_revision: 0.1.0
+tad_revision: 0.1.0
+adr_revision: 0.1.0
+mvp_revision: 0.1.0
+gtm_revision: 0.1.0
 lifecycle_status: active
 demand_status: unvalidated
 local_rung: dev-proven
 delivered_rung: undocumented
+lane: authoring
+universal_scope: false
+worktree_id: device-0232231d4a19--canonical-comment-only-ignore-sync
+agent_id: codex
 ---
 
 # Canonical sync with comment-only root ignore edits

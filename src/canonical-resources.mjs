@@ -176,12 +176,9 @@ function changedRootIgnorePaths(localTree, targetTree, ignored, cwd) {
     let text; try { text = new TextDecoder('utf-8', { fatal: true }).decode(bytes); } catch { reject('ignore-rule-encoding'); }
     return text.split('\n').filter((line) => line && !line.startsWith('#'));
   };
-  const before = read(localTree.get('.gitignore')), after = read(targetTree.get('.gitignore')), added = after.slice(before.length), dsStoreIndex = after.indexOf('.DS_Store');
-  const sameRules = before.length <= 1_024 && after.length <= 1_024 && before.length === after.length
-    && before.every((line, index) => line === after[index]);
-  if (sameRules) return [];
+  const before = read(localTree.get('.gitignore')), after = read(targetTree.get('.gitignore')), added = after.slice(before.length), dsStoreIndex = after.indexOf('.DS_Store'), sameRules = before.length <= 1_024 && after.length <= 1_024 && before.length === after.length && before.every((line, index) => line === after[index]);
   if (before.length <= 1_024 && after.length <= 1_024 && !before.includes('.DS_Store') && after.length === before.length + 1 && dsStoreIndex >= 0 && before.every((line, index) => after[index < dsStoreIndex ? index : index + 1] === line)) return globalMacIgnoreCoversNestedPaths(cwd) ? [] : ignored.length ? ignored : ['.DS_Store'];
-  if (before.length > 1_024 || after.length > 1_024 || before.some((line, index) => after[index] !== line) || !added.length) return ignored;
+  if (before.length > 1_024 || after.length > 1_024 || before.some((line, index) => after[index] !== line) || !added.length) return sameRules ? [] : ignored;
   if (!ignored.length) return []; if (added.some((rule) => !/^\/[A-Za-z0-9._-]+\/$/u.test(rule) || rule === '/./' || rule === '/../')) return ignored;
   return ignored.filter((path) => added.some((rule) => { const prefix = rule.slice(1, -1), candidate = path.endsWith('/') ? path.slice(0, -1) : path; return [candidate, candidate.toLowerCase()].some((value) => [prefix, prefix.toLowerCase()].some((name) => value === name || value.startsWith(`${name}/`))); }));
 }
