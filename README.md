@@ -42,7 +42,7 @@ npm run lane -- <scope> --write=<path[,path...]> [--plan=<PRD-path>]
 # finish authorized work and affected checks in the printed worktree
 npm run land -- --message="feat: ..."
 # from canonical, select only authorized effects; required checks/review gate merge
-npm run end -- --ref=<lane> --expected-head=<sha> --effects=merge,sync,cleanup --stopped
+npm run end -- --ref=<lane> --stopped --expected-head=<sha> --effects=merge,sync,cleanup
 ```
 
 END follows finish → check → LAND/publish → protected integration → sync → cleanup. Cleanliness alone does not
