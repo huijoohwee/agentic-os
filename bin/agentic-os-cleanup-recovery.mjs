@@ -17,6 +17,7 @@ export const SCHEMA = 'agentic-os/user-cleanup-plan/v1', MODE = 'explicit-local-
   NO_CI_MODE = 'explicit-local-user-consent-no-ci';
 export const INTEGRATED_CLEANUP_SCHEMA = 'agentic-os/local-integrated-cleanup-plan/v1';
 export const SNAPSHOT_CLEANUP_SCHEMA = 'agentic-os/detached-main-snapshot-cleanup-plan/v1';
+export const ARCHIVE_CLEANUP_SCHEMA = 'agentic-os/unmerged-archive-worktree-cleanup-plan/v1';
 export const RECOVERY_LIMITS = Object.freeze({
   projectionByteCeiling: 4 * 1024 ** 3, projectionEntryCeiling: 250000,
   registrationByteCeiling: 16 * 1024 ** 2, registrationEntryCeiling: 20000,
@@ -41,6 +42,8 @@ export const planFields = (value, names) => {
     || Object.keys(value).sort().join(',') !== names.split(',').sort().join(',')) refuse('shape');
 };
 const samePlanValue = (left, right) => canonicalJson(left) === canonicalJson(right);
+const isArchiveRef = (root, ref) => typeof ref === 'string' && ref.startsWith('archive/')
+  && observeGit(['check-ref-format', `refs/heads/${ref}`], { cwd: root, allowFail: true }) !== null;
 const CURRENT_INTEGRATION_KINDS = new Set(['ancestor', 'ancestor-content-inclusion', 'exact-tree-projection']);
 const COMPLETE_STATES = new Set(['published', 'queued', 'integrated']);
 export function sameHeadSuccessorPredecessor({ root, ref, observed, targetPath, head }) {
@@ -222,18 +225,38 @@ function snapshotPolicy(root, expectedHead, options = {}, ref = null, targetPath
     remoteUrlDigest: transport.urlDigest, remoteMain, canonical, repositoryProfileDigest: profile.profileDigest,
     cleanup, limits: RECOVERY_LIMITS };
 }
+function archivePolicy(root, ref, expectedHead, targetPath, options = {}) {
+  if (!isArchiveRef(root, ref)) refuse('archive-ref');
+  const canonical = headSha('refs/heads/main', root);
+  if (!canonical) refuse('archive-canonical');
+  if (headSha(`refs/heads/${ref}`, root) !== expectedHead) refuse('archive-head-drift');
+  if (isAncestor(expectedHead, canonical, root)) refuse('archive-already-integrated');
+  const base = snapshotPolicy(root, canonical, options, null, targetPath), observed = observeRepositoryProfileAtRef({ repository: root, ref: 'refs/heads/main' });
+  if (observed.revision !== base.canonical || !observed.profile?.capabilities?.includes('quarantine-worktree-cleanup-opt-in')
+    || base.cleanup.worktreeProjection !== 'quarantine' || base.cleanup.worktreeRegistration !== 'quarantine') refuse('archive-cleanup-policy');
+  const transport = remoteTransport('origin', root), remoteArchiveRef = options.observeRemoteBranch
+    ? options.observeRemoteBranch({ root, ref, remoteUrl: transport.fetchUrl })
+    : snapshotRead(root, ['ls-remote', '--refs', '--', transport.fetchUrl, `refs/heads/${ref}`]);
+  if (remoteArchiveRef !== '') refuse('archive-branch-published');
+  return { ...base, schema: 'agentic-os/unmerged-archive-worktree-cleanup-policy/v1',
+    archiveRef: ref, archiveHead: expectedHead, remoteArchiveRef };
+}
 function snapshotMechanics(plan) {
-  return { ...RECOVERY_LIMITS, mode: RECOVERY_MODE, repository: plan.repository,
+  const archive = plan.mode === 'local-archive';
+  return { ...RECOVERY_LIMITS, mode: archive ? 'local-archive' : RECOVERY_MODE, repository: plan.repository,
     targetPath: plan.targetPath, expectedBranch: plan.ref ?? null, expectedHeadRevision: plan.snapshotHead,
-    detachedRecovery: !plan.ref, expectedCanonicalRef: 'refs/heads/main', expectedCanonicalRevision: plan.canonical,
+    detachedRecovery: !archive && !plan.ref, expectedCanonicalRef: 'refs/heads/main', expectedCanonicalRevision: plan.canonical,
     profileDigest: governanceDigest(plan.policy), recoveryInventoryDigest: plan.inventoryDigest,
     recoveryInventoryContentEntries: plan.inventoryContentEntries, expiresAt: new Date(plan.expiresAt).toISOString(),
     planDigest: plan.planDigest };
 }
 function snapshotObserver(plan, options = {}) {
   return (mechanics, root) => {
-    const current = snapshotPolicy(realpathSync(repoRoot(root)), plan.snapshotHead, options, plan.ref ?? null, plan.targetPath);
-    if (!samePlanValue(current, plan.policy) || current.root !== plan.root) refuse('snapshot-policy-drift');
+    const path = realpathSync(repoRoot(root)), current = plan.mode === 'local-archive'
+      ? archivePolicy(path, plan.ref, plan.snapshotHead, plan.targetPath, options)
+      : snapshotPolicy(path, plan.snapshotHead, options, plan.ref ?? null, plan.targetPath);
+    if (!samePlanValue(current, plan.policy) || current.root !== plan.root)
+      refuse(plan.mode === 'local-archive' ? 'archive-policy-drift' : 'snapshot-policy-drift');
     return { root, canonicalRevision: current.canonical,
       profile: { profileDigest: governanceDigest(current), canonical: { localRef: 'refs/heads/main' } } };
   };
@@ -259,25 +282,28 @@ export function withCleanupLock(root, operation, label = 'user-cleanup') {
 }
 export const planDetachedMainSnapshotCleanup = (input, options) => planLocalWorktreeCleanup({ ...input, mode: 'local-snapshot', ref: null }, options);
 export function planLocalWorktreeCleanup({ cwd = process.cwd(), target, expectedHead, mode, ref = null, now = Date.now } = {}, options = {}) {
-  const integrated = mode === 'local-integrated';
-  if (integrated ? !isLaneRef(ref) : mode !== 'local-snapshot' || ref !== null) refuse('local-cleanup-mode');
+  const integrated = mode === 'local-integrated', archive = mode === 'local-archive';
+  if (integrated ? !isLaneRef(ref) : archive ? !isArchiveRef(realpathSync(repoRoot(cwd)), ref)
+    : mode !== 'local-snapshot' || ref !== null) refuse('local-cleanup-mode');
   const root = realpathSync(repoRoot(cwd));
   if (typeof target !== 'string' || !/^[a-f0-9]{40}(?:[a-f0-9]{24})?$/u.test(expectedHead ?? '')) refuse('snapshot-target-arguments');
   let targetPath; try { targetPath = realpathSync(target); } catch { refuse('snapshot-target-path'); }
   const pathStat = lstatSync(target, { throwIfNoEntry: false });
   if (!pathStat?.isDirectory() || pathStat.isSymbolicLink() || targetPath !== target || targetPath === root) refuse('snapshot-target-path');
   return withCleanupLock(root, () => {
-    const policy = snapshotPolicy(root, expectedHead, options, ref, targetPath), rows = worktrees(root).filter(row => row.path === targetPath);
-    if (rows.length !== 1 || rows[0].detached !== !integrated || rows[0].branch !== ref
+    const policy = archive ? archivePolicy(root, ref, expectedHead, targetPath, options)
+      : snapshotPolicy(root, expectedHead, options, ref, targetPath), rows = worktrees(root).filter(row => row.path === targetPath);
+    if (rows.length !== 1 || rows[0].detached !== !(integrated || archive) || rows[0].branch !== ref
       || snapshotRead(targetPath, ['rev-parse', '--verify', 'HEAD']) !== expectedHead
       || realpathSync(commonDir(targetPath)) !== realpathSync(commonDir(root))) refuse('snapshot-target-registration');
     if (snapshotRead(targetPath, ['status', '--porcelain', '--untracked-files=all'])) refuse('snapshot-target-dirty');
-    const inventory = collectRecoveryInventory({ cwd: targetPath, canonicalRef: 'refs/heads/main', allowDetached: !integrated,
+    const inventory = collectRecoveryInventory({ cwd: targetPath, canonicalRef: 'refs/heads/main', allowDetached: !integrated && !archive,
       maxContentEntries: RECOVERY_LIMITS.projectionEntryCeiling });
     if (inventory.headRevision !== expectedHead || inventory.canonicalRevision !== policy.canonical || inventory.branch !== ref
       || inventory.inventoryEntries.hidden || inventory.inventoryEntries.visibleUntracked) refuse('snapshot-inventory');
     const issuedAt = now(); if (!Number.isSafeInteger(issuedAt)) refuse('snapshot-clock');
-    const plan = { schema: integrated ? INTEGRATED_CLEANUP_SCHEMA : SNAPSHOT_CLEANUP_SCHEMA, mode, ...(integrated ? { ref } : {}), authority: 'explicit-local-user-consent',
+    const plan = { schema: integrated ? INTEGRATED_CLEANUP_SCHEMA : archive ? ARCHIVE_CLEANUP_SCHEMA : SNAPSHOT_CLEANUP_SCHEMA,
+      mode, ...(integrated || archive ? { ref } : {}), authority: 'explicit-local-user-consent',
     root, repository: policy.repository, targetPath, canonical: policy.canonical,
       snapshotHead: expectedHead, policy, inventoryDigest: governanceDigest(inventory),
       inventoryContentEntries: inventory.inventoryEntries.content, observation: null,
@@ -286,25 +312,32 @@ export function planLocalWorktreeCleanup({ cwd = process.cwd(), target, expected
     plan.observation = observeWorktreeCleanupTarget(mechanics, { cwd: root, observePolicy, now });
     delete plan.planDigest;
     return { ...plan, planDigest: governanceDigest(plan) };
-  }, integrated ? mode : 'detached-main-snapshot-cleanup');
+  }, integrated || archive ? mode : 'detached-main-snapshot-cleanup');
 }
 export function applyDetachedMainSnapshotCleanup(plan, input, options) {
   if (plan?.schema !== SNAPSHOT_CLEANUP_SCHEMA) refuse('snapshot-plan-shape');
   return applyLocalWorktreeCleanup(plan, input, options);
 }
 export function applyLocalWorktreeCleanup(plan, { cwd = process.cwd(), authorization, stopped, now = Date.now } = {}, options = {}) {
-  const integrated = plan?.schema === INTEGRATED_CLEANUP_SCHEMA;
-  const expected = (integrated ? 'ref,' : '') + 'authority,canonical,expiresAt,inventoryContentEntries,inventoryDigest,issuedAt,mode,observation,policy,planDigest,repository,root,schema,snapshotHead,targetPath';
+  const integrated = plan?.schema === INTEGRATED_CLEANUP_SCHEMA, archive = plan?.schema === ARCHIVE_CLEANUP_SCHEMA;
+  const expected = (integrated || archive ? 'ref,' : '') + 'authority,canonical,expiresAt,inventoryContentEntries,inventoryDigest,issuedAt,mode,observation,policy,planDigest,repository,root,schema,snapshotHead,targetPath';
   if (!plan || Array.isArray(plan) || typeof plan !== 'object' || Object.keys(plan).sort().join(',') !== expected.split(',').sort().join(',')) refuse('snapshot-plan-shape');
   const { planDigest, ...body } = plan, root = realpathSync(repoRoot(cwd));
-  if ((integrated ? body.mode !== 'local-integrated' || !isLaneRef(body.ref) : body.schema !== SNAPSHOT_CLEANUP_SCHEMA || body.mode !== 'local-snapshot') || body.authority !== 'explicit-local-user-consent'
+  const modeValid = integrated ? body.mode === 'local-integrated' && isLaneRef(body.ref)
+    : archive ? body.mode === 'local-archive' && isArchiveRef(root, body.ref)
+      : body.schema === SNAPSHOT_CLEANUP_SCHEMA && body.mode === 'local-snapshot';
+  if (!modeValid || body.authority !== 'explicit-local-user-consent'
     || !/^[a-f0-9]{64}$/u.test(planDigest ?? '') || governanceDigest(body) !== planDigest || body.root !== root
     || authorization !== `agentic-os:${body.mode}-cleanup:${planDigest}` || stopped !== true
     || !Number.isSafeInteger(body.issuedAt) || !Number.isSafeInteger(body.expiresAt) || body.expiresAt - body.issuedAt !== SNAPSHOT_TTL
-    || typeof body.repository !== 'string' || typeof body.targetPath !== 'string' || !/^[a-f0-9]{40}(?:[a-f0-9]{24})?$/u.test(body.snapshotHead ?? '') || (!integrated && !isAncestor(body.snapshotHead, body.canonical, root))) refuse('snapshot-authorization');
+    || typeof body.repository !== 'string' || typeof body.targetPath !== 'string'
+    || !/^[a-f0-9]{40}(?:[a-f0-9]{24})?$/u.test(body.snapshotHead ?? '')
+    || !/^[a-f0-9]{40}(?:[a-f0-9]{24})?$/u.test(body.canonical ?? '')
+    || !integrated && !archive && !isAncestor(body.snapshotHead, body.canonical, root)) refuse('snapshot-authorization');
   return withCleanupLock(root, () => {
-    const policy = snapshotPolicy(root, body.snapshotHead, options, body.ref ?? null, body.targetPath);
-    if (!samePlanValue(policy, body.policy) || body.repository !== policy.repository) refuse('snapshot-policy-drift');
+    const policy = archive ? archivePolicy(root, body.ref, body.snapshotHead, body.targetPath, options)
+      : snapshotPolicy(root, body.snapshotHead, options, body.ref ?? null, body.targetPath);
+    if (!samePlanValue(policy, body.policy) || body.repository !== policy.repository || body.canonical !== policy.canonical) refuse('snapshot-policy-drift');
     const mechanics = snapshotMechanics(plan), eligible = cleanupEligibility(plan, governanceDigest(plan.policy)), observePolicy = snapshotObserver(plan, options);
     let applied = classifyExistingWorktreeQuarantine(mechanics, eligible, { cwd: root, observePolicy });
     if (!applied) {
@@ -326,14 +359,16 @@ export function applyLocalWorktreeCleanup(plan, { cwd = process.cwd(), authoriza
       catch (error) { Object.assign(error, { operationArtifacts: { ...error.operationArtifacts, planDigest,
         targetPath: body.targetPath, mode: body.mode, effectsRetained: true } }); throw error; }
     }
-    const receipt = { schema: integrated ? 'agentic-os/local-integrated-cleanup-receipt/v1' : 'agentic-os/detached-main-snapshot-cleanup-receipt/v1',
-      ...(integrated ? { ref: body.ref, repositoryProfileDigest: policy.repositoryProfileDigest } : {}), planDigest,
+    const receipt = { schema: archive ? 'agentic-os/unmerged-archive-worktree-cleanup-receipt/v1'
+      : integrated ? 'agentic-os/local-integrated-cleanup-receipt/v1' : 'agentic-os/detached-main-snapshot-cleanup-receipt/v1',
+      ...(integrated || archive ? { ref: body.ref, repositoryProfileDigest: policy.repositoryProfileDigest } : {}), planDigest,
       authority: 'explicit-local-user-consent', targetPath: body.targetPath, snapshotHead: body.snapshotHead,
       canonicalRevision: body.canonical, ...applied.result, ...applied.artifacts, result: 'quarantined',
       replayed: Boolean(applied.artifacts.replayed), stoppedAcknowledged: true, bytesDeleted: false,
-      branchRefsMutated: false, objectDatabaseMutated: false, providerAuthority: false, deploymentAuthority: false };
+      branchRefsMutated: false, objectDatabaseMutated: false, providerAuthority: false, deploymentAuthority: false,
+      ...(archive ? { sourceIntegrated: false, claimRetired: false } : {}) };
     return { ...receipt, receiptDigest: governanceDigest(receipt) };
-  }, integrated ? body.mode : 'detached-main-snapshot-cleanup');
+  }, integrated || archive ? body.mode : 'detached-main-snapshot-cleanup');
 }
 
 function contentInclusion(plan, head, read) {
