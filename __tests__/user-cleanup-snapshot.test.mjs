@@ -65,6 +65,31 @@ test('exact detached main snapshots are quarantined recoverably without ref or o
   assert.equal(s.apply(plan, { now: () => NOW + 900001 }).replayed, true);
 });
 
+test('older detached main snapshots remain eligible while current main retains their exact commit', t => {
+  const s = fixture(t);
+  writeFileSync(join(s.root, 'next-main.txt'), 'current main\n');
+  git(s.root, 'add', 'next-main.txt'); git(s.root, 'commit', '--quiet', '-m', 'advance protected main');
+  const current = git(s.root, 'rev-parse', 'HEAD');
+  git(s.root, 'update-ref', 'refs/remotes/origin/main', current);
+  const plan = s.plan(), refs = git(s.root, 'show-ref'), objects = git(s.root, 'count-objects', '-v');
+  assert.equal(plan.snapshotHead, s.head); assert.equal(plan.canonical, current);
+  const receipt = s.apply(plan);
+  assert.equal(receipt.result, 'quarantined'); assert.equal(receipt.bytesDeleted, false);
+  assert.equal(existsSync(s.target), false); assert.equal(git(s.root, 'show-ref'), refs);
+  assert.equal(git(s.root, 'count-objects', '-v'), objects);
+  assert.equal(readFileSync(join(receipt.projectionQuarantinePath, '.runtime/ignored.txt'), 'utf8'), 'retained local bytes\n');
+});
+
+test('detached snapshots outside current main ancestry are refused without moving bytes', t => {
+  const s = fixture(t);
+  writeFileSync(join(s.target, 'divergent.txt'), 'outside main\n');
+  git(s.target, 'add', 'divergent.txt'); git(s.target, 'commit', '--quiet', '-m', 'diverge from main');
+  const divergent = git(s.target, 'rev-parse', 'HEAD');
+  assert.throws(() => s.plan({ expectedHead: divergent }), /snapshot-controller-drift/);
+  assert.equal(existsSync(s.target), true);
+  assert.equal(git(s.target, 'status', '--porcelain', '--untracked-files=all'), '');
+});
+
 test('snapshot plans require exact consent, stop acknowledgement, current remote state, and an unexpired plan', t => {
   const s = fixture(t), plan = s.plan();
   assert.throws(() => s.apply(plan, { authorization: null }), /snapshot-authorization/);
