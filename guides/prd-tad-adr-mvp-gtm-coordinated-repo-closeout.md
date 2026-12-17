@@ -1,9 +1,9 @@
 ---
 title: "Coordinated repository work without repeated closeout"
 doc_type: "PRD-TAD-ADR-MVP-GTM"
-version: "0.4.4"
-revision: "0.4.4"
-date: "2026-12-16"
+version: "0.4.5"
+revision: "0.4.5"
+date: "2026-12-17"
 lang: "en"
 frontmatter_contract: "required"
 continuity_id: "AGENTIC-OS-CROSS-REPO-ECONOMY-001"
@@ -14,12 +14,12 @@ local_rung: "spec-complete"
 delivered_rung: "undocumented"
 load_policy: "on-demand"
 assumption_ids: ["A01", "A02", "A03", "A04"]
-prd_revision: "0.4.4"
-tad_revision: "0.4.4"
-adr_revision: "0.4.4"
-mvp_revision: "0.4.4"
-gtm_revision: "0.4.4"
-worktree_id: "device-0232231d4a19--agent-toolkit-stale-result"
+prd_revision: "0.4.5"
+tad_revision: "0.4.5"
+adr_revision: "0.4.5"
+mvp_revision: "0.4.5"
+gtm_revision: "0.4.5"
+worktree_id: "device-0232231d4a19--unmerged-archive-worktree-quarantine"
 ---
 
 # Coordinated repository work without repeated closeout
@@ -43,6 +43,9 @@ multi-repository END request, a bounded explicit manifest delegates sequentially
 repository status/END command through the clean, committed canonical Agentic OS CLI; the selected
 repository is the process working directory, and its local CLI executable is never run. Complete lanes
 are skipped, dirty lanes are preserved, and unrelated consumer pin work is never discovered or started.
+Local archive cleanup explicitly quarantines one clean attached unpublished `archive/*` worktree only when
+committed policy opts in; it binds current main, ref/head and inventory, retains bytes/refs/objects, and
+grants no integration, claim-retirement, provider, or deployment authority.
 
 **Users.** Repository maintainers and agents closing authorized source changes. The work reduces
 avoidable rechecks and repeated wait polling; time savings, adoption, and willingness to pay remain
@@ -79,6 +82,7 @@ MVP/verification: `__tests__/agent-toolkit.test.mjs` covers descriptor and prove
 | AC10 | Must | A cross-repository END manifest is bounded, explicit, sequential, resumable, and delegates every effect to each repository's native END. | Validate every repo/ref/expected-head/effects row before effects; preflight exact heads and clean observable lane state; use only the clean, committed canonical Agentic OS CLI with the selected repository as cwd; never execute a selected repo's CLI. Skip completed lanes; preserve dirty or unobservable lanes; continue independent rows; defer rows when its 5-minute pass budget expires. Reject authority fields and never pass `--authority-head`; exact owner approval remains a separate native promotion step after green checks. Reruns invoke only incomplete native lanes. The runner creates no authority, transaction, or second receipt ledger. | `cross-repo-end-contract.mjs`; native completion contracts |
 | AC11 | Must | END scope stays limited to the exact selected worktrees. | Guidance forbids opening downstream pin or consumer lanes as a side effect of ending listed lanes. | `release-common-complete.test.mjs`; lifecycle workflow review |
 | AC12 | Must | Before repository-owned imports execute, the canonical runner proves its runtime matches the protected commit. | Match runtime-root blobs and modes to Git, require a clean index with normal flags, and recheck before every CLI spawn. Bound verification to 2,048 files, 2 MiB each, and 32 MiB total. | `cross-repo-end-contract.mjs`; required CI |
+| AC13 | Must | Explicit archive cleanup accepts one clean attached unpublished `archive/*` ref that is unmerged from current `main` and opted in by the committed profile. | Bind exact main, ref/head, remote absence, target and inventory; require stopped-writer acknowledgement; fail closed on dirty, integrated, published, drifted or policy-mismatched state; quarantine recoverably without deleting bytes, refs or objects or granting integration, claim-retirement, provider or deployment authority. `cleanup auto` never selects archive mode. | `user-cleanup-snapshot.test.mjs`; exact-head CI |
 
 ### Demo skeleton
 
@@ -115,7 +119,7 @@ blocked.
 | GitHub merge owner | Arm auto-merge/queue for one exact head only after explicit authority and live policy proof. | Keep CLI argv ownership; use the 67-line `lib/source-promotion.mjs` helper for plan validation, safe ordering selection, and exact auto-merge request verification. Reuse monotonic check progress, squash preference, and exact `--match-head-commit`; queue policy controls queued merge method. | AC09 |
 | Portable skill catalog | Own reusable operator guidance and validate its exact source revision. | A changed skill must exist at protected `main`; names use portable `skills/<name>/SKILL.md`. | AC04–AC05 |
 | Projection owner | Run the automatic source comparison and expose its refresh result. | Refresh is required only for a changed reusable skill; resulting promotion is separate. | AC05, AC07 |
-| Repository closeout | Merge, sync, and recoverably clean only with exact authorization and receipts. | Each effect is independent, reviewed, and resumable; deploy stays closed. | AC06, AC08 |
+| Repository closeout | Merge, sync, and recoverably clean only with exact authorization and receipts. | Explicit archive cleanup reuses quarantine, binds the current profile and exact unpublished ref, and is never selected by `cleanup auto`; deploy stays closed. | AC06, AC08, AC13 |
 
 ### Flow and lifecycle classification
 
@@ -200,6 +204,10 @@ coordinator would duplicate ownership without making independent
 repository effects atomic. A thin sequential runner is permitted only as a manifest validator and
 trusted canonical-command dispatcher; it never executes target-repository code. Recovery retains
 dirty lanes and reruns the same manifest after exact evidence becomes current.
+For an unmerged archive ref, reuse the shared quarantine owner through an explicit `local-archive` mode;
+require an opted-in committed profile, clean current main, exact clean target, unmerged head and absent
+remote ref. Reobserve these bindings at apply, preserve all bytes/refs/objects, and report no integration,
+claim-retirement, provider, or deployment authority. Keep this route out of automatic cleanup.
 
 ## MVP
 
@@ -211,6 +219,8 @@ exact-head authorization, manifest bounds, preflight, hidden-index rejection, ru
 dirty-lane preservation, completion skipping, and retry after waits. Cleanup remains held until source
 integration and applicable proof pass. The merged protected CI and refresh run are still required for
 delivered readiness; the current candidate is not production or deployment evidence.
+Archive-mode checks also cover unpublished branch eligibility, policy opt-in, drift refusal, content and
+Git-data preservation, bounded replay, and explicit-only routing.
 
 ## GTM
 
@@ -219,6 +229,7 @@ delivered readiness; the current candidate is not production or deployment evide
 | Phase / outcome | Pain evidence / rank | Reuse / new delta / owner | Prerequisite / exit VCC | Bounds / wait | Stop, recovery / next check |
 |---|---|---|---|---|---|
 | Conditional shared-skill and protected-merge closeout | Repeated checks and missing dispositions are observed failure modes; polling savings are unmeasured. | Reuse completion, provider ordering, and check-progress owners; lifecycle owner. | AC01–AC12; exact candidate checks pass. | 20 active minutes, 24 KiB, three existing files and ≤350 added lines; runtime verification ≤32 MiB; wait outside END after exact auto-merge/queue handoff. | Stop on stale SHA or failed job; preserve lane and retry on a new event. |
+| Exact unmerged archive cleanup | A clean unpublished archive worktree otherwise lacks a safe local closeout route. | Reuse inventory, peer/ref/object checks, quarantine and receipt owners; add only explicit archive admission. | AC13; focused cleanup contracts and exact-head CI. | One target; 15-minute plan; existing recovery caps; no new module, dependency, paid resource or always-load bytes. | Stop on dirty target, integrated/published head, current-main or profile drift; retain all bytes and Git data. |
 
 ### Monetization and rollback
 
@@ -235,7 +246,7 @@ receipts. Never infer deployment or erase a lane to clear a failed proof.
 ## C01–C16 coverage
 
 Counts: 16/16 dispositioned; 10/12 applicable covered; 2 deferred; 4 not applicable. Source revision
-for this table is continuity `AGENTIC-OS-CROSS-REPO-ECONOMY-001@0.4.3`; evidence is limited to the
+for this table is continuity `AGENTIC-OS-CROSS-REPO-ECONOMY-001@0.4.5`; evidence is limited to the
 candidate and named checks until protected runs complete.
 
 | ID | Disposition | Source / revision | Owner | Evidence or explicit gap | Next check |
@@ -253,7 +264,7 @@ candidate and named checks until protected runs complete.
 | C11 Organization and obligations | not-applicable | TAD@0.4.2 | Lifecycle owner | No new entity, hiring, or external data obligation; reviewed 2026-12-16. | Revisit before public service. |
 | C12 Financial viability | covered | GTM@0.4.2 | Lifecycle product owner | No paid runtime; provider capacity and savings remain unknown. | Verify $0 cap before each effect. |
 | C13 Capital and milestones | not-applicable | GTM@0.4.2 | Lifecycle owner | No funding ask or capitalization; reviewed 2026-12-16. | Revisit if monetized. |
-| C14 ADLC execution | covered | TAD/MVP@0.4.3 | Lifecycle runtime owner | Exact review, pre-spawn checks, provider ordering, sync, cleanup. | Validate protected closeout receipts. |
+| C14 ADLC execution | covered | TAD/MVP@0.4.5 | Lifecycle runtime owner | Exact review, pre-spawn checks, provider ordering, sync, and explicit recoverable archive cleanup. | Validate protected closeout receipts. |
 | C15 Audience projections | not-applicable | GTM@0.4.2 | Lifecycle owner | No external deck, plan, or financial model; reviewed 2026-12-16. | Revisit before audience handoff. |
 | C16 Learning and next increment | deferred | GTM@0.4.2 | Lifecycle product owner | No bounded-use observations yet. | Review after 10 closeouts. |
 
