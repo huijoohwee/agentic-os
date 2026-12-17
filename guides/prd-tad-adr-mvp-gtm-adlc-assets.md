@@ -1,25 +1,25 @@
 ---
 title: "Lifecycle assets: keep what the development life cycle reads, give the rest one owner"
 doc_type: "PRD-TAD-ADR-MVP-GTM"
-version: "0.4.0"
-revision: "0.4.0"
-date: "2026-11-30"
+version: "0.4.2"
+revision: "0.4.2"
+date: "2026-12-18"
 lang: "en-US"
 frontmatter_contract: "required"
 owner: "ADLC pipeline architecture"
 continuity_id: "ADLC-ASSET-001"
-prd_revision: "0.4.0"
-tad_revision: "0.4.0"
-adr_revision: "0.4.0"
-mvp_revision: "0.4.0"
-gtm_revision: "0.4.0"
+prd_revision: "0.4.2"
+tad_revision: "0.4.2"
+adr_revision: "0.4.2"
+mvp_revision: "0.4.2"
+gtm_revision: "0.4.2"
 local_rung: "dev-proven"
 delivered_rung: "undocumented"
 lifecycle_status: "proposed"
 demand_status: "unvalidated"
 lane: "authoring"
 universal_scope: false
-worktree_id: "device-0232231d4a19--adlc-lifecycle-assets"
+worktree_id: "device-0232231d4a19--aos-skills-consumer-cutover"
 agent_id: "codex"
 guideline_revision: "3.5.1"
 load_policy: "on-demand"
@@ -49,7 +49,7 @@ source_docs:
 
 A lifecycle harness collects assets around its commands: rules, registers, guidelines, schemas, prompts, dictionaries, agent definitions and skills. An audit on 2026-11-30 sorted these into twelve families. A lifecycle stage reads four of them. A fifth, the planning guideline, is read before a change is opened. The other seven describe products or process, and no lifecycle stage reads them. At the audit baseline, the harness lacked a workflow skill and two different rule documents shared a title. This artifact tracks the changes that give an agent one skill for the workflow, each rule document its own title, and every shared asset its recorded consumers and one owner.
 
-This artifact is one joined record at `ADLC-ASSET-001@0.4.0`. Product, repository, host, registry and tool names appear only in the sections labelled reference implementation.
+This artifact is one joined record at `ADLC-ASSET-001@0.4.2`. Product, repository, host, registry and tool names appear only in the sections labelled reference implementation.
 
 ## Scope and join
 
@@ -381,7 +381,7 @@ Human gates are stated: each open question, each receiver's acceptance, lane adm
 
 ### Roadmap
 
-**Owner and join:** ADLC pipeline architecture · `ADLC-ASSET-001@0.4.0`. These rows sequence this companion's increments; on admission they join the product roadmap owned by the governing artifact. Time figures are unmeasured estimates. Spend cap is 0 and model-token cap is 0 in every phase.
+**Owner and join:** ADLC pipeline architecture · `ADLC-ASSET-001@0.4.2`. These rows sequence this companion's increments; on admission they join the product roadmap owned by the governing artifact. Time figures are unmeasured estimates. Spend cap is 0 and model-token cap is 0 in every phase.
 
 | Phase / outcome | Pain evidence / rank | Reuse / new delta / owner | Prerequisite / exit VCC | Bounds / wait condition | Stop, recovery / next check |
 |---|---|---|---|---|---|
@@ -553,6 +553,8 @@ Count: 0 present, 6 partial, 5 absent, 1 not exercised of 12.
 
 ## Implementation handoff — reference implementation
 
+Shared-skill disposition: no-change — This lane refreshes only the owner-local Skills catalog projection and its migration metadata; no portable `skills/<name>/SKILL.md` changed, so shared-skill source refresh is not required.
+
 | Evidence | Authoring check and observation |
 |---|---|
 | AS-E0 | Canonical `npm run doctor` exited 0. START admitted `agent/device-0232231d4a19/adlc-lifecycle-assets` at `e2157627d778de7100485a76f9e9a4d7589328df` with the exact 65,409-byte draft (SHA-256 `a4dc267d6b6a493eae3d0f5e5ddd9f4e6cd9aaa2911698e374809f99fb6e6457`). |
@@ -564,7 +566,8 @@ Count: 0 present, 6 partial, 5 absent, 1 not exercised of 12.
 | AS-E6 | `agentic-os#772` exact head `ab4df773715446285c14e901d55395fd8d7abd68` merged at `99f7fe39b17915f56e9a191a8edec514a2c8fd5c`; Trading receiver PR #148 exact head `60f2e2052c5425a7f9ac3b2b0f0b76825634a66f` merged at `438b623007716284a164dbc7c8526cf06b7f7d2a`. These prove one staged skill projection; no other receiver is inferred. |
 | AS-E7 | Planning owner website PR #350 exact head `684d22243f348d8a440b89b2a36d02328c1459d2` merged at `45b9384c3b3f8994d0ad4325efc1b9b39ab37c38`. Its opt-in audit found four missing rung values in two documents; the check remains opt-in and AS-V7 is not satisfied. |
 | AS-E8 | Agentic OS PR #770 renamed `docs/adlc-guidelines.md` to `docs/adlc-runtime-rules.md` at `3e53d35faff15a75f78b6ec6713a3e18d98c5f1b`; the current owner source is `99f7fe39b17915f56e9a191a8edec514a2c8fd5c`. The schema identifier and document bytes stayed unchanged. Internal Agentic OS references were updated by the owner; consumer pins and active bindings are tracked in their own successor lanes. External universal-guideline references keep their separate website owner and path. |
+| AS-E9 | The AOS Skills asset refreshes its source metadata from Canvas `docs/SKILLS.md` at `ea1e92e3c974f79b92218fdd4b1e563c7d02c5fa` (source SHA-256 `9374636586330212598a5e0c31df1adcf698010aa93c42242d0c50240c6de811`; resulting asset SHA-256 `db6950f1f6cb7bbd1832a4347fc4e6da9672b9a681c72d669d0a65dc3c926fba`). It preserves AOS ownership, pending status, generated indexes, and the narrower capability inventory; the migration manifest retains the original migration binding and records this projection source plus the resulting asset digest. This updates one package asset only; the broader document consumer cutover remains pending. |
 
 The native four-repository composition check reads the lock. At inspection, the Canvas, Commerce and Graph pins trailed their cached protected tips by 68, 210 and 645 commits. All five Commerce inputs and both Graph inputs retained their locked blobs and modes. Those two revisions and trees were refreshed together. The native source-lock inspector matched all owner trees and artifact blobs at lock digest `452a55ea917e7ca567a757e2d3324b6e45ed81d3dcfcc5bd9fbe1ec7e9be7cf0`. Canvas now forwards its admission contract to the Commerce package, while the native verifier requires the original full-file blob. Keep its proven predecessor until the composition owner validates the forwarding path and implementation at their exact pins. The Gateway preset drift also requires owner cutover before a fresh asset release.
 
-Source review, protected integration, Dev readback and consumer delivery retain separate evidence. Phase 5 waits on Gateway owner cutover. Phase 6 is staged; AS-E6 records one accepted receiver and remaining moves stay behind their exact owner checks. Phase 7 remains opt-in with AS-V7 findings. Phase 8 waits on schema owner AS-Q6. Phase 9 waits on product owner AS-Q8 and an adopter observation. Roll back the source change by reviewed revert and recover the previous lock from its parent commit.
+Source review, protected integration, Dev readback and consumer delivery retain separate evidence. Phase 5 waits on Gateway owner cutover. Phase 6 is staged; AS-E6 records one accepted receiver and AS-E9 records one bounded AOS Skills asset refresh, with remaining moves behind their exact owner checks. Phase 7 remains opt-in with AS-V7 findings. Phase 8 waits on schema owner AS-Q6. Phase 9 waits on product owner AS-Q8 and an adopter observation. Roll back the source change by reviewed revert and recover the previous lock from its parent commit.
