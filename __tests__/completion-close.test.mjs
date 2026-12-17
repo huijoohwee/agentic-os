@@ -407,7 +407,8 @@ for (const autonomous of [false, true]) test(`native END binds its plan, merges 
   const { join } = await import('node:path');
   const { execFileSync } = await import('node:child_process');
   const source = (await import('node:url')).fileURLToPath(new URL('..', import.meta.url)).replace(/\/$/u, '');
-  const { runCoreCloseout, closeoutPrdBaseForReview } = await import(`${source}/bin/agentic-os-completion-close.mjs`);
+  const { runCoreCloseout } = await import(`${source}/bin/agentic-os-completion-close.mjs`);
+  const { closeoutPrdBase } = await import(`${source}/lib/dev-release.mjs`);
   const { createRepositoryProfile } = await import(`${source}/src/governance.mjs`);
   const store = await import(`${source}/src/lane-records.mjs`);
   const { integrationProof } = await import(`${source}/src/patch-identity.mjs`);
@@ -439,7 +440,7 @@ for (const autonomous of [false, true]) test(`native END binds its plan, merges 
     writeFileSync(join(lane, planningPath), `${planning}\nShared-skill disposition: no-change — fixture has no reusable portable skill change\n`);
     git(lane, 'add', 'business.md', planningPath); git(lane, 'commit', '--quiet', '-m', 'change'); const staleHead = git(lane, 'rev-parse', 'HEAD'), unrelatedPrd = 'prd-tad-adr-mvp-gtm-unrelated.md'; writeFileSync(join(root, unrelatedPrd), `${planning}\nShared-skill disposition: no-change — unrelated protected plan change\n`);
     git(root, 'add', unrelatedPrd); git(root, 'commit', '--quiet', '-m', 'advance protected base'); const currentBase = git(root, 'rev-parse', 'HEAD'); git(root, 'push', '--quiet', bare, 'main'); git(root, 'update-ref', 'refs/remotes/origin/main', currentBase);
-    assert.throws(() => closeoutPrdBaseForReview({ number: 1, state: 'open', head: { sha: staleHead, repo: { full_name: 'example/core' } }, base: { sha: currentBase, ref: 'main', repo: { full_name: 'example/core' } } }, { repository: 'example/core', protectedBranch: 'main', expectedNumber: 1, expectedHead: staleHead, laneBase: base, currentBase }, root), { reason: 'blocked-closeout-prd-base' });
+    assert.throws(() => closeoutPrdBase({ number: 1, state: 'open', head: { sha: staleHead, repo: { full_name: 'example/core' } }, base: { sha: currentBase, ref: 'main', repo: { full_name: 'example/core' } } }, { repository: 'example/core', protectedBranch: 'main', expectedNumber: 1, expectedHead: staleHead, laneBase: base, currentBase, cwd: root }), { reason: 'blocked-closeout-prd-base' });
     git(lane, 'merge', '--quiet', '--no-edit', 'main');
     const head = git(lane, 'rev-parse', 'HEAD'); git(root, 'push', '--quiet', bare, ref);
     store.put({ ...store.newRecord({ ref, device: 'device', scope: 'core-e2e', base: 'refs/remotes/origin/main', baseSha: base, worktree: lane, writePaths: ['business.md', planningPath] }), state: 'published', head, pr: 1 }, root);

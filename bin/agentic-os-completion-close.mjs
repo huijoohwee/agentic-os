@@ -29,15 +29,6 @@ const CONFIG_KEYS = ['repository', 'targetRepository', 'operationInput', 'workfl
 const SCAFFOLD_SCHEMA = 'agentic-os/completion-bundle-scaffold/v1', DERIVE_TTL_MS = 900000;
 const EMPTY_LANE_LIMITS = Object.freeze({ projectionByteCeiling: 4 * 1024 ** 3, projectionEntryCeiling: 250_000, registrationByteCeiling: 16 * 1024 ** 2, registrationEntryCeiling: 20_000, sharedStateByteCeiling: 20 * 1024 ** 3, sharedStateEntryCeiling: 500_000 });
 const same = (left, right) => canonicalJson(left) === canonicalJson(right), sha = value => typeof value === 'string' && /^[0-9a-f]{40}$/u.test(value), iso = value => new Date(value).toISOString();
-export function closeoutPrdBaseForReview(pull, binding, cwd = process.cwd()) {
-  const { laneBase, currentBase, expectedHead } = binding, pullBase = pull?.base?.sha;
-  const open = pull?.state === 'open', merged = pull?.state === 'closed' && pull?.merged === true;
-  const baseChain = [laneBase, pullBase, currentBase, expectedHead].every(sha)
-    && isAncestor(laneBase, pullBase, cwd) && isAncestor(pullBase, expectedHead, cwd);
-  const current = open && pullBase === currentBase;
-  const integrated = merged && isAncestor(pullBase, currentBase, cwd);
-  return closeoutPrdBase(pull, { ...binding, laneBase: baseChain && (current || integrated) ? pullBase : laneBase });
-}
 function fail(reason, message) { throw Object.assign(new Error(message), { reason }); } function exact(value, keys, label, optional = []) { if (!value || typeof value !== 'object' || Array.isArray(value) || keys.some(key => !Object.hasOwn(value, key)) || Object.keys(value).some(key => !keys.includes(key) && !optional.includes(key))) fail('blocked-completion-input', `${label} must have exactly ${keys.join(', ')}${optional.length ? ` and optional ${optional.join(', ')}` : ''}`); }
 function jsonFile(path, ceiling, label) { try { return JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(readBoundedStableFile(path, ceiling, label))); } catch (error) { fail('blocked-completion-input', `${label}: ${error.message}`); } } function serializableBundle(value) { try { return JSON.parse(JSON.stringify(value, (_key, entry) => Buffer.isBuffer(entry) || entry instanceof Uint8Array ? [...entry] : entry?.type === 'Buffer' && Array.isArray(entry.data) ? entry.data : entry)); } catch (error) { fail('blocked-completion-input', `completion bundle: ${error.message}`); } }
 function planBytes(value, label) { const entries = Buffer.isBuffer(value) || value instanceof Uint8Array ? [...value] : value; if (!Array.isArray(entries) || entries.length === 0 || entries.length > 500_000 || entries.some(entry => !Number.isInteger(entry) || entry < 0 || entry > 255)) fail('blocked-completion-input', `${label} must be a bounded byte array`); return Buffer.from(entries); }
@@ -195,12 +186,7 @@ export async function runCoreCloseout({ root, argv, policy, profile, integrate, 
         if (effects.length !== 1 || effects[0] !== 'cleanup') fail('blocked-closeout-inherited-review-effects', 'An inherited predecessor review authorizes cleanup only; select --effects=cleanup');
         reviewRef = prior.ref; observed = observeGitHubReview({ ref: reviewRef, expectedHead, profile, cwd: root }); inheritedReview = true; }
       if (!observed.sourceHeadBound) fail('blocked-closeout-preflight-review', `${observed.reason}; bind the exact lane review before END; no effects attempted`); if (get(reviewRef, root)?.pr !== observed.review.number) fail('blocked-closeout-review', 'Cached PR identity differs from the live exact-head review');
-      const pull = gh(['api', `repos/${repository}/pulls/${get(reviewRef, root)?.pr}`, '--hostname', 'github.com'], { cwd: root });
-      const closeoutPrdBaseRevision = closeoutPrdBaseForReview(pull, { repository, protectedBranch: policy.protectedBranch,
-        expectedNumber: get(reviewRef, root)?.pr, expectedHead, laneBase: get(reviewRef, root)?.baseSha,
-        currentBase: headSha(profile.canonical.remoteRef, root) }, root);
-      const closeoutPrd = verifyCloseoutPrd({ baseRevision: closeoutPrdBaseRevision, head: expectedHead, cwd: root },
-        (cwd, ...args) => observeGit(args, { cwd }));
+      const closeoutPrd = verifyCloseoutPrd({ baseRevision: closeoutPrdBase(gh(['api', `repos/${repository}/pulls/${get(reviewRef, root)?.pr}`, '--hostname', 'github.com'], { cwd: root }), { repository, protectedBranch: policy.protectedBranch, expectedNumber: get(reviewRef, root)?.pr, expectedHead, laneBase: get(reviewRef, root)?.baseSha, currentBase: headSha(profile.canonical.remoteRef, root), cwd: root }), head: expectedHead, cwd: root }, (cwd, ...args) => observeGit(args, { cwd }));
       const status = inspectCompletionStatus(root, ref, policy, profile, { cleanupReceipt: journal.read('cleanup'), allowUntrackedCanonical: true });
       if (status.lane.head !== expectedHead || observed.review.headRefOid !== expectedHead) fail('blocked-closeout-head-drift', 'Lane or review changed after selection');
       if (inheritedReview && (observed.review.state !== 'MERGED' || observed.review.headRefName !== reviewRef || !status.closeout.canonicalCurrent || status.closeout.sourceIntegrated !== true || status.lane.mounted !== true || status.lane.clean !== true)) fail('blocked-closeout-inherited-review-integration', 'Inherited review requires its exact merged predecessor head and a clean, currently integrated successor');
