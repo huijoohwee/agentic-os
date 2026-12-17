@@ -1,34 +1,39 @@
 # Release workflow
 
-## One lane
-
-1. [START](START-WORKFLOW.md) from canonical and edit only in its registered lane.
-2. Finish the authorized change and affected checks. Run `npm run land -- --message="feat: ..."` in
-   the lane to publish its exact candidate. Preserve the same PR history when updating it.
-3. After the exact PR review and required checks are green, run this one END command from that
-   repository's canonical checkout:
+1. [START](START-WORKFLOW.md) once per scope; keep lane ref.
+2. Finish authorized work and affected checks in the lane. Preflight base, PRs and workflow SHA.
+   `npm run land -- --message="feat: ..."` publishes the reserved diff. A clean lane can have unpublished commits.
+   Fast-forward the same open, unqueued PR. Preserve history. Use a successor after merge.
+   Only the owner can park or abandon work.
+   On a clean OS head, use `npm run check -- --ci-run=<run id>` to skip tests covered by passing CI.
+   Omit `--fresh` and `--committed`. Keep required PR and protected push checks distinct.
+3. Run END from canonical for authorized effects only. See
+   [PRD](../guides/prd-tad-adr-mvp-gtm-coordinated-repo-closeout.md).
 
    ```sh
    npm run end -- --ref=<lane> --stopped
    ```
 
-END binds the lane's published head and applies only currently authorized merge, canonical sync,
-recoverable cleanup, and allocation release. It never deploys. Do not add head/effect overrides for
-the normal path.
+   Pin scope with `--expected-head=<sha> --effects=merge,sync,cleanup --stopped`.
+   Add `--timings` to emit one JSON line per measured stage to stderr, outside receipts.
 
-If END reports local edits or no published review, preserve the lane, LAND the intended changes, and
-rerun the same command after the exact-head review and required checks are available. If it reports a
-wait, stop; rerun only after the named condition changes. For an `authorize-merge` result, the owner
-reviews the exact green head once and reruns END with that exact `--authority-head=<sha>` only when
-the repository policy has no matching autonomous grant. Do not infer authority from checks or receipts.
+Merge requires green checks, [candidate review](../guides/REVIEW-PREVIEW.md) and verified zero-cost provider effects.
+[Pending-check policy](../guides/prd-tad-adr-mvp-gtm-coordinated-repo-closeout.md).
+`docs-only` or `behavioral` in `.agentic-os/autonomous-merge` on protected `main`;
+fresh-base checks enforced for admins.
+Outside the grant, get exact approval after CI before passing `--authority-head=<sha>`.
 
-END keeps merge, sync, recoverable cleanup, and allocation release under their existing owners and
-receipts. Refs, objects, and unrelated bytes stay. Retained dirty work is preserved for recovery.
-For explicit multi-repository lists, use the bounded [END runner][cross-repo-end].
-It delegates one lane at a time and does not discover downstream consumers or pins.
-[cross-repo-end]: ../guides/prd-tad-adr-mvp-gtm-coordinated-repo-closeout.md#cross-repository-end-runner
-
+Exit `2` reports a wait or missing grant. Resume END after the condition changes.
+Receipts grant no authority. Merge, sync, recoverable cleanup
+and allocation release retain separate proof. Refs/objects and unrelated bytes
+stay. Use `cleanup auto --target=<worktree>` only for a clean merged lane left open.
+See [cleanup policy](../guides/CLEANUP-RESIDUE-DEFAULT.md) and [recovery](../guides/USER-CLEANUP.md).
+Tracked edits, collisions or identity drift require recovery.
+Batch: `agentic-os complete-adlc --worktrees=<registered-root>`.
 Source closure never implies product delivery. See [DEPLOY](../guides/DEPLOY-WORKFLOW.md).
+
+Cross-repo inventory: `node scripts/agentic-os-worktree-completion-preflight.mjs` with
+`--worktrees-root=<absolute-directory>`; skipped paths set `scanComplete:false`.
 
 Asset release: see [PRD](../guides/prd-tad-adr-mvp-gtm-adlc-assets.md).
 
