@@ -29,6 +29,8 @@ This joined record describes one local CLI route in bin/agentic-os-local.mjs to 
 
 Evidence references: the route is present at agentic-os revision 1000f67cdcf2fda363c39f236966a1cfdb4fcf72 in bin/agentic-os-local.mjs. The shared status owner and its contract tests are in bin/agentic-os-completion-status.mjs and __tests__/completion-status.test.mjs. No targeted test for this local-provider dispatch, deployment evidence, user study, demand evidence, or cost measurement has been recorded.
 
+Shared-skill disposition: no-change — this lane adds a local CLI route and documentation only; no portable skill source changed.
+
 ## PRD — Problem, users, and outcome
 
 ### Problem statement
