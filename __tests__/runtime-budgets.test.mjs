@@ -59,7 +59,7 @@ test('this repository is inside its own documentation budget', (t) => {
   const root = fileURLToPath(new URL('..', import.meta.url));
   const { found, total } = docViolations();
   assert.deepEqual(found, [], `doc budget violations: ${JSON.stringify(found, null, 2)}`);
-  assert.equal(total, 36106, 'update this exact cost to expose every always-load byte delta');
+  assert.equal(total, 36147, 'update this exact cost to expose every always-load byte delta');
   assert.ok(total <= DOC_BUDGET.alwaysLoadBytes);
   assert.equal(alwaysLoadFiles(root).includes(join(root, 'guides/AUTONOMOUS-GOAL-PURSUIT.md')), false);
   const fixture = mkdtempSync(join(tmpdir(), 'agentic-os-lazy-load-'));
@@ -224,8 +224,9 @@ test('ADLC binds lean time-to-production, budgets, and diff-only integration at 
       'npm run lane -- <scope> --write=<paths> [--plan=<PRD-path>]',
       'Edit only in the registered checkout printed by START.',
       'External artifacts alone need no Git lane or END.',
-      'Routine work needs no mission; navigation never enrolls a task.',
-      'Resume an open, unqueued PR with history intact. Scope expansion is explicit.',
+      'Require repo-wide root and nested `.DS_Store` ignores.',
+      'Routine work needs no mission; navigation enrolls none. END uses bound workflows; unbound routines stand alone.',
+      'Resume open unqueued PRs with history intact; expand scope explicitly.',
       'Bind repo/base/path/bytes; plans grant no effects.',
       'A native allocation can recover a missing cache row; conflicts or unknown bytes need recovery.',
       'Workspace, memory, fleet, recovery and deployment are on demand.',
