@@ -1,13 +1,13 @@
 ---
 title: "Explicit local-consent worktree cleanup"
 doc_type: "PRD-TAD-ADR-MVP-GTM"
-version: "1.4.12"
+version: "1.4.13"
 date: "2026-12-17"
 owner: "agentic-os"
 continuity_id: "USER-CLEANUP-001"
-prd_revision: "1.4.12"
-tad_revision: "1.4.12"
-adr_revision: "1.4.12"
+prd_revision: "1.4.13"
+tad_revision: "1.4.13"
+adr_revision: "1.4.13"
 load_policy: "on-demand"
 lang: "en-US"
 frontmatter_contract: "required"
@@ -15,13 +15,13 @@ local_rung: "undocumented"
 delivered_rung: "undocumented"
 lane: "authoring"
 universal_scope: false
-worktree_id: "device-0232231d4a19--reversible-clone-archive"
+worktree_id: "device-0232231d4a19--unmerged-archive-worktree-quarantine"
 agent_id: "codex-01a09db4"
 guideline_revision: "1.4.9"
 guideline_source: "../docs/adlc-runtime-rules.md"
-reviewed_source_revision: "46b00d25ce029a77ebabdbe7cb3d9539296b5467"
-mvp_revision: "1.4.12"
-gtm_revision: "1.4.12"
+reviewed_source_revision: "5027f1d1500e3527198cffc736c18d7b795007d8"
+mvp_revision: "1.4.13"
+gtm_revision: "1.4.13"
 ---
 
 # Explicit local-consent worktree cleanup
@@ -32,16 +32,13 @@ A private/free repository may have merged, checked work but no server-enforced p
 An explicitly authorized operator must be able to close an exact stopped worktree without paying for a
 plan, publishing private content or fabricating provider-issued integration/retirement records.
 
-Acceptance: local opt-in plus one exact plan authorization and stop acknowledgement; freshly observed
-same-repository merged PR and selected successful GitHub Actions checks; equal candidate/merge trees;
-merge ancestry in clean, current main; exact target, inventory, peers, refs and object preservation;
-recoverable projection/registration quarantine; distinct local-consent receipt and bounded replay. A stale
-published lane cache may bind its clean current checkout only when the prior record, ref, path and ancestry
-match and a fresh exact integration proof against current protected main covers every lane change; the
-receipt records local proof and does not claim a merged PR or successful provider checks. Before
-projection retirement, detect open descriptors and process current working directories under both retained
-trees; fail closed if the reader scan is incomplete. Preserve an independent scratch clone as a whole
-directory move on the same filesystem; this remains separate from worktree cleanup and quarantine retirement.
+Acceptance: exact plan authorization and stop acknowledgement; merged PR/check evidence, equal candidate/merge
+trees and current-main ancestry; exact inventory, peers, refs and object preservation; recoverable quarantine
+and bounded replay. Stale lane caches require matching record/ref/path/head and fresh current-main inclusion.
+Archive mode permits only a clean attached unpublished `archive/*` branch unmerged from main; it binds live
+main, ref/head and inventory, retains refs/objects, and grants no integration, provider, retirement or delivery
+authority. Before projection retirement scan descriptors and working directories under both trees; incomplete
+scans block. Scratch clones remain separate: move the whole directory on one filesystem with authorization and receipt.
 
 ## TAD: separate admission, shared preservation machinery
 
@@ -52,19 +49,14 @@ profile may prefer `remove-clean`: if a fresh inventory has no modified, hidden,
 bytes, the shared owner scans for open files and process working directories, then calls `git worktree
 remove` without `--force`. An active reader or incomplete reader scan blocks cleanup; local-only bytes or an
 uncertain byte inventory use the existing recoverable quarantine. The receipt names the observed route.
-The explicit local-consent and historical-recovery modes remain quarantine-only.
-The cleanup command's reader guard uses recursive descriptor scans for files and one process-CWD snapshot
-for directories, including a working directory whose tree has already been unlinked. Missing caller
-evidence or scan errors block removal; canonical path resolution prevents symlink aliases from evading
-containment checks. The CLI has no primary-clone archive plan/apply command. If an operator needs a scratch
-clone out of the active workspace while preserving it, use an operator-owned same-filesystem directory move
-and retain a separate authorization record and source/destination receipt. Do not route the primary clone
-through worktree cleanup or quarantine retirement.
+Local-consent and historical-recovery remain quarantine-only. Archive mode separately accepts clean attached
+unpublished `archive/*` refs unmerged from main; it creates no lane record or merge, claim or deployment
+authority. The reader guard scans descriptors and snapshots process CWDs; incomplete scans block, and canonical paths prevent symlink alias escapes. Scratch clones stay outside this command; move the whole
+directory on one filesystem with separate authorization and receipt.
 
-The progressive closeout pass uses cached lane state to try integrated, queued, then published lanes,
-with path order as the stable tie-breaker. It shares the pass deadline across eligible candidates;
-unpublished, dirty-binding, detached, or otherwise ineligible rows are reported without taking a
-provider wait slot. This is a completion-proximity heuristic, not a claim of measured dollar ROI.
+The progressive closeout pass orders integrated, queued, then published lanes with path order as the
+tie-breaker. It shares one deadline; unpublished, dirty, detached or ineligible rows do not take a provider
+wait slot. This is not a measured ROI claim.
 
 `release-common allocation-release` accepts an optional `--cleanup-receipt=<json>` for local-consent
 quarantines. It reads the bounded receipt through the existing cleanup owner and passes it through the
@@ -208,10 +200,21 @@ agentic-os cleanup apply --plan=<saved-json> \
   --authorize=agentic-os:local-snapshot-cleanup:<planDigest> --stopped
 ```
 
-The projection and registration move into `.git/agentic-os-cleanup-quarantine/<planDigest>/`; their bytes
-remain recoverable. Refs and objects stay unchanged; no provider or deployment authority is granted. Drift,
-aliases, dirty files, attached branches, nonancestor heads, stale remote `main`, or expired plans fail closed.
-The existing unified cleanup entry point and local enrollment policy remain unchanged.
+The projection and registration move into `.git/agentic-os-cleanup-quarantine/<planDigest>/`; bytes, refs and
+objects remain. No provider or deployment authority is granted. Drift, aliases, dirty files, attached
+branches, nonancestor heads, stale remote `main`, or expired plans fail closed.
+
+Local archive mode requires a clean attached unpublished `archive/*` branch whose head is not in `main`; it
+binds live main, branch/head, inventory, peers, refs and objects. Quarantine retains projection/registration
+without claiming integration, retirement or delivery:
+
+```sh
+agentic-os cleanup plan --mode=local-archive --ref=archive/<name> --target=<absolute-worktree-path> --expected-head=<full-commit-sha>
+agentic-os cleanup apply --plan=<saved-json> --authorize=agentic-os:local-archive-cleanup:<planDigest> --stopped
+```
+
+Explicit only; `cleanup auto` never selects it. Plans expire after 15 minutes; dirty targets, published refs,
+integrated heads, main drift and profile-policy drift fail closed.
 
 Admission requires the existing valid clone trust anchor and committed Git/GitHub profile, equal clean
 local/tracking/live main, and every profile-required check. Each selected check must belong to the exact

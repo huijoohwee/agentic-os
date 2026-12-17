@@ -14,7 +14,7 @@ import { privateDirectoryIdentity, legacyPrivateDirectoryIdentity, assertPrivate
 import { inferMergedReviewWorkflow, observeMergedReview, reviewOptions, refuse } from './agentic-os-cleanup-review.mjs';
 import { option } from './agentic-os-argv.mjs';
 import { RECOVERY_MODE, RECOVERY_LIMITS, SCHEMA, MODE, NO_CI_MODE, recoveryPolicy, recoveryIntegration,
-  SNAPSHOT_CLEANUP_SCHEMA, INTEGRATED_CLEANUP_SCHEMA, planLocalWorktreeCleanup, applyLocalWorktreeCleanup,
+  SNAPSHOT_CLEANUP_SCHEMA, INTEGRATED_CLEANUP_SCHEMA, ARCHIVE_CLEANUP_SCHEMA, planLocalWorktreeCleanup, applyLocalWorktreeCleanup,
   validateUserCleanupPlan, prepareCurrentIntegrationReview, cleanupEligibility as eligibility, withCleanupLock as locked, planFields as fields } from './agentic-os-cleanup-recovery.mjs';
 import { classifyLaneChangeClass, SUPPORTED_CHANGE_CLASSES, successorIntegrationProof,
   exactCurrentIntegrationProof } from '../src/patch-identity.mjs';
@@ -317,7 +317,7 @@ export function applyUserCleanup(input, { cwd = process.cwd(), authorization, st
     return removedClean ? { ...receipt, receiptDigest: governanceDigest(receipt) } : receipt;
   });
 }
-const UNIFIED_MODE_FLAGS = Object.freeze({ 'local-consent': [], recovery: ['--recovery'], 'no-ci': [], 'local-snapshot': [], 'local-integrated': [] });
+const UNIFIED_MODE_FLAGS = Object.freeze({ 'local-consent': [], recovery: ['--recovery'], 'no-ci': [], 'local-snapshot': [], 'local-integrated': [], 'local-archive': [] });
 export function runUnifiedCleanup(root, argv, out = console.log) {
   if (!['plan', 'auto', 'apply', 'sweep', 'retire'].includes(argv[0])) refuse('cleanup-arguments', 'usage: cleanup <plan|auto|apply|sweep|retire> [options]');
   return runUserCleanup(root, argv, out, { unified: true });
@@ -345,7 +345,7 @@ export function runUserCleanup(root, argv, out = console.log, { unified = false 
   if (argv[0] === 'plan') {
     const modeFlag = unified ? arg('mode') || 'local-consent' : null;
     if (unified && !Object.hasOwn(UNIFIED_MODE_FLAGS, modeFlag)) refuse('cleanup-arguments', `unknown mode ${modeFlag}`);
-    if (['local-snapshot', 'local-integrated'].includes(modeFlag))
+    if (['local-snapshot', 'local-integrated', 'local-archive'].includes(modeFlag))
       return emit(planLocalWorktreeCleanup({ cwd: root, mode: modeFlag, ref: arg('ref'), target: arg('target'), expectedHead: arg('expected-head') }));
     const recovery = modeFlag === 'recovery' || (!unified && argv.includes('--recovery'));
     const ref = arg('ref');
@@ -362,7 +362,7 @@ export function runUserCleanup(root, argv, out = console.log, { unified = false 
       changeClass: arg('change-class') || undefined }));
   }
   const plan = readUserCleanupJson(arg('plan'), 'user-cleanup-plan');
-  if (unified && [SNAPSHOT_CLEANUP_SCHEMA, INTEGRATED_CLEANUP_SCHEMA].includes(plan.schema))
+  if (unified && [SNAPSHOT_CLEANUP_SCHEMA, INTEGRATED_CLEANUP_SCHEMA, ARCHIVE_CLEANUP_SCHEMA].includes(plan.schema))
     return emit(applyLocalWorktreeCleanup(plan, consent, { createReaderProbe: createRetirementOpenReaderProbe }));
   return emit(applyUserCleanup(plan, consent));
 }

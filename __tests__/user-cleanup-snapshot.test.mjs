@@ -11,17 +11,17 @@ import { ensureRepositoryTrust } from '../src/git-repository.mjs';
 import { get, newRecord, put } from '../src/lane-records.mjs';
 import { observeRetainedWorktreeQuarantine } from '../src/cleanup-quarantine.mjs';
 import { validateCommandArguments } from '../bin/agentic-os-argv.mjs';
-import { SNAPSHOT_CLEANUP_SCHEMA, applyDetachedMainSnapshotCleanup, planDetachedMainSnapshotCleanup, planLocalWorktreeCleanup, applyLocalWorktreeCleanup } from '../bin/agentic-os-cleanup-recovery.mjs';
+import { ARCHIVE_CLEANUP_SCHEMA, SNAPSHOT_CLEANUP_SCHEMA, applyDetachedMainSnapshotCleanup, planDetachedMainSnapshotCleanup, planLocalWorktreeCleanup, applyLocalWorktreeCleanup } from '../bin/agentic-os-cleanup-recovery.mjs';
 import { planAutoUserCleanup } from '../bin/agentic-os-cleanup-user.mjs';
 
 const NOW = Date.parse('2026-10-31T00:00:00Z');
 const git = (cwd, ...args) => execFileSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
-function fixture(t, { local = false, detached = false, checked = false } = {}) {
+function fixture(t, { local = false, detached = false, checked = false, archive = false, quarantineOptIn = true, archiveRef = 'archive/fixture/superseded' } = {}) {
   const parent = realpathSync(mkdtempSync(join(tmpdir(), 'agentic-os-snapshot-cleanup-'))), root = join(parent, 'root'), target = join(parent, 'snapshot');
   mkdirSync(root);
   git(root, 'init', '--quiet', '--initial-branch=main'); git(root, 'config', 'user.name', 'Fixture');
   git(root, 'config', 'user.email', 'fixture@example.invalid'); git(root, 'remote', 'add', 'origin', 'https://github.com/example/private.git');
-  const ref = 'agent/fixture/schedule', origin = join(parent, 'origin.git');
+  const ref = archive ? archiveRef : 'agent/fixture/schedule', origin = join(parent, 'origin.git');
   if (local) {
     git(parent, 'init', '--quiet', '--bare', '--initial-branch=main', origin);
     git(root, 'remote', 'set-url', 'origin', origin);
@@ -29,26 +29,35 @@ function fixture(t, { local = false, detached = false, checked = false } = {}) {
   const profile = createRepositoryProfile({ repository: checked ? pathToFileURL(origin).href : 'github.com/example/private',
     canonical: { localRef: 'refs/heads/main', remoteRef: 'refs/remotes/origin/main' },
     adapters: { repository: { id: 'git', version: '1' }, provider: checked ? { id: 'local', version: '1' } : local ? null : { id: 'github', version: '1' } },
-    requiredChecks: checked ? ['check'] : [], ...(checked ? { gates: ['approve'] } : {}), capabilities: local ? ['retain-all-cleanup'] : [], cleanup: { localBranch: 'retain', remoteBranch: 'retain',
-      remoteTrackingRef: 'retain', unreachableObjects: 'retain', worktreeProjection: local ? 'retain' : 'quarantine', worktreeRegistration: local ? 'retain' : 'quarantine' } });
+    requiredChecks: checked ? ['check'] : [], ...(checked ? { gates: ['approve'] } : {}),
+    capabilities: local ? ['retain-all-cleanup'] : archive && quarantineOptIn ? ['quarantine-worktree-cleanup-opt-in'] : [], cleanup: { localBranch: 'retain', remoteBranch: 'retain',
+      remoteTrackingRef: 'retain', unreachableObjects: 'retain', worktreeProjection: local || archive && !quarantineOptIn ? 'retain' : 'quarantine',
+      worktreeRegistration: local || archive && !quarantineOptIn ? 'retain' : 'quarantine' } });
   writeFileSync(join(root, '.agentic-os.json'), `${JSON.stringify(profile)}\n`);
   writeFileSync(join(root, '.gitignore'), '.runtime/\n'); writeFileSync(join(root, 'product.txt'), 'canonical\n');
   git(root, 'add', '.'); git(root, 'commit', '--quiet', '-m', 'canonical main');
   const head = git(root, 'rev-parse', 'HEAD'); git(root, 'update-ref', 'refs/remotes/origin/main', head);
   ensureRepositoryTrust(root, profile, { allowCreate: true });
-  if (local && !detached) {
+  if (archive) {
+    git(root, 'worktree', 'add', '--quiet', '-b', ref, target, head);
+    writeFileSync(join(target, 'archive-only.txt'), 'unmerged archived source\n');
+    git(target, 'add', 'archive-only.txt'); git(target, 'commit', '--quiet', '-m', 'archived source');
+  } else if (local && !detached) {
     git(root, 'worktree', 'add', '--quiet', '-b', ref, target, head);
     git(root, 'push', 'origin', 'main', ref);
     const record = newRecord({ ref, device: 'fixture', scope: 'schedule', base: 'refs/remotes/origin/main', baseSha: head, worktree: target });
     put({ ...record, state: 'published', head }, root);
   } else git(root, 'worktree', 'add', '--quiet', '--detach', target, head);
   mkdirSync(join(target, '.runtime')); writeFileSync(join(target, '.runtime/ignored.txt'), 'retained local bytes\n');
-  const options = { now: () => NOW, observeRemote: ({ canonical }) => `${canonical}\trefs/heads/main` };
+  const targetHead = git(target, 'rev-parse', 'HEAD');
+  const options = { now: () => NOW, observeRemote: ({ canonical }) => `${canonical}\trefs/heads/main`, observeRemoteBranch: () => '' };
   t.after(() => rmSync(parent, { recursive: true, force: true }));
-  return { parent, root, target, head, options, origin, ref, profile,
-    plan: (overrides = {}) => planDetachedMainSnapshotCleanup({ cwd: root, target, expectedHead: head, now: () => NOW, ...overrides }, options),
-    apply: (plan, overrides = {}, runtimeOptions = options) => applyDetachedMainSnapshotCleanup(plan, { cwd: root,
-      authorization: `agentic-os:local-snapshot-cleanup:${plan.planDigest}`, stopped: true, now: () => NOW, ...overrides }, runtimeOptions) };
+  return { parent, root, target, head, targetHead, options, origin, ref, profile,
+    plan: (overrides = {}) => archive
+      ? planLocalWorktreeCleanup({ cwd: root, mode: 'local-archive', ref, target, expectedHead: targetHead, now: () => NOW, ...overrides }, options)
+      : planDetachedMainSnapshotCleanup({ cwd: root, target, expectedHead: head, now: () => NOW, ...overrides }, options),
+    apply: (plan, overrides = {}, runtimeOptions = options) => (archive ? applyLocalWorktreeCleanup : applyDetachedMainSnapshotCleanup)(plan, { cwd: root,
+      authorization: `agentic-os:${archive ? 'local-archive' : 'local-snapshot'}-cleanup:${plan.planDigest}`, stopped: true, now: () => NOW, ...overrides }, runtimeOptions) };
 }
 
 test('exact detached main snapshots are quarantined recoverably without ref or object changes; replay is read-only', t => {
@@ -151,6 +160,77 @@ test('cleanup auto resolves a detached canonical snapshot target', t => {
   assert.equal(plan.schema, SNAPSHOT_CLEANUP_SCHEMA);
   assert.equal(plan.mode, 'local-snapshot');
   assert.equal(plan.targetPath, target);
+});
+
+test('explicit local archive cleanup quarantines one exact clean unmerged archive ref and retains all Git data', t => {
+  const s = fixture(t, { archive: true }), plan = s.plan(), refs = git(s.root, 'show-ref'), objects = git(s.root, 'count-objects', '-v');
+  assert.equal(plan.schema, ARCHIVE_CLEANUP_SCHEMA); assert.equal(plan.mode, 'local-archive');
+  assert.equal(plan.ref, s.ref); assert.equal(plan.snapshotHead, s.targetHead);
+  assert.equal(plan.policy.remoteArchiveRef, '');
+  const receipt = s.apply(plan);
+  assert.equal(receipt.schema, 'agentic-os/unmerged-archive-worktree-cleanup-receipt/v1');
+  assert.equal(receipt.ref, s.ref); assert.equal(receipt.result, 'quarantined');
+  assert.equal(receipt.sourceIntegrated, false); assert.equal(receipt.claimRetired, false);
+  assert.equal(receipt.providerAuthority, false); assert.equal(receipt.deploymentAuthority, false);
+  assert.equal(receipt.bytesDeleted, false); assert.equal(receipt.branchRefsMutated, false);
+  assert.equal(receipt.objectDatabaseMutated, false); assert.equal(existsSync(s.target), false);
+  assert.equal(git(s.root, 'show-ref'), refs); assert.equal(git(s.root, 'count-objects', '-v'), objects);
+  assert.equal(git(s.root, 'rev-parse', `refs/heads/${s.ref}`), s.targetHead);
+  assert.equal(readFileSync(join(receipt.projectionQuarantinePath, 'archive-only.txt'), 'utf8'), 'unmerged archived source\n');
+  assert.equal(readFileSync(join(receipt.projectionQuarantinePath, '.runtime/ignored.txt'), 'utf8'), 'retained local bytes\n');
+  assert.equal(existsSync(receipt.registrationQuarantinePath), true);
+  assert.equal(s.apply(plan, { now: () => NOW + 900001 }).replayed, true);
+});
+
+test('archive cleanup rejects non-archive, integrated, published, dirty, and head-drifted targets', t => {
+  const nonArchive = fixture(t, { archive: true, archiveRef: 'feature/fixture/old' });
+  assert.throws(nonArchive.plan, /local-cleanup-mode/);
+  assert.equal(existsSync(nonArchive.target), true);
+
+  const retainedOnly = fixture(t, { archive: true, quarantineOptIn: false });
+  assert.throws(retainedOnly.plan, /snapshot-cleanup-policy/);
+  assert.equal(existsSync(retainedOnly.target), true);
+
+  const integrated = fixture(t, { archive: true });
+  git(integrated.root, 'merge', '--quiet', '--no-ff', `refs/heads/${integrated.ref}`, '-m', 'integrate archive');
+  const integratedMain = git(integrated.root, 'rev-parse', 'HEAD');
+  git(integrated.root, 'update-ref', 'refs/remotes/origin/main', integratedMain);
+  assert.throws(integrated.plan, /archive-already-integrated/);
+  assert.equal(existsSync(integrated.target), true);
+
+  const published = fixture(t, { archive: true });
+  assert.throws(() => planLocalWorktreeCleanup({ cwd: published.root, mode: 'local-archive', ref: published.ref,
+    target: published.target, expectedHead: published.targetHead, now: () => NOW },
+  { ...published.options, observeRemoteBranch: () => `${published.targetHead}\trefs/heads/${published.ref}` }), /archive-branch-published/);
+  assert.equal(existsSync(published.target), true);
+
+  const dirty = fixture(t, { archive: true });
+  writeFileSync(join(dirty.target, 'visible.txt'), 'owner data\n');
+  assert.throws(dirty.plan, /snapshot-target-dirty/);
+  assert.equal(readFileSync(join(dirty.target, 'visible.txt'), 'utf8'), 'owner data\n');
+
+  const drifted = fixture(t, { archive: true }), plan = drifted.plan();
+  writeFileSync(join(drifted.target, 'later.txt'), 'new archived data\n');
+  git(drifted.target, 'add', 'later.txt'); git(drifted.target, 'commit', '--quiet', '-m', 'archive head drift');
+  assert.throws(() => drifted.apply(plan), /archive-head-drift/);
+  assert.equal(existsSync(drifted.target), true);
+});
+
+test('archive cleanup requires exact local consent, a stopped writer, a current base and an explicit CLI mode', t => {
+  const s = fixture(t, { archive: true }), plan = s.plan();
+  assert.throws(() => s.apply(plan, { authorization: 'wrong' }), /snapshot-authorization/);
+  assert.throws(() => s.apply(plan, { stopped: false }), /snapshot-authorization/);
+  assert.throws(() => s.apply(plan, { now: () => NOW + 900000 }), /snapshot-expired/);
+  assert.throws(() => s.apply(plan, {}, { ...s.options,
+    observeRemote: () => `${'a'.repeat(40)}\trefs/heads/main` }), /snapshot-controller-drift|snapshot-remote-main-drift/);
+  assert.equal(existsSync(s.target), true);
+  assert.equal(validateCommandArguments('cleanup', ['plan', '--mode=local-archive', `--ref=${s.ref}`,
+    `--target=${s.target}`, `--expected-head=${s.targetHead}`]), null);
+  assert.ok(validateCommandArguments('cleanup', ['plan', '--mode=local-archive', `--target=${s.target}`,
+    `--expected-head=${s.targetHead}`]));
+  assert.ok(validateCommandArguments('cleanup-user', ['plan', '--mode=local-archive', `--ref=${s.ref}`,
+    `--target=${s.target}`, `--expected-head=${s.targetHead}`]));
+  assert.throws(() => planAutoUserCleanup({ cwd: s.root, target: s.target }, s.options), /auto-target/);
 });
 
 function localFixture(t) {
