@@ -7,6 +7,13 @@
       "baseProfileDigest": "e6d99a09dd4fdae885cefa5138f9bc87a2f0c98a2747f6d64d0daa2f0230baac",
       "candidateProfileDigest": "3c1d945e14647a3a8476f3119fbcc0c3ab13d3500bba92215ca13dbf4314d8f7",
       "reason": "Enable quarantine for completed worktree projections and registrations while retaining branches, tracking refs, and objects."
+    },
+    {
+      "repository": "github.com/huijoohwee/singabldr",
+      "baseRevision": "35fccaf4c6cae614b4ffd4fa560e4407c72a0918",
+      "baseProfileDigest": "d367dec4900ca8ce6a7f362132bfa096d54a2ec22d35797189f2f40bf2319568",
+      "candidateProfileDigest": "389e15a511c1ce63c853de8f75eebdc74b6f517b3d6677f798ecdb604c5e963a",
+      "reason": "Bind the audited owner-reuse check and quarantine clean worktree projections and registrations while retaining branches, remote refs, and objects."
     }
   ]
 }
