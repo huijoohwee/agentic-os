@@ -29,8 +29,9 @@ function fixture(t, scope = 'cache-recovery', { withLane = true } = {}) {
     canonical: { localRef: 'refs/heads/main', remoteRef: 'refs/remotes/origin/main' },
     adapters: { repository: { id: 'git', version: '1' }, provider: null },
   });
+  writeFileSync(join(root, '.gitignore'), '.DS_Store\n');
   writeFileSync(join(root, '.agentic-os.json'), `${JSON.stringify(profile, null, 2)}\n`);
-  run(['add', '.agentic-os.json']);
+  run(['add', '.agentic-os.json', '.gitignore']);
   run(['commit', '--quiet', '--message', 'profile']);
   ensureRepositoryTrust(root, profile, { allowCreate: true });
   run(['remote', 'add', 'origin', bare]);
