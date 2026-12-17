@@ -37,22 +37,23 @@ Singabldr needs a protected owner reuse check bound to an audited source baselin
 | SOR-02 | Permit one exact profile transition. | The transition binds repository, bootstrap revision `35fccaf4c6cae614b4ffd4fa560e4407c72a0918`, prior profile digest `d367dec4900ca8ce6a7f362132bfa096d54a2ec22d35797189f2f40bf2319568`, and candidate digest `389e15a511c1ce63c853de8f75eebdc74b6f517b3d6677f798ecdb604c5e963a`. |
 | SOR-03 | Keep baseline accounting explicit. | The existing fleet contract recognizes the separately audited consumer baseline while preserving the fleet repository inventory. |
 | SOR-04 | Keep runtime ownership local. | AOS adds no application runtime dependency or product code. Singabldr pins the protected AOS revision in its own package lock and workflow. |
+| SOR-05 | Admit an audited external consumer without weakening source-fleet checks. | Run fleet allocation for exact host-qualified repositories in the source-fleet registry. Otherwise skip only fleet allocation when the repository is permitted by the action policy and `AUDITED_BASE` matches its exact digest in the pinned owner-reuse catalog; continue owner-reuse and consumer-release checks. |
 
 No customer demand, revenue, deployment, or runtime behavior is established by this source change.
 
 ## TAD
 
-`catalog/owner-reuse.json` owns the audited revision digest. `catalog/consumer-profile-transitions.json` owns the exact profile transition consumed by the pinned composite action. The Singabldr repository owns its committed profile, required workflow job, dev-only package pin, lock integrity, and lifecycle aliases. CI checks the consumer candidate against both the audited baseline and its protected profile.
+`catalog/owner-reuse.json` owns the audited revision digest. `catalog/consumer-profile-transitions.json` owns the exact profile transition consumed by the pinned composite action. The Singabldr repository owns its committed profile, required workflow job, dev-only package pin, lock integrity, and lifecycle aliases. CI runs fleet allocation for registered source repositories; an admitted external consumer can skip only that check with its exact catalog-bound baseline, while owner-reuse and consumer-release checks still run.
 
 The transition records only the change from the committed bootstrap profile to the candidate profile. Branches, remote tracking refs, unreachable objects, and unrelated application files retain their existing policy.
 
 ## ADR
 
-Extend the existing AOS catalogs and their current fleet assertion. This keeps baseline verification and profile transition verification with the action that enforces them. The consumer workflow pins one exact protected AOS revision. No new runtime module, network service, or package is introduced.
+Extend the existing AOS catalogs and composite action policy. Registered source repositories keep fleet enforcement; an external repository must match its exact audited baseline before the action skips only fleet allocation. The action continues its owner-reuse and consumer-release checks, and the consumer workflow pins one exact protected AOS revision. No new runtime module, network service, or package is introduced.
 
 ## MVP
 
-The AOS slice is the audited baseline digest, one exact profile transition, and aligned baseline accounting. Readiness remains source-scoped. The consumer must complete its own workflow and lifecycle enrollment before its protected check can enforce release changes.
+The AOS slice is the audited baseline digest, one exact profile transition, aligned baseline accounting, and fail-closed fleet-check admission for that audited external consumer. Readiness remains source-scoped. The consumer must complete its own workflow and lifecycle enrollment before its protected check can enforce release changes.
 
 ## GTM
 
