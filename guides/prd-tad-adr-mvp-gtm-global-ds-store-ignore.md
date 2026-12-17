@@ -29,8 +29,9 @@ agent_id: "codex"
 
 This record covers the canonical synchronization guard in
 `src/canonical-resources.mjs`. The change handles one root `.DS_Store` ignore-rule
-addition when Git's effective global excludes file already ignores both root and
-nested `.DS_Store` files. Other ignore-rule drift and ignored-target collisions
+addition at any position when Git's effective global excludes file already
+ignores both root and nested `.DS_Store` files, provided all prior non-comment
+rules keep their order. Other ignore-rule drift and ignored-target collisions
 remain guarded.
 
 The source candidate adds this check to `__tests__/canonical-sync.test.mjs` and
@@ -66,8 +67,8 @@ that journey proceed when the only relevant change is the globally covered
 
 | ID | Story | Acceptance |
 |---|---|---|
-| DS-1 | As a maintainer, I want closeout to accept a `.DS_Store` rule already enforced by my effective global excludes file. | With only the root `.DS_Store` rule added, Git proves the effective global file ignores `.DS_Store` and `nested/.DS_Store`; canonical planning does not report this rule as drift. |
-| DS-2 | As a maintainer, I want the guard to fail when that host-level proof is absent. | A missing global rule, a repository-local rule, or a different ignore source does not satisfy the exception; canonical planning keeps its existing fail-closed result. |
+| DS-1 | As a maintainer, I want closeout to accept a `.DS_Store` rule already enforced by my effective global excludes file. | With one root `.DS_Store` rule added anywhere in `.gitignore` and every prior non-comment rule preserved in order, Git proves the effective global file ignores `.DS_Store` and `nested/.DS_Store`; canonical planning does not report this rule as drift. |
+| DS-2 | As a maintainer, I want the guard to fail when that host-level proof is absent. | A missing global rule, empty `git check-ignore` output, a repository-local rule, or a different ignore source does not satisfy the exception; canonical planning keeps its existing fail-closed result. |
 | DS-3 | As a maintainer, I want unrelated ignore changes to retain their existing protection. | Other changed ignore paths, directory rules, and multi-rule changes remain blocked unless the existing scoped-directory reconciliation accepts them. |
 | DS-4 | As a maintainer, I want ignored target collisions to stay protected. | A target path colliding with ignored data is refused before recovery or overwrite; the exception does not weaken collision checks. |
 
@@ -83,7 +84,8 @@ that journey proceed when the only relevant change is the globally covered
 
 ### Scope and exclusions
 
-The MVP is the `.DS_Store` exception in canonical synchronization. It does not
+The MVP is the `.DS_Store` exception in canonical synchronization, including an
+insertion between existing rules when their non-comment order is unchanged. It does not
 ignore arbitrary host rules, accept `node_modules/` drift, rewrite repository
 ignore files, alter cleanup policy, or route plan artifacts. Plan-file routing
 has a separate owner and lane. No paid service or runtime dependency is added.
@@ -97,10 +99,12 @@ estimates.
 ## TAD — Architecture and trust boundary
 
 `assertIgnoredProjectionSafe` continues to own the canonical-sync safety check.
-When the only added root rule is `.DS_Store`, a helper asks Git to explain the
-source of the effective global ignore rule for `.DS_Store` and
-`nested/.DS_Store`. The helper accepts only the configured global excludes file
-or Git's standard XDG fallback, and only supported `.DS_Store` patterns.
+When exactly one new root rule is `.DS_Store`, a helper verifies that removing
+it from any position restores the previous non-comment rule order, then asks
+Git to explain the source of the effective global ignore rule for `.DS_Store`
+and `nested/.DS_Store`. The helper accepts only the configured global excludes
+file or Git's standard XDG fallback, and only supported `.DS_Store` patterns.
+No `git check-ignore` output is an unproven host rule and stays fail-closed.
 
 If that observation is missing, malformed or from another ignore source, the
 existing drift refusal remains. The normal ignored-target collision check still
@@ -117,9 +121,11 @@ uses no new package.
 
 ## ADR — Decision and alternatives
 
-Decision: recognize only the root `.DS_Store` rule when Git proves the effective
-global excludes file covers the root and nested paths. This keeps the exception
-small and preserves the existing safety checks.
+Decision: recognize one root `.DS_Store` rule added at any position when Git
+proves the effective global excludes file covers the root and nested paths and
+all previous non-comment rules keep their order. Missing proof, including no
+`git check-ignore` output, stays fail-closed. This keeps the exception small and
+preserves the existing safety checks.
 
 Rejected alternatives are disabling ignored-path checks, accepting every
 globally ignored path, or copying machine-specific rules into each repository.
@@ -130,18 +136,19 @@ tests and owner evidence.
 ## MVP — Smallest validated slice and rollback
 
 The slice is one guarded helper, one rule-specific path through the existing
-canonical sync owner, and focused tests for both acceptance and refusal. Required
-proof includes a global-source success case, a missing or non-global rule case,
-unchanged unrelated-drift refusal, collision refusal, and green protected CI on
-the exact published head.
+canonical sync owner, and focused tests for preserved-order insertion with and
+without global proof. Required proof includes a global-source success case, a
+missing or non-global rule case, unchanged unrelated-drift refusal, collision
+refusal, and green protected CI on the exact published head.
 
 Rollback reverts the narrow `.DS_Store` exception and its helper. The general
 ignore-drift and target-collision guards remain in place. Any rollback must use
 the repository's protected release workflow and bind its own exact head.
 
-Current local checks cover the focused canonical sync suite and the temporary
-global-config guard observation. Hosted CI must be green on the final PR head
-before integration. The deployed rung remains undocumented.
+Current local checks cover the focused canonical sync suite, insertion between
+existing ignore rules, and temporary global-config guard observations with both
+matching and absent rules. Hosted CI must be green on the final PR head before
+integration. The deployed rung remains undocumented.
 
 ## GTM — Audience and economics
 
