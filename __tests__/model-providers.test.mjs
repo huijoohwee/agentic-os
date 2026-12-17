@@ -162,7 +162,7 @@ test("provider revisions, capacity, bounds, and removal fail closed", () => {
 test("environment configuration requires neutral explicit fields and never returns credentials", () => {
   const empty = resolveModelProviderEnvironment({
     SEA_LION_MODEL: "legacy-alias-must-not-configure",
-    HERMES_AGENT_MODEL_PROVIDER: "legacy-alias-must-not-configure",
+    UNSUPPORTED_LEGACY_MODEL_PROVIDER: "legacy-alias-must-not-configure",
   });
   assert.equal(empty.ready, false);
   assert.equal(empty.providerId, "");
