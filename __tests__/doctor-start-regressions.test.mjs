@@ -68,6 +68,12 @@ function fixtureProfile(repository = 'github.com/example/repo') {
   });
 }
 
+function enableGlobalMacIgnoreFixture(root, run) {
+  writeFileSync(join(root, '.gitignore'), '.DS_Store\n');
+  run(['add', '.gitignore']);
+  run(['commit', '--quiet', '--message', 'global macOS ignore fixture']);
+}
+
 function doctor(root, support) {
   return spawnSync(process.execPath, [CLI, 'doctor'], {
     cwd: root,
@@ -373,6 +379,7 @@ test('post-allocation inspection failure reports branch, registration, path, and
 
 test('a held clone-wide start lock refuses before branch or worktree mutation', (t) => {
   const { parent, root, run } = fixture(t);
+  enableGlobalMacIgnoreFixture(root, run);
   const head = run(['rev-parse', 'HEAD']);
   const lock = join(root, '.git', 'agentic-os-start.lock');
   mkdirSync(lock);
@@ -396,6 +403,7 @@ test('a held clone-wide start lock refuses before branch or worktree mutation', 
 
 test('unbound duplicate lane refuses after START refreshes the protected tracking ref', (t) => {
   const { parent, root, run } = fixture(t);
+  enableGlobalMacIgnoreFixture(root, run);
   const bare = join(parent, 'remote.git');
   git(['init', '--quiet', '--bare', bare], { cwd: parent });
   run(['remote', 'add', 'origin', bare]);
@@ -602,4 +610,22 @@ test('START lists every refusal it can detect without reading an untrusted profi
   const misnamed = fixture(t, { directory: 'wrongname', profile: false });
   commitProfile(misnamed.run, misnamed.root);
   assert.match(start(misnamed.root).stderr, /^agentic-os: blocked-repository-checkout-name: START needs canonical repo; found wrongname \(mismatch\)\n$/u);
+});
+
+test('START refuses a missing repository-wide macOS ignore before effects', (t) => {
+  const { parent, root, run } = fixture(t);
+  const beforeRefs = run(['for-each-ref']);
+  const emptyConfig = join(parent, 'empty-gitconfig');
+  writeFileSync(emptyConfig, '');
+  const result = spawnSync(process.execPath, [CLI, 'start', 'no-ignore',
+    '--device=test-device', '--write=base.txt'], {
+    cwd: root, encoding: 'utf8', env: { ...process.env, HOME: parent,
+      XDG_CONFIG_HOME: join(parent, '.config'), GIT_CONFIG_GLOBAL: emptyConfig,
+      GIT_CONFIG_NOSYSTEM: '1' },
+  });
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /^blocked-start-ds-store-policy:/u);
+  assert.equal(run(['for-each-ref']), beforeRefs);
+  assert.equal(run(['worktree', 'list', '--porcelain']).split('\n').filter(line => line.startsWith('worktree ')).length, 1);
+  assert.equal(existsSync(join(parent, '.worktrees')), false);
 });

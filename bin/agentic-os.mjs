@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 import { existsSync, realpathSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { configuredRemote, currentBranch, fetch as gitFetch, git, headSha, repoRoot, worktrees, refExists } from '../src/git.mjs';
+import { configuredRemote, currentBranch, fetch as gitFetch, git, headSha, observeGit, repoRoot, worktrees, refExists } from '../src/git.mjs';
 import { checkoutId } from '../src/canonical-resources.mjs';
 import { assertDevice, deviceSegment, isLaneRef, parseLaneRef } from '../src/lane-id.mjs';
 import { legalEvents, pipelineView, providerPolicy } from '../src/lane-state.mjs';
@@ -26,6 +26,10 @@ function projectCache(record, root) {
     if (retained) err(retained);
   }
 }
+function repositoryWideMacIgnore(root) {
+  const globalFile = resolve(observeGit(['config', '--global', '--path', '--get', 'core.excludesfile'], { cwd: root, allowFail: true }) || join(process.env.XDG_CONFIG_HOME || `${process.env.HOME || process.env.USERPROFILE || '.'}/.config`, 'git', 'ignore')),
+    committed = Boolean(observeGit(['ls-tree', 'HEAD', '--', '.gitignore'], { cwd: root })) && observeGit(['diff', '--quiet', 'HEAD', '--', '.gitignore'], { cwd: root, allowFail: true }) === '';
+  return ['.DS_Store', 'nested/.DS_Store'].every((path, index) => { const match = /^(.+?):\d+:([^\t]+)\t/u.exec(observeGit(['check-ignore', '--no-index', '--verbose', '--', path], { cwd: root, allowFail: true })), source = match?.[1], pattern = match?.[2]; return (['.DS_Store', '**/.DS_Store'].includes(pattern) && (source === globalFile || source === '.gitignore' && committed)) || index === 0 && source === '.git/info/exclude' && pattern === '/.DS_Store'; }); }
 function effectReceipt(operation, receipt) {
   const rendered = receipt?.effectsRetained ? report.formatEffectReceipt(operation, receipt) : null;
   if (rendered) err(rendered);
@@ -349,8 +353,8 @@ export async function main(allowedCommands = null) {
   const cwd = process.cwd(); let root;
   try { root = repoRoot(cwd); } catch { err('not inside a git repository.'); return 1; }
   if (command === 'start') {
-    const found = startProblems(root, (await import('./agentic-os-auxiliary.mjs')).trustedRepositoryProfile);
-    if (found.length > 1) { err(`blocked-start-refusals: ${found.length} start refusals, nothing was created:\n- ${found.join('\n- ')}`); return 1; }
+    const found = startProblems(root, (await import('./agentic-os-auxiliary.mjs')).trustedRepositoryProfile); if (found.length > 1) { err(`blocked-start-refusals: ${found.length} start refusals, nothing was created:\n- ${found.join('\n- ')}`); return 1; }
+    if (found.length === 0 && !repositoryWideMacIgnore(root)) return (err('blocked-start-ds-store-policy: add an unanchored `.DS_Store` rule to the committed root .gitignore or Git global ignore; clone-local .git/info/exclude alone is insufficient.'), 1);
   }
   if (command === 'profile') return (await import('./agentic-os-profile.mjs')).runProfileInit(root, argv, out);
   if (command === 'cleanup-user') return (await import('./agentic-os-cleanup-user.mjs')).runUserCleanup(root, argv, out);
