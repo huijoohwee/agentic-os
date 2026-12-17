@@ -21,8 +21,8 @@ lane: "authoring"
 universal_scope: false
 load_policy: "on-demand"
 supersedes: "ADOPTABLE-PIPELINE-001@0.2.1"
-guideline_revision: "3.6.0"
-guideline_source: "huijoohwee.github.io@5f67e1c5c1bc284fb4ec3e226f8d82f3313ef679:guidelines/prd-tad-adr-mvp-gtm-guidelines.md"
+guideline_revision: "3.5.2"
+guideline_source: "https://github.com/huijoohwee/agentic-gateway/blob/b7f09173f7d6178327ed4797a86166ede7559ad1/references/README.md#guidelineprd-tad-adr-mvp-gtm"
 source_docs:
   - "agentic-os@1853f17fa1efdf48b6cd2232f1640285a14df31b:README.md"
   - "agentic-os@1853f17fa1efdf48b6cd2232f1640285a14df31b:package.json"
@@ -39,6 +39,7 @@ source_docs:
   - "agentic-os@1853f17fa1efdf48b6cd2232f1640285a14df31b:guides/FORK.md"
   - "agentic-os@1853f17fa1efdf48b6cd2232f1640285a14df31b:catalog/fleet-ownership.json"
   - "agentic-os@1853f17fa1efdf48b6cd2232f1640285a14df31b:audit/INSTRUCTION-ABLATION-RESULTS.md"
+  - "https://github.com/huijoohwee/agentic-gateway/blob/b7f09173f7d6178327ed4797a86166ede7559ad1/references/README.md#guidelineprd-tad-adr-mvp-gtm"
   - "agentic-canvas-os@f6c10c7b0fc4ae047685273267742f341f4dc51a:README.md"
   - "agentic-canvas-os@f6c10c7b0fc4ae047685273267742f341f4dc51a:package.json"
   - "agentic-graph@52319b1978331516654b6c0a1ad28e3a862ac5b7:README.md"
@@ -66,7 +67,7 @@ This is a scoped product and package-distribution companion. The current pipelin
 
 This increment changes one document only. It does not change runtime code, exports, package contents, consumer pins, repository ownership, deployment, or a published package. Every source move requires an exact path inventory, an accepting destination owner, consumer impact evidence, and a separate admitted lane.
 
-The supplied 0.3.1 archive was used as working material for the personas, alternatives, ADRs, and coverage below. It is not a committed archive output. The shared 3.6.0 guideline describes the active/archive pair as a proposed convention whose doc type and suffix still need adoption by the relevant schema and validators; this record does not claim that adoption.
+The supplied 0.3.1 archive was used as working material for the personas, alternatives, ADRs, and coverage below. It is not a committed archive output. The registered Gateway reference currently resolves to guideline version 3.5.2. The website checkout at `5f67e1c5c1bc284fb4ec3e226f8d82f3313ef679` reports version 3.6.0 and proposes an active/archive pair, but Gateway has not registered those bytes yet. This record does not treat that proposal as an adopted schema or validator contract; reconcile the pin before relying on 3.6.0-specific requirements.
 
 ## PRD
 
@@ -138,7 +139,7 @@ No new executable check is admitted in this documentation revision. The followin
 | agentic-canvas-os | f6c10c7b0fc4ae047685273267742f341f4dc51a | Owns its Canvas observability workspace; its README consumes the OS runtime while retaining existing agent and lifecycle owners. |
 | agentic-graph | 52319b1978331516654b6c0a1ad28e3a862ac5b7 | Owns Markdown/frontmatter graph and product state; projections and stores remain supporting surfaces. |
 | agentic-commerce-os | a2f9c9a7d23e8b427148225c860e20b60b3deccb | Owns commerce coordination and its release; upstream discovery, graph state, authoritative money, settlement, and payout retain their owners. |
-| Shared authoring guidance | huijoohwee.github.io 5f67e1c5c1bc284fb4ec3e226f8d82f3313ef679 | Owns PRD/TAD/ADR authoring. Its active/archive output pair is proposed, not claimed as an adopted validator contract. |
+| Shared authoring guidance | Gateway reference `b7f09173f7d6178327ed4797a86166ede7559ad1` (registered v3.5.2); website checkout `5f67e1c5c1bc284fb4ec3e226f8d82f3313ef679` (observed v3.6.0) | The website owns PRD/TAD/ADR authoring. The website revision is not yet the registered Gateway input; its active/archive output pair is proposed, not an adopted validator contract. |
 | Possible test destination | No agentic-testing checkout exists in the local workspace | Destination and owner are unverified; no test or runtime move is proposed. |
 
 The fleet registry contains 16 repository rows. A separate local workspace scan found 20 direct package-pin manifests, 11 installed `node_modules/agentic-os` paths, one of which is a symlink to the canonical checkout. Four local manifests are not active registry rows. These counts are not a fleet receipt: classify them before changing any pin.
