@@ -48,8 +48,35 @@ runs:
         fetch_commit "$AUDITED_BASE"
         fetch_commit "$protected_base"
         unset FETCH_TOKEN auth GIT_AUTH_HEADER
-        node "$GITHUB_ACTION_PATH/../../../bin/agentic-os-fleet.mjs" --ownership-root=. \
-          --repository="github.com/$GITHUB_REPOSITORY" --revision="$candidate"
+        fleet_check=$(node --input-type=module <<'NODE'
+        import { createHash } from 'node:crypto';
+        import { readFileSync } from 'node:fs';
+        import { resolve } from 'node:path';
+        const root = resolve(process.env.GITHUB_ACTION_PATH, '../../..');
+        const identity = `github.com/${process.env.GITHUB_REPOSITORY}`.toLowerCase();
+        const fleet = JSON.parse(readFileSync(resolve(root, 'catalog/fleet-ownership.json'), 'utf8'));
+        if (fleet.repositories.some(row => row.id === identity)) {
+          process.stdout.write('fleet');
+        } else {
+          const [organization, name] = process.env.GITHUB_REPOSITORY.toLowerCase().split('/');
+          const policy = JSON.parse(readFileSync(resolve(root, 'catalog/owner-reuse.json'), 'utf8'));
+          const digest = createHash('sha256').update(`${name}@${process.env.AUDITED_BASE}`).digest('hex');
+          if (organization !== 'huijoohwee' || policy.baselines?.[name] !== digest) {
+            process.stderr.write('external repository lacks an exact audited owner-reuse baseline\n');
+            process.exit(1);
+          }
+          process.stdout.write('owner-reuse');
+        }
+        NODE
+        )
+        if [[ "$fleet_check" = "fleet" ]]; then
+          node "$GITHUB_ACTION_PATH/../../../bin/agentic-os-fleet.mjs" --ownership-root=. \
+            --repository="github.com/$GITHUB_REPOSITORY" --revision="$candidate"
+        elif [[ "$fleet_check" = "owner-reuse" ]]; then
+          printf '%s\n' 'Fleet allocation check skipped for exact audited external owner-reuse baseline.'
+        else
+          exit 1
+        fi
         node "$GITHUB_ACTION_PATH/../../../scripts/check-owner-reuse.mjs" --root=. \
           --repo="${GITHUB_REPOSITORY#*/}" --base="$AUDITED_BASE" --revision="$candidate"
         if [[ "$GITHUB_REPOSITORY" != "huijoohwee/agentic-os" ]]; then
