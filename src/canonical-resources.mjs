@@ -176,14 +176,14 @@ function changedRootIgnorePaths(localTree, targetTree, ignored, cwd) {
     let text; try { text = new TextDecoder('utf-8', { fatal: true }).decode(bytes); } catch { reject('ignore-rule-encoding'); }
     return text.split('\n').filter((line) => line && !line.startsWith('#'));
   };
-  const before = read(localTree.get('.gitignore')), after = read(targetTree.get('.gitignore')), added = after.slice(before.length);
+  const before = read(localTree.get('.gitignore')), after = read(targetTree.get('.gitignore')), added = after.slice(before.length), dsStoreIndex = after.indexOf('.DS_Store');
+  if (before.length <= 1_024 && after.length <= 1_024 && !before.includes('.DS_Store') && after.length === before.length + 1 && dsStoreIndex >= 0 && before.every((line, index) => after[index < dsStoreIndex ? index : index + 1] === line)) return globalMacIgnoreCoversNestedPaths(cwd) ? [] : ignored.length ? ignored : ['.DS_Store'];
   if (before.length > 1_024 || after.length > 1_024 || before.some((line, index) => after[index] !== line) || !added.length) return ignored;
-  if (added.length === 1 && added[0] === '.DS_Store') return globalMacIgnoreCoversNestedPaths(cwd) ? [] : ignored.length ? ignored : ['.DS_Store'];
   if (!ignored.length) return []; if (added.some((rule) => !/^\/[A-Za-z0-9._-]+\/$/u.test(rule) || rule === '/./' || rule === '/../')) return ignored;
   return ignored.filter((path) => added.some((rule) => { const prefix = rule.slice(1, -1), candidate = path.endsWith('/') ? path.slice(0, -1) : path; return [candidate, candidate.toLowerCase()].some((value) => [prefix, prefix.toLowerCase()].some((name) => value === name || value.startsWith(`${name}/`))); }));
 }
 function globalMacIgnoreCoversNestedPaths(cwd) {
-  const configured = observeGit(['config', '--global', '--path', '--get', 'core.excludesFile'], { cwd, allowFail: true }), globalIgnore = resolve(configured || join(process.env.XDG_CONFIG_HOME ? resolve(process.env.XDG_CONFIG_HOME) : join(homedir(), '.config'), 'git', 'ignore')), paths = ['.DS_Store', 'nested/.DS_Store'], fields = decodeNulFields(observeGit(['check-ignore', '--verbose', '--no-index', '-z', '--stdin'], { cwd, input: Buffer.from(`${paths.join('\0')}\0`), binary: true, allowFail: true }));
+  const configured = observeGit(['config', '--global', '--path', '--get', 'core.excludesFile'], { cwd, allowFail: true }), globalIgnore = resolve(configured || join(process.env.XDG_CONFIG_HOME ? resolve(process.env.XDG_CONFIG_HOME) : join(homedir(), '.config'), 'git', 'ignore')), paths = ['.DS_Store', 'nested/.DS_Store'], output = observeGit(['check-ignore', '--verbose', '--no-index', '-z', '--stdin'], { cwd, input: Buffer.from(`${paths.join('\0')}\0`), binary: true, allowFail: true }), fields = output === null ? [] : decodeNulFields(output);
   try {
     const expected = realpathSync(globalIgnore); return fields?.length === paths.length * 4 && paths.every((path, index) => fields[index * 4 + 3] === path && realpathSync(fields[index * 4]) === expected && ['.DS_Store', '**/.DS_Store'].includes(fields[index * 4 + 2]));
   } catch { return false; }
