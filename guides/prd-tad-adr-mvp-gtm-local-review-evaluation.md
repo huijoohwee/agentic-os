@@ -91,7 +91,7 @@ scripts/agentic-os-review-evaluate.mjs owns dataset validation and measurement. 
 
 ### Trust and failure cases
 
-Paths must be canonical absolute paths to regular, single-link, non-writable files. File identity and metadata are checked around reads. Case bindings include repository identity, plan path and digest, criteria, and full base/head IDs. The reused review report must match each binding and the exact model/runtime/procedure digests. Invalid inputs, drift, timeout, cancellation, unsupported artifacts, or threshold failure do not create positive evidence. Receipts state authorizesEffects false and independentReview false.
+Paths must be canonical absolute paths to regular, single-link files with no group or other write permission; the owner write bit is allowed. File identity and metadata are checked around reads. Case bindings include repository identity, plan path and digest, criteria, and full base/head IDs. The reused review report must match each binding and the exact model/runtime/procedure digests. Invalid inputs, drift, timeout, cancellation, unsupported artifacts, or threshold failure do not create positive evidence. Receipts state authorizesEffects false and independentReview false.
 
 The review guide requires verified FOSS artifacts and license checks. No package, weight, or paid service is included or fetched by this evaluator. Compute, hardware, and setup costs have not been measured; unknown cost blocks any cost or savings claim.
 
