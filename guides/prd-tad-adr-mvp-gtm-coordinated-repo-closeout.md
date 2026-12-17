@@ -1,8 +1,8 @@
 ---
 title: "Coordinated repository work without repeated closeout"
 doc_type: "PRD-TAD-ADR-MVP-GTM"
-version: "0.4.6"
-revision: "0.4.6"
+version: "0.4.7"
+revision: "0.4.7"
 date: "2026-12-17"
 lang: "en"
 frontmatter_contract: "required"
@@ -14,11 +14,11 @@ local_rung: "spec-complete"
 delivered_rung: "undocumented"
 load_policy: "on-demand"
 assumption_ids: ["A01", "A02", "A03", "A04"]
-prd_revision: "0.4.6"
-tad_revision: "0.4.6"
-adr_revision: "0.4.6"
-mvp_revision: "0.4.6"
-gtm_revision: "0.4.6"
+prd_revision: "0.4.7"
+tad_revision: "0.4.7"
+adr_revision: "0.4.7"
+mvp_revision: "0.4.7"
+gtm_revision: "0.4.7"
 worktree_id: "device-0232231d4a19--unmerged-archive-worktree-quarantine"
 ---
 
@@ -33,6 +33,8 @@ can also keep polling an open PR after authorization while protected checks are 
 when the repository supports an exact-head auto-merge or merge queue. A protected skill change can
 be called complete before its automatic projection workflow finishes. An admitted lane base can lag
 behind the exact PR base; treating those revisions as identical blocks a current reviewed candidate.
+Moving the base validator into its owner module also requires the computed test-input contract to
+declare that import so affected checks stay precise and complete.
 
 **Outcome.** Each hosted END binds a changed applicable planning record and one shared-skill
 disposition. For PRD validation, END may use the exact PR base after proving admitted-base → PR-base
@@ -87,7 +89,7 @@ MVP/verification: `__tests__/agent-toolkit.test.mjs` covers descriptor and prove
 | AC12 | Must | Before repository-owned imports execute, the canonical runner proves its runtime matches the protected commit. | Match runtime-root blobs and modes to Git, require a clean index with normal flags, and recheck before every CLI spawn. Bound verification to 2,048 files, 2 MiB each, and 32 MiB total. | `cross-repo-end-contract.mjs`; required CI |
 | AC13 | Must | Explicit archive cleanup accepts one clean attached unpublished `archive/*` ref that is unmerged from current `main` and opted in by the committed profile. | Bind exact main, ref/head, remote absence, target and inventory; require stopped-writer acknowledgement; fail closed on dirty, integrated, published, drifted or policy-mismatched state; quarantine recoverably without deleting bytes, refs or objects or granting integration, claim-retirement, provider or deployment authority. `cleanup auto` never selects archive mode. | `user-cleanup-snapshot.test.mjs`; exact-head CI |
 
-| AC14 | Must | A safe base advance does not reject a reviewed candidate or include unrelated current-base PRDs in its validation. | Use the live PR base only when the admitted lane base is its ancestor, the PR base is an ancestor of the exact candidate, and the open/merged PR base is current/integrated respectively; otherwise fail closed. | `completion-close.test.mjs`; exact-head CI |
+| AC14 | Must | A safe base advance does not reject a reviewed candidate or include unrelated current-base PRDs in its validation. | Use the live PR base only when the admitted lane base is its ancestor, the PR base is an ancestor of the exact candidate, and the open/merged PR base is current/integrated respectively; otherwise fail closed. The computed test-input contract declares the owner module loaded by the closeout fixture. | `completion-close.test.mjs`, `test-impact.test.mjs`; exact-head CI |
 
 ### Demo skeleton
 
@@ -182,7 +184,7 @@ and do not copy merge logic.
 | Protected source verification | Existing free/FOSS capacity only; paid plans and overages are prohibited. | Exact provider quota and run evidence required for each effect. Pending checks add one bounded ordering observation; provider waits occur outside the process. | Unknown cost blocks the effect |
 | Projection or deployment | No automatic deployment or projection merge. | Separate source PR, authority, and deploy receipt if later requested. | Closed by default |
 
-Sprint target: 30 active minutes. Cap: 30 active minutes, 24 KiB changed text, four existing files
+Sprint target: 30 active minutes. Cap: 30 active minutes, 24 KiB changed text, five existing files
 and 350 added lines, no new runtime dependency, 16k model tokens. Runtime verification is bounded to
 2,048 files and 32 MiB. Manifest: at most 32 repositories and 64 KiB, with a
 five-minute execution pass. Load detailed lifecycle guidance only when
