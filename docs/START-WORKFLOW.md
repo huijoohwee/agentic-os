@@ -8,8 +8,8 @@ Every environment uses sibling `.worktrees/<repo>/<device>--<lane>`; this worksp
 For new lanes, reject `$CODEX_HOME/worktrees` and `AGENTIC_OS_WORKTREE_ROOT`; END can read legacy registrations.
 Keep dependencies and writable fixtures lane-local.
 Require repo-wide root and nested `.DS_Store` ignores.
-Routine work needs no mission; navigation never enrolls a task. END honors a lane-specific workflow when one is bound; an unbound routine lane stays standalone.
-Resume an open, unqueued PR with history intact. Scope expansion is explicit.
+Routine work needs no mission; navigation enrolls none. END uses bound workflows; unbound routines stand alone.
+Resume open unqueued PRs with history intact; expand scope explicitly.
 [Fleet rules](../guides/prd-tad-adr-mvp-gtm-fleet-registry.md#operator-rules).
 
 END closes listed lanes before new work; defer consumers. See
