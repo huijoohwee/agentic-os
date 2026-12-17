@@ -29,6 +29,8 @@ This joined record describes the evaluator implemented by scripts/agentic-os-rev
 
 Evidence references: source behavior and contract tests are present at agentic-os revision ce041f91524b8d89918de619182d69f2c20a387a in scripts/agentic-os-review-evaluate.mjs, src/local-review.mjs, and __tests__/model-providers.test.mjs. The passing test check for PR #917 at that source revision is run 49948839739. No operator dataset, real model profile, quality run, performance run, buyer interview, or deployment evidence is included.
 
+Shared-skill disposition: no-change — this lane adds a local evaluator and documentation only; no portable skill source changed.
+
 ## PRD — Problem, users, and outcome
 
 ### Problem statement
