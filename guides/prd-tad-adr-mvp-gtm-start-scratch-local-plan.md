@@ -97,9 +97,9 @@ owners remain unchanged.
 ## MVP and verification
 
 Scope: existing checkout admission, workflow planning validation, related
-operator/specification documents, and the regression fixtures. The CI fix also
-reserves the workspace-startup regression file for the committed `.DS_Store`
-policy. Budget: 15 existing paths, zero new
+operator/specification documents, and the regression fixtures. CI fixes cover
+the affected startup/adoption fixtures for the committed `.DS_Store` policy.
+Budget: 16 existing paths, zero new
 modules or dependencies, under 24 KiB, 25 active minutes, USD 0 spend. The
 START guide drops 43 bytes (1,551 to 1,508); the always-load total drops from
 36,149 to 36,106 bytes and remains below 40,960 B, as checked by

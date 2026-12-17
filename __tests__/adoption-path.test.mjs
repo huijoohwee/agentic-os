@@ -43,7 +43,7 @@ test('adoption-path: exercise the installed package in three unrelated repositor
     git('init', '--quiet', '--initial-branch=' + branch);
     git('config', 'user.email', 'adoption@example.invalid');
     git('config', 'user.name', 'Fixture Owner');
-    if (name !== 'no-manifest') writeFileSync(join(root, '.gitignore'), 'node_modules/\n');
+    writeFileSync(join(root, '.gitignore'), 'node_modules/\n.DS_Store\n');
     if (manifest) {
       writeFileSync(join(root, 'package.json'), JSON.stringify(manifest));
       writeFileSync(join(root, '.gitattributes'), 'check.cjs export-ignore\n');
