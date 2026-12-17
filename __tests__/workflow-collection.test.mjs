@@ -32,6 +32,15 @@ test('collection stores native lifecycle routes and measurement coverage in one 
  assert.equal(readFileSync(result.manifest,'utf8'),text);
 });
 
+test('END exact-ref lookup treats an unbound routine lane as standalone', t => {
+ const parent=realpathSync(mkdtempSync(join(tmpdir(),'workflow-standalone-end-'))),root=join(parent,'repo');mkdirSync(root);
+ t.after(()=>rmSync(parent,{recursive:true,force:true}));
+ execFileSync('git',['init','--quiet','--initial-branch=main'],{cwd:root,encoding:'utf8'});
+ const repository='github.com/example/standalone',ref='agent/device/standalone';
+ assert.equal(readSelectedWorkflow(root,repository,{ref,required:true,navigation:false}),null);
+ assert.throws(()=>readSelectedWorkflow(root,repository,{ref,required:true}),/blocked-workflow-selection-required/);
+});
+
 
 test('planning-bound startup captures one reusable root with no invented phase or production proof', t => {
  const parent=realpathSync(mkdtempSync(join(tmpdir(),'workflow-start-'))),root=join(parent,'repo');mkdirSync(root);

@@ -143,7 +143,7 @@ export function readSelectedWorkflow(root, repository, { input = null, required 
   const key = [ref && selectionKey(repository, 'ref', ref), worktreeId && selectionKey(repository, 'member', worktreeId)]
     .find(key => key && selection(root, key)) ?? (navigation ? 'agentic-os.workflowManifest' : null);
   const selected = key && selection(root, key);
-  if (!input && !selected) { if (required) fail('selection-required'); return null; }
+  if (!input && !selected) { if (required && navigation) fail('selection-required'); return null; }
   let path = resolve(input ?? selected), bytes = read(path, 32000), manifest = JSON.parse(bytes);
   const ownerKey = selectionKey(repository, 'owner', manifest.id), owner = selection(root, ownerKey);
   if (owner && resolve(owner) !== path) {
