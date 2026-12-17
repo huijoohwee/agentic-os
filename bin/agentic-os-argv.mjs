@@ -78,6 +78,7 @@ export function validateCommandArguments(command, argv) {
           ? `${command} auto requires exactly one of --ref or --target` : null);
       if (action !== 'plan') return `${command} requires plan, auto, apply, or sweep`;
       if (unified && mode === 'local-integrated') return required(['mode', 'ref', 'target', 'expected-head']);
+      if (unified && mode === 'local-archive') return required(['mode', 'ref', 'target', 'expected-head']);
       if (unified && mode === 'local-snapshot') return required(['mode', 'target', 'expected-head']);
       if (option(argv, 'ref') !== null) {
         if (!unified) return required(['ref'], ['recovery']);
