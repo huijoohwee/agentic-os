@@ -19,6 +19,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { git } from '../src/git.mjs';
+import { assertIgnoredProjectionSafe } from '../src/canonical-resources.mjs';
 import { installStagedEntries } from '../src/canonical-staging.mjs';
 import {
   CanonicalSyncError,
@@ -505,41 +506,42 @@ test('ignored leading-space collisions are rejected before recovery or overwrite
 test('root ignore additions are scoped to literal paths and unsafe drift preserves ignored bytes', (t) => {
   const rules = fixture({ dirty: false });
   t.after(() => rmSync(rules.dir, { recursive: true, force: true }));
-  rules.run(['config', 'core.excludesFile', join(rules.dir, '.git', 'empty-excludes')]);
-  writeFileSync(join(rules.dir, '.git', 'empty-excludes'), '');
-  rules.run(['switch', '--quiet', '--detach', 'origin/main']);
-  write(join(rules.dir, '.gitignore'), '.cache/\n/unrelated-local-data/\n');
-  rules.run(['add', '.gitignore']);
-  rules.run(['commit', '--quiet', '--message', 'add unrelated ignore rule']);
-  const safeTarget = rules.run(['rev-parse', 'HEAD']);
-  rules.run(['update-ref', 'refs/remotes/origin/main', safeTarget]);
-  rules.run(['switch', '--quiet', 'main']);
+  rules.run(['config', 'core.excludesFile', join(rules.dir, '.git', 'empty-excludes')]); writeFileSync(join(rules.dir, '.git', 'empty-excludes'), '');
+  const targetWithIgnore = (contents, message) => {
+    rules.run(['switch', '--quiet', '--detach', 'origin/main']);
+    if (contents === null) rules.run(['rm', '--quiet', '.gitignore']);
+    else { write(join(rules.dir, '.gitignore'), contents); rules.run(['add', '.gitignore']); }
+    rules.run(['commit', '--quiet', '--message', message]);
+    const target = rules.run(['rev-parse', 'HEAD']); rules.run(['update-ref', 'refs/remotes/origin/main', target]);
+    rules.run(['switch', '--quiet', 'main']);
+    return target;
+  };
+  const safeTarget = targetWithIgnore('.cache/\n/unrelated-local-data/\n', 'add unrelated ignore rule');
   write(join(rules.dir, '.cache', 'keep.bin'), 'owned ignored bytes\n');
   assert.equal(canonicalPlan(rules.dir).expectedTargetSha, safeTarget);
-  const assertBlocked = () => assert.throws(() => canonicalPlan(rules.dir),
-    (error) => reason(error, 'blocked-ignore-rules-drift'));
-
-  rules.run(['switch', '--quiet', '--detach', 'origin/main']);
-  write(join(rules.dir, '.gitignore'), '.cache/\n/unrelated-local-data/\n/.cache/\n');
-  rules.run(['add', '.gitignore']);
-  rules.run(['commit', '--quiet', '--message', 'add matching ignore rule']);
-  const matchingTarget = rules.run(['rev-parse', 'HEAD']);
-  rules.run(['update-ref', 'refs/remotes/origin/main', matchingTarget]);
-  rules.run(['switch', '--quiet', 'main']);
+  const assertBlocked = () => assert.throws(() => canonicalPlan(rules.dir), (error) => reason(error, 'blocked-ignore-rules-drift'));
+  targetWithIgnore('.cache/\n/unrelated-local-data/\n/.cache/\n', 'add matching ignore rule');
   assertBlocked();
-
-  rules.run(['switch', '--quiet', '--detach', 'origin/main']);
-  rules.run(['rm', '--quiet', '.gitignore']);
-  rules.run(['commit', '--quiet', '--message', 'remove ignore rules']);
-  const removedTarget = rules.run(['rev-parse', 'HEAD']);
-  rules.run(['update-ref', 'refs/remotes/origin/main', removedTarget]);
-  rules.run(['switch', '--quiet', 'main']);
+  targetWithIgnore(null, 'remove ignore rules');
   assertBlocked();
   assert.equal(readFileSync(join(rules.dir, '.cache', 'keep.bin'), 'utf8'), 'owned ignored bytes\n');
-  assert.equal(
-    rules.run(['for-each-ref', '--format=%(refname)', 'refs/agentic-os/recovery']),
-    '',
-  );
+  assert.equal(rules.run(['for-each-ref', '--format=%(refname)', 'refs/agentic-os/recovery']), '');
+  rules.run(['config', '--unset', 'core.excludesFile']);
+  const names = ['HOME', 'XDG_CONFIG_HOME'], previous = Object.fromEntries(names.map((name) => [name, process.env[name]]));
+  const globalRoot = mkdtempSync(join(tmpdir(), 'agentic-os-global-ignore-')); t.after(() => rmSync(globalRoot, { recursive: true, force: true }));
+  const globalConfig = join(globalRoot, '.gitconfig'), globalIgnore = join(globalRoot, 'global-ignore'), isolatedXdg = join(globalRoot, 'xdg');
+  mkdirSync(isolatedXdg); writeFileSync(globalConfig, '');
+  const blob = (body) => ({ mode: '100644', type: 'blob', oid: rules.run(['hash-object', '-w', '--stdin'], { input: body }), size: Buffer.byteLength(body) });
+  const localTree = new Map([['.gitignore', blob('node_modules/\n.local-plans/\n')]]), targetTree = new Map([['.gitignore', blob('node_modules/\n.DS_Store\n.local-plans/\n')]]);
+  const ignored = ['node_modules/', '.local-plans/'];
+  const assertProjectionSafe = () => assertIgnoredProjectionSafe(localTree, targetTree, ignored, rules.dir);
+  Object.assign(process.env, { HOME: globalRoot, XDG_CONFIG_HOME: isolatedXdg });
+  try {
+    assert.throws(assertProjectionSafe, (error) => error.code === 'ignore-rules-drift');
+    writeFileSync(globalIgnore, '.DS_Store\n'); writeFileSync(globalConfig, `[core]\n\texcludesFile = ${globalIgnore}\n`); assert.doesNotThrow(assertProjectionSafe);
+  } finally {
+    for (const [name, value] of Object.entries(previous)) if (value === undefined) delete process.env[name]; else process.env[name] = value;
+  }
 });
 
 test('dirty apply retains a distinct copy receipt and has no target, index, or branch effects', (t) => {
