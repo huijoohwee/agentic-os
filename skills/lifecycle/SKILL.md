@@ -1,6 +1,6 @@
 ---
-name: lifecycle
-description: Use when opening, checking, publishing or closing a scoped Agentic OS change, or recovering from a refused lane transition.
+name: "lifecycle"
+description: "Use when opening, checking, publishing or closing a scoped Agentic OS change, or recovering from a refused lane transition."
 ---
 
 # Work in a lifecycle lane
