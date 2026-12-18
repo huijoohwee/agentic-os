@@ -312,24 +312,18 @@ test('END combines selected effects, keeps receipts separate, and leaves product
   f.calls.length = 0; assert.equal(await runAuthorizedCloseout(f.input), 0);
   assert.deepEqual(f.calls, ['classify', 'release']); // Native release is idempotent; local receipts never authorize skipping proof.
 });
-test('cleanup-only GitHub END records no-change without requiring a Skills refresh or Dev release policy', async () => {
-  const head = 'a'.repeat(40), closeoutPrd = { disposition: 'no-change', detail: 'no reusable skill changed' };
-  const events = []; let cleaned = false, summary;
+test('cleanup-only END does not require a shared skill disposition or Skills proof', async () => {
+  const head = 'a'.repeat(40), events = []; let cleaned = false;
   const observe = () => ({ ref: REF, head, reviewHead: head, reviewState: 'MERGED', canonicalCurrent: true,
-    sourceComplete: true, mounted: !cleaned, clean: true, cleanupSatisfied: cleaned, closeoutPrd });
-  const blocked = await runAuthorizedCloseout({ ref: REF, expectedHead: head, effects: ['cleanup'], stopped: true,
-    observe, integrate() {}, cleanup: () => assert.fail('cleanup requires Skills proof'), out: line => { summary = JSON.parse(line); } });
-  assert.equal(blocked, 2); assert.equal(summary.nextAction, 'verify-skills-refresh');
+    sourceComplete: true, mounted: !cleaned, clean: true, cleanupSatisfied: cleaned, closeoutPrd: { disposition: 'updated' } });
   const code = await runAuthorizedCloseout({ ref: REF, expectedHead: head, effects: ['cleanup'], stopped: true,
-    observe, integrate() {}, verifySkills: () => { events.push('proof'); return { disposition: { kind: 'no-change' } }; },
-    cleanup: () => { events.push('cleanup'); cleaned = true; return { code: 0, receipt: { quarantined: head } }; },
-    readReceipt: async () => null, saveReceipt: name => { if (name === 'shared-skill-disposition') events.push(name); },
-    release: () => ({ released: true }) });
-  assert.equal(code, 0); assert.deepEqual(events, ['proof', 'shared-skill-disposition', 'cleanup']);
+    observe, integrate() {}, verifySkills: () => assert.fail('generic END must not verify Skills'), cleanup: () => { events.push('cleanup'); cleaned = true; return { code: 0, receipt: { quarantined: head } }; },
+    readReceipt: async () => null, saveReceipt() {}, release: () => ({ released: true }) });
+  assert.equal(code, 0); assert.deepEqual(events, ['cleanup']);
 });
-test('GitHub END wires shared Skills proof for every repository and keeps Dev verification optional', () => {
+test('GitHub END keeps Dev verification optional and has no shared Skills gate', () => {
   const source = readFileSync(new URL('../bin/agentic-os-completion-close.mjs', import.meta.url), 'utf8');
-  assert.match(source, /verifySkills:\s*\(state, wait\) => verifySharedSkillsCloseout/u);
+  assert.doesNotMatch(source, /verifySharedSkillsCloseout|verifyCloseoutPrd/u);
   assert.match(source, /verifyDev:\s*hasDevReleasePolicy\(profile\.repository\)/u);
 });
 test('END timing diagnostics count observed stages without changing effects or receipts', async () => {
@@ -408,7 +402,7 @@ for (const autonomous of [false, true]) test(`native END binds its plan, merges 
   const { execFileSync } = await import('node:child_process');
   const source = (await import('node:url')).fileURLToPath(new URL('..', import.meta.url)).replace(/\/$/u, '');
   const { runCoreCloseout } = await import(`${source}/bin/agentic-os-completion-close.mjs`);
-  const { closeoutPrdBase } = await import(`${source}/lib/dev-release.mjs`);
+  const { verifyCloseoutReviewBase } = await import(`${source}/lib/dev-release.mjs`);
   const { createRepositoryProfile } = await import(`${source}/src/governance.mjs`);
   const store = await import(`${source}/src/lane-records.mjs`);
   const { integrationProof } = await import(`${source}/src/patch-identity.mjs`);
@@ -440,7 +434,7 @@ for (const autonomous of [false, true]) test(`native END binds its plan, merges 
     writeFileSync(join(lane, planningPath), `${planning}\nShared-skill disposition: no-change — fixture has no reusable portable skill change\n`);
     git(lane, 'add', 'business.md', planningPath); git(lane, 'commit', '--quiet', '-m', 'change'); const staleHead = git(lane, 'rev-parse', 'HEAD'), unrelatedPrd = 'prd-tad-adr-mvp-gtm-unrelated.md'; writeFileSync(join(root, unrelatedPrd), `${planning}\nShared-skill disposition: no-change — unrelated protected plan change\n`);
     git(root, 'add', unrelatedPrd); git(root, 'commit', '--quiet', '-m', 'advance protected base'); const currentBase = git(root, 'rev-parse', 'HEAD'); git(root, 'push', '--quiet', bare, 'main'); git(root, 'update-ref', 'refs/remotes/origin/main', currentBase);
-    assert.throws(() => closeoutPrdBase({ number: 1, state: 'open', head: { sha: staleHead, repo: { full_name: 'example/core' } }, base: { sha: currentBase, ref: 'main', repo: { full_name: 'example/core' } } }, { repository: 'example/core', protectedBranch: 'main', expectedNumber: 1, expectedHead: staleHead, laneBase: base, currentBase, cwd: root }), { reason: 'blocked-closeout-prd-base' });
+    assert.throws(() => verifyCloseoutReviewBase({ number: 1, state: 'open', head: { sha: staleHead, repo: { full_name: 'example/core' } }, base: { sha: currentBase, ref: 'main', repo: { full_name: 'example/core' } } }, { repository: 'example/core', protectedBranch: 'main', expectedNumber: 1, expectedHead: staleHead, laneBase: base, currentBase, cwd: root }), { reason: 'blocked-closeout-review-base' });
     git(lane, 'merge', '--quiet', '--no-edit', 'main');
     const head = git(lane, 'rev-parse', 'HEAD'); git(root, 'push', '--quiet', bare, ref);
     store.put({ ...store.newRecord({ ref, device: 'device', scope: 'core-e2e', base: 'refs/remotes/origin/main', baseSha: base, worktree: lane, writePaths: ['business.md', planningPath] }), state: 'published', head, pr: 1 }, root);
@@ -486,7 +480,6 @@ for (const autonomous of [false, true]) test(`native END binds its plan, merges 
     assert.equal(JSON.parse(readFileSync(statePath)).merges, 1);
   } finally { process.env.PATH = oldPath; rmSync(parent, { recursive: true, force: true }); }
 });
-
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';

@@ -73,3 +73,9 @@ with a live runtime observation:
   session (or live behavior bypasses declared contracts), record `spec-versus-runtime drift` rather
   than smoothing over the discrepancy; when runtime execution could not be exercised safely, record
   an explicit `unresolved` or `partial` unknown naming the missing probe.
+
+## Reconstruction parity
+
+A rebuilt behavior is `confirmed` only after it matches the original's observed outputs on a
+declared input set. State the set size and sampling rule first. Log each mismatch as drift and keep
+the claim `inferred`. Matching a single input never confirms a rebuild.

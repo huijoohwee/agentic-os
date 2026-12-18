@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /** Provider-authenticated closeout and native zero-candidate lane quarantine. */
 import { realpathSync, mkdirSync, readdirSync } from 'node:fs'; import { join } from 'node:path'; import { pathToFileURL } from 'node:url'; import { TextDecoder } from 'node:util';
-import { runAuthorizedCloseout, hasDevReleasePolicy, verifyDevRelease, verifyAutonomousMergeProtection, verifyCloseoutPrd, closeoutPrdBase } from '../lib/dev-release.mjs'; import { verifySharedSkillsCloseout } from '../lib/shared-skills-closeout.mjs';
+import { runAuthorizedCloseout, hasDevReleasePolicy, verifyDevRelease, verifyAutonomousMergeProtection, verifyCloseoutReviewBase } from '../lib/dev-release.mjs';
 export { runAuthorizedCloseout };
 import { canonicalJson, governanceDigest } from '../src/governance.mjs';
 import { repoRoot, currentBranch, headSha, isAncestor, observeGit, decodeNulFields, worktreeInventory, acquireOperationLock, finishOperationLock, commonDir, fetch as gitFetch } from '../src/git.mjs';
@@ -186,7 +186,7 @@ export async function runCoreCloseout({ root, argv, policy, profile, integrate, 
         if (effects.length !== 1 || effects[0] !== 'cleanup') fail('blocked-closeout-inherited-review-effects', 'An inherited predecessor review authorizes cleanup only; select --effects=cleanup');
         reviewRef = prior.ref; observed = observeGitHubReview({ ref: reviewRef, expectedHead, profile, cwd: root }); inheritedReview = true; }
       if (!observed.sourceHeadBound) fail('blocked-closeout-preflight-review', `${observed.reason}; bind the exact lane review before END; no effects attempted`); if (get(reviewRef, root)?.pr !== observed.review.number) fail('blocked-closeout-review', 'Cached PR identity differs from the live exact-head review');
-      const closeoutPrd = verifyCloseoutPrd({ baseRevision: closeoutPrdBase(gh(['api', `repos/${repository}/pulls/${get(reviewRef, root)?.pr}`, '--hostname', 'github.com'], { cwd: root }), { repository, protectedBranch: policy.protectedBranch, expectedNumber: get(reviewRef, root)?.pr, expectedHead, laneBase: get(reviewRef, root)?.baseSha, currentBase: headSha(profile.canonical.remoteRef, root), cwd: root }), head: expectedHead, cwd: root }, (cwd, ...args) => observeGit(args, { cwd }));
+      verifyCloseoutReviewBase(gh(['api', `repos/${repository}/pulls/${get(reviewRef, root)?.pr}`, '--hostname', 'github.com'], { cwd: root }), { repository, protectedBranch: policy.protectedBranch, expectedNumber: get(reviewRef, root)?.pr, expectedHead, laneBase: get(reviewRef, root)?.baseSha, currentBase: headSha(profile.canonical.remoteRef, root), cwd: root });
       const status = inspectCompletionStatus(root, ref, policy, profile, { cleanupReceipt: journal.read('cleanup'), allowUntrackedCanonical: true });
       if (status.lane.head !== expectedHead || observed.review.headRefOid !== expectedHead) fail('blocked-closeout-head-drift', 'Lane or review changed after selection');
       if (inheritedReview && (observed.review.state !== 'MERGED' || observed.review.headRefName !== reviewRef || !status.closeout.canonicalCurrent || status.closeout.sourceIntegrated !== true || status.lane.mounted !== true || status.lane.clean !== true)) fail('blocked-closeout-inherited-review-integration', 'Inherited review requires its exact merged predecessor head and a clean, currently integrated successor');
@@ -200,11 +200,10 @@ export async function runCoreCloseout({ root, argv, policy, profile, integrate, 
       }
       return { ref, pr: observed.review.number, revision: status.canonicalRevision, head: status.lane.head, reviewHead: observed.review.headRefOid, reviewState: observed.review.state,
         canonicalCurrent: status.closeout.canonicalCurrent, mounted: status.lane.mounted, clean: status.lane.clean, cleanupSatisfied: status.closeout.cleanupSatisfied,
-        sourceComplete: status.closeout.sourceState === 'source_complete', deliveryState: status.closeout.deliveryState, closeoutPrd };
+        sourceComplete: status.closeout.sourceState === 'source_complete', deliveryState: status.closeout.deliveryState };
     };
     const capture = callback => line => { const value = JSON.parse(line); callback(value); out(line); };
     result = await runAuthorizedCloseout({ ref, expectedHead, effects, stopped: flag(argv, 'stopped'), authorityHead: option(argv, 'authority-head'), timeoutMs: Number(option(argv, 'timeout-ms') ?? 0), onStageMetric: flag(argv, 'timings') ? metric => err(JSON.stringify(metric)) : undefined,
-      verifySkills: (state, wait) => verifySharedSkillsCloseout({ closeoutPrd: state.closeoutPrd, cwd: root }, { ...wait, read: (path, cwd) => gh(['api', path, '--hostname', 'github.com'], { cwd }) }),
       verifyDev: hasDevReleasePolicy(profile.repository) ? (state, wait) => verifyDevRelease({
         repository: profile.repository.replace(/^github\.com\//u, ''), revision: state.revision, pr: state.pr,
         expectedHead, requiredChecks: profile.requiredChecks, cwd: root,

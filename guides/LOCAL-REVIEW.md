@@ -97,7 +97,8 @@ or invalid artifacts return a typed refusal without invoking a model.
 
 ## Runtime and limits
 
-The reference adapter runs [MLX-VLM](https://github.com/Blaizzy/mlx-vlm) only on Apple Silicon macOS.
+The reference adapter is loaded only when the caller passes no `adapter`; a load failure refuses with
+`reference-adapter-unavailable`. It runs [MLX-VLM](https://github.com/Blaizzy/mlx-vlm) only on Apple Silicon macOS.
 It loads the verified local model directory, sets Hugging Face offline and telemetry-off flags, and
 starts under a macOS sandbox that denies network access and filesystem writes outside a temporary
 cache directory. The `sandbox-exec(1)` command used for this boundary is deprecated by macOS; the
