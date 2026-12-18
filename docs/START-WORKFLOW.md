@@ -3,8 +3,8 @@
 External artifacts alone need no Git lane or END.
 Run `npm run lane -- <scope> --write=<paths> [--plan=<PRD-path>]` from canonical.
 Edit only in the registered checkout printed by START.
-Every environment uses sibling `.worktrees/<repo>/<device>--<lane>`; this workspace root is
-`/Users/huijoohwee/Documents/GitHub/.worktrees`.
+Every environment uses sibling `.worktrees/<repo>/<device>--<lane>`; the root is
+`join(dirname(root), '.worktrees', repo)` beside the canonical checkout.
 For new lanes, reject `$CODEX_HOME/worktrees` and `AGENTIC_OS_WORKTREE_ROOT`; END can read legacy registrations.
 Keep dependencies and writable fixtures lane-local.
 Require repo-wide root and nested `.DS_Store` ignores.

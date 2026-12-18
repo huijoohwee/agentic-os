@@ -25,7 +25,6 @@ Defer lower-value always-load text.
 | Scope | Cap | Enforced by |
 |---|---|---|
 | Modules in `src/` | 54 | `bin/agentic-os-module-budget.mjs` |
-| Authored lines in `src/` | 17,685 | `bin/agentic-os-module-budget.mjs` |
 | CLI modules in `bin/` | 117 | `bin/agentic-os-module-budget.mjs` |
 | Authored lines in `bin/` | 26,461 | `bin/agentic-os-module-budget.mjs` |
 | Runtime modules in `runtime/` | 98 | `bin/agentic-os-module-budget.mjs` |

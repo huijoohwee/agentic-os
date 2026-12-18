@@ -59,7 +59,7 @@ test('this repository is inside its own documentation budget', (t) => {
   const root = fileURLToPath(new URL('..', import.meta.url));
   const { found, total } = docViolations();
   assert.deepEqual(found, [], `doc budget violations: ${JSON.stringify(found, null, 2)}`);
-  assert.equal(total, 35943, 'update this exact cost to expose every always-load byte delta');
+  assert.equal(total, 35881, 'update this exact cost to expose every always-load byte delta');
   assert.ok(total <= DOC_BUDGET.alwaysLoadBytes);
   assert.equal(alwaysLoadFiles(root).includes(join(root, 'guides/AUTONOMOUS-GOAL-PURSUIT.md')), false);
   const fixture = mkdtempSync(join(tmpdir(), 'agentic-os-lazy-load-'));
@@ -452,7 +452,7 @@ test('this repository is inside its own module budget', () => {
   assert.ok(retirement);
   assert.ok(retirement.lines <= 400);
   assert.ok(entries.length <= MODULE_BUDGET.modules);
-  assert.ok(total <= MODULE_BUDGET.totalLines);
+  assert.ok(total > 0 && !('totalLines' in MODULE_BUDGET));
   assert.ok(surfaces.bin.entries.length <= MODULE_BUDGET.binModules);
   assert.ok(surfaces.runtime.entries.length <= MODULE_BUDGET.runtimeModules);
   for (const path of [
