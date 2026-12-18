@@ -12,10 +12,11 @@ import { ensureRepositoryTrust } from '../src/git-repository.mjs';
 import { CACHE_LIMITS, load, newRecord, put, save } from '../src/lane-records.mjs';
 import { observeQuarantineManifest } from '../src/cleanup-manifest.mjs';
 import { applyQuarantineRetirement, createRetirementOpenReaderProbe, planQuarantineRetirement } from '../bin/agentic-os-cleanup-user.mjs';
-import { applyUnpublishedLaneAbandonment, planUnpublishedLaneAbandonment } from '../bin/agentic-os-lane-abandon.mjs';
+import { applyLaneAbandonment, planLaneAbandonment, closedLaneReviewBinding, laneAbandonmentAuthorization } from '../bin/agentic-os-lane-abandon.mjs';
 import { deriveCloseoutVerdict, inspectCompletionStatus } from '../bin/agentic-os-completion-status.mjs';
 import { applyLaneRebind, planLaneRebind } from '../bin/agentic-os-admission.mjs';
 import { trustedRepositoryProfile } from '../bin/agentic-os-auxiliary.mjs';
+import { validateCommandArguments } from '../bin/agentic-os-argv.mjs';
 
 const NOW = Date.parse('2026-10-11T00:05:00Z');
 const g = (root, ...args) => execFileSync('git', args, { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
@@ -157,11 +158,11 @@ test('retirement reader probe catches process working directories and fails clos
 });
 
 test('unpublished abandonment archives dirty projection and registration without changing refs or objects', (t) => {
-  const state = unpublishedDirtyLane(t), plan = planUnpublishedLaneAbandonment({ cwd: state.root, ref: state.ref,
+  const state = unpublishedDirtyLane(t), plan = planLaneAbandonment({ cwd: state.root, ref: state.ref,
     reason: 'Obsolete unpublished scratch source; reviewed successor already carries the feature.', now: () => NOW,
     publicationCheck: state.publicationCheck });
   const refsBefore = g(state.root, 'for-each-ref', '--format=%(refname) %(objectname)'), objectsBefore = g(state.root, 'cat-file', '--batch-all-objects', '--batch-check=%(objectname)');
-  const receipt = applyUnpublishedLaneAbandonment(plan, { cwd: state.root,
+  const receipt = applyLaneAbandonment(plan, { cwd: state.root,
     authorization: `agentic-os:unpublished-lane-abandonment:${plan.planDigest}`, stopped: true,
     now: () => NOW + 1000, probe: () => {}, publicationCheck: state.publicationCheck });
   assert.equal(receipt.sourceAbandoned, true); assert.equal(receipt.sourceIntegrated, false); assert.equal(receipt.sourceSuperseded, false);
@@ -179,11 +180,11 @@ test('unpublished abandonment archives dirty projection and registration without
 });
 
 test('unpublished abandonment binds the live branch head for legacy active records without one', t => {
-  const state = unpublishedDirtyLane(t, { recordHead: false }), plan = planUnpublishedLaneAbandonment({ cwd: state.root,
+  const state = unpublishedDirtyLane(t, { recordHead: false }), plan = planLaneAbandonment({ cwd: state.root,
     ref: state.ref, reason: 'Retain this exact unpublished lane for later recovery.', now: () => NOW,
     publicationCheck: state.publicationCheck });
   assert.equal(plan.head, state.head);
-  const receipt = applyUnpublishedLaneAbandonment(plan, { cwd: state.root,
+  const receipt = applyLaneAbandonment(plan, { cwd: state.root,
     authorization: `agentic-os:unpublished-lane-abandonment:${plan.planDigest}`, stopped: true,
     now: () => NOW + 1000, probe: () => {}, publicationCheck: state.publicationCheck });
   assert.equal(receipt.sourceAbandoned, true);
@@ -192,11 +193,11 @@ test('unpublished abandonment binds the live branch head for legacy active recor
 });
 
 test('unpublished abandonment refuses dirty-byte drift before the quarantine effect', (t) => {
-  const state = unpublishedDirtyLane(t), plan = planUnpublishedLaneAbandonment({ cwd: state.root, ref: state.ref,
+  const state = unpublishedDirtyLane(t), plan = planLaneAbandonment({ cwd: state.root, ref: state.ref,
     reason: 'Obsolete unpublished scratch source; reviewed successor already carries the feature.', now: () => NOW,
     publicationCheck: state.publicationCheck });
   writeFileSync(join(state.target, 'tracked.txt'), 'changed after the archive plan\n');
-  assert.throws(() => applyUnpublishedLaneAbandonment(plan, { cwd: state.root,
+  assert.throws(() => applyLaneAbandonment(plan, { cwd: state.root,
     authorization: `agentic-os:unpublished-lane-abandonment:${plan.planDigest}`, stopped: true,
     now: () => NOW + 1000, probe: () => {}, publicationCheck: state.publicationCheck }), error => error.reason === 'blocked-lane-abandonment-recovery-drift');
   assert.equal(existsSync(state.target), true); assert.equal(g(state.root, 'rev-parse', `refs/heads/${state.ref}`), state.head);
@@ -225,11 +226,11 @@ test('mounted rebind repairs only the selected cache path before abandonment', t
   assert.deepEqual(load(state.root).lanes[state.staleRef], occupantBefore);
   assert.equal(g(state.root, 'for-each-ref', 'refs/heads', '--format=%(refname) %(objectname)'), refsBefore);
 
-  const archivePlan = planUnpublishedLaneAbandonment({ cwd: state.root, ref: state.ref,
+  const archivePlan = planLaneAbandonment({ cwd: state.root, ref: state.ref,
     reason: 'Close obsolete unpublished work while preserving its recovery archive.', now: () => NOW,
     publicationCheck: state.publicationCheck });
   const cacheBefore = g(state.root, 'rev-parse', 'refs/agentic-os/cache/lanes-v1');
-  const receipt = applyUnpublishedLaneAbandonment(archivePlan, { cwd: state.root,
+  const receipt = applyLaneAbandonment(archivePlan, { cwd: state.root,
     authorization: `agentic-os:unpublished-lane-abandonment:${archivePlan.planDigest}`, stopped: true,
     now: () => NOW + 1000, probe: () => {}, publicationCheck: state.publicationCheck });
   assert.equal(receipt.sourceAbandoned, true);
@@ -435,4 +436,46 @@ test('cleanup CLI routes the nested retire command to its exact argument grammar
     cwd: state.root, stdio: ['ignore', 'pipe', 'pipe'],
   }), error => /retirement-arguments/u.test(error.stderr.toString())
     && !/blocked-invalid-arguments/u.test(error.stderr.toString()));
+});
+
+
+test('closed review abandonment preserves the exact published lane and rejects review drift', t => {
+  const state = unpublishedDirtyLane(t), record = { ...load(state.root).lanes[state.ref], state: 'published', head: state.head, pr: 10 };
+  put(record, state.root);
+  writeFileSync(join(state.root, 'local-notes.txt'), 'unrelated canonical bytes\n');
+  const repository = 'example/repository', closedAt = '2026-10-11T00:00:00.000Z';
+  const pull = { number: 10, state: 'closed', merged: false, closed_at: closedAt,
+    head: { sha: state.head, ref: state.ref, repo: { full_name: repository } },
+    base: { ref: 'main', repo: { full_name: repository } } };
+  const input = { pull, record, ref: state.ref, repository, remoteHead: state.head, baseBranch: 'main' };
+  const closed = closedLaneReviewBinding(input);
+  assert.deepEqual(closed, { number: 10, closedAt });
+  for (const changed of [{ ...input, remoteHead: 'a'.repeat(40) },
+    { ...input, pull: { ...pull, state: 'open' } }, { ...input, pull: { ...pull, merged: true } },
+    { ...input, pull: { ...pull, head: { ...pull.head, ref: 'other' } } }])
+    assert.throws(() => closedLaneReviewBinding(changed));
+  const publicationCheck = () => closed;
+  const plan = planLaneAbandonment({ cwd: state.root, ref: state.ref, closedOnly: true,
+    reason: 'Owner ended the closed review and retained its source.', now: () => NOW, publicationCheck });
+  assert.throws(() => applyLaneAbandonment(plan, { cwd: state.root, stopped: true,
+    authorization: laneAbandonmentAuthorization(plan), now: () => NOW + 1000, probe: () => {},
+    publicationCheck: () => ({ ...closed, number: 11 }) }), /closed review changed/);
+  const receipt = applyLaneAbandonment(plan, { cwd: state.root, stopped: true,
+    authorization: laneAbandonmentAuthorization(plan), now: () => NOW + 1000, probe: () => {}, publicationCheck });
+  assert.equal(receipt.sourceAbandoned, true); assert.equal(receipt.sourceIntegrated, false);
+  assert.equal(g(state.root, 'rev-parse', `refs/heads/${state.ref}`), state.head);
+  assert.equal(readFileSync(join(receipt.projectionPath, 'tracked.txt'), 'utf8'), 'dirty tracked bytes\n');
+  assert.equal(readFileSync(join(state.root, 'local-notes.txt'), 'utf8'), 'unrelated canonical bytes\n');
+  const status = inspectCompletionStatus(state.root, state.ref, { protectedBranch: 'main' },
+    trustedRepositoryProfile(state.root).profile, { allowUntrackedCanonical: true });
+  assert.equal(status.closeout.sourceDisposition, 'abandoned'); assert.equal(status.closeout.cleanupSatisfied, true);
+});
+
+test('closed-review END requires explicit stopped cleanup without merge authority', () => {
+  const args = ['complete-adlc', '--apply', '--ref=agent/device/closed', '--abandon-closed'];
+  const validate = extra => validateCommandArguments('release-common', [...args, ...extra]);
+  assert.match(validate([]), /stopped/u);
+  assert.equal(validate(['--stopped']), null);
+  assert.match(validate(['--stopped', '--authority-head=' + 'a'.repeat(40)]), /no merge authority/u);
+  assert.match(validate(['--stopped', '--effects=merge']), /default END/u);
 });

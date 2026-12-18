@@ -12,7 +12,7 @@ import { DELIVERY_DISPOSITION_SET_PATH, bindIntegrationOperationReceipt, bindRet
   validateDeliveryDispositionSet } from '../src/completion.mjs';
 import { LEGACY_WORKTREE_CLEANUP_RECEIPT_SCHEMA, WORKTREE_CLEANUP_RECEIPT_SCHEMA,
   validateWorktreeCleanupReceipt } from '../src/cleanup-records.mjs';
-import { observeUnpublishedLaneAbandonment } from './agentic-os-lane-abandon.mjs'; import { bindLocalRemote, observeLocalIntegration } from '../src/local-provider.mjs';
+import { observeLaneAbandonment } from './agentic-os-lane-abandon.mjs'; import { bindLocalRemote, observeLocalIntegration } from '../src/local-provider.mjs';
 const AUTHORITY_POLICY = '.github/adlc-authority-policy.json', TRANSITION_POLICY = '.agentic-os/github-transition-policy.json', AUTHORITY_WORKFLOW = '.github/workflows/adlc-authority.yml', TRANSITION_WORKFLOW = '.github/workflows/adlc-transition.yml';
 const read = (cwd, args) => observeGit(args, { cwd, allowFail: true, maxBuffer: 131072 }), committed = (root, revision, path) => observeGit(['show', `${revision}:${path}`], { cwd: root, allowFail: true, raw: true, encoding: 'utf8', maxBuffer: 131072 });
 export const retirementReviewLocator = (repository, laneRecord, preservationReceipt) => {
@@ -170,7 +170,7 @@ export function inspectCompletionStatus(root, ref, policy, profile, { successor 
   const registrations = worktrees(root), lane = registrations.find(entry => entry.branch === ref) ?? null,
     laneHead = headSha(`refs/heads/${ref}`, root), laneRecord = getLaneRecord(ref, root), lineage = successorLineage(laneRecord), branchDisposition = observeBranchDisposition(root, ref, laneHead, profile);
   const lanePath = lane?.path ?? null, laneMounted = lanePath !== null, laneClean = laneMounted ? read(lanePath, ['status', '--porcelain', '--untracked-files=all']) === '' : null, recoveryDisposition = laneRecord?.recovery?.disposition, retainedPath = (() => { try { return realpathSync(laneRecord?.worktree); } catch { return null; } })(), retainedRegistration = registrations.find(entry => entry.path === retainedPath) ?? null, retainedHead = retainedRegistration ? headSha('HEAD', retainedRegistration.path) : null, retainedClean = Boolean(retainedRegistration && read(retainedRegistration.path, ['status', '--porcelain', '--untracked-files=all']) === ''), retainedCheckout = retainedRegistration ? { path: retainedRegistration.path, branch: retainedRegistration.branch, head: retainedHead, clean: retainedClean } : null;
-  const abandonmentReceipt = laneHead && !laneMounted ? observeUnpublishedLaneAbandonment(root, ref, laneHead, laneRecord, profile) : null;
+  const abandonmentReceipt = laneHead && !laneMounted ? observeLaneAbandonment(root, ref, laneHead, laneRecord, profile) : null;
   const quarantineProfile = quarantines(profile), quarantineObserved = Boolean(laneHead) && !laneMounted
     && (Boolean(abandonmentReceipt) || cleanupObserved(root, ref, laneHead, laneRecord, cleanupReceipt, profile)), cleanupDisposition = cleanupReceipt?.result === 'removed-clean' ? 'removed-clean' : 'quarantined', discardedEvidence = Boolean(laneHead) && !laneMounted && cleanupReceipt?.schema === 'agentic-os/quarantine-retirement-receipt/v2' ? observeDiscardedQuarantineEvidence(root, ref, laneHead, cleanupReceipt.coordinate, { originalReceipt: cleanupReceipt }) : null;
   const reservationReleased = laneRecord?.state === 'integrated' && Array.isArray(laneRecord?.writePaths) && laneRecord.writePaths.length === 0;
