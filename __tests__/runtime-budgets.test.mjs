@@ -168,16 +168,17 @@ test('lazy-doc numbers that restate exported code limits match the code', (t) =>
 test('the portable runtime system prompt is exact and within its native byte contract', () => {
   const root = fileURLToPath(new URL('..', import.meta.url));
   const bytes = readFileSync(join(root, 'guides/SYSTEM-PROMPT-RUNTIME.md'));
-  assert.equal(bytes.byteLength, 991, 'update this exact cost to expose every prompt byte delta');
+  assert.equal(bytes.byteLength, 1_000, 'update this exact cost to expose every prompt byte delta');
   assert.ok(bytes.byteLength <= 1_000);
   const prompt = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
-  assert.equal([...prompt].length, 979);
+  assert.ok(prompt.includes('interoperability'));
+  assert.equal([...prompt].length, 988);
   assert.ok([...prompt].length <= 1_000);
   assert.ok(prompt.split('\n').every((line) => [...line].length <= DOC_BUDGET.maxLineChars));
   assert.equal(bytes.includes(0x0d), false);
   assert.equal(bytes.at(-1), 0x0a);
   assert.equal(createHash('sha256').update(bytes).digest('hex'),
-    '9551eb81e70c2d1a084cfbdc99e4295b6e389826612eff4df2abb3b8a4cfb059');
+    '9245e64c226254ae1ab5f898bb99c02525e1a65559df9636bc5a448dcb3b07d1');
 });
 
 test('ADLC binds lean time-to-production, budgets, and diff-only integration at every runtime boundary', () => {
