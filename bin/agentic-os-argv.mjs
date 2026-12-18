@@ -42,7 +42,7 @@ function exact(argv, {
 function progressiveArguments(argv, directoryRequired = false) {
   if (flag(argv, 'apply')) {
     const error = exact(argv, { min: 1, max: 1, options: ['ref', 'expected-head', 'effects', 'authority-head', 'timeout-ms', 'cleanup-disposition'],
-      flags: ['apply', 'stopped', 'timings'], requiredOptions: ['ref'] });
+      flags: ['apply', 'stopped', 'timings', 'abandon-closed'], requiredOptions: ['ref'] });
     if (error) return error;
     const selectedEffects = option(argv, 'effects') ?? 'end', effects = selectedEffects === 'end' ? ['merge', 'sync', 'cleanup'] : selectedEffects.split(','), expectedHead = option(argv, 'expected-head'), timeout = option(argv, 'timeout-ms');
     if (!isLaneRef(option(argv, 'ref')) || expectedHead !== null && !/^[a-f0-9]{40}$/u.test(expectedHead)
@@ -51,6 +51,7 @@ function progressiveArguments(argv, directoryRequired = false) {
       return 'apply requires one exact lane and unique merge,sync,cleanup effects (or effects=end)';
     if (option(argv, 'cleanup-disposition') !== null && (!['quarantine', 'remove-clean'].includes(option(argv, 'cleanup-disposition')) || !effects.includes('cleanup'))) return ['quarantine', 'remove-clean'].includes(option(argv, 'cleanup-disposition')) ? '--cleanup-disposition requires the cleanup effect' : '--cleanup-disposition must be quarantine or remove-clean';
     if (option(argv, 'authority-head') !== null && expectedHead !== null && option(argv, 'authority-head') !== expectedHead) return 'authority-head must match expected-head';
+    if (flag(argv, 'abandon-closed') && (selectedEffects !== 'end' || option(argv, 'authority-head') !== null || option(argv, 'cleanup-disposition') !== null)) return '--abandon-closed requires default END effects and no merge authority';
     return effects.includes('cleanup') && !flag(argv, 'stopped') ? 'cleanup effect requires --stopped' : null;
   }
   const error = exact(argv, { min: 1, max: 1, options: ['worktrees', 'timeout-ms', 'ref'], flags: ['cleanup', 'stopped', 'timings'], requiredOptions: directoryRequired ? ['worktrees'] : [] }); if (error) return error; if (flag(argv, 'timings')) return '--timings requires --apply';

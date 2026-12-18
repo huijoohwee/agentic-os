@@ -167,6 +167,37 @@ export async function runCoreCloseout({ root, argv, policy, profile, integrate, 
   const ref = option(argv, 'ref'), expectedHead = option(argv, 'expected-head') ?? get(ref, root)?.head, selectedEffects = option(argv, 'effects') ?? 'end', effects = selectedEffects === 'end' ? ['merge', 'sync', 'cleanup'] : selectedEffects.split(',');
   if (!isLaneRef(ref) || !sha(expectedHead) || currentBranch(root) !== policy.protectedBranch)
     fail('blocked-closeout-selection', 'END requires canonical source, one lane, and its exact head');
+  if (flag(argv, 'abandon-closed')) {
+    if (!flag(argv, 'stopped') || selectedEffects !== 'end' || option(argv, 'authority-head') !== null
+      || option(argv, 'cleanup-disposition') !== null || !profile.repository.startsWith('github.com/'))
+      fail('blocked-closeout-abandon-selection', 'Closed-review abandonment requires stopped writers and default END effects');
+    try {
+      const remote = profile.canonical.remoteRef.match(/^refs\/remotes\/([^/]+)\//u)?.[1];
+      if (!remote) fail('blocked-closeout-remote', 'Canonical remote is missing');
+      gitFetch(remote, root);
+      const lane = await import('./agentic-os-lane-abandon.mjs');
+      let receipt = lane.observeLaneAbandonment(root, ref, expectedHead, get(ref, root), profile);
+      if (!receipt) {
+        const plan = lane.planLaneAbandonment({ cwd: root, ref, closedOnly: true,
+          reason: 'Owner explicitly ended the closed unmerged review; retain all lane bytes.' });
+        if (plan.head !== expectedHead) fail('blocked-closeout-head-drift', 'Closed lane head changed');
+        receipt = lane.applyLaneAbandonment(plan, { cwd: root, stopped: true,
+          authorization: lane.laneAbandonmentAuthorization(plan) });
+      }
+      if (!receipt?.plan?.closedReview || receipt.plan.head !== expectedHead)
+        fail('blocked-closeout-abandon-receipt', 'Exact closed-review quarantine receipt is required');
+      const status = inspectCompletionStatus(root, ref, policy, profile, { allowUntrackedCanonical: true });
+      if (status.closeout.sourceDisposition !== 'abandoned' || status.closeout.missionState !== 'source_complete'
+        || !status.closeout.cleanupSatisfied || status.lane.mounted)
+        fail('blocked-closeout-abandon-status', 'Closed lane quarantine did not complete');
+      const { releaseWorkflowAllocation } = await import('./agentic-os-workflow.mjs');
+      const allocation = releaseWorkflowAllocation(root, profile.repository, ref);
+      out(JSON.stringify({ schema: 'agentic-os/progressive-completion/v2', authority: false, event: 'summary',
+        ref, head: expectedHead, sourceDisposition: 'abandoned', sourceComplete: true,
+        workspaceClosed: true, deliveryState: 'not-required', allocation, nextAction: null }));
+      return 0;
+    } catch (error) { err(`${error.reason ?? 'blocked-closeout-abandon'}: ${error.message}`); return 1; }
+  }
   if (profile.adapters.provider.id === 'local')
     return runLocalRetainedCloseout({ root, argv, ref, expectedHead, effects, policy, profile, integrate, out, err });
   if (!profile.repository.startsWith('github.com/')) fail('blocked-closeout-provider', 'No default closeout adapter is registered for this provider');
