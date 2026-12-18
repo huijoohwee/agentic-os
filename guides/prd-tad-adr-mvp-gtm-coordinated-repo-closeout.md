@@ -1,9 +1,9 @@
 ---
 title: "Coordinated repository work without repeated closeout"
 doc_type: "PRD-TAD-ADR-MVP-GTM"
-version: "0.4.7"
-revision: "0.4.7"
-date: "2026-12-17"
+version: "0.4.8"
+revision: "0.4.8"
+date: "2026-12-18"
 lang: "en"
 frontmatter_contract: "required"
 continuity_id: "AGENTIC-OS-CROSS-REPO-ECONOMY-001"
@@ -14,12 +14,12 @@ local_rung: "spec-complete"
 delivered_rung: "undocumented"
 load_policy: "on-demand"
 assumption_ids: ["A01", "A02", "A03", "A04"]
-prd_revision: "0.4.7"
-tad_revision: "0.4.7"
-adr_revision: "0.4.7"
-mvp_revision: "0.4.7"
-gtm_revision: "0.4.7"
-worktree_id: "device-0232231d4a19--unmerged-archive-worktree-quarantine"
+prd_revision: "0.4.8"
+tad_revision: "0.4.8"
+adr_revision: "0.4.8"
+mvp_revision: "0.4.8"
+gtm_revision: "0.4.8"
+worktree_id: "device-0232231d4a19--end-skill-disposition-applicability"
 ---
 
 # Coordinated repository work without repeated closeout
@@ -36,8 +36,11 @@ behind the exact PR base; treating those revisions as identical blocks a current
 Moving the base validator into its owner module also requires the computed test-input contract to
 declare that import so affected checks stay precise and complete.
 
-**Outcome.** Each hosted END binds a changed applicable planning record and one shared-skill
-disposition. For PRD validation, END may use the exact PR base after proving admitted-base → PR-base
+**Outcome.** Material work keeps its bound planning record. Shared-skill disposition is conditional:
+when an exact changed plan declares one, END validates it; otherwise a candidate with no changed
+applicable PRD or portable `skills/<name>/SKILL.md` path derives `no-change` from the exact source diff. A candidate
+that changes a portable skill source must bind one changed applicable PRD and one disposition. For
+PRD validation, END may use the exact PR base after proving admitted-base → PR-base
 → candidate ancestry and confirming an open PR targets current protected `main` or a merged PR base
 is integrated. END requires the exact protected source refresh only when that disposition is `updated`.
 `no-change` is an explicit, auditable result and creates no synthetic skill edit or refresh wait. For
@@ -58,7 +61,7 @@ unmeasured hypotheses. TTV target: ≤1 minute to receive a local no-change disp
 pending PR returns an exact queued/armed state after one policy observation. Measure both from END
 invocation.
 
-Shared-skill disposition: no-change — this closeout base-lineage fix changes no portable skill source; the START operator rule remains in docs/START-WORKFLOW.md.
+Shared-skill disposition: no-change — this closeout applicability change edits no portable skill source; the exact candidate path diff now supplies the no-change result for unrelated work.
 
 ### Agent Toolkit bounded evaluation suites and stale reservations — AGENT-TOOLKIT-EVAL-001@0.1.7
 PRD/TAD/ADR: Extend the existing Agent Toolkit evaluator to accept immutable digest-bound suite descriptors with 1–20 unique cases and a 64 KiB descriptor cap. Cap each case at 30,000 ms and the full suite at 10 minutes. Bind target, adapter, evaluator, dataset, and metric digests to the admitted run. Return deterministic per-case results with explicit passed, failed, blocked, unscored, error, timeout, or cancelled states; timeout and cancellation stop later evaluations. Expired reservations remain unknown and unscored and cannot enter comparisons or optimizer proposals. Reuse `runtime/agent-evaluation/suite.js`; add no dependency, provider, paid resource, or always-loaded bytes.
@@ -74,8 +77,8 @@ MVP/verification: `__tests__/agent-toolkit.test.mjs` covers descriptor and prove
 
 | ID | Priority | Acceptance criterion | VCC | Evidence reference |
 |---|---|---|---|---|
-| AC01 | Must | START binds an applicable plan, and the exact candidate changes it. | END rejects a candidate without a changed family plan. | `completion-close.test.mjs`; required CI on reviewed head |
-| AC02 | Must | The changed plan records exactly one valid disposition with a reason. | Parser accepts one `updated` path or one `no-change` reason and rejects missing, duplicate, or malformed records. | `governance-contract.test.mjs`; required CI |
+| AC01 | Must | Material work keeps its bound START plan; shared-skill disposition follows exact candidate paths. | A no-skill candidate derives `no-change`; a changed skill source requires a changed applicable plan. | `completion-close.test.mjs`; required CI on reviewed head |
+| AC02 | Must | Any declared shared-skill disposition is unique and valid, and skill source changes cannot omit it. | Parser accepts one `updated` path or one `no-change` reason, derives no-change for unrelated candidates, and rejects missing, duplicate, or malformed declarations. | `governance-contract.test.mjs`; required CI |
 | AC03 | Must | `no-change` does not require or query protected skill-source evidence. | A no-change END records a disposition receipt and proceeds without a remote provider read. | `governance-contract.test.mjs`, `completion-close.test.mjs`; candidate check |
 | AC04 | Must | `updated` names a portable skill present at protected source `main`. | The named path and blob resolve at the exact protected source SHA. | `governance-contract.test.mjs`; protected push workflow |
 | AC05 | Must | An updated skill waits for source checks and refresh on the same current protected push run. | All required jobs succeed for one run/attempt/SHA, and `main` remains at that SHA across verification. | `governance-contract.test.mjs`; protected push workflow |
@@ -96,7 +99,7 @@ MVP/verification: `__tests__/agent-toolkit.test.mjs` covers descriptor and prove
 | Beat | Target bound | Reveal / VCC |
 |---|---:|---|
 | Hook | 10 s | Start one exact END candidate. |
-| Probe | 20 s | Show changed plan and single disposition. |
+| Probe | 20 s | Show derived no-change for unrelated code or the exact disposition for changed skill work. |
 | Reveal | 20 s | `no-change` avoids skill-source reads; `updated` binds a path and SHA. |
 | Domain action | 30 s | Show exact-head authorization and one verified auto-merge/queue handoff, or the conservative wait fallback. |
 | Close | 10 s | Show separate receipts, event recheck, and pending delivery boundary. |
@@ -121,7 +124,7 @@ blocked.
 
 | Owner | Responsibility | Interface and boundary | VCC / evidence |
 |---|---|---|---|
-| Lifecycle runtime | Bind the changed plan, parse one disposition, gate cleanup, and select one safe provider merge-ordering mode. | Local Git diff and existing provider adapter; no skill-source read for `no-change`; no ordering observation after checks have passed. | AC01–AC03, AC06, AC09 |
+| Lifecycle runtime | Bind plans when applicable, derive no-change from exact paths for unrelated work, and gate skill refresh only for declared changes. | Local Git diff and existing provider adapter; no skill-source read for `no-change`; no ordering observation after checks have passed. | AC01–AC03, AC06, AC09 |
 | Cross-repository END runner | Select an explicit bounded list of exact lanes and invoke status and END in order through the committed canonical Agentic OS CLI. | Absolute repo path, lane ref, expected head, effects and stopped-writer assertion; target repo is cwd but its executable is never run; no discovery, effect implementation, approval field, authority, transaction, receipt ledger or downstream pin refresh. | AC10–AC11 |
 | GitHub merge owner | Arm auto-merge/queue for one exact head only after explicit authority and live policy proof. | Keep CLI argv ownership; use the 67-line `lib/source-promotion.mjs` helper for plan validation, safe ordering selection, and exact auto-merge request verification. Reuse monotonic check progress, squash preference, and exact `--match-head-commit`; queue policy controls queued merge method. | AC09 |
 | Portable skill catalog | Own reusable operator guidance and validate its exact source revision. | A changed skill must exist at protected `main`; names use portable `skills/<name>/SKILL.md`. | AC04–AC05 |
@@ -218,7 +221,8 @@ claim-retirement, provider, or deployment authority. Keep this route out of auto
 
 ## MVP
 
-The smallest slice is: a changed plan, one disposition, one protected-source proof only for
+The smallest slice is: bind plans when applicable, derive no-change from exact candidate paths for
+unrelated work, require one disposition for shared-skill changes, use protected-source proof only for
 `updated`, exact-head auto-merge/queue handoff for pending checks when policy is observable, and an
 explicit sequential manifest runner that delegates to each repo's native END only after exact runtime
 blob and index verification. Checks cover supported ordering, unsupported fallback, progress drift,
