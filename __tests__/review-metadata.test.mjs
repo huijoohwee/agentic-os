@@ -10,7 +10,6 @@ import { git } from '../src/git.mjs';
 import { validateReviewMetadata } from '../bin/agentic-os-review-body.mjs';
 import { createPrAgentInvocation, publishPrAgentReview } from '../lib/local-review-publisher.mjs';
 import { protectedPushEvidence, verifyCloseoutReviewBase, verifyDevRelease } from '../lib/dev-release.mjs';
-import { runAuthorizedCloseout } from '../bin/agentic-os-completion-close.mjs';
 
 function fixture(t) {
   const root=mkdtempSync(join(tmpdir(),'review-metadata-'));
@@ -287,16 +286,4 @@ test('an unavailable preview or an unexpected merged head blocks Dev readiness',
   await assert.rejects(verifyDevRelease(args, { read: provider(), readGit,
     preview: async () => { throw Error('stale preview'); } }), /stale preview/);
   await assert.rejects(verifyDevRelease(args, { read: provider(r => { if (r.merged) r.head.sha = revision; }), readGit }), /identity/);
-});
-test('default closeout waits on post-merge CI before any cleanup', async () => {
-  const ref = 'agent/device-0232231d4a19/dev-release-ci-proof';
-  let result;
-  const code = await runAuthorizedCloseout({ ref, expectedHead, effects: ['sync', 'cleanup'], stopped: true,
-    observe: () => ({ ref, head: expectedHead, reviewHead: expectedHead, reviewState: 'MERGED',
-      canonicalCurrent: true, sourceComplete: true, mounted: true }),
-    integrate() {}, verifyDev: () => { throw Error('CI pending'); }, cleanup: () => assert.fail('unexpected cleanup'),
-    out: line => { result = JSON.parse(line); } });
-  assert.equal(code, 2);
-  assert.equal(result.nextAction, 'verify-dev-release');
-  assert.deepEqual(result.devRelease, { ready: false, reason: 'CI pending' });
 });

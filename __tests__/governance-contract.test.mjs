@@ -1,3 +1,4 @@
+import { runAuthorizedCloseout } from '../bin/agentic-os-completion-close.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
@@ -565,4 +566,18 @@ test('merge queue and strict checks conflict, and either needs a required check'
   assert.throws(() => providerPolicy(policyProfile([pr, strict], [])), /at least one required check/u);
   assert.doesNotThrow(() => providerPolicy(policyProfile([pr, queue], ['test'])));
   assert.doesNotThrow(() => providerPolicy(policyProfile([pr, strict], ['test'])));
+});
+
+test('default closeout waits on post-merge CI before any cleanup', async () => {
+  const expectedHead = 'b'.repeat(40);
+  const ref = 'agent/device-0232231d4a19/dev-release-ci-proof';
+  let result;
+  const code = await runAuthorizedCloseout({ ref, expectedHead, effects: ['sync', 'cleanup'], stopped: true,
+    observe: () => ({ ref, head: expectedHead, reviewHead: expectedHead, reviewState: 'MERGED',
+      canonicalCurrent: true, sourceComplete: true, mounted: true }),
+    integrate() {}, verifyDev: () => { throw Error('CI pending'); }, cleanup: () => assert.fail('unexpected cleanup'),
+    out: line => { result = JSON.parse(line); } });
+  assert.equal(code, 2);
+  assert.equal(result.nextAction, 'verify-dev-release');
+  assert.deepEqual(result.devRelease, { ready: false, reason: 'CI pending' });
 });
