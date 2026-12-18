@@ -8,12 +8,14 @@ Every environment uses sibling `.worktrees/<repo>/<device>--<lane>`; this worksp
 For new lanes, reject `$CODEX_HOME/worktrees` and `AGENTIC_OS_WORKTREE_ROOT`; END can read legacy registrations.
 Keep dependencies and writable fixtures lane-local.
 Require repo-wide root and nested `.DS_Store` ignores.
-Routine work needs no mission; navigation enrolls none. END uses bound workflows; unbound routines stand alone.
+Routine local work needs no plan. A lane intended for protected END must bind its applicable plan at START;
+unbound routines remain standalone.
 Resume open unqueued PRs with history intact; expand scope explicitly.
 [Fleet rules](../guides/prd-tad-adr-mvp-gtm-fleet-registry.md#operator-rules).
 
-END closes listed lanes before new work; defer consumers. See
-[coordinated END](../guides/prd-tad-adr-mvp-gtm-coordinated-repo-closeout.md#cross-repository-end-runner).
+When work spans repositories, close each lane from that repository's canonical checkout with
+`npm run end -- --ref=<lane> --stopped`; then update dependent consumers. Each lane keeps its own exact checks
+and completion receipt.
 
 For material work, use a protected PRD or `.workspace/.artifacts/plans/<name>.md` draft. Bind repo/base/path/bytes;
 plans grant no effects. Resume via `--mission`. A native allocation can recover a missing cache row; conflicts or
