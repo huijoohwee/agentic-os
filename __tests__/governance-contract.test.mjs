@@ -606,10 +606,23 @@ test('END accepts one exact changed PRD with a reusable skill disposition', () =
     ? 'docs/prd-tad-adr-mvp-gtm-task.md\0'
     : 'Shared-skill disposition: no-change — no reusable skill changed in this task\n');
   assert.equal(noChange.disposition, 'no-change');
-  assert.throws(() => verifyCloseoutPrd({ baseRevision, head, cwd: '.' }, () => ''),
-    /changed applicable prd-tad-adr-mvp-gtm/);
+  const derivedNoChange = verifyCloseoutPrd({ baseRevision, head, cwd: '.' }, (_cwd, ...args) => args[0] === 'diff'
+    ? 'src/feature.mjs\0' : '');
+  assert.deepEqual(derivedNoChange, { path: null, disposition: 'no-change',
+    detail: 'No portable skill source changed in this candidate' });
   assert.throws(() => verifyCloseoutPrd({ baseRevision, head, cwd: '.' }, (_cwd, ...args) => args[0] === 'diff'
-    ? 'prd-tad-adr-mvp-gtm.md\0' : ''), /changed applicable prd-tad-adr-mvp-gtm/);
+    ? 'skills/adlc-closeout/SKILL.md\0' : ''), /changed applicable prd-tad-adr-mvp-gtm/);
+  assert.throws(() => verifyCloseoutPrd({ baseRevision, head, cwd: '.' }, (_cwd, ...args) => args[0] === 'diff'
+    ? 'guides/prd-tad-adr-mvp-gtm-task.md\0skills/adlc-closeout/SKILL.md\0'
+    : 'Shared-skill disposition: no-change — no reusable skill changed in this task\n'),
+  /requires an updated disposition/);
+  assert.throws(() => verifyCloseoutPrd({ baseRevision, head, cwd: '.' }, (_cwd, ...args) => args[0] === 'diff'
+    ? 'guides/prd-tad-adr-mvp-gtm-task.md\0skills/adlc-closeout/SKILL.md\0'
+    : 'Shared-skill disposition: updated — skills/other-skill/SKILL.md\n'),
+  /must name the changed portable Skills file/);
+  const corePrdNoChange = verifyCloseoutPrd({ baseRevision, head, cwd: '.' }, (_cwd, ...args) => args[0] === 'diff'
+    ? 'guides/PRD-TAD-ADR-MVP-GTM.md\0' : '');
+  assert.equal(corePrdNoChange.disposition, 'no-change');
   assert.throws(() => verifyCloseoutPrd({ baseRevision, head, cwd: '.' }, (_cwd, ...args) => args[0] === 'diff'
     ? 'docs/prd-tad-adr-mvp-gtm-task.md\0' : 'Shared-skill disposition: updated — no path named\n'),
   /must name its portable Skills file/);
