@@ -1,8 +1,8 @@
 ---
 title: "Agentic OS"
 doc_type: "Index"
-version: "1.0.4"
-date: "2026-12-06"
+version: "1.0.5"
+date: "2026-12-18"
 lang: "en-US"
 owner: "agentic-os"
 frontmatter_contract: "required"
@@ -19,6 +19,14 @@ Core operating invariants (owned below): `evaluator != implementer` (no self-gra
 always-load byte and module caps, disjoint worktree write scopes, actual/null cost fields per
 effect, and separate receipts per proof, retirement, cleanup, sync, deploy, and rollback. This page is
 the repository entry point and routes to owners without duplicating their contracts.
+
+## Harness stance
+
+Keep the harness lean, Git-native, and provider-agnostic. It enforces only what Git, the host's branch protection
+and CI, the model provider, the OS sandbox, and the package manager cannot guarantee, and verifies the rest
+read-only. The [lean audit](guides/LEAN-AUDIT.md) owns the test and the KEEP / MOVE-TO-TOOL lists. Lane records
+emit `agentic-os/workflow-observation-input/v1`; the Agent Mission dashboard in agentic-graph reads it as the
+status view. A phase without a receipt shows as unmeasured.
 
 ## Install and verify
 

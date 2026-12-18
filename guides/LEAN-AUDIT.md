@@ -2,7 +2,7 @@
 schema: agentic-os/lean-audit/v1
 title: Lean Audit
 doc_type: guide
-version: 1.0.0
+version: 1.1.0
 date: 2026-12-18
 owner: agentic-os
 load_policy: on-demand
@@ -49,6 +49,23 @@ source revision, and observed failure, cost, or duplication that motivates the c
 - Prefer an existing native check over new abstractions, dependencies, schemas, or workflows.
   Propose new enforcement only for a reproduced failure the current owner mechanism cannot catch.
 - Keep source integration, runtime evidence, deployment, and rollback claims separate.
+
+### Invariant-only test
+
+For each rule, name the existing tool that already guarantees it: Git, the host's branch protection
+and CI, the model provider, the OS sandbox, or the package manager. If one does, record MOVE-TO-TOOL
+and have the harness declare and read that guarantee instead of re-implementing it. If none does,
+record KEEP. Record CUT for a rule that is not a lifecycle invariant. Apply the reproduced-failure rule above
+before adding enforcement. Cost and cap rules sit in [runtime rules](../docs/adlc-runtime-rules.md);
+the provider enforces the cap, and the harness keeps only the actual-or-null field and refusal on unknown.
+
+- KEEP: disjoint lane write scopes; canonical-checkout write guard; exact-tree integration proof after a
+  squash merge; independent evaluator with the reviewer's actual identity; per-effect authority with a
+  separate receipt; clone-common trust anchor; quarantine of dirty worktrees; always-load byte cap;
+  impact-based check selection ([validation economy](./VALIDATION-ECONOMY.md)); human review gate.
+- MOVE-TO-TOOL: worktree creation, required checks and review ordering, branch compare-and-delete,
+  spend caps, and sandbox containment. Verify them read-only; do not rewrite them.
+- Cut byte-identical copies across sibling repositories (`cmp`) before anything else.
 
 For an instruction audit that changes standing rules, record each decision in the existing
 [instruction audit ledger](../audit/instruction-audit.jsonl), using its current fields for source,
