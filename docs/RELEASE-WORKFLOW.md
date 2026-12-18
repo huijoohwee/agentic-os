@@ -13,7 +13,8 @@
    ```
 
 END binds the published head and profile effects. Stop writers; run from canonical. Exact `complete` status is the
-receipt; exit alone is not completion. Any wait keeps the lane open. Deployment stays separate.
+receipt; exit alone is not completion. Any wait keeps the lane open. Deployment stays separate. Use
+`--timings` to emit one JSON line per measured stage to stderr.
 
 Merge requires green checks, [candidate review](../guides/REVIEW-PREVIEW.md), and verified zero-cost provider
 effects. The protected `main` grant covers only its declared change classes; fresh-base checks remain enforced
