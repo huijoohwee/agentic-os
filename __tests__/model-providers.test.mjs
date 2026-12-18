@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { EventEmitter } from "node:events";
-import { chmodSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -309,6 +309,14 @@ test('local review consumes the pinned skill and binds plan, candidate, artifact
   assert.equal(run(f.repo, 'git', 'status', '--porcelain'), before);
   assert.equal(Buffer.byteLength(observed.systemPrompt) <= 1_000, true);
   assert.equal(observed.systemPrompt.endsWith('\n'), true);
+});
+
+test('a passed adapter reviews without loading the hardware-specific adapter module', async t => {
+  const f = await fixture(t); const source = readFileSync(new URL('../src/local-review.mjs', import.meta.url), 'utf8');
+  assert.equal(/^import .*local-review-mlx/mu.test(source), false);
+  assert.equal(source.match(/local-review-mlx/gu).length, 1);
+  const result = await reviewLocalDiff({ ...request(f), adapter: fakeAdapter() });
+  assert.equal(result.status, 'advisory'); assert.equal(result.independentReview, false);
 });
 
 test('missing plan criteria, stale commits, and non-ancestor candidates refuse before adapter calls', async t => {
