@@ -19,11 +19,12 @@ import { gh } from '../src/github-provider.mjs';
 import { readBoundedStableFile } from '../src/cleanup-manifest.mjs';
 import { privateDirectoryIdentity, assertPrivateDirectoryIdentity, readPrivateFile,
   writePrivateFileExclusive } from '../src/file-integrity.mjs';
-import { createUnpublishedLaneAbandonmentPlan, createUnpublishedLaneAbandonmentReceipt,
-  validateUnpublishedLaneAbandonmentPlan, validateUnpublishedLaneAbandonmentReceipt } from '../src/cleanup-records.mjs';
+import { createLaneAbandonmentPlan, createLaneAbandonmentReceipt,
+  validateLaneAbandonmentPlan, validateLaneAbandonmentReceipt } from '../src/cleanup-records.mjs';
 import { RECOVERY_LIMITS } from './agentic-os-cleanup-recovery.mjs';
 
 const PLAN_SCHEMA = 'agentic-os/unpublished-lane-abandonment-plan/v1';
+const CLOSED_PLAN = 'agentic-os/closed-review-lane-abandonment-plan/v1';
 const RECEIPT_DIRECTORY = 'agentic-os-unpublished-lane-abandonments';
 const MODE = 'explicit-local-user-consent-recovery';
 const LIMITS = Object.freeze({
@@ -38,15 +39,15 @@ const fail = (code, message) => { throw Object.assign(new Error(message), { reas
 const utf8 = new TextDecoder('utf-8', { fatal: true });
 const receiptPath = (root, ref) => join(commonDir(root), RECEIPT_DIRECTORY, `${SHA256(ref)}.json`);
 
-function canonical(root, profile) {
+function canonical(root, profile, allowUntracked = false) {
   const local = headSha(profile.canonical.localRef, root), tracking = headSha(profile.canonical.remoteRef, root);
   if (currentBranch(root) !== profile.canonical.localRef.slice('refs/heads/'.length)
-    || !local || local !== tracking || observeGitStatus(root) !== '')
+    || !local || local !== tracking || observeGitStatus(root, allowUntracked) !== '')
     fail('canonical', 'canonical main must be current and clean');
   return local;
 }
-function observeGitStatus(root) {
-  return observeGit(['status', '--porcelain', '--untracked-files=all'], { cwd: root });
+function observeGitStatus(root, allowUntracked) {
+  return observeGit(['status', '--porcelain', allowUntracked ? '--untracked-files=no' : '--untracked-files=all'], { cwd: root });
 }
 function providerHasPullRequest(root, profile, ref) {
   const repository = profile.repository.replace(/^github\.com\//u, ''), rows = gh(
@@ -63,16 +64,45 @@ function assertUnpublished(root, profile, ref) {
     fail('published', 'a live remote branch exists for this lane');
   providerHasPullRequest(root, profile, ref);
 }
+function assertAbandonable(root, profile, ref) {
+  const record = getLaneRecord(ref, root);
+  if (record?.state === 'active' && record.pr === null) return assertUnpublished(root, profile, ref);
+  if (record?.state !== 'published' || !Number.isSafeInteger(record.pr) || record.pr < 1)
+    fail('lane-binding', 'only an unpublished lane or an exact closed review can be abandoned');
+  const repository = profile.repository.replace(/^github\.com\//u, ''), pull = gh(
+    ['api', `repos/${repository}/pulls/${record.pr}`, '--hostname', 'github.com'], { cwd: root });
+  const open = gh(['pr', 'list', '--repo', repository, '--state', 'open', '--head', ref,
+    '--limit', '1', '--json', 'number'], { cwd: root });
+  if (!Array.isArray(open) || open.length) fail('closed-review', 'the lane must have no open review');
+  const remote = /^refs\/remotes\/([^/]+)\//u.exec(profile.canonical.remoteRef ?? '')?.[1];
+  const transport = remote && remoteTransport(configuredRemote(remote, root), root);
+  const remoteHead = transport ? remoteRefSha(remote, ref, root, transport.fetchUrl) : null;
+  return closedLaneReviewBinding({ pull, record, ref, repository, remoteHead,
+    baseBranch: profile.canonical.localRef.slice('refs/heads/'.length) });
+}
+export function closedLaneReviewBinding({ pull, record, ref, repository, remoteHead, baseBranch }) {
+  if (!record?.head || remoteHead !== record.head || pull?.number !== record.pr
+    || pull?.state !== 'closed' || pull.merged !== false || pull.head?.sha !== record.head
+    || pull.head?.ref !== ref || pull.head?.repo?.full_name !== repository
+    || pull.base?.ref !== baseBranch || pull.base?.repo?.full_name !== repository
+    || !Number.isFinite(Date.parse(pull.closed_at)))
+    fail('closed-review', 'the exact published head must have one closed, unmerged same-repository review');
+  return { number: record.pr, closedAt: new Date(pull.closed_at).toISOString() };
+}
+export function laneAbandonmentAuthorization(plan) {
+  return `agentic-os:${plan.closedReview ? 'closed-review' : 'unpublished'}-lane-abandonment:${plan.planDigest}`;
+}
 function binding(root, ref, profile, expected = null) {
   if (!isLaneRef(ref)) fail('ref', 'one exact lane ref is required');
   const record = getLaneRecord(ref, root), entry = worktrees(root).find(row => row.branch === ref);
   const head = headSha(`refs/heads/${ref}`, root);
-  if (!record || record.ref !== ref || record.state !== 'active' || record.pr !== null
+  const unpublished = record?.state === 'active' && record.pr === null, published = record?.state === 'published' && Number.isSafeInteger(record.pr) && record.pr > 0;
+  if (!record || record.ref !== ref || (!unpublished && !published)
     || record.base !== profile.canonical.remoteRef || !record.baseSha || !record.worktree
-    || (record.head !== undefined && record.head !== null && record.head !== head)
+    || (published ? record.head !== head : record.head !== undefined && record.head !== null && record.head !== head)
     || !entry || entry.path !== record.worktree || entry.locked || entry.prunable
     || !head || !isAbsolute(entry.path) || resolve(entry.path) !== entry.path)
-    fail('lane-binding', 'lane must be one exact active unpublished registered worktree');
+    fail('lane-binding', 'lane must be one exact active or published registered worktree');
   let path; try { path = realpathSync(record.worktree); } catch { fail('lane-path', 'lane worktree path is missing'); }
   const stat = lstatSync(path);
   if (path !== record.worktree || !stat.isDirectory() || stat.isSymbolicLink()
@@ -122,15 +152,17 @@ function assertObservation(plan, value) {
       recoveryInventoryContentEntries: plan.recoveryInventoryContentEntries }))
     fail('observation-drift', 'lane bytes, refs, objects, registration, or profile changed after planning');
 }
-function providerBinding(root, profile, ref, publicationCheck = assertUnpublished) {
-  canonical(root, profile); binding(root, ref, profile); publicationCheck(root, profile, ref);
+function providerBinding(root, profile, ref, publicationCheck, expectedClosed = null) {
+  canonical(root, profile, Boolean(expectedClosed)); binding(root, ref, profile);
+  const closed = publicationCheck(root, profile, ref) ?? null;
+  if (!same(closed, expectedClosed)) fail('review-drift', 'closed review changed after planning');
 }
 function readReceipt(root, ref) {
   const directory = join(commonDir(root), RECEIPT_DIRECTORY), path = receiptPath(root, ref);
   if (!lstatSync(directory, { throwIfNoEntry: false })) return null;
   const parent = privateDirectoryIdentity(directory, 'abandonment receipt directory');
   if (!parent) fail('receipt-directory', 'abandonment receipt directory is not private');
-  try { return validateUnpublishedLaneAbandonmentReceipt(JSON.parse(utf8.decode(readPrivateFile(path, 64_000, 'abandonment receipt', parent)))); }
+  try { return validateLaneAbandonmentReceipt(JSON.parse(utf8.decode(readPrivateFile(path, 64_000, 'abandonment receipt', parent)))); }
   catch (error) { if (error.code === 'ENOENT') return null; fail('receipt-invalid', error.message); }
 }
 function retainedReceipt(root, ref, laneHead, laneRecord, profile) {
@@ -150,31 +182,32 @@ function retainedReceipt(root, ref, laneHead, laneRecord, profile) {
     || !same(evidence.registrationManifest, plan.registrationManifest)) return null;
   return receipt;
 }
-export function observeUnpublishedLaneAbandonment(root, ref, laneHead, laneRecord, profile) {
+export function observeLaneAbandonment(root, ref, laneHead, laneRecord, profile) {
   try { return retainedReceipt(root, ref, laneHead, laneRecord, profile); } catch { return null; }
 }
-export function planUnpublishedLaneAbandonment({ cwd = process.cwd(), ref, reason, now = Date.now,
-  publicationCheck = assertUnpublished } = {}) {
+export function planLaneAbandonment({ cwd = process.cwd(), ref, reason, now = Date.now,
+  publicationCheck = assertAbandonable, closedOnly = false } = {}) {
   const root = realpathSync(repoRoot(cwd)), profile = trustedRepositoryProfile(root).profile;
   if (!profile || realpathSync(root) !== root) fail('repository-profile', 'trusted canonical repository profile is required');
-  const canonicalRevision = canonical(root, profile), lane = binding(root, ref, profile);
-  publicationCheck(root, profile, ref);
+  const lane = binding(root, ref, profile), closedReview = publicationCheck(root, profile, ref) ?? null;
+  if (closedOnly && !closedReview) fail('closed-review', 'END requires an exact closed unmerged review');
+  const canonicalRevision = canonical(root, profile, Boolean(closedReview));
   if (readReceipt(root, ref)) fail('already-abandoned', 'an abandonment receipt already exists for this lane');
   const issuedAtMs = now(); if (!Number.isSafeInteger(issuedAtMs) || issuedAtMs < 0) fail('clock', 'clock is invalid');
   const recovery = collectRecoveryInventory({ cwd: lane.targetPath, canonicalRef: profile.canonical.localRef,
     maxContentEntries: LIMITS.projectionEntryCeiling });
   if (recovery.branch !== ref || recovery.headRevision !== lane.head || recovery.canonicalRevision !== canonicalRevision)
     fail('recovery-inventory', 'exact dirty recovery inventory is unavailable');
-  const body = { schema: PLAN_SCHEMA, repository: profile.repository, profileDigest: profile.profileDigest,
+  const body = { schema: closedReview ? CLOSED_PLAN : PLAN_SCHEMA, ...(closedReview && { closedReview }), repository: profile.repository, profileDigest: profile.profileDigest,
     ref, baseSha: lane.baseSha, head: lane.head, targetPath: lane.targetPath,
     canonicalRef: profile.canonical.localRef, canonicalRevision, reason,
     issuedAt: new Date(issuedAtMs).toISOString(), expiresAt: new Date(issuedAtMs + 300_000).toISOString(),
     recoveryInventoryDigest: governanceDigest(recovery),
     recoveryInventoryContentEntries: recovery.inventoryEntries.content };
   const provisional = { ...body, planDigest: '0'.repeat(64) }, observed = observe(root, provisional);
-  const plan = createUnpublishedLaneAbandonmentPlan({ ...body,
+  const plan = createLaneAbandonmentPlan({ ...body,
     ...digestObservation(observed), observationDigest: observed.observationDigest });
-  if (plan.schema !== PLAN_SCHEMA) fail('plan-schema', 'abandonment plan schema changed unexpectedly');
+  if (plan.schema !== body.schema) fail('plan-schema', 'abandonment plan schema changed unexpectedly');
   return plan;
 }
 function createReceipt(root, plan, applied, now) {
@@ -185,7 +218,7 @@ function createReceipt(root, plan, applied, now) {
   if (!evidence || !same(evidence.projectionManifest, plan.projectionManifest)
     || !same(evidence.registrationManifest, plan.registrationManifest))
     fail('archive-verification', 'exact retained projection and registration could not be verified');
-  const payload = { schema: 'agentic-os/unpublished-lane-abandonment-receipt/v1', plan,
+  const payload = { schema: plan.closedReview ? 'agentic-os/closed-review-lane-abandonment-receipt/v1' : 'agentic-os/unpublished-lane-abandonment-receipt/v1', plan,
     planDigest: plan.planDigest, operationDigest: governanceDigest(operation), archivePath,
     projectionPath: join(archivePath, 'projection'), registrationPath: join(archivePath, 'registration'),
     executedAt: applied.result.executedAt ?? new Date(now()).toISOString(),
@@ -196,15 +229,15 @@ function createReceipt(root, plan, applied, now) {
     sourceIntegrated: false, sourceSuperseded: false, sourceAbandoned: true,
     providerAuthority: false, branchRefsMutated: false, objectDatabaseMutated: false,
     dataDeleted: false, claimRetired: false };
-  return createUnpublishedLaneAbandonmentReceipt(payload);
+  return createLaneAbandonmentReceipt(payload);
 }
-export function applyUnpublishedLaneAbandonment(input, { cwd = process.cwd(), authorization,
+export function applyLaneAbandonment(input, { cwd = process.cwd(), authorization,
   stopped = false, now = Date.now, probe = createRetirementOpenReaderProbe(),
-  publicationCheck = assertUnpublished } = {}) {
-  const plan = validateUnpublishedLaneAbandonmentPlan(input), root = realpathSync(repoRoot(cwd));
+  publicationCheck = assertAbandonable } = {}) {
+  const plan = validateLaneAbandonmentPlan(input), root = realpathSync(repoRoot(cwd));
   if (root === plan.targetPath || realpathSync(commonDir(root)) !== realpathSync(commonDir(plan.targetPath)))
     fail('controller', 'cleanup controller must be a surviving peer in the target clone');
-  if (stopped !== true || authorization !== `agentic-os:unpublished-lane-abandonment:${plan.planDigest}`)
+  if (stopped !== true || authorization !== laneAbandonmentAuthorization(plan))
     fail('authorization', 'apply requires the exact plan authorization and stopped-writer assertion');
   const lock = acquireOperationLock('agentic-os-unpublished-lane-abandonment', root);
   if (!lock) fail('busy', 'another lane abandonment operation is in progress');
@@ -217,11 +250,12 @@ export function applyUnpublishedLaneAbandonment(input, { cwd = process.cwd(), au
       if (!result) fail('receipt-drift', 'stored abandonment receipt no longer verifies');
     } else {
       const profile = trustedRepositoryProfile(root).profile; if (!profile) fail('repository-profile', 'trusted profile is unavailable');
-      canonical(root, profile); publicationCheck(root, profile, plan.ref);
+      canonical(root, profile, Boolean(plan.closedReview));
+      if (!same(publicationCheck(root, profile, plan.ref) ?? null, plan.closedReview ?? null)) fail('review-drift', 'closed review changed after planning');
       const eligibility = makeEligibility(plan), mounted = worktrees(root).some(row => row.path === plan.targetPath && row.branch === plan.ref);
       let applied;
       if (mounted) {
-        providerBinding(root, profile, plan.ref, publicationCheck);
+        providerBinding(root, profile, plan.ref, publicationCheck, plan.closedReview ?? null);
         const bindingNow = binding(root, plan.ref, profile, plan), current = collectRecoveryInventory({ cwd: bindingNow.targetPath,
           canonicalRef: plan.canonicalRef, maxContentEntries: LIMITS.projectionEntryCeiling });
         if (governanceDigest(current) !== plan.recoveryInventoryDigest) fail('recovery-drift', 'dirty worktree bytes changed after planning');
@@ -230,7 +264,7 @@ export function applyUnpublishedLaneAbandonment(input, { cwd = process.cwd(), au
         applied = quarantineWorktreeTarget(mechanics(plan), before, { cwd: root, eligibility,
           authorizeEffects() {
             const fresh = now(); if (!Number.isSafeInteger(fresh) || fresh < Date.parse(plan.issuedAt) || fresh >= Date.parse(plan.expiresAt)) fail('expired', 'plan expired before quarantine');
-            providerBinding(root, profile, plan.ref, publicationCheck); probe(plan.targetPath);
+            providerBinding(root, profile, plan.ref, publicationCheck, plan.closedReview ?? null); probe(plan.targetPath);
             assertObservation(plan, observe(root, plan, { forceFreshRecoveryInventory: true }));
             return new Date(fresh).toISOString();
           } });
@@ -272,14 +306,14 @@ export function runLaneAbandon(argv = process.argv.slice(2), out = line => proce
   try {
     const [action, ...rest] = argv;
     if (action === 'plan') {
-      const parsed = options(rest, ['ref', 'reason']), plan = planUnpublishedLaneAbandonment({ ref: parsed.found.get('ref'), reason: parsed.found.get('reason') });
+      const parsed = options(rest, ['ref', 'reason']), plan = planLaneAbandonment({ ref: parsed.found.get('ref'), reason: parsed.found.get('reason') });
       out(canonicalJson(plan)); return 0;
     }
     if (action === 'apply') {
       const parsed = options(rest, ['plan', 'authorize', 'stopped']);
       if (!parsed.flags.has('stopped')) fail('arguments', 'apply requires --stopped');
       const input = JSON.parse(utf8.decode(readBoundedStableFile(parsed.found.get('plan'), 64_000, 'abandonment plan')));
-      out(canonicalJson(applyUnpublishedLaneAbandonment(input, { authorization: parsed.found.get('authorize'), stopped: true }))); return 0;
+      out(canonicalJson(applyLaneAbandonment(input, { authorization: parsed.found.get('authorize'), stopped: true }))); return 0;
     }
     fail('arguments', 'usage: lane:abandon plan --ref=<lane> --reason=<text> | apply --plan=<json> --authorize=agentic-os:unpublished-lane-abandonment:<digest> --stopped');
   } catch (error) { err(`${error.reason ?? 'blocked-lane-abandonment'}: ${error.message}`); return 1; }
