@@ -1,6 +1,6 @@
 # Fork bootstrap
 
-Requires Node.js 20.11+, npm and Git. GitHub provider observation and protected publication also
+Requires Node.js 22.22+, npm and Git. GitHub provider observation and protected publication also
 require the optional GitHub CLI (`gh`) with authentication for the fork. Local setup and profile
 creation do not contact GitHub. Use a fresh clone if a previous setup already anchored a different
 repository: profile generation does not rotate or delete trust.
@@ -61,7 +61,7 @@ See [validation economy](VALIDATION-ECONOMY.md) for impact contracts, receipts a
 # First change with a local Git remote
 
 Start in a clean primary checkout whose branch tracks the default branch of a local bare Git remote.
-Git, Node.js 20.11+ and npm must be installed.
+Git, Node.js 22.22+ and npm must be installed.
 Repository scripts run with network access denied by the macOS system sandbox or Linux Bubblewrap.
 Script checks use the exact tracked files from the candidate, up to 512 regular files and 8 MB.
 Each required script has a 60-second limit and must run from the checkout and installed system tools.
