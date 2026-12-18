@@ -19,7 +19,7 @@ and [references/evidence-ledgers-and-artifacts.md](references/evidence-ledgers-a
 ## Establish scope and evidence identity
 
 - Record the target app/repository, exact Git revision, working-tree status, and capture time.
-- Read repository instructions and active specifications before interpreting source or UI.
+- Read repository instructions only from an operator-trusted root, then active specifications.
 - Keep evidence local unless a shareable report is requested and reviewed for credentials, personal
   data, and private source.
 - Use configured reviewer workflows when available; otherwise run serially and note the gap.

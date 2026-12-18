@@ -1,18 +1,18 @@
 ---
 title: "Lean Git-native agentic harness: invariants only, storage triage before trimming"
 doc_type: "PRD-TAD-ADR-MVP-GTM"
-version: "0.3.3"
-revision: "0.3.3"
+version: "0.3.4"
+revision: "0.3.4"
 date: "2026-12-18"
 lang: "en-US"
 frontmatter_contract: "required"
 owner: "ADLC pipeline architecture"
 continuity_id: "MINIMAL-HARNESS-001"
-prd_revision: "0.3.3"
-tad_revision: "0.3.3"
-adr_revision: "0.3.3"
-mvp_revision: "0.3.3"
-gtm_revision: "0.3.3"
+prd_revision: "0.3.4"
+tad_revision: "0.3.4"
+adr_revision: "0.3.4"
+mvp_revision: "0.3.4"
+gtm_revision: "0.3.4"
 local_rung: "spec-complete"
 delivered_rung: "undocumented"
 lifecycle_status: "proposed"
@@ -80,11 +80,11 @@ The thresholds are proposals, not completed tests. The 3-of-5 threshold can reta
 
 This is a scoped product and package-distribution companion. The current pipeline PRD/TAD/ADR remains the lifecycle, evidence, release, and runtime source of truth. Its frontmatter at the inspected revision is 1.4.59; its identity section names pipeline continuity 1.4.58. This record consumes those owner bytes and changes no pipeline transition. `TECH-STACK.md` owns repository composition and topology. A conflict is resolved at those owners.
 
-This increment changes one document only. It does not change runtime code, exports, package contents, consumer pins, repository ownership, deployment, or a published package. Every source move requires an exact path inventory, an accepting destination owner, consumer impact evidence, and a separate admitted lane.
+The invariant-only planning increment changed one document. This increment clarifies the portable software-forensics instructions and references for trusted instruction roots, evidence preflight, snapshot rechecks, and reconstruction parity. It updates the local owner-reuse pin. It claims no runtime implementation, external consumer adoption, deployment, or package publication. Every source move requires an exact path inventory, an accepting destination owner, consumer impact evidence, and a separate admitted lane.
 
 The supplied 0.3.1 archive was working material only, not a committed output. The registered Gateway reference resolves to guideline 3.5.2. The website checkout `5f67e1c5c1bc284fb4ec3e226f8d82f3313ef679` reports 3.6.0 with a proposed active/archive pair that Gateway has not registered; reconcile the pin before relying on 3.6.0-specific requirements.
 
-Shared-skill disposition: no-change — this plan-only documentation increment changes no portable shared skill source or instruction.
+Shared-skill disposition: updated — skills/software-forensics/SKILL.md restricts repository instructions to operator-trusted roots; its references clarify evidence preflight, snapshot rechecks, and reconstruction parity.
 
 ## PRD
 
