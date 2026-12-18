@@ -270,10 +270,10 @@ export async function runObserve(root, argv, profile) {
     err('blocked-provider-adapter-unsupported: no observation adapter matches the profile'); return 1;
   }
   const repository = observeRepository({ repository: root, profile, mode: flag(argv, 'deep') ? 'deep' : 'shallow' });
-  const providerQueue = providerRequested ? await import('../src/queue.mjs') : null;
-  const provider = providerQueue?.observe({ cwd: root, profile }) ?? null;
+  const host = providerRequested ? (await import('../lib/provider-adapter.mjs')).providerAdapter(profile) : null;
+  const provider = host?.observe({ cwd: root, profile }) ?? null;
   out(JSON.stringify({ schema: 'agentic-os/operational-observation/v1', profileDigest: profile.profileDigest, repository, provider }, null, 2));
-  return provider && providerQueue.providerBlockingReasons(provider, providerQueue.providerPolicy(profile)).length > 0 ? 1 : 0;
+  return provider && host.blockingReasons(provider, host.policy(profile)).length > 0 ? 1 : 0;
 }
 
 export function runRequest(argv) {
@@ -537,13 +537,13 @@ export async function cmdDoctor(root, profile, policy, argv = []) {
   emit(report.formatFindings('consumer release enforcement', consumerFindings)); emit('');
   const kind = providerKind(profile), providerRequired = providerAdapterRequired(policy);
   const providerSkipped = localOnly || (kind === 'github' && !providerRequired && !(await import('../src/github-provider.mjs')).ghAvailable());
-  const providerQueue = kind === 'github' && !providerSkipped ? await import('../src/queue.mjs') : null;
-  const observed = kind === 'github' && !providerSkipped ? providerQueue.observe({ cwd: root, profile }) : null;
+  const host = kind === 'github' && !providerSkipped ? (await import('../lib/provider-adapter.mjs')).providerAdapter(profile) : null;
+  const observed = host ? host.observe({ cwd: root, profile }) : null;
   const rawFindings = localOnly ? [{ id: 'provider-observation', ok: true, warning: true,
     detail: 'provider observation skipped (--local; required before land/END)' }]
     : providerSkipped ? [{ id: 'provider-observation', ok: true, warning: true,
       detail: 'provider observation skipped: gh unavailable; no provider-dependent policy selected' }]
-    : kind === 'github' ? providerQueue.audit(observed, profile)
+    : host ? host.audit(observed, profile)
     : kind === 'local' ? [{ id: 'local-provider', ok: true, detail: 'local bare remote identity verified; approval required' }]
     : [{ id: 'provider-adapter', ok: kind === 'none' && !providerRequired,
       detail: kind === 'none' ? (providerRequired ? 'selected capabilities require a provider adapter' : 'no provider selected') : 'selected provider adapter is unsupported',
