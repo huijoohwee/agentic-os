@@ -17,13 +17,16 @@ receipt; exit alone is not completion. Any wait keeps the lane open. Deployment 
 `--timings` to emit one JSON line per measured stage to stderr.
 
 Merge requires green checks, [candidate review](../guides/REVIEW-PREVIEW.md), and verified zero-cost provider
-effects. The protected `main` grant covers only its declared change classes; fresh-base checks remain enforced
-for administrators. Outside the grant, get exact approval after CI before passing
-`--authority-head=<sha>`. Exit `2` reports a wait or missing grant; resolve it and rerun the same command.
-Receipts grant no authority.
+effects. Fresh-base checks remain enforced for administrators. When the user request explicitly includes source
+END, that is one task-scoped source-integration grant for its declared repositories and write scope. After review
+and green checks on the exact current head, pass `--authority-head=<sha>` where required to bind that head; reuse
+the task grant across in-scope PRs, repositories, and waits without another prompt. The flag and receipts encode
+the existing decision; neither grants authority. Ask once only when source END was not requested or the task's
+scope/effect expands. Exit `2` reports a wait or missing grant; resolve it and rerun the same command.
 
 For work across repositories, run this same END command separately from each repository's canonical checkout
-and verify that lane's exact `complete` status. Each repository keeps its own review, authority, and receipt.
+and verify that lane's exact `complete` status. Each repository keeps its own exact-head review, checks, and
+receipt; one task-scoped authorization may cover all repositories declared in the task.
 `retain-all-cleanup` records deliberate retention; the clean checkout stays mounted and status reports complete
 after its exact local END receipt.
 

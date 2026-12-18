@@ -272,8 +272,7 @@ export function cmdLand(cwd, argv, profile, policy, { out, err, projectCache, ef
   projectCache({ ref, state: 'published', head: laneHeadSha,
     pr: handed.pr?.number ?? null, handoff: handed }, root);
   out(handed.pr?.url ? `projected exact review: ${handed.pr.url}` : 'projected exact review');
-  out(`after green checks and exact-head review: npm run end -- --ref=${ref} --stopped${promotion.escalates ? ` --authority-head=${laneHeadSha}` : ''}`);
-  out(promotion.escalates ? 'END closes source only; no Production deployment'
-    : `If END reports an out-of-grant candidate, rerun with --authority-head=${laneHeadSha}; no Production deployment`);
+  out(`after exact-head review and green checks: npm run end -- --ref=${ref} --stopped${promotion.escalates ? ` --authority-head=${laneHeadSha}` : ''}`);
+  out('For an in-scope source-END task, --authority-head binds the exact head to its existing task decision; ask once only if source END or scope/effect is uncovered. No Production deployment.');
   return 0;
 }

@@ -62,7 +62,7 @@ function cmdReleaseCommonHelp({ advanced = false } = {}) {
       '  Correct the same open PR with another npm run land; prior commits remain intact.',
       '  npm run end -- --ref=<lane> --stopped',
       '  END binds the published head and selects merge, sync, and recoverable cleanup. Retry this command after a wait.',
-      '  END reuses current review and grants; one uncovered promotion needs an exact green-head owner decision.',
+      '  END reuses task-scoped source authority; bind each exact green head. Ask once only when source END or its scope is uncovered.',
       '  Production release stays separate.\n',
       'Load workspace context and specialized workflows only when needed.',
       'Read docs/RELEASE-WORKFLOW.md or use `agentic-os release-common help --advanced`.'].join('\n'));

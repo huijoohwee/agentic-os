@@ -135,7 +135,7 @@ export async function runSourcePromotion({ root, argv, profile,
   const promotion = classifyPromotion(root, plan.base, plan.head);
   if (promotion.class !== plan.authorityClass) promotionFail('authority-class-changed', 'candidate authority class changed; create a fresh plan');
   if (option(argv, 'authority-head') !== plan.head)
-    promotionFail('preview-approval-required', 'Review the candidate and obtain explicit merge authorization for --authority-head=<exact head>');
+    promotionFail('preview-approval-required', 'Review the candidate; when this task authorizes source END, pass --authority-head=<exact head> to bind that decision. Ask once only if source integration is outside the task scope.');
   try { await verifyReviewPreview({ repository: profile.repository, cwd: root, ref, head: plan.head, base: plan.base }); }
   catch (error) { promotionFail('review-preview-required', error.message); }
   // Github fences the head, while this immediate base recheck reduces (but cannot CAS-fence) base races.
