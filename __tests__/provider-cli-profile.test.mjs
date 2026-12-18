@@ -1,13 +1,14 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createRepositoryProfile } from '../src/governance.mjs';
 import { ensureRepositoryTrust } from '../src/git-repository.mjs';
 import { PROVIDER_CAPABILITIES } from '../src/queue.mjs';
+import { PROVIDER_METHODS, providerAdapter } from '../lib/provider-adapter.mjs';
 
 const CLI = fileURLToPath(new URL('../bin/agentic-os.mjs', import.meta.url));
 
@@ -213,5 +214,43 @@ test('doctor skips unavailable optional GitHub observation but retains required 
     } else {
       assert.match(result.stdout, /warn provider-observation.*provider observation skipped: gh unavailable/);
     }
+  }
+});
+
+const seamProfile = (provider) => ({ adapters: { repository: { id: 'git', version: '1' }, provider } });
+const readSource = (path) => readFileSync(new URL(path, import.meta.url), 'utf8');
+
+test('the github adapter implements exactly the seam', () => {
+  const github = providerAdapter(seamProfile({ id: 'github', version: '1' }));
+  assert.equal(github.id, 'github');
+  for (const name of PROVIDER_METHODS) assert.equal(typeof github[name], 'function', name);
+});
+
+test('local-only, absent, unsupported and wrong-version providers select no adapter', () => {
+  for (const provider of [{ id: 'local', version: '1' }, null, { id: 'other', version: '1' }, { id: 'github', version: '2' }])
+    assert.equal(providerAdapter(seamProfile(provider)), null);
+  assert.equal(providerAdapter(null), null);
+});
+
+test('a fake host registers through the seam and the core touches only seam members', () => {
+  const calls = [];
+  const seen = new Set();
+  const fake = new Proxy(Object.fromEntries(PROVIDER_METHODS.map((name) => [name, (...args) => { calls.push(name); return args; }])),
+    { get(target, key) { if (typeof key === 'string') seen.add(key); return target[key]; } });
+  const host = providerAdapter(seamProfile({ id: 'fake', version: '1' }), { fake });
+  host.observe({}); host.blockingReasons({}, {}); host.enqueue('ref', {});
+  assert.deepEqual(calls, ['observe', 'blockingReasons', 'enqueue']);
+  assert.ok([...seen].every((key) => PROVIDER_METHODS.includes(key)), [...seen].join());
+});
+
+test('an incomplete host is refused loudly', () => {
+  assert.throws(() => providerAdapter(seamProfile({ id: 'fake', version: '1' }), { fake: { observe() {} } }), /does not implement/u);
+});
+
+test('land and doctor reach the host only through the seam', () => {
+  for (const path of ['../bin/agentic-os-publication.mjs', '../bin/agentic-os-auxiliary.mjs']) {
+    const source = readSource(path);
+    assert.doesNotMatch(source, /from '\.\.\/src\/queue\.mjs'|import\('\.\.\/src\/queue\.mjs'\)/u, path);
+    assert.doesNotMatch(source, /assertOpenReviewUpdate[^\n]*from '\.\.\/src\/github-provider\.mjs'/u, path);
   }
 });

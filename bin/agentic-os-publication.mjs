@@ -4,10 +4,9 @@ import { git, gitLines, repoRoot, currentBranch, remoteTransport, headSha, publi
   bindPublishedUpstream, remoteRefSha, fetch as gitFetch, worktrees, isAncestor } from '../src/git.mjs';
 import { checkoutId } from '../src/canonical-resources.mjs';
 import { isLaneRef } from '../src/lane-id.mjs';
-import { assertOpenReviewUpdate } from '../src/github-provider.mjs';
 import { providerAdapterRequired, successorLineage, transition } from '../src/lane-state.mjs';
 import * as store from '../src/lane-records.mjs';
-import * as queue from '../src/queue.mjs';
+import { providerAdapter } from '../lib/provider-adapter.mjs';
 import { assertDisjointReservation, commitReservedChanges, parseWritePaths } from '../src/worktree.mjs';
 import { integrationProof } from '../src/patch-identity.mjs';
 import { isBoundLane } from '../src/guard-main.mjs';
@@ -55,13 +54,13 @@ export function cmdLand(cwd, argv, profile, policy, { out, err, projectCache, ef
   validateReviewBody(root, ref, bodyFile, title);
   const writePaths = (record?.writePaths ?? []).flatMap((path) => parseWritePaths(path));
   const remote = remoteName(policy, root), capturedRemote = remoteTransport(remote, root);
-  const kind = providerKind(profile);
+  const kind = providerKind(profile), host = providerAdapter(profile);
   const assertUpdate = (prior) => {
     if (record?.state === 'queued') throw Object.assign(new Error('A queued candidate cannot be updated'), { reason: 'blocked-publication-review-update' });
     if (!isAncestor(prior, headSha('HEAD', root), root))
       throw Object.assign(new Error('Published source ancestry must be retained'), { reason: 'blocked-published-head-drift' });
-    if (kind === 'github' && policy.pullRequestRequired)
-      return assertOpenReviewUpdate({ ref, expectedHead: prior, expectedPr: record?.pr, profile, cwd: root });
+    if (host && policy.pullRequestRequired)
+      return host.assertOpenReviewUpdate({ ref, expectedHead: prior, expectedPr: record?.pr, profile, cwd: root });
     if (kind !== 'local' && providerAdapterRequired(policy)) throw new Error('blocked-publication-update-adapter');
   };
   if (message !== null) {
@@ -80,7 +79,7 @@ export function cmdLand(cwd, argv, profile, policy, { out, err, projectCache, ef
         previousRevision: beforeCommit.revision, revision: committed.head });
     }
   }
-  if (providerAdapterRequired(policy) && kind !== 'github' && kind !== 'local') {
+  if (providerAdapterRequired(policy) && !host && kind !== 'local') {
     err(`blocked-provider-adapter-${kind}: no landing adapter matches the selected profile policy`);
     return 1;
   }
@@ -105,17 +104,17 @@ export function cmdLand(cwd, argv, profile, policy, { out, err, projectCache, ef
     return 1;
   }
   const commits = gitLines(['rev-list', `${baseSha}..${laneHeadSha}`], { cwd: root }).length;
-  const reviewText = bodyFile !== null || kind === 'github' && policy.pullRequestRequired
+  const reviewText = bodyFile !== null || host && policy.pullRequestRequired
     ? pullRequestText(root, ref, laneHeadSha, baseSha, bodyFile, title) : null;
   assertPublicationPreflight(root, laneHeadSha, configuredFlight);
   if (integrationProof(baseSha, laneHeadSha, { cwd: root })) {
     err('blocked-already-integrated: do not republish; reap can classify for public governance');
     return 1;
   }
-  const providerPreflight = kind === 'github' && providerAdapterRequired(policy)
-    ? queue.observe({ cwd: root, profile }) : null;
+  const providerPreflight = host && providerAdapterRequired(policy)
+    ? host.observe({ cwd: root, profile }) : null;
   const providerBlockers = providerPreflight
-    ? queue.providerBlockingReasons(providerPreflight, policy) : [];
+    ? host.blockingReasons(providerPreflight, policy) : [];
   if (providerPreflight && (providerPreflight.available !== true
       || providerPreflight.repo === null
       || providerBlockers.length > 0)) {
@@ -169,13 +168,13 @@ export function cmdLand(cwd, argv, profile, policy, { out, err, projectCache, ef
       next: `approve --ref=${ref} --expected-head=${laneHeadSha} --integrate` }));
     return 0;
   }
-  if (kind !== 'github' || !policy.pullRequestRequired) {
+  if (!host || !policy.pullRequestRequired) {
     out('published exact lane ref; no pull-request integration capability selected');
     return 0;
   }
-  const observed = queue.observe({ cwd: root, profile });
+  const observed = host.observe({ cwd: root, profile });
   const promotion = classifyPromotion(root, baseSha, laneHeadSha);
-  const observedBlockers = queue.providerBlockingReasons(observed, policy);
+  const observedBlockers = host.blockingReasons(observed, policy);
   if (observed.available !== true || observed.repo === null || observedBlockers.length > 0) {
     projectCache({ ref, state: 'published', head: laneHeadSha }, root);
     err('blocked-provider-observation-incomplete: exact published lane retained; exact repository and policy facts are required');
@@ -187,7 +186,7 @@ export function cmdLand(cwd, argv, profile, policy, { out, err, projectCache, ef
   }
   assertProtectedRefCurrent(root, policy.protectedRef, baseSha);
   assertWorkflowCurrent();
-  const handed = queue.enqueue(ref, {
+  const handed = host.enqueue(ref, {
     cwd: root,
     expectedHead: laneHeadSha,
     expectedRepository: observed.repo,
@@ -202,14 +201,14 @@ export function cmdLand(cwd, argv, profile, policy, { out, err, projectCache, ef
   });
   let finalObserved;
   try {
-    finalObserved = queue.observe({ cwd: root, profile });
+    finalObserved = host.observe({ cwd: root, profile });
   } catch {
     projectCache({ ref, state: 'published', head: laneHeadSha,
       pr: handed.pr?.number ?? null, handoff: handed }, root);
     err('blocked-provider-final-observation: provider effects retained; final observation failed');
     return 1;
   }
-  const finalProviderBlockers = queue.providerBlockingReasons(finalObserved, policy);
+  const finalProviderBlockers = host.blockingReasons(finalObserved, policy);
   if (finalObserved.available !== true || finalObserved.repo === null
       || finalProviderBlockers.length > 0) {
     projectCache({ ref, state: 'published', head: laneHeadSha,
