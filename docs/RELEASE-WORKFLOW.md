@@ -16,16 +16,16 @@ END binds the published head and profile effects. Stop writers; run from canonic
 receipt; exit alone is not completion. Any wait keeps the lane open. Deployment stays separate. Use
 `--timings` to emit one JSON line per measured stage to stderr.
 
-Merge requires green checks, [candidate review](../guides/REVIEW-PREVIEW.md), and verified zero-cost provider
-effects. The protected `main` grant covers only its declared change classes; fresh-base checks remain enforced
-for administrators. Outside the grant, get exact approval after CI before passing
-`--authority-head=<sha>`. Exit `2` reports a wait or missing grant; resolve it and rerun the same command.
-Receipts grant no authority.
+Merge requires green checks, [candidate review](../guides/REVIEW-PREVIEW.md), and verified zero-cost provider effects.
+The protected `main` grant covers only its declared change classes; fresh-base checks remain enforced for
+administrators.
+One explicit source-END task request authorizes declared repositories/write scope across PRs/waits. Review/check each
+exact head; bind it with `--authority-head=<sha>` where required. The flag encodes, never creates, authority. Outside
+the grant, get exact approval after CI before passing `--authority-head=<sha>`. Exit `2` reports a wait or missing
+grant; resolve it and rerun the same command. Receipts grant no authority.
 
-For work across repositories, run this same END command separately from each repository's canonical checkout
-and verify that lane's exact `complete` status. Each repository keeps its own review, authority, and receipt.
-`retain-all-cleanup` records deliberate retention; the clean checkout stays mounted and status reports complete
-after its exact local END receipt.
+Each repo runs END from canonical and verifies exact `complete`; `retain-all-cleanup` retains its clean checkout after
+the local receipt.
 
 Merge, sync, recoverable cleanup, and allocation release retain separate proof. Refs/objects and unrelated
 bytes stay. [Tracked edits, collisions or identity drift require recovery.](../guides/USER-CLEANUP.md)
