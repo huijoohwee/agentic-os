@@ -7,7 +7,6 @@ import { performance } from 'node:perf_hooks';
 import { readPortableAgent, readPortableSkill } from '../bin/agentic-os-invocation.mjs';
 import { readBoundedFile } from './catalog-input.mjs';
 import { git } from './git.mjs';
-import { createMlxVlmAdapter } from './local-review-mlx.mjs';
 
 export const LOCAL_REVIEW_SCHEMA = 'agentic-os/local-review/v3';
 export const MAX_PLAN_BYTES = 128_000;
@@ -30,6 +29,10 @@ export class LocalReviewRefusal extends Error {
 }
 function refuse(code) { return Object.freeze({ schema: LOCAL_REVIEW_SCHEMA, status: 'refused', authorizesEffects: false, refusal: { code } }); }
 function fail(code) { throw new LocalReviewRefusal(code); }
+/** The hardware-specific reference adapter loads only when the caller passes none. */
+async function defaultAdapter() {
+  try { return (await import('./local-review-mlx.mjs')).createMlxVlmAdapter(); } catch { fail('reference-adapter-unavailable'); }
+}
 function hash(bytes) { return createHash('sha256').update(bytes).digest('hex'); }
 function record(value) { return value !== null && typeof value === 'object' && !Array.isArray(value); }
 function exactKeys(value, keys) { return record(value) && Object.keys(value).sort().join('\0') === [...keys].sort().join('\0'); }
@@ -340,7 +343,7 @@ export async function reviewLocalDiff({ repo, repository, base, head, plan, crit
     const verified = await verifyLocalReviewProfile(profile, budgetDeadline);
     if (!profile.platforms.includes(`${process.platform}-${process.arch}`)) fail('profile-platform-unsupported');
     if (signal?.aborted) fail('cancelled');
-    const adapterCall = adapter ?? createMlxVlmAdapter(); const request = { agent: agent.content, procedure: skill.content, repository, plan: acceptedPlan, criteria: acceptedPlan.criteria,
+    const adapterCall = adapter ?? await defaultAdapter(); const request = { agent: agent.content, procedure: skill.content, repository, plan: acceptedPlan, criteria: acceptedPlan.criteria,
       base: baseOid, head: headOid, limits: { changedLines: changed.changedCount, maxChangedLines: MAX_CHANGED_LINES,
         maxInputTokens: profile.limits.maxInputTokens, maxOutputTokens: profile.limits.maxOutputTokens }, diff };
     if (Buffer.byteLength(JSON.stringify(request)) > 64_000) fail('review-input-byte-limit-exceeded');
