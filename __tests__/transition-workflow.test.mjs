@@ -567,6 +567,16 @@ test('committed transition workflow is bound to the canonical authority policy',
     quarantineCoordinate: '4defda64b9a1b27648c9f058de59a85a01ee30c292f554cf0030ea3a7267dacd',
     originalReceiptDigest: 'd66754a10cb0decfdd527f930d89c52f2875f91cba2799611527518e4ac85696',
     historicalQuarantineAuthorityProven: false,
+  }, {
+    schema: 'agentic-os/current-quarantine-adoption/v1',
+    repository: 'github.com/huijoohwee/agentic-os',
+    targetRef: 'agent/device-0232231d4a19/global-ignore-and-plan-routing',
+    targetHead: '15242138c9aa615ab0e66d3df21d6bbb598dd923',
+    merge: '1a0da1ada62214e026d5a256c28642ff6ada0094',
+    reviewLocator: 'https://github.com/huijoohwee/agentic-os/pull/935',
+    quarantineCoordinate: '0ebbb2d8ce8d7365e8d9baef4e14afa7a6e97fdbcb8f28ebf0433b2787c99833',
+    originalReceiptDigest: 'cbc3443a559e1a3fc9fd072ea0c312fcd6385f4e665e341d376d851500693e26',
+    historicalQuarantineAuthorityProven: false,
   }]);
   assert.deepEqual(policy.retentionAdoptions.filter(({ targetRef }) => closeoutTargets.has(targetRef))
     .map(({ targetRef, reviewLocator }) => [targetRef, reviewLocator]), [
