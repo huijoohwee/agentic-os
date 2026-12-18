@@ -13,7 +13,9 @@
    ```
 
 END binds the published head and profile effects. Stop writers; run from canonical. Exact `complete` status is the
-receipt; exit alone is not completion. Any wait keeps the lane open. Portable skills are validated by their owning repository. END requires no shared-skill disposition or cross-repository refresh. Deployment stays separate. Use
+receipt; exit alone is not completion. Any wait keeps the lane open. Portable skills are validated by their
+owning repository. END requires no shared-skill disposition or cross-repository refresh. Deployment stays
+separate. Use
 `--timings` to emit one JSON line per measured stage to stderr.
 
 Merge requires green checks, [candidate review](../guides/REVIEW-PREVIEW.md), and verified zero-cost provider effects.
