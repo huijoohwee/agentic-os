@@ -49,19 +49,32 @@ test('canonical runtime verification rejects exact-blob drift and hidden index f
 });
 
 test('preflights all rows, preserves dirty lanes, skips completed rows, and resumes only eligible native END', async () => {
-  const rows = [entry('/repo/a'), entry('/repo/b'), entry('/repo/c')], calls = [], events = []; let pass = 0;
+  const rows = [entry('/repo/a'), entry('/repo/b'), entry('/repo/c')], calls = [], events = [], ended = new Set(); let pass = 0;
   const observe = async row => { calls.push(`status:${row.repository}`);
     if (row.repository.endsWith('/a')) return status({ closeout: { adlcState: pass === 0 ? 'continuable' : 'complete' } });
-    if (row.repository.endsWith('/b')) return status({ lane: { head, mounted: true, clean: pass > 0, dirtyState: pass > 0 ? 'clean' : 'dirty' } });
+    if (row.repository.endsWith('/b')) return status({ lane: { head, mounted: true, clean: pass > 0, dirtyState: pass > 0 ? 'clean' : 'dirty' },
+      closeout: { adlcState: ended.has(row.repository) ? 'complete' : 'continuable' } });
     return status({ closeout: { adlcState: 'complete' } }); };
-  const apply = async row => { calls.push(`end:${row.repository}`); return row.repository.endsWith('/a') && pass === 0 ? 2 : 0; };
+  const apply = async row => { calls.push(`end:${row.repository}`); const code = row.repository.endsWith('/a') && pass === 0 ? 2 : 0;
+    if (code === 0) ended.add(row.repository); return code; };
   const first = await runCrossRepoEnd(rows, { observe, apply, validateRepository: () => {}, out: value => events.push(JSON.parse(value)) });
   assert.equal(first.code, 1); assert.deepEqual(calls.slice(0, 3), ['status:/repo/a', 'status:/repo/b', 'status:/repo/c']); assert.deepEqual(calls.slice(3), ['end:/repo/a']);
   assert.equal(first.results[1].reason, 'lane-bytes-preserved'); assert.equal(first.results[2].status, 'complete');
   pass = 1; calls.length = 0;
   const second = await runCrossRepoEnd(rows, { observe, apply, validateRepository: () => {}, out: value => events.push(JSON.parse(value)) });
-  assert.equal(second.code, 0); assert.deepEqual(calls.slice(3), ['end:/repo/b']);
+  assert.equal(second.code, 0); assert.deepEqual(calls.slice(3), ['end:/repo/b', 'status:/repo/b']);
   assert.equal(events.every(row => row.authority === false && row.receipt === false), true);
+});
+
+test('a successful native END waits until exact post-END status reports complete', async () => {
+  const calls = []; let observations = 0;
+  const result = await runCrossRepoEnd([entry('/repo/a')], { observe: async () => {
+    calls.push('status'); observations += 1;
+    return status({ closeout: { adlcState: observations === 1 ? 'continuable' : 'cleanup_pending' } });
+  }, apply: async () => { calls.push('end'); return 0; }, validateRepository: () => {}, out: () => {} });
+  assert.equal(result.code, 2); assert.equal(result.results[0].status, 'waiting');
+  assert.equal(result.results[0].reason, 'native-end-postcondition-not-complete');
+  assert.deepEqual(calls, ['status', 'end', 'status']);
 });
 
 test('unobservable or incomplete status blocks that row before native END', async () => {
@@ -97,17 +110,19 @@ test('CLI uses the canonical Agentic OS executable with target cwd and dispatche
   const trustedBin = join(parent, 'trusted-agentic-os', 'bin'), trustedCli = join(trustedBin, 'agentic-os.mjs');
   mkdirSync(trustedBin, { recursive: true });
   writeFileSync(trustedCli, `
+    import { existsSync, writeFileSync } from 'node:fs';
     const args = process.argv.slice(2);
+    const ended = existsSync('${join(parent, 'native-ended.json')}');
     if (args[0] === 'completion') console.log(JSON.stringify({ schema: 'agentic-os/completion-status/v1', ref: args[2].slice(6),
-      lane: { head: '${head}', mounted: true, clean: true, dirtyState: 'clean' }, closeout: { adlcState: 'continuable' } }));
-    else console.log(JSON.stringify({ event: 'native-end', args }));
+      lane: { head: '${head}', mounted: true, clean: true, dirtyState: 'clean' }, closeout: { adlcState: ended ? 'complete' : 'continuable' } }));
+    else { writeFileSync('${join(parent, 'native-ended.json')}', 'done'); console.log(JSON.stringify({ event: 'native-end', args })); }
   `);
   const manifestPath = join(parent, 'manifest.json');
   writeFileSync(manifestPath, JSON.stringify({ schema: 'agentic-os/cross-repo-end-manifest/v1', entries: [entry(repository)] }));
   const out = [], errors = []; let validations = 0;
   const code = await main([`--manifest=${manifestPath}`, '--timings'], { out: value => out.push(value), err: value => errors.push(value), validateInvocation: () => { validations += 1; return trustedCli; } });
   assert.equal(code, 0, errors.join('\n')); assert.deepEqual(errors, []);
-  assert.equal(validations, 3, 'the canonical runtime is revalidated before each CLI spawn');
+  assert.equal(validations, 4, 'the canonical runtime is revalidated before every CLI spawn, including post-END status');
   const nativeEnd = out.map(value => { try { return JSON.parse(value); } catch { return null; } }).find(value => value?.event === 'native-end');
   assert.ok(nativeEnd);
   assert.ok(nativeEnd.args.includes(`--ref=agent/device/lane`)); assert.ok(nativeEnd.args.includes(`--expected-head=${head}`));

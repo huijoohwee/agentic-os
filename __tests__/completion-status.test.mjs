@@ -96,6 +96,17 @@ test('merged retained lane closes source scope but full END ADLC waits for workt
   assert.equal(subject.git(subject.root, 'rev-parse', 'HEAD'), after.canonicalRevision);
 });
 
+test('local retain-all END completes only after its exact retained-workspace receipt', () => {
+  const input = { sourceIntegrated: true, canonicalCurrent: true, laneMounted: true, laneClean: true, laneHead: true,
+    quarantineProfile: false, quarantineObserved: false, changeClass: 'empty', noSourceChanges: true, findingCodes: [] };
+  const before = deriveCloseoutVerdict(input), after = deriveCloseoutVerdict({ ...input, retainedLocalCloseoutSatisfied: true });
+  assert.equal(before.cleanupSatisfied, false); assert.equal(before.retentionSatisfied, false);
+  assert.equal(before.adlcState, 'cleanup_pending');
+  assert.equal(after.cleanupSatisfied, false); assert.equal(after.retentionSatisfied, true);
+  assert.equal(after.laneDisposition, 'retained'); assert.equal(after.residueDisposition, 'deliberate-retained');
+  assert.equal(after.adlcState, 'complete'); assert.equal(after.nextAction, null);
+});
+
 test('integrated successor cannot hide an unintegrated predecessor behind an unrelated commit', (t) => {
   const subject = fixture(t), predecessorRef = 'agent/device/unintegrated-source';
   const base = subject.git(subject.root, 'rev-parse', 'HEAD'), predecessorPath = join(subject.root, '..', 'predecessor');
