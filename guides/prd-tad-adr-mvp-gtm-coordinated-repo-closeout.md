@@ -1,8 +1,8 @@
 ---
 title: "Coordinated repository work without repeated closeout"
 doc_type: "PRD-TAD-ADR-MVP-GTM"
-version: "0.4.9"
-revision: "0.4.9"
+version: "0.4.10"
+revision: "0.4.10"
 date: "2026-12-18"
 lang: "en"
 frontmatter_contract: "required"
@@ -14,12 +14,12 @@ local_rung: "spec-complete"
 delivered_rung: "undocumented"
 load_policy: "on-demand"
 assumption_ids: ["A01", "A02", "A03", "A04"]
-prd_revision: "0.4.9"
-tad_revision: "0.4.9"
-adr_revision: "0.4.9"
-mvp_revision: "0.4.9"
-gtm_revision: "0.4.9"
-worktree_id: "device-0232231d4a19--end-skill-disposition-applicability"
+prd_revision: "0.4.10"
+tad_revision: "0.4.10"
+adr_revision: "0.4.10"
+mvp_revision: "0.4.10"
+gtm_revision: "0.4.10"
+worktree_id: "device-0232231d4a19--end-workflow-simplification"
 ---
 
 # Coordinated repository work without repeated closeout
@@ -61,7 +61,7 @@ unmeasured hypotheses. TTV target: ≤1 minute to receive a local no-change disp
 pending PR returns an exact queued/armed state after one policy observation. Measure both from END
 invocation.
 
-Shared-skill disposition: no-change — this closeout applicability change edits no portable skill source; the exact candidate path diff now supplies the no-change result for unrelated work.
+Shared-skill disposition: updated — `skills/lifecycle/SKILL.md` directs local and hosted closeout through one canonical END command while preserving exact-head approval, required checks, authorized effects, and separate deployment.
 
 ### Agent Toolkit bounded evaluation suites and stale reservations — AGENT-TOOLKIT-EVAL-001@0.1.7
 PRD/TAD/ADR: Extend the existing Agent Toolkit evaluator to accept immutable digest-bound suite descriptors with 1–20 unique cases and a 64 KiB descriptor cap. Cap each case at 30,000 ms and the full suite at 10 minutes. Bind target, adapter, evaluator, dataset, and metric digests to the admitted run. Return deterministic per-case results with explicit passed, failed, blocked, unscored, error, timeout, or cancelled states; timeout and cancellation stop later evaluations. Expired reservations remain unknown and unscored and cannot enter comparisons or optimizer proposals. Reuse `runtime/agent-evaluation/suite.js`; add no dependency, provider, paid resource, or always-loaded bytes.
