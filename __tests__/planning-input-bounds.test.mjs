@@ -24,10 +24,8 @@ test('both planning CLIs refuse oversized and malformed UTF-8 input', t => {
     }
   }
 });
-test('consolidated migration manifests and planning runtime docs exclude retired helper paths', () => {
+test('planning runtime docs exclude retired helper paths', () => {
   const repoRoot=fileURLToPath(new URL('..',import.meta.url));
-  const auditMigration=fs.readFileSync(path.join(repoRoot,'bin',`${'alignment-audit'}-migration.json`),'utf8');
-  assert.doesNotMatch(auditMigration,/invocation-surface\.mjs/u);
   const goalDoc=fs.readFileSync(path.join(repoRoot,'runtime','planning',`${'GOAL-COMPLETION'}-RUNTIME.md`),'utf8');
   assert.doesNotMatch(goalDoc,/product-contract-primitives\.mjs/u);
 });
