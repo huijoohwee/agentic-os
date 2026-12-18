@@ -215,7 +215,7 @@ Unknown consumer use, missing fixture input, host unavailability, or drift block
 ### Resource and security budgets
 
 - Runtime dependencies: 0; new runtime modules: 0; model calls: 0; spend cap: USD 0.
-- `guides/SYSTEM-PROMPT-RUNTIME.md` is 991 bytes against the 1,000-byte prompt limit. `docs/adlc-runtime-rules.md` is on demand; adding its 2,261 bytes to the prompt count to reach 3,481 mislabels on-demand guidance as always-loaded. Do not raise the current cap to 4,096 bytes.
+- `guides/SYSTEM-PROMPT-RUNTIME.md` is 1,000 bytes against the 1,000-byte prompt limit. `docs/adlc-runtime-rules.md` is on demand; adding its 2,261 bytes to the prompt count to reach 3,481 mislabels on-demand guidance as always-loaded. Do not raise the current cap to 4,096 bytes.
 - Storage triage: at most 30 active minutes, read-only, and USD 0. Later evidence slices remain at most 90 active minutes, three alignment cycles, and one package-surface candidate each. Stop on drift or incomplete ownership.
 - This file remains below 600 lines and 64 KiB. No code chunk or dependency changes are included.
 - Local identity records do not authenticate a distinct human. Hosted authority, integration, cleanup, deployment, and rollback each retain their existing owner and receipt.

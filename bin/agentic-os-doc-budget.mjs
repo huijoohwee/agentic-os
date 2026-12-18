@@ -25,9 +25,9 @@ export const BUDGET = Object.freeze({
 
 export const RUNTIME_PROMPT_CONTRACT = Object.freeze({
   path: 'guides/SYSTEM-PROMPT-RUNTIME.md',
-  exactBytes: 991,
+  exactBytes: 1_000,
   maxBytes: 1_000,
-  sha256: '9551eb81e70c2d1a084cfbdc99e4295b6e389826612eff4df2abb3b8a4cfb059',
+  sha256: '8902f507356b9cc99283be9501ede626c02258022f2d3a126a7ecdc671b20fea',
 });
 
 const EXPECTED_CI_BUDGETS_JOB = Object.freeze([
