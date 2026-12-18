@@ -178,7 +178,7 @@ test('the portable runtime system prompt is exact and within its native byte con
   assert.equal(bytes.includes(0x0d), false);
   assert.equal(bytes.at(-1), 0x0a);
   assert.equal(createHash('sha256').update(bytes).digest('hex'),
-    '9245e64c226254ae1ab5f898bb99c02525e1a65559df9636bc5a448dcb3b07d1');
+    '8902f507356b9cc99283be9501ede626c02258022f2d3a126a7ecdc671b20fea');
 });
 
 test('ADLC binds lean time-to-production, budgets, and diff-only integration at every runtime boundary', () => {
