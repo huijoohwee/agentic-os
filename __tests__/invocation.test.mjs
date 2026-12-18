@@ -46,21 +46,6 @@ test('lane invocation resolves to the existing guarded start command', () => {
   assert.ok(result.costRecords.every((record) => record.estimatedCostUsd === 0));
 });
 
-test('web-app skill discovery and loading return the exact local bytes without authority or cost', () => {
-  const discovered = readPortableSkill('discover', null);
-  assert.equal(discovered.ok, true);
-  assert.equal(discovered.authority, false);
-  assert.ok(discovered.descriptors.some(skill => skill.id === 'web-app'));
-  const loaded = readPortableSkill('load', 'web-app');
-  assert.equal(loaded.ok, true);
-  assert.equal(loaded.authority, false);
-  assert.equal(loaded.descriptor.source, 'skill/web-app');
-  assert.match(loaded.content, /agentic-graph\/app-builder-spec\/v1/u);
-  assert.match(loaded.content, /```app-spec/u);
-  assert.match(loaded.content, /device-local/u);
-  assert.ok(loaded.costRecords.every(record => record.estimatedCostUsd === 0));
-});
-
 test('agent role discovery is metadata-only and load returns exact pinned local bytes', () => {
   const discovered = readPortableAgent('discover', null);
   assert.equal(discovered.ok, true);
@@ -154,7 +139,7 @@ test('catalog count, digest, and ambiguity drift are distinct', () => {
 
   const duplicateSkill = clone(loadCatalog());
   const skillBinding = duplicateSkill.entries.find(entry => entry.token === '@skill:');
-  skillBinding.localDescriptors[0] = { ...skillBinding.localDescriptors[0], id: 'trading', name: 'trading', source: 'skill/trading' };
+  skillBinding.localDescriptors = [{ ...skillBinding.descriptor }];
   duplicateSkill.digest = catalogDigest(duplicateSkill.entries);
   assert.ok(validateCatalog(duplicateSkill).findings.some(finding => finding.code === 'local-skill-descriptors-invalid'));
 

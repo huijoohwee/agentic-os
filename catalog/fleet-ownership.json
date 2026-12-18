@@ -180,7 +180,7 @@
     {"id": "commerce-msme-mcp", "owner": "github.com/huijoohwee/agentic-commerce-os", "source": "packages/agentic-msme-mcp/cli.mjs",
       "consumers": [],
       "discovery": {"kinds":["runtime","contract"],"summary":"Self-contained MSME reference-pack and deterministic repayment stress-test MCP server (stdio and loopback Streamable HTTP).","transport":"mcp"}},
-    {"id": "web-app-skill", "owner": "github.com/huijoohwee/agentic-os", "source": "skills/web-app/SKILL.md",
+    {"id": "web-app-skill", "owner": "github.com/huijoohwee/agentic-skills", "source": "skills/web-app/SKILL.md",
       "consumers": [],
       "discovery": {"kinds":["skill"],"summary":"Portable universal Web App and PWA contract for installable manifests, offline Service Workers, launchQueue file handling, Web Share, multi-input windowing, Design System tokens and CSP.","transport":"source"}},
     {"id": "trading-provider-coverage", "owner": "github.com/huijoohwee/agentic-trading-platform", "source": "src/provider-coverage.mjs",

@@ -93,7 +93,7 @@ delivery-bound lane.
 | Workspace routing across repositories | [DOCUMENTS](DOCUMENTS.md) |
 
 Portable, host-registered skills ship beside the runtime: [Lifecycle](skills/lifecycle/SKILL.md),
-[Web App](skills/web-app/SKILL.md), [Canvas](skills/canvas/SKILL.md), [Orchestration](skills/orchestration/SKILL.md),
+[Web App](https://github.com/huijoohwee/agentic-skills/blob/main/skills/web-app/SKILL.md), [Canvas](skills/canvas/SKILL.md), [Orchestration](skills/orchestration/SKILL.md),
 [Customizations](skills/customizations/SKILL.md), [Software Forensics](skills/software-forensics/SKILL.md),
 [Trading](skills/trading/SKILL.md), and [ESP-IDF](skills/esp-idf/SKILL.md). Each is an on-demand
 instruction asset read without a Node.js runtime and grants no execution authority.
