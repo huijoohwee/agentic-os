@@ -33,6 +33,7 @@ function fixture(t) {
   run(['config', 'user.email', 'test@example.invalid']);
   run(['config', 'user.name', 'ADLC Test']);
   writeFileSync(join(root, 'base.txt'), 'base\n');
+  writeFileSync(join(root, '.gitignore'), '.DS_Store\n');
   run(['add', '.']);
   run(['commit', '--quiet', '--message', 'base']);
   t.after(() => rmSync(parent, { recursive: true, force: true }));

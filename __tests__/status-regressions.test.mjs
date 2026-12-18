@@ -86,8 +86,9 @@ test('device traversal is refused before branch, worktree, or external path effe
     },
     adapters: { repository: { id: 'git', version: '1' }, provider: null },
   });
+  writeFileSync(join(root, '.gitignore'), '.DS_Store\n');
   writeFileSync(join(root, '.agentic-os.json'), `${JSON.stringify(profile, null, 2)}\n`);
-  runGit(root, 'add', '.agentic-os.json');
+  runGit(root, 'add', '.gitignore', '.agentic-os.json');
   runGit(root, 'commit', '--quiet', '--message', 'fixture');
   ensureRepositoryTrust(root, profile, { allowCreate: true });
   runGit(root, 'remote', 'add', 'origin', bare);

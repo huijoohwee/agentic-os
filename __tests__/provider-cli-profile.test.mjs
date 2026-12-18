@@ -28,6 +28,7 @@ function cliRepository(t, { repositoryAdapter, provider, capabilities, requiredC
   runGit(root, 'init', '--quiet', '--initial-branch=main');
   runGit(root, 'config', 'user.name', 'Fixture');
   runGit(root, 'config', 'user.email', 'fixture@example.invalid');
+  writeFileSync(join(root, '.gitignore'), '.DS_Store\n');
   writeFileSync(join(root, 'base.txt'), 'base\n');
   const profile = createRepositoryProfile({
     repository: 'github.com/owner/repo',

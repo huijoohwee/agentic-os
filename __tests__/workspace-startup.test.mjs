@@ -8,13 +8,18 @@ import { fileURLToPath } from 'node:url';
 import { acquireOperationLock, finishOperationLock, git } from '../src/git.mjs';
 import { hydrateWorkspace } from '../bin/agentic-os-workspace.mjs';
 import { fixture, consolidate, CLI } from './helpers/workspace.mjs';
+function enableMacIgnoreFixture(s) {
+  writeFileSync(join(s.root, '.gitignore'), '.DS_Store\n');
+  s.run(s.root, ['add', '.gitignore']);
+  s.run(s.root, ['commit', '--quiet', '--message', 'global macOS ignore fixture']);
+}
 test('unenrolled clones perform no workspace discovery or memory hydration', t => {
   const s = fixture(t, false); rmSync(s.container, { recursive: true });
   assert.equal(s.hydrate().status, 'disabled');
   assert.equal(existsSync(join(s.sources.memory, '.git/agentic-os-memory')), false);
 });
 test('startup defers shared context and linked worktrees can load it on demand', t => {
-  const s = fixture(t); writeFileSync(join(s.sources.artifacts, 'README.md'), 'active writer bytes\n');
+  const s = fixture(t); enableMacIgnoreFixture(s); writeFileSync(join(s.sources.artifacts, 'README.md'), 'active writer bytes\n');
   const result = s.invoke('start', 'workspace', '--device=device-a', '--write=change.txt');
   assert.equal(result.status, 0, result.stderr);
   assert.doesNotMatch(result.stdout, /^workspace /mu);
@@ -56,7 +61,7 @@ test('remote advances are reported without fetching payloads or modifying local 
   assert.equal(s.run(source, ['rev-parse', 'HEAD']), before);
 });
 test('shared source failures stay on demand and do not block lane startup', t => {
-  const s = fixture(t);
+  const s = fixture(t); enableMacIgnoreFixture(s);
   s.run(s.root, ['config', '--local', 'agentic-os.memoryRoot', '../.memory']);
   assert.throws(() => s.hydrate(), /duplicate-enrollment/u);
   s.run(s.root, ['config', '--local', '--unset-all', 'agentic-os.memoryRoot']);
@@ -82,7 +87,7 @@ test('only protected workspace configuration is used and unknown sources fail be
 });
 
 test('one private repository starts and resumes with scoped subfolders and preserves dirty evidence', t => {
-  const s = consolidate(fixture(t));
+  const s = consolidate(fixture(t)); enableMacIgnoreFixture(s);
   writeFileSync(join(s.sources.artifacts, 'README.md'), 'ongoing evidence');
   const started = s.invoke('start', 'consolidated', '--device=device-a', '--write=change.txt');
   assert.equal(started.status, 0, started.stderr);

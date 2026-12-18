@@ -32,7 +32,8 @@ function fixture(t, cleanupMode = 'retain') {
       remoteTrackingRef: 'retain', localBranch: 'retain', remoteBranch: 'retain', unreachableObjects: 'retain' },
   });
   writeFileSync(join(root, '.agentic-os.json'), `${JSON.stringify(profile, null, 2)}\n`);
-  run(['add', 'base.txt', '.agentic-os.json']);
+  writeFileSync(join(root, '.gitignore'), '.DS_Store\n');
+  run(['add', 'base.txt', '.agentic-os.json', '.gitignore']);
   run(['commit', '--quiet', '--message', 'base']);
   ensureRepositoryTrust(root, profile, { allowCreate: true });
   t.after(() => rmSync(parent, { recursive: true, force: true }));

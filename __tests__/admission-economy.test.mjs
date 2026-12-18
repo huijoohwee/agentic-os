@@ -28,6 +28,7 @@ function fixture(t) {
     canonical: { localRef: 'refs/heads/main', remoteRef: policy.protectedRef },
     adapters: { repository: { id: 'git', version: '1' }, provider: null } });
   const plan = 'native-prd-tad-adr-mvp-gtm.md';
+  writeFileSync(join(root, '.gitignore'), '.DS_Store\n');
   writeFileSync(join(root, plan), '# Existing joined plan\n');
   writeFileSync(join(root, '.agentic-os.json'), JSON.stringify(profile));
   writeFileSync(join(root, 'owned.txt'), 'owned\n');
@@ -77,11 +78,11 @@ test('START refreshes the protected branch before canonical checks and mission p
 
 
 test('new planned missions default to one without inheriting unrelated mission navigation', async t => {
-  const f = fixture(t), draft = 'undocumented-draft/prd-tad-adr-mvp-gtm.md', bytes = version => `---\ndoc_type: PRD-TAD-ADR-MVP-GTM\n---\n# Draft ${version}\n`;
-  mkdirSync(join(f.root, 'undocumented-draft')); writeFileSync(join(f.root, draft), bytes('0.3.1'));
+  const f = fixture(t), draft = '.workspace/.artifacts/plans/prd-tad-adr-mvp-gtm.md', draftFile = join(f.parent, draft), bytes = version => `---\ndoc_type: PRD-TAD-ADR-MVP-GTM\n---\n# Draft ${version}\n`;
+  mkdirSync(join(f.parent, '.workspace', '.artifacts', 'plans'), { recursive: true }); writeFileSync(draftFile, bytes('0.3.1'));
   assert.equal(await f.start('one', `--plan=${draft}`), 0);
   const first = f.selected(), previousBytes = readFileSync(first.path, 'utf8'), effects = f.effects.length; assert.equal(first.manifest.execution.checkoutLimit, 1);
-  writeFileSync(join(f.root, draft), bytes('0.3.2'));
+  writeFileSync(draftFile, bytes('0.3.2'));
   assert.equal(await f.start('one', `--plan=${draft}`), 0);
   const current = f.selected();
   assert.notEqual(current.manifest.id, first.manifest.id); assert.equal(current.manifest.planning.digest, hash(bytes('0.3.2')));
