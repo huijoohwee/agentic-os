@@ -1,23 +1,23 @@
 ---
 title: "Local-provider completion status and END"
 doc_type: "PRD-TAD-ADR-MVP-GTM"
-version: "0.2.0"
-revision: "0.2.0"
-date: "2026-12-17"
+version: "0.2.1"
+revision: "0.2.1"
+date: "2026-12-18"
 lang: "en-US"
 frontmatter_contract: "required"
 owner: "agentic-os product"
 continuity_id: "agentic-os.local-completion-status"
-prd_revision: "0.2.0"
-tad_revision: "0.2.0"
-adr_revision: "0.2.0"
-mvp_revision: "0.2.0"
-gtm_revision: "0.2.0"
+prd_revision: "0.2.1"
+tad_revision: "0.2.1"
+adr_revision: "0.2.1"
+mvp_revision: "0.2.1"
+gtm_revision: "0.2.1"
 local_rung: "spec-complete"
 delivered_rung: "undocumented"
 lane: "authoring"
 universal_scope: false
-worktree_id: "device-0232231d4a19--local-provider-authority-status"
+worktree_id: "device-0232231d4a19--end-retained-local-receipt"
 agent_id: "codex"
 ---
 
@@ -27,7 +27,7 @@ agent_id: "codex"
 
 This joined record defines how shared completion status verifies a local-provider integration and how operators use one canonical END command. The status path is read-only. The END command delegates to existing lifecycle owners and exact local approval/check records; it does not invent a second authority model.
 
-Evidence references: bin/agentic-os-completion-status.mjs owns status derivation; src/local-provider.mjs owns local profile binding and exact approval/check observation; bin/agentic-os-local.mjs routes END to the existing closeout flow. The local-provider authority case and changed status contract have not been run through the repository's checks. Deployment evidence, user study, demand evidence, and cost measurement are absent.
+Evidence references: bin/agentic-os-completion-status.mjs owns status derivation; src/local-provider.mjs owns local profile binding and exact approval/check observation; bin/agentic-os-local.mjs routes END to the existing closeout flow. The exact retained-workspace receipt and CI remain the verification for this increment. Deployment evidence, user study, demand evidence, and cost measurement are absent.
 
 Shared-skill disposition: no-change — the completion-status runtime owner changes; no portable skill source changed.
 
@@ -35,7 +35,7 @@ Shared-skill disposition: no-change — the completion-status runtime owner chan
 
 ### Problem statement
 
-Completion status currently treats every repository as requiring a GitHub transition policy. A local-provider repository with an exact local approval and required-check record is therefore incorrectly reported as authority-repository-unresolved. The smallest fix is to let the shared status owner recognize the local profile and verify its existing local records, while leaving GitHub policy verification unchanged for GitHub repositories.
+Completion status used to treat every repository as requiring a GitHub transition policy, so a local-provider repository with exact local approval and check records was reported as authority-repository-unresolved. A later retained-workspace END receipt was also left pending because status required a redundant `canonicalSync.protectedRevision`; the producer binds `integration.protectedRevision` to `canonicalSync.revision`. Status should validate that single binding and confirm the revision is in current canonical.
 
 This is internal command-line continuity. No external customer pain or willingness-to-pay evidence has been collected.
 
@@ -46,6 +46,7 @@ The persona is an agentic-os maintainer using the local provider in a repository
 ### Must stories
 
 - As a local-provider operator, I can see that the committed local profile and exact local approval/check records validate the integrated lane.
+- As an operator, a retained-workspace END receipt closes status when its bound canonical revision is current.
 - As an operator, I use the same `npm run end -- --ref=<lane> --stopped` entry point for local END.
 - As an operator, I can distinguish observed readiness from permission to perform lifecycle effects.
 
@@ -53,6 +54,8 @@ The persona is an agentic-os maintainer using the local provider in a repository
 
 - Given a local provider profile using version 1 and the `approve` gate, when the exact lane is present in canonical history, then status validates the profile binding, local check record, and local approval record through `bindLocalRemote` and `observeLocalIntegration`.
 - Given valid local records, when status is emitted, then `authorityBasis` is `local-provider`, the exact approval/check object IDs are exposed, and no GitHub authority repository is claimed.
+- Given a valid retained-workspace END receipt, when `integration.protectedRevision` equals `canonicalSync.revision` and that revision is in current canonical, then status reports `retentionSatisfied: true` and `adlcState: complete` without requiring a duplicate field.
+- Given a missing or mismatched retained-workspace revision, when status is emitted, then retention is not accepted and closeout remains incomplete.
 - Given a missing or mismatched local record, when status is emitted, then it returns `local-provider-integration-unverified` and does not fall back to a GitHub authority-root override.
 - Given a GitHub provider profile, when status is emitted, then the existing committed GitHub transition-policy path is unchanged.
 - Given any status result, when an operator reads it, then observationOnly is true, grantsAuthority is false, and authorizesEffects is false.
@@ -97,11 +100,11 @@ The route adds no dependency and requires no paid service. Incremental runtime c
 
 ## ADR — Decision and tradeoffs
 
-Decision: keep a single completion-status owner and let it select the authority evidence from the committed provider profile. Local repositories use the already-existing exact approval/check records; GitHub repositories continue to use the committed transition policy. Do not add a second local policy file or change repository identity to satisfy a GitHub-only verifier. Revisit only if the provider profile contract changes.
+Decision: keep a single completion-status owner and let it select evidence from the committed provider profile. Local repositories reuse their exact approval/check records. A retained receipt binds `integration.protectedRevision` directly to `canonicalSync.revision`; status verifies that revision is in current canonical and requires no duplicate receipt field. GitHub repositories continue to use the committed transition policy.
 
 ## MVP — Smallest validated slice and readiness
 
-The MVP is exact local-provider authority observation plus the same `npm run end -- --ref=<lane> --stopped` entry point used by the AOS closeout flow. The source is implemented in the admitted lane, but checks and protected integration have not been recorded. Local readiness remains spec-complete; delivered readiness is undocumented. No runtime, production, user-benefit, or deployment evidence exists.
+The MVP is exact local-provider authority observation, retained-receipt recognition, and the same `npm run end -- --ref=<lane> --stopped` entry point used by the AOS closeout flow. Status remains observation-only; deployment and product delivery remain separate.
 
 ## GTM — Audience and economics
 
@@ -109,27 +112,27 @@ The audience is the internal operator role. There is no priced offer, acquisitio
 
 ## Learning and next increment
 
-Next: run the affected AOS checks on the exact candidate head, then use the protected source-integration workflow. Owner: agentic-os product. The status output remains observation-only. Successor context: agentic-os.local-completion-status@0.2.0.
+Next: run the affected AOS checks on the exact candidate head, then use the protected source-integration workflow. Owner: agentic-os product. The status output remains observation-only. Successor context: agentic-os.local-completion-status@0.2.1.
 
 ## C01–C16 coverage
 
 | Domain ID | Decision | Source section@revision | Evidence / gap | Owner | Next check / trigger |
 |---|---|---|---|---|---|
-| C01 | covered | PRD Problem and users@0.2.0 | The local/GitHub authority classification gap is stated; external pain evidence is absent. | agentic-os product | Collect operator observations before an audience claim. |
-| C02 | deferred | GTM Audience and economics@0.2.0 | Market size, timing, and segment data are absent. | agentic-os product | Revisit if an external segment is proposed. |
-| C03 | deferred | ADR Decision@0.2.0 | No offer, price, or buyer alternative evidence. | agentic-os product | Revisit with buyer evidence. |
-| C04 | covered | PRD Must stories@0.2.0 | Local status and the canonical END entry point are specified. | agentic-os product | Verify behavior through the affected AOS checks. |
-| C05 | covered | TAD Owner and flow@0.2.0 | The shared status owner delegates local evidence checks to the existing local-provider owner. | agentic-os engineering | Recheck if either owner contract changes. |
-| C06 | covered | TAD Trust and failure cases@0.2.0 | Exact local profile, approve gate, lane, checks, and approval are required; status grants no authority. | agentic-os security | Review exact check evidence before dev-proven. |
-| C07 | covered | ADR Decision and tradeoffs@0.2.0 | Existing local records are reused without a second policy or repository identity. | agentic-os architecture | Revisit if provider profile contracts change. |
-| C08 | covered | MVP Smallest validated slice@0.2.0 | One local authority path is specified; candidate checks are pending. | agentic-os product | Run affected checks on the exact candidate head. |
-| C09 | deferred | GTM Audience and economics@0.2.0 | No acquisition, conversion, support, or retention evidence. | agentic-os product | Revisit after buyer discovery. |
-| C10 | deferred | TAD Owner and flow@0.2.0 | External delivery, incident, and support operations are not in scope. | agentic-os operations | Revisit before offering the route to others. |
-| C11 | deferred | GTM Audience and economics@0.2.0 | No organization, jurisdiction, contract, or hiring decision is proposed. | agentic-os governance | Review before external use or data transfer. |
-| C12 | deferred | GTM Audience and economics@0.2.0 | Machine, support, and unit costs are unmeasured. | agentic-os finance | Measure before any viability claim. |
-| C13 | deferred | GTM Audience and economics@0.2.0 | No funding request or capital milestone is proposed. | agentic-os product | Revisit only if a funded offer is proposed. |
-| C14 | covered | Join and evidence boundary@0.2.0 | Source, cleanup, deploy, and rollback receipts remain separate. | agentic-os ADLC | Refresh receipts at source closeout and any deployment. |
-| C15 | deferred | GTM Audience and economics@0.2.0 | No deck, plan, financial model, or audience claim exists. | agentic-os product | Revisit when an audience handoff is requested. |
-| C16 | covered | Learning and next increment@0.2.0 | Exact candidate checks and protected source integration are the next evidence gate. | agentic-os product | Continue to dev-proven after checks pass. |
+| C01 | covered | PRD Problem and users@0.2.1 | The local/GitHub authority classification gap is stated; external pain evidence is absent. | agentic-os product | Collect operator observations before an audience claim. |
+| C02 | deferred | GTM Audience and economics@0.2.1 | Market size, timing, and segment data are absent. | agentic-os product | Revisit if an external segment is proposed. |
+| C03 | deferred | ADR Decision@0.2.1 | No offer, price, or buyer alternative evidence. | agentic-os product | Revisit with buyer evidence. |
+| C04 | covered | PRD Must stories@0.2.1 | Local status and the canonical END entry point are specified. | agentic-os product | Verify behavior through the affected AOS checks. |
+| C05 | covered | TAD Owner and flow@0.2.1 | The shared status owner delegates local evidence checks to the existing local-provider owner. | agentic-os engineering | Recheck if either owner contract changes. |
+| C06 | covered | TAD Trust and failure cases@0.2.1 | Exact local profile, approve gate, lane, checks, and approval are required; status grants no authority. | agentic-os security | Review exact check evidence before dev-proven. |
+| C07 | covered | ADR Decision and tradeoffs@0.2.1 | Existing local records are reused without a second policy or repository identity. | agentic-os architecture | Revisit if provider profile contracts change. |
+| C08 | covered | MVP Smallest validated slice@0.2.1 | One local authority path is specified; candidate checks are pending. | agentic-os product | Run affected checks on the exact candidate head. |
+| C09 | deferred | GTM Audience and economics@0.2.1 | No acquisition, conversion, support, or retention evidence. | agentic-os product | Revisit after buyer discovery. |
+| C10 | deferred | TAD Owner and flow@0.2.1 | External delivery, incident, and support operations are not in scope. | agentic-os operations | Revisit before offering the route to others. |
+| C11 | deferred | GTM Audience and economics@0.2.1 | No organization, jurisdiction, contract, or hiring decision is proposed. | agentic-os governance | Review before external use or data transfer. |
+| C12 | deferred | GTM Audience and economics@0.2.1 | Machine, support, and unit costs are unmeasured. | agentic-os finance | Measure before any viability claim. |
+| C13 | deferred | GTM Audience and economics@0.2.1 | No funding request or capital milestone is proposed. | agentic-os product | Revisit only if a funded offer is proposed. |
+| C14 | covered | Join and evidence boundary@0.2.1 | Source, cleanup, deploy, and rollback receipts remain separate. | agentic-os ADLC | Refresh receipts at source closeout and any deployment. |
+| C15 | deferred | GTM Audience and economics@0.2.1 | No deck, plan, financial model, or audience claim exists. | agentic-os product | Revisit when an audience handoff is requested. |
+| C16 | covered | Learning and next increment@0.2.1 | Exact candidate checks and protected source integration are the next evidence gate. | agentic-os product | Continue to dev-proven after checks pass. |
 
 **Coverage**: 16/16 dispositioned; 8/16 applicable domains covered; 8 deferred; 0 not applicable. **Local / delivered readiness**: spec-complete / undocumented.

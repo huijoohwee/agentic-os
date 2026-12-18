@@ -61,8 +61,9 @@ function cmdReleaseCommonHelp({ advanced = false } = {}) {
       '  Work in the printed worktree; npm run land -- --message="feat: ..." commits and publishes; required CI gates integration.',
       '  Correct the same open PR with another npm run land; prior commits remain intact.',
       '  Share the exact candidate review before requesting merge approval.',
-      '  agentic-os complete-adlc --apply --ref=<lane> --stopped',
-      '  Default binds the published head and selects merge, sync, cleanup; explicit --expected-head/--effects overrides; merge requires --authority-head.\n  Retry the same END command after a wait; production release remains a separate selection. Add --timings to emit per-stage closeout metrics to stderr; metrics do not alter receipts.\n',
+      '  npm run end -- --ref=<lane> --stopped',
+      '  END binds the published head and selects merge, sync, and recoverable cleanup. Retry this command after a wait.',
+      '  Only an uncovered promotion needs owner approval for its exact green head. Production release stays separate.\n',
       'Load workspace context and specialized workflows only when needed.',
       'Read docs/RELEASE-WORKFLOW.md or use `agentic-os release-common help --advanced`.'].join('\n'));
     return 0;
