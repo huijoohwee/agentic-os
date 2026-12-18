@@ -252,7 +252,7 @@ export function documentationBudgetViolations(root = ROOT) {
     ['Always-load set (`AGENTS.md` + `docs/`)', formatBudgetBytes(BUDGET.alwaysLoadBytes)],
     ['Any authored line', `${BUDGET.maxLineChars} characters`],
     ['Universal runtime prompt', `${RUNTIME_PROMPT_CONTRACT.maxBytes.toLocaleString('en-US')} UTF-8 bytes`],
-    ...[['Modules in `src/`', 'modules'], ['Authored lines in `src/`', 'totalLines'], ['CLI modules in `bin/`', 'binModules'],
+    ...[['Modules in `src/`', 'modules'], ['CLI modules in `bin/`', 'binModules'],
       ['Authored lines in `bin/`', 'binLines'], ['Runtime modules in `runtime/`', 'runtimeModules'],
       ['Authored lines in `runtime/`', 'runtimeLines'], ['Lines in one module', 'perModuleLines'],
     ].map(([scope, key]) => [scope, formattedLimit(MODULE_BUDGET[key])]),
