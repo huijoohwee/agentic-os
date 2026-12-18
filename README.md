@@ -22,11 +22,10 @@ the repository entry point and routes to owners without duplicating their contra
 
 ## Harness stance
 
-Keep the harness lean, Git-native, and provider-agnostic. It enforces only what Git, the host's branch protection
-and CI, the model provider, the OS sandbox, and the package manager cannot guarantee, and verifies the rest
-read-only. The [lean audit](guides/LEAN-AUDIT.md) owns the test and the KEEP / MOVE-TO-TOOL lists. Lane records
-emit `agentic-os/workflow-observation-input/v1`; the Agent Mission dashboard in agentic-graph reads it as the
-status view. A phase without a receipt shows as unmeasured.
+The harness is lean and Git-native, and enforces only what Git, the host, the model provider, the OS sandbox and the
+package manager cannot guarantee; see the [lean audit](guides/LEAN-AUDIT.md). Workflow manifests use
+`agentic-os/workflow-observation-input/v1`, which the Agent Mission dashboard in agentic-graph reads as the status
+view, excluding unmeasured phases from usage totals.
 
 ## Install and verify
 

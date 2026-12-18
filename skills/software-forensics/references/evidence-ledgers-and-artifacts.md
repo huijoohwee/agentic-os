@@ -78,6 +78,6 @@ never disappear into prose or turn silently into negative claims:
   its size caps. A missing adapter becomes an `unresolved` unknown, never a silent skip.
 - **Snapshot recheck:** to re-verify a saved dossier, re-read each cited slice from its retained
   source and compare digests. Mark any record whose digest differs `stale`, and do not reuse its claims.
-- **Exit outcome:** end every dossier as `complete` (all unknowns `answered`), `partial` (any
-  `partial` unknown), or `refused` (scope or safety bounds blocked the work). Derive it from the
-  register; never state it by hand.
+- **Exit outcome:** end every dossier as `complete` (all unknowns `answered`), `refused` (scope or
+  safety bounds blocked the work), or otherwise `partial` (any `partial` or `unresolved` unknown).
+  Derive it from the register; never state it by hand.
