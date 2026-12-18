@@ -61,7 +61,7 @@ unmeasured hypotheses. TTV target: ≤1 minute to receive a local no-change disp
 pending PR returns an exact queued/armed state after one policy observation. Measure both from END
 invocation.
 
-Shared-skill disposition: updated — `skills/lifecycle/SKILL.md` directs local and hosted closeout through one canonical END command while preserving exact-head approval, required checks, authorized effects, and separate deployment.
+Shared-skill disposition: updated — skills/lifecycle/SKILL.md directs local and hosted closeout through one canonical END command while preserving exact-head approval, required checks, authorized effects, and separate deployment.
 
 ### Agent Toolkit bounded evaluation suites and stale reservations — AGENT-TOOLKIT-EVAL-001@0.1.7
 PRD/TAD/ADR: Extend the existing Agent Toolkit evaluator to accept immutable digest-bound suite descriptors with 1–20 unique cases and a 64 KiB descriptor cap. Cap each case at 30,000 ms and the full suite at 10 minutes. Bind target, adapter, evaluator, dataset, and metric digests to the admitted run. Return deterministic per-case results with explicit passed, failed, blocked, unscored, error, timeout, or cancelled states; timeout and cancellation stop later evaluations. Expired reservations remain unknown and unscored and cannot enter comparisons or optimizer proposals. Reuse `runtime/agent-evaluation/suite.js`; add no dependency, provider, paid resource, or always-loaded bytes.
