@@ -1,9 +1,9 @@
 ---
 title: "Coordinated repository work without repeated closeout"
 doc_type: "PRD-TAD-ADR-MVP-GTM"
-version: "0.4.7"
-revision: "0.4.7"
-date: "2026-12-17"
+version: "0.4.9"
+revision: "0.4.9"
+date: "2026-12-18"
 lang: "en"
 frontmatter_contract: "required"
 continuity_id: "AGENTIC-OS-CROSS-REPO-ECONOMY-001"
@@ -14,12 +14,12 @@ local_rung: "spec-complete"
 delivered_rung: "undocumented"
 load_policy: "on-demand"
 assumption_ids: ["A01", "A02", "A03", "A04"]
-prd_revision: "0.4.7"
-tad_revision: "0.4.7"
-adr_revision: "0.4.7"
-mvp_revision: "0.4.7"
-gtm_revision: "0.4.7"
-worktree_id: "device-0232231d4a19--unmerged-archive-worktree-quarantine"
+prd_revision: "0.4.9"
+tad_revision: "0.4.9"
+adr_revision: "0.4.9"
+mvp_revision: "0.4.9"
+gtm_revision: "0.4.9"
+worktree_id: "device-0232231d4a19--end-skill-disposition-applicability"
 ---
 
 # Coordinated repository work without repeated closeout
@@ -36,18 +36,21 @@ behind the exact PR base; treating those revisions as identical blocks a current
 Moving the base validator into its owner module also requires the computed test-input contract to
 declare that import so affected checks stay precise and complete.
 
-**Outcome.** Each hosted END binds a changed applicable planning record and one shared-skill
-disposition. For PRD validation, END may use the exact PR base after proving admitted-base → PR-base
+**Outcome.** Material work keeps its bound planning record. Shared-skill disposition is conditional:
+when an exact changed plan declares one, END validates it; otherwise a candidate with neither a
+changed applicable PRD nor portable `skills/<name>/SKILL.md` path derives `no-change` from the exact
+source diff. A candidate that changes a portable skill source must bind one changed applicable PRD
+and an `updated` disposition naming that skill. For
+PRD validation, END may use the exact PR base after proving admitted-base → PR-base
 → candidate ancestry and confirming an open PR targets current protected `main` or a merged PR base
 is integrated. END requires the exact protected source refresh only when that disposition is `updated`.
 `no-change` is an explicit, auditable result and creates no synthetic skill edit or refresh wait. For
 an authorized PR with pending checks, END arms provider auto-merge or a tested merge queue only when
 live policy proves the exact required checks and ordering mode; it then returns for an event instead
-of repeatedly polling. Direct merge remains bound to the exact reviewed head and green checks. For a
-multi-repository END request, a bounded explicit manifest delegates sequentially to each native
-repository status/END command through the clean, committed canonical Agentic OS CLI; the selected
-repository is the process working directory, and its local CLI executable is never run. Complete lanes
-are skipped, dirty lanes are preserved, and unrelated consumer pin work is never discovered or started.
+of repeatedly polling. Direct merge remains bound to the exact reviewed head and green checks. For
+multi-repository work, close each exact lane from that repository's canonical checkout with the same
+native END command; each repository keeps its own checks and receipts. Dependent pin updates remain
+separate owner work and start only when requested.
 Local archive cleanup explicitly quarantines one clean attached unpublished `archive/*` worktree only when
 committed policy opts in; it binds current main, ref/head and inventory, retains bytes/refs/objects, and
 grants no integration, claim-retirement, provider, or deployment authority.
@@ -58,7 +61,7 @@ unmeasured hypotheses. TTV target: ≤1 minute to receive a local no-change disp
 pending PR returns an exact queued/armed state after one policy observation. Measure both from END
 invocation.
 
-Shared-skill disposition: no-change — this closeout base-lineage fix changes no portable skill source; the START operator rule remains in docs/START-WORKFLOW.md.
+Shared-skill disposition: no-change — this closeout applicability change edits no portable skill source; the exact candidate path diff now supplies the no-change result for unrelated work.
 
 ### Agent Toolkit bounded evaluation suites and stale reservations — AGENT-TOOLKIT-EVAL-001@0.1.7
 PRD/TAD/ADR: Extend the existing Agent Toolkit evaluator to accept immutable digest-bound suite descriptors with 1–20 unique cases and a 64 KiB descriptor cap. Cap each case at 30,000 ms and the full suite at 10 minutes. Bind target, adapter, evaluator, dataset, and metric digests to the admitted run. Return deterministic per-case results with explicit passed, failed, blocked, unscored, error, timeout, or cancelled states; timeout and cancellation stop later evaluations. Expired reservations remain unknown and unscored and cannot enter comparisons or optimizer proposals. Reuse `runtime/agent-evaluation/suite.js`; add no dependency, provider, paid resource, or always-loaded bytes.
@@ -74,8 +77,8 @@ MVP/verification: `__tests__/agent-toolkit.test.mjs` covers descriptor and prove
 
 | ID | Priority | Acceptance criterion | VCC | Evidence reference |
 |---|---|---|---|---|
-| AC01 | Must | START binds an applicable plan, and the exact candidate changes it. | END rejects a candidate without a changed family plan. | `completion-close.test.mjs`; required CI on reviewed head |
-| AC02 | Must | The changed plan records exactly one valid disposition with a reason. | Parser accepts one `updated` path or one `no-change` reason and rejects missing, duplicate, or malformed records. | `governance-contract.test.mjs`; required CI |
+| AC01 | Must | Material work keeps its bound START plan; shared-skill disposition follows exact candidate paths. | A no-skill candidate derives `no-change`; a changed skill source requires a changed plan naming that path. | `completion-close.test.mjs`; required CI on reviewed head |
+| AC02 | Must | Any declared shared-skill disposition is unique and valid; changed skill sources require the exact `updated` path. | Parser accepts one `updated` path or one `no-change` reason, derives no-change for unrelated candidates, and rejects missing, duplicate, no-change-on-source-change, mismatched-path, or malformed declarations. | `governance-contract.test.mjs`; required CI |
 | AC03 | Must | `no-change` does not require or query protected skill-source evidence. | A no-change END records a disposition receipt and proceeds without a remote provider read. | `governance-contract.test.mjs`, `completion-close.test.mjs`; candidate check |
 | AC04 | Must | `updated` names a portable skill present at protected source `main`. | The named path and blob resolve at the exact protected source SHA. | `governance-contract.test.mjs`; protected push workflow |
 | AC05 | Must | An updated skill waits for source checks and refresh on the same current protected push run. | All required jobs succeed for one run/attempt/SHA, and `main` remains at that SHA across verification. | `governance-contract.test.mjs`; protected push workflow |
@@ -84,19 +87,18 @@ MVP/verification: `__tests__/agent-toolkit.test.mjs` covers descriptor and prove
 | AC08 | Should | Coordinated work reuses valid checks and exact grants, then syncs and cleans each eligible lane once. | Independent effects retain separate receipts; conflicts preserve other lanes and bytes. | `completion-close.test.mjs`; required CI |
 | AC09 | Must | END never polls repeatedly after an exact PR has been authorized and provider auto-merge or a tested merge queue is armed. | Pending checks select `auto` only when live repository identity, auto-merge, required-check names, and either strict fresh-base protection or the profile-selected queue plus merge-group CI are verified. The plan binds repository, PR, head, base, check run IDs, ordering evidence, and digest; apply requires the exact head authorization and preview. Unsupported, stale, failed, or incomplete observations remain waiting or blocked with no merge. Direct squash uses `--match-head-commit=<head>` only after current checks pass; queue submission uses the configured queue merge method and never bypasses it. | `source-promotion.test.mjs`, `completion-close.test.mjs`; exact-head PR checks |
 
-| AC10 | Must | A cross-repository END manifest is bounded, explicit, sequential, resumable, and delegates every effect to each repository's native END. | Validate every repo/ref/expected-head/effects row before effects; preflight exact heads and clean observable lane state; use only the clean, committed canonical Agentic OS CLI with the selected repository as cwd; never execute a selected repo's CLI. Skip completed lanes; preserve dirty or unobservable lanes; continue independent rows; defer rows when its 5-minute pass budget expires. Reject authority fields and never pass `--authority-head`; exact owner approval remains a separate native promotion step after green checks. Reruns invoke only incomplete native lanes. The runner creates no authority, transaction, or second receipt ledger. | `cross-repo-end-contract.mjs`; native completion contracts |
+| AC10 | Must | Multi-repository work uses the same native END command once per exact lane. | Close each lane from its canonical checkout, verify its own `complete` status, and rerun that command after its named wait; no manifest or multi-repository receipt ledger is required. | `RELEASE-WORKFLOW.md`; native completion contracts |
 | AC11 | Must | END scope stays limited to the exact selected worktrees. | Guidance forbids opening downstream pin or consumer lanes as a side effect of ending listed lanes. | `release-common-complete.test.mjs`; lifecycle workflow review |
-| AC12 | Must | Before repository-owned imports execute, the canonical runner proves its runtime matches the protected commit. | Match runtime-root blobs and modes to Git, require a clean index with normal flags, and recheck before every CLI spawn. Bound verification to 2,048 files, 2 MiB each, and 32 MiB total. | `cross-repo-end-contract.mjs`; required CI |
-| AC13 | Must | Explicit archive cleanup accepts one clean attached unpublished `archive/*` ref that is unmerged from current `main` and opted in by the committed profile. | Bind exact main, ref/head, remote absence, target and inventory; require stopped-writer acknowledgement; fail closed on dirty, integrated, published, drifted or policy-mismatched state; quarantine recoverably without deleting bytes, refs or objects or granting integration, claim-retirement, provider or deployment authority. `cleanup auto` never selects archive mode. | `user-cleanup-snapshot.test.mjs`; exact-head CI |
+| AC12 | Must | Explicit archive cleanup accepts one clean attached unpublished `archive/*` ref that is unmerged from current `main` and opted in by the committed profile. | Bind exact main, ref/head, remote absence, target and inventory; require stopped-writer acknowledgement; fail closed on dirty, integrated, published, drifted or policy-mismatched state; quarantine recoverably without deleting bytes, refs or objects or granting integration, claim-retirement, provider or deployment authority. `cleanup auto` never selects archive mode. | `user-cleanup-snapshot.test.mjs`; exact-head CI |
 
-| AC14 | Must | A safe base advance does not reject a reviewed candidate or include unrelated current-base PRDs in its validation. | Use the live PR base only when the admitted lane base is its ancestor, the PR base is an ancestor of the exact candidate, and the open/merged PR base is current/integrated respectively; otherwise fail closed. The computed test-input contract declares the owner module loaded by the closeout fixture. | `completion-close.test.mjs`, `test-impact.test.mjs`; exact-head CI |
+| AC13 | Must | A safe base advance does not reject a reviewed candidate or include unrelated current-base PRDs in its validation. | Use the live PR base only when the admitted lane base is its ancestor, the PR base is an ancestor of the exact candidate, and the open/merged PR base is current/integrated respectively; otherwise fail closed. The computed test-input contract declares the owner module loaded by the closeout fixture. | `completion-close.test.mjs`, `test-impact.test.mjs`; exact-head CI |
 
 ### Demo skeleton
 
 | Beat | Target bound | Reveal / VCC |
 |---|---:|---|
 | Hook | 10 s | Start one exact END candidate. |
-| Probe | 20 s | Show changed plan and single disposition. |
+| Probe | 20 s | Show derived no-change for unrelated code or the exact disposition for changed skill work. |
 | Reveal | 20 s | `no-change` avoids skill-source reads; `updated` binds a path and SHA. |
 | Domain action | 30 s | Show exact-head authorization and one verified auto-merge/queue handoff, or the conservative wait fallback. |
 | Close | 10 s | Show separate receipts, event recheck, and pending delivery boundary. |
@@ -121,12 +123,12 @@ blocked.
 
 | Owner | Responsibility | Interface and boundary | VCC / evidence |
 |---|---|---|---|
-| Lifecycle runtime | Bind the changed plan, parse one disposition, gate cleanup, and select one safe provider merge-ordering mode. | Local Git diff and existing provider adapter; no skill-source read for `no-change`; no ordering observation after checks have passed. | AC01–AC03, AC06, AC09 |
-| Cross-repository END runner | Select an explicit bounded list of exact lanes and invoke status and END in order through the committed canonical Agentic OS CLI. | Absolute repo path, lane ref, expected head, effects and stopped-writer assertion; target repo is cwd but its executable is never run; no discovery, effect implementation, approval field, authority, transaction, receipt ledger or downstream pin refresh. | AC10–AC11 |
+| Lifecycle runtime | Bind plans when applicable, derive no-change from exact paths for unrelated work, and gate skill refresh only for declared changes. | Local Git diff and existing provider adapter; no skill-source read for `no-change`; no ordering observation after checks have passed. | AC01–AC03, AC06, AC09 |
+| Multi-repository closeout | Close each exact lane from its repository's canonical checkout with the same native END command. | One lane and one local completion receipt per command; no manifest, multi-repository receipt ledger, or automatic consumer pin lane. | AC10–AC11 |
 | GitHub merge owner | Arm auto-merge/queue for one exact head only after explicit authority and live policy proof. | Keep CLI argv ownership; use the 67-line `lib/source-promotion.mjs` helper for plan validation, safe ordering selection, and exact auto-merge request verification. Reuse monotonic check progress, squash preference, and exact `--match-head-commit`; queue policy controls queued merge method. | AC09 |
 | Portable skill catalog | Own reusable operator guidance and validate its exact source revision. | A changed skill must exist at protected `main`; names use portable `skills/<name>/SKILL.md`. | AC04–AC05 |
 | Projection owner | Run the automatic source comparison and expose its refresh result. | Refresh is required only for a changed reusable skill; resulting promotion is separate. | AC05, AC07 |
-| Repository closeout | Merge, sync, and recoverably clean only with exact authorization and receipts. | Explicit archive cleanup reuses quarantine, binds the current profile and exact unpublished ref, and is never selected by `cleanup auto`; deploy stays closed. | AC06, AC08, AC13 |
+| Repository closeout | Merge, sync, and recoverably clean only with exact authorization and receipts. | Explicit archive cleanup reuses quarantine, binds the current profile and exact unpublished ref, and is never selected by `cleanup auto`; deploy stays closed. | AC06, AC08, AC12 |
 
 ### Flow and lifecycle classification
 
@@ -138,43 +140,13 @@ blocked.
 | Orchestration / harness | Sequential owner workflow; one bounded provider-ordering read arms supported auto-merge/queue and returns for an event. No model or agent loop is added. |
 | Topology | Local headless CLI plus provider read adapter; offline preparation resumes after network is available. No new `/`, `#`, or `@` route. |
 
-### Cross-repository END runner
+### Multi-repository closeout
 
-Run `node scripts/agentic-os-cross-repo-end.mjs --manifest=<absolute-json> [--timings]` from the
-Agentic OS canonical checkout. Before local imports and each CLI spawn, it hashes tracked files under
-`bin/`, `lib/`, `runtime/`, `scripts/`, and `src/` against protected Git blobs and checks the index,
-hidden flags, metadata, and clean status. Bounds: 2,048 files and 32 MiB. In one 5-minute pass it
-preflights rows, then invokes native status and END sequentially with each target as cwd; it never
-runs target code and keeps receipts in their owner repositories.
-Rows past the time budget are deferred. Rerun the same manifest after a blocker changes; native END
-resumes from its own receipts. This is not a multi-repository transaction.
-
-Manifest v1 rows require an absolute canonical `repository`, exact `ref`, lowercase 40-character
-`expectedHead`, and explicit `effects`. Cleanup also requires `writersStopped: true`. The manifest
-has no approval field and cannot pass `--authority-head`. If native END requires source-promotion
-approval, the owner reviews and approves the exact head after its required checks pass, then runs
-that repository's native END command. Rerunning this manifest observes and skips the completed lane.
-
-```json
-{
-  "schema": "agentic-os/cross-repo-end-manifest/v1",
-  "entries": [{
-    "repository": "/absolute/path/to/repository",
-    "ref": "agent/device/lane",
-    "expectedHead": "0000000000000000000000000000000000000000",
-    "effects": ["merge", "sync", "cleanup"],
-    "writersStopped": true
-  }]
-}
-```
-
-Keep the plan, candidate diff, required checks, provider ordering evidence, merge/queue receipt,
-canonical sync, and cleanup receipt bound to exact revisions. On drift, refresh only affected
-evidence. The optional cross-repository runner validates its explicit manifest before effects, then
-delegates one row at a time to each repo's native END. No multi-repo transaction, parallel ledger,
-approval inference, or duplicated effect coordinator is introduced. END requests cover only selected
-rows; downstream consumers and pins are outside scope. Consumers use their pinned Agentic OS owner
-and do not copy merge logic.
+Close one exact lane at a time from that repository's canonical checkout with
+`npm run end -- --ref=<lane> --stopped`. Verify its local `complete` status before moving to the next
+repository. After a wait, rerun the same command for that lane. Each repository owns its checks,
+integration, sync, cleanup, and receipts. Do not create a batch manifest, shared receipt ledger, or
+downstream pin lane as an automatic END side effect.
 
 ### Budgets, TCO, and boundaries
 
@@ -184,12 +156,10 @@ and do not copy merge logic.
 | Protected source verification | Existing free/FOSS capacity only; paid plans and overages are prohibited. | Exact provider quota and run evidence required for each effect. Pending checks add one bounded ordering observation; provider waits occur outside the process. | Unknown cost blocks the effect |
 | Projection or deployment | No automatic deployment or projection merge. | Separate source PR, authority, and deploy receipt if later requested. | Closed by default |
 
-Sprint target: 30 active minutes. Cap: 30 active minutes, 24 KiB changed text, five existing files
-and 350 added lines, no new runtime dependency, 16k model tokens. Runtime verification is bounded to
-2,048 files and 32 MiB. Manifest: at most 32 repositories and 64 KiB, with a
-five-minute execution pass. Load detailed lifecycle guidance only when
-needed. External waits state the blocker
-and event that triggers recheck, not a completion ETA. These are planning caps, not measured actuals.
+Sprint target: 30 active minutes. Cap: 30 active minutes, under 8 KiB changed text, six existing files,
+zero new runtime modules, dependencies, or always-load bytes. Load detailed lifecycle guidance only
+when needed. External waits state the blocker and event that triggers recheck, not a completion ETA.
+These are planning caps, not measured actuals.
 
 ## ADR
 
@@ -203,14 +173,10 @@ authorization and review preview; use `--match-head-commit` for direct merges. A
 queue handoff, return a waiting receipt and let GitHub run checks; END resumes on a later event without
 polling. If policy or identity is unknown, keep the existing fail-closed wait. Never use admin bypass,
 rewrite a published head, or substitute branch names for commit identity. This preserves local/offline
-closeout when no shared skill changed and protects the generated projection when one did. The runner
-uses only built-in Node modules and repository-owned code; it verifies every tracked file under the
-runtime roots before any repository import and rechecks before each CLI
-spawn. It does not attest the host Node or Git executables. A separate state store or duplicated effect
-coordinator would duplicate ownership without making independent
-repository effects atomic. A thin sequential runner is permitted only as a manifest validator and
-trusted canonical-command dispatcher; it never executes target-repository code. Recovery retains
-dirty lanes and reruns the same manifest after exact evidence becomes current.
+closeout when no shared skill changed and protects the generated projection when one did. Each END
+processes one repository-owned lane and keeps its receipts local. No batch controller or second effect
+coordinator is part of the normal workflow. Recovery retains dirty lanes; rerun that lane's native END
+when its exact evidence becomes current.
 For an unmerged archive ref, reuse the shared quarantine owner through an explicit `local-archive` mode;
 require an opted-in committed profile, clean current main, exact clean target, unmerged head and absent
 remote ref. Reobserve these bindings at apply, preserve all bytes/refs/objects, and report no integration,
@@ -218,14 +184,12 @@ claim-retirement, provider, or deployment authority. Keep this route out of auto
 
 ## MVP
 
-The smallest slice is: a changed plan, one disposition, one protected-source proof only for
-`updated`, exact-head auto-merge/queue handoff for pending checks when policy is observable, and an
-explicit sequential manifest runner that delegates to each repo's native END only after exact runtime
-blob and index verification. Checks cover supported ordering, unsupported fallback, progress drift,
-exact-head authorization, manifest bounds, preflight, hidden-index rejection, runtime byte drift,
-dirty-lane preservation, completion skipping, and retry after waits. Cleanup remains held until source
-integration and applicable proof pass. The merged protected CI and refresh run are still required for
-delivered readiness; the current candidate is not production or deployment evidence.
+The smallest slice is: bind plans when applicable, derive no-change from exact candidate paths for
+unrelated work, require one updated disposition for a changed portable skill, use protected-source
+proof only for `updated`, and reuse the native END command once per repository lane. Checks cover
+disposition, check-progress drift, exact-head authorization, cleanup, and retained-receipt status.
+Cleanup remains held until source integration and applicable proof pass. Protected CI and refresh runs
+are required for their respective source changes; none is production or deployment evidence.
 Archive-mode checks also cover unpublished branch eligibility, policy opt-in, drift refusal, content and
 Git-data preservation, bounded replay, and explicit-only routing.
 
@@ -235,8 +199,8 @@ Git-data preservation, bounded replay, and explicit-only routing.
 
 | Phase / outcome | Pain evidence / rank | Reuse / new delta / owner | Prerequisite / exit VCC | Bounds / wait | Stop, recovery / next check |
 |---|---|---|---|---|---|
-| Conditional shared-skill and protected-merge closeout | Repeated checks and missing dispositions are observed failure modes; polling savings are unmeasured. | Reuse completion, provider ordering, and check-progress owners; lifecycle owner. | AC01–AC12; exact candidate checks pass. | 20 active minutes, 24 KiB, three existing files and ≤350 added lines; runtime verification ≤32 MiB; wait outside END after exact auto-merge/queue handoff. | Stop on stale SHA or failed job; preserve lane and retry on a new event. |
-| Exact unmerged archive cleanup | A clean unpublished archive worktree otherwise lacks a safe local closeout route. | Reuse inventory, peer/ref/object checks, quarantine and receipt owners; add only explicit archive admission. | AC13; focused cleanup contracts and exact-head CI. | One target; 15-minute plan; existing recovery caps; no new module, dependency, paid resource or always-load bytes. | Stop on dirty target, integrated/published head, current-main or profile drift; retain all bytes and Git data. |
+| Conditional shared-skill and protected-merge closeout | Repeated checks and missing dispositions are observed failure modes; polling savings are unmeasured. | Reuse completion, provider ordering, and check-progress owners; lifecycle owner. | AC01–AC11, AC13–AC14; exact candidate checks pass. | 30 active minutes, under 8 KiB, six existing files, zero new modules/dependencies/always-load bytes; wait outside END after exact auto-merge/queue handoff. | Stop on stale SHA or failed job; preserve lane and retry on a new event. |
+| Exact unmerged archive cleanup | A clean unpublished archive worktree otherwise lacks a safe local closeout route. | Reuse inventory, peer/ref/object checks, quarantine and receipt owners; add only explicit archive admission. | AC12; focused cleanup contracts and exact-head CI. | One target; 15-minute plan; existing recovery caps; no new module, dependency, paid resource or always-load bytes. | Stop on dirty target, integrated/published head, current-main or profile drift; retain all bytes and Git data. |
 
 ### Monetization and rollback
 
