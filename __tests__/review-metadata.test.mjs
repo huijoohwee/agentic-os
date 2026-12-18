@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { git } from '../src/git.mjs';
 import { validateReviewMetadata } from '../bin/agentic-os-review-body.mjs';
 import { createPrAgentInvocation, publishPrAgentReview } from '../lib/local-review-publisher.mjs';
-import { closeoutPrdBase, verifyCloseoutPrd } from '../lib/dev-release.mjs';
+import { verifyCloseoutReviewBase } from '../lib/dev-release.mjs';
 
 function fixture(t) {
   const root=mkdtempSync(join(tmpdir(),'review-metadata-'));
@@ -165,39 +165,25 @@ test('head movement before write blocks; movement after write invalidates the re
   assert.equal(receipt.authorizesEffects, false); assert.equal(after.writes.length, 1);
 });
 
-test('END binds its PRD comparison to the exact open PR, lane, and protected base', () => {
+test('END binds the exact PR, lane, and protected base', () => {
   const base = 'a'.repeat(40), head = 'b'.repeat(40), repository = 'owner/repo';
   const pull = { number: 7, state: 'open', head: { sha: head, repo: { full_name: repository } },
     base: { sha: base, ref: 'main', repo: { full_name: repository } } };
-  assert.equal(closeoutPrdBase(pull, { repository, protectedBranch: 'main', expectedNumber: 7,
+  assert.equal(verifyCloseoutReviewBase(pull, { repository, protectedBranch: 'main', expectedNumber: 7,
     expectedHead: head, laneBase: base, currentBase: base }), base);
   const merged = { ...pull, state: 'closed', merged: true, base: { ...pull.base, sha: 'c'.repeat(40) } };
-  assert.equal(closeoutPrdBase(merged,
+  assert.equal(verifyCloseoutReviewBase(merged,
     { repository, protectedBranch: 'main', expectedNumber: 7, expectedHead: head, laneBase: base, currentBase: 'c'.repeat(40) }), base);
-  assert.throws(() => closeoutPrdBase({ ...merged, base: { ...merged.base, sha: 'invalid' } },
+  assert.throws(() => verifyCloseoutReviewBase({ ...merged, base: { ...merged.base, sha: 'invalid' } },
     { repository, protectedBranch: 'main', expectedNumber: 7, expectedHead: head, laneBase: base, currentBase: 'c'.repeat(40) }),
-  { reason: 'blocked-closeout-prd-base' });
-  assert.throws(() => closeoutPrdBase({ ...pull, state: 'closed', merged: false },
+  { reason: 'blocked-closeout-review-base' });
+  assert.throws(() => verifyCloseoutReviewBase({ ...pull, state: 'closed', merged: false },
     { repository, protectedBranch: 'main', expectedNumber: 7, expectedHead: head, laneBase: base, currentBase: base }),
-  { reason: 'blocked-closeout-prd-base' });
-  assert.throws(() => closeoutPrdBase(pull, { repository, protectedBranch: 'main', expectedNumber: 7,
+  { reason: 'blocked-closeout-review-base' });
+  assert.throws(() => verifyCloseoutReviewBase(pull, { repository, protectedBranch: 'main', expectedNumber: 7,
     expectedHead: head, laneBase: 'c'.repeat(40), currentBase: base }),
-  { reason: 'blocked-closeout-prd-base' });
-  assert.throws(() => closeoutPrdBase(null, { repository, protectedBranch: 'main', expectedNumber: 7,
+  { reason: 'blocked-closeout-review-base' });
+  assert.throws(() => verifyCloseoutReviewBase(null, { repository, protectedBranch: 'main', expectedNumber: 7,
     expectedHead: head, laneBase: base, currentBase: base }),
-  { reason: 'blocked-closeout-prd-base' });
-});
-
-test('END reads only current PRDs when the original plan path was deleted', () => {
-  const baseRevision = 'a'.repeat(40), head = 'b'.repeat(40);
-  const guide = 'guides/prd-tad-adr-mvp-gtm-pr-agent-local-review-publisher-plan.md';
-  const result = verifyCloseoutPrd({ baseRevision, head, cwd: '.' }, (_cwd, ...args) => {
-    if (args[0] === 'diff') {
-      assert.ok(args.includes('--diff-filter=ACMRT'));
-      return `${guide}\0`;
-    }
-    assert.equal(args[1], `${head}:${guide}`);
-    return 'Shared-skill disposition: no-change — no reusable skill source changed\n';
-  });
-  assert.deepEqual(result, { path: guide, disposition: 'no-change', detail: 'no reusable skill source changed' });
+  { reason: 'blocked-closeout-review-base' });
 });
