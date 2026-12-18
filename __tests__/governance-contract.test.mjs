@@ -620,8 +620,9 @@ test('END accepts one exact changed PRD with a reusable skill disposition', () =
     ? 'guides/prd-tad-adr-mvp-gtm-task.md\0skills/adlc-closeout/SKILL.md\0'
     : 'Shared-skill disposition: updated — skills/other-skill/SKILL.md\n'),
   /must name the changed portable Skills file/);
-  assert.throws(() => verifyCloseoutPrd({ baseRevision, head, cwd: '.' }, (_cwd, ...args) => args[0] === 'diff'
-    ? 'prd-tad-adr-mvp-gtm.md\0' : ''), /changed applicable prd-tad-adr-mvp-gtm/);
+  const corePrdNoChange = verifyCloseoutPrd({ baseRevision, head, cwd: '.' }, (_cwd, ...args) => args[0] === 'diff'
+    ? 'guides/PRD-TAD-ADR-MVP-GTM.md\0' : '');
+  assert.equal(corePrdNoChange.disposition, 'no-change');
   assert.throws(() => verifyCloseoutPrd({ baseRevision, head, cwd: '.' }, (_cwd, ...args) => args[0] === 'diff'
     ? 'docs/prd-tad-adr-mvp-gtm-task.md\0' : 'Shared-skill disposition: updated — no path named\n'),
   /must name its portable Skills file/);
