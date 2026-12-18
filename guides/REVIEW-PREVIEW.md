@@ -6,8 +6,8 @@ view or the Git diff command returned by `agentic-os review-preview`. The comman
 the comparison base and candidate SHA without copying the patch. It works for local
 repositories and for documentation, data, configuration, headless, and application changes.
 
-Share the comparison and full candidate SHA before ending the turn. For a runnable Dev
-surface, also share its verified URL. A repository can supply an existing preview using
+The current review record binds the comparison and candidate SHA. For a runnable Dev
+surface, verify its URL as part of review. A repository can supply an existing preview using
 `--url=http://127.0.0.1:<port>/<route>`. To start or reuse `npm run dev` automatically,
 declare `.agentic-os-review-preview.json` with `portMode` (`env` or `vite`),
 a visible CSS `selector`, and `paths` (literal repo-relative files or directories, or
@@ -15,19 +15,11 @@ a visible CSS `selector`, and `paths` (literal repo-relative files or directorie
 The browser verifier checks the served revision and rendered page before and after reload.
 If verification fails, report the blocker and preserve the candidate.
 
-GitHub source promotion waits for required checks and requires the current review record.
-[END](../docs/RELEASE-WORKFLOW.md) reuses a protected repository grant for covered candidates.
-For uncovered candidates, obtain exact-head authorization after checks pass and pass
-`--authority-head=<full SHA>`. On the local provider, the exact-head `approve` command
-checks the candidate and required checks, then writes the native approval. Canonical local END consumes
-that approval; it never creates approval implicitly. For retain-all profiles, run from canonical:
-
-```sh
-npm run end -- --ref=<lane> --expected-head=<sha> --effects=merge,sync,cleanup --stopped
-```
-
-END syncs the protected ref, verifies `finish`, and records retained-workspace proof. Dirty worktrees and
-other cleanup policies refuse.
+GitHub source promotion waits for required checks and consumes the current review record.
+[END](../docs/RELEASE-WORKFLOW.md) reuses a protected grant for covered candidates. If the green exact head
+is outside that grant, obtain owner approval once and pass `--authority-head=<full SHA>` only when END requests
+it. The local provider consumes its exact native approval; END never creates approval implicitly. Retain-all
+profiles are handled by the same END command and record retained-workspace proof. Dirty worktrees block cleanup.
 A review record carries no merge authority. Source, comparison base or preview drift
 requires refreshed evidence. Canonical Dev release also requires canonical sync,
 protected push CI and served SHA readback. Production delivery uses its own receipts.

@@ -38,17 +38,18 @@ test('lifecycle-skill follows the executable stages, commands and typed refusals
     assert.deepEqual(named, ['/doctor', '/lane', '/status', '/checks', '/land', '/queue.show', '/reap']);
     const examples = [...text.matchAll(/`npm run ([\w:-]+)(?: -- ([^`]*))?`/gu)];
     assert.deepEqual(examples.map(([, script]) => script),
-      ['doctor', 'lane', 'check', 'land', 'release:common', 'release:common', 'reap']);
+      ['doctor', 'lane', 'check', 'land', 'release:common', 'end', 'reap']);
     for (const [, script, args = ''] of examples) {
       assert.ok(Object.hasOwn(scripts, script), 'unregistered script ' + script);
       if (script === 'check') continue; // The repository test runner has its own command grammar.
-      const cli = scripts[script].match(/^node bin\/agentic-os\.mjs ([\w-]+)$/u);
+      const cli = scripts[script].match(/^node bin\/agentic-os\.mjs ([\w-]+)(?: (.*))?$/u);
       assert.ok(cli, 'missing CLI binding for ' + script);
+      const fixed = cli[2]?.split(/\s+/u).filter(Boolean) ?? [];
       const argv = args.replaceAll('<lane>', 'agent/device/sample').replaceAll('<sha>', 'a'.repeat(40));
-      assert.equal(validateCommandArguments(cli[1], argv ? argv.split(' ') : []), null, script + ' ' + args);
+      assert.equal(validateCommandArguments(cli[1], [...fixed, ...(argv ? argv.split(' ') : [])]), null, script + ' ' + args);
     }
     const local = [...text.matchAll(/`airvio ([\w-]+) ([^`]+)`/gu)];
-    assert.deepEqual(local.map(([, command]) => command), ['status', 'start', 'land', 'approve', 'integrate', 'finish']);
+    assert.deepEqual(local.map(([, command]) => command), ['status', 'start', 'land', 'approve']);
     for (const [, command, args] of local) {
       const argv = args.replaceAll('<lane>', 'agent/device/sample').replaceAll('<sha>', 'a'.repeat(40)).split(' ');
       assert.equal(validateCommandArguments(command, argv), null, command);

@@ -82,9 +82,9 @@ or ignored bytes that existed only in the missing checkout. The cache record the
 bytes `unobservable-at-missing-path`; completion, release-common closeout, and both cleanup paths block
 while the marker remains. Recover the missing files and obtain an owner-reviewed disposition before
 any closeout. Never claim the restored clean checkout proves the missing checkout was clean.
-After recovery, return to the single `complete-adlc --apply` END path. For routine closeout and status,
-`npm run release:common -- close --ref=<lane>` runs finish, bounded `reap` classification, and completion
-status together. Do not immediately run `npm run reap` again for that lane.
+After recovery, return to the standard END path: from canonical, stop writers and run
+`npm run end -- --ref=<lane> --stopped`. Use `/status` for observation. Run `reap` or another recovery command
+only when END names that specific blocker; do not repeat a diagnostic already included in its receipt.
 
 ## Provider-verified refresh after a strict-base update
 
