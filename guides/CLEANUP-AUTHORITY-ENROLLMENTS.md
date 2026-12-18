@@ -331,6 +331,31 @@ Budget: one exact v1 enrollment, one update to the existing transition-workflow 
 record; zero runtime modules, dependencies, or always-load bytes. Revert these exact additions while
 preserving the merged PR and its original quarantine evidence.
 
+## Current-quarantine discard acknowledgement — agentic-os PR #935 — 2026-12-18
+
+The owner requested mapping and rehoming for repository `github.com/huijoohwee/agentic-os`, lane
+`agent/device-0232231d4a19/global-ignore-and-plan-routing`, reviewed head
+`15242138c9aa615ab0e66d3df21d6bbb598dd923`, and merged PR [#935](https://github.com/huijoohwee/agentic-os/pull/935)
+at `1a0da1ada62214e026d5a256c28642ff6ada0094`. The retained quarantine receipt records
+`bytesDeleted:true`, `recoveryBytesDiscarded:true`, 11,500,899 logical bytes unlinked, and retained
+registration, branch, and Git objects. Its operation record exposes only a projection digest and 957
+entries; no filenames remain. Local snapshots, Trash, and workspace artifact searches found no copy.
+The aggregate loss is assigned to this exact lane owner. No per-file owner or rehome destination is
+claimed.
+
+The enrollment binds quarantine coordinate
+`0ebbb2d8ce8d7365e8d9baef4e14afa7a6e97fdbcb8f28ebf0433b2787c99833` and original receipt digest
+`cbc3443a559e1a3fc9fd072ea0c312fcd6385f4e665e341d376d851500693e26`. This permits only the existing
+create-only `current-quarantine-discard-acknowledged` record. It does not restore the projection,
+authorize the earlier discard, prove historical quarantine authority, retire a provider claim, or
+authorize cleanup, deployment, or sync. `providerAuthority`, `claimRetired`, and
+`historicalQuarantineAuthorityProven` remain false; current-facts integration and record-only
+retirement still require their separate native receipts.
+
+Budget: one exact v1 enrollment and this owner record; two existing files, under 4 KiB changed,
+zero runtime modules, dependencies, or always-load bytes. Revert this enrollment while preserving the
+original receipt, registration, branch, and object evidence.
+
 ## Current recovery enrollment — huijoohwee PR #106 — 2026-11-22
 
 Under the owner's authorization to continue receipt-bound recovery, this record binds repository
