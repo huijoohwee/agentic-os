@@ -22,16 +22,8 @@ for administrators. Outside the grant, get exact approval after CI before passin
 `--authority-head=<sha>`. Exit `2` reports a wait or missing grant; resolve it and rerun the same command.
 Receipts grant no authority.
 
-For multiple repositories, run the
-[cross-repository END runner](../guides/prd-tad-adr-mvp-gtm-coordinated-repo-closeout.md#cross-repository-end-runner)
-from canonical with one exact manifest:
-
-```sh
-node scripts/agentic-os-cross-repo-end.mjs --manifest=<absolute-json>
-```
-
-It selects one lane per repository per pass and verifies post-END status before reporting completion.
-Use a new pass after a same-repository canonical update. Exit `2` is resumable. The manifest grants no authority.
+For work across repositories, run this same END command separately from each repository's canonical checkout
+and verify that lane's exact `complete` status. Each repository keeps its own review, authority, and receipt.
 `retain-all-cleanup` records deliberate retention; the clean checkout stays mounted and status reports complete
 after its exact local END receipt.
 

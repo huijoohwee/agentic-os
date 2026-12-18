@@ -21,10 +21,8 @@ import {
   runReleaseCommonLocalCleanup,
   watchReleaseCommonReview,
 } from '../bin/agentic-os-release-common-complete.mjs';
-import { registerCrossRepoEndTests } from './lib/cross-repo-end-contract.mjs';
 
 const CLI = fileURLToPath(new URL('../bin/agentic-os.mjs', import.meta.url));
-registerCrossRepoEndTests(test, assert);
 
 function clock() {
   let time = 0;
