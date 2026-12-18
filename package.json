@@ -211,7 +211,7 @@
     "./agents/cloudflare-config": "./runtime/adapters/cloudflare-config.js"
   },
   "engines": {
-    "node": ">=20.11"
+    "node": ">=22.22.0"
   },
   "bin": {
     "agentic-os": "bin/agentic-os.mjs",

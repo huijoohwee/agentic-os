@@ -13,7 +13,7 @@ load_policy: "on-demand"
 
 The Agent Development Lifecycle (ADLC) harness: a provider-neutral, project-agnostic workspace for
 multi-worktree, multi-agent development that lands minimal reviewed diffs on a canonical branch.
-Node.js 20.11+, Git, npm; zero runtime dependencies; FOSS and hard USD 0 cap by default.
+Node.js 22.22+, Git, npm; zero runtime dependencies; FOSS and hard USD 0 cap by default.
 
 Core operating invariants (owned below): `evaluator != implementer` (no self-graded verdict), bounded
 always-load byte and module caps, disjoint worktree write scopes, actual/null cost fields per
