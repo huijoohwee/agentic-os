@@ -41,17 +41,16 @@ Forking under a different owner starts at the [fork guide](guides/FORK.md).
 npm run lane -- <scope> --write=<path[,path...]> [--plan=<PRD-path>]
 # finish authorized work and affected checks in the printed worktree
 npm run land -- --message="feat: ..."
-# from canonical, select only authorized effects; required checks/review gate merge
-npm run end -- --ref=<lane> --stopped --expected-head=<sha> --effects=merge,sync,cleanup
+# from canonical, after review and required checks
+npm run end -- --ref=<lane> --stopped
 ```
 
-END follows finish → check → LAND/publish → protected integration → sync → cleanup. Cleanliness alone does not
-prove publication: inspect unpublished commits too. An open or blocked result keeps the lane open; follow its
-named next action and reuse covered grants. END applies the repository's committed cleanup policy: remove a
-clean integrated worktree, quarantine it with bytes preserved, or retain it when the local profile requires it.
-Branch refs, reflogs, and Git objects remain. Cleanup does not imply provider authority or claim retirement.
-Source integration does not imply delivery.
-For multiple repositories, use the single manifest runner in the [release workflow](docs/RELEASE-WORKFLOW.md).
+END binds the published candidate and applies the committed repository profile. It verifies review, required checks,
+protected integration, canonical sync, and eligible cleanup; exact `complete` status is the closeout receipt.
+An open or blocked result names the next action. Resolve that condition and rerun the same command, reusing valid
+grants while the candidate and checks remain unchanged. Cleanup removes or quarantines only eligible worktrees;
+refs and Git objects remain. Source closeout does not imply product delivery. For multiple repositories, run this
+same command once per lane from each repository's canonical checkout.
 Solo maintainers use a PR and green CI with required approvals set to zero, bypass off, and no self-approval.
 Load deployment, rollback, recovery, cleanup, diagnostics, or extra validation only when the lane scope or its
 reported next action requires them. Each effect retains its owner's authority and receipt.

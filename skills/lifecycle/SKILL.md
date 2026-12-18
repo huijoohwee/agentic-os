@@ -58,12 +58,10 @@ After required checks, reviews and effect grants cover this head, return to cano
 Before cleanup, END verifies the current protected Skills source push with successful check, test, and
 gateway-refresh jobs. Wait for the automatic refresh after a Skills source change; the Gateway review
 and merge and any deployment remain separate.
-For the local provider use `airvio integrate --ref=<lane> --expected-head=<sha>`
-and `airvio finish --ref=<lane>` to verify the integrated lane. For hosted source closeout, follow the steps below.
-Run `npm run release:common -- complete-adlc --apply --ref=<lane> --expected-head=<sha> --stopped`
-when merge, sync and cleanup are authorized and lane writers have stopped. Authority-controlling
-changes also require approval for that SHA and the matching `--authority-head=<sha>`.
-Exit 2 reports a wait or missing grant. Recheck the named condition before retrying.
-For `blocked-not-integrated`, inspect this lane's remote inclusion with `npm run reap -- --ref=<lane>`
-(`/reap`). Keep the separate sync, Dev verification and cleanup results. Follow the product owner's
-delivery workflow only when the lane has a delivery obligation and the effect is authorized.
+From canonical, stop lane writers and run the same END entry point for hosted and local providers:
+`npm run end -- --ref=<lane> --stopped`. END selects the configured provider and profile, verifies the exact
+review/check evidence, then performs only authorized integration, sync, and cleanup effects. Treat exact
+`complete` status as the receipt. If exit `2` names a missing condition, resolve it and rerun this command;
+reuse approval and checks while their exact inputs remain current. Obtain one exact-head approval only when the
+standing grant does not cover the green candidate. Use `reap` or recovery commands only when END names that
+blocker. Product deployment and rollback remain separate owner workflows.

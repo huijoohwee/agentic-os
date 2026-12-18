@@ -95,19 +95,14 @@ See [release workflow](../docs/RELEASE-WORKFLOW.md) for source integration and l
 [technology and ownership decisions](./TECH-STACK.md) for product-specific deploy boundaries, and
 [PRD/TAD/ADR](./PRD-TAD-ADR-MVP-GTM.md) for transition and handover requirements.
 
-## END ADLC completion
+## Source END and product delivery
 
-`source_complete` closes source obligations only. [RELEASE](../docs/RELEASE-WORKFLOW.md) owns source,
-workspace, and branch closeout; [USER-CLEANUP](./USER-CLEANUP.md) gives exact workspace steps. Full END ADLC requires
-the product owner to join the same exact lane and candidate:
+[RELEASE](../docs/RELEASE-WORKFLOW.md) owns the single source END command, canonical sync, and profile-selected
+workspace cleanup. `source_complete` means those source obligations are complete; it does not claim product delivery.
 
-- Classify every changed path against the deployed artifact. For distinct Dev and Prod stages, bind both readbacks
-  to one immutable candidate digest; a Prod-only path or excluded artifact needs an exact owner-bound disposition.
-- Bind current route/runtime evidence, feature and planning handover, and the rollback predecessor or outcome to the
-  deployment receipt. Append the workspace TODO successor with Development, Production, Runtime, remaining work,
-  and next owner action.
-- For no-deploy, state why each exact path is excluded. A mixed lane needs a committed owner report naming every
-  changed path; a docs-only lane still needs an owner decision because public docs may be product content.
-
-Missing, stale, ambiguous, or mismatched evidence keeps full END ADLC open. If verification fails, preserve the
-runtime state and stop promotion until the owner supplies a verified recovery path.
+When the product scope triggers deployment, publication, or runtime handover, follow this workflow separately and
+bind its Dev/Prod readbacks, route/runtime proof, handover, and rollback predecessor to the same candidate. For
+no-deploy, record the product owner's reason for the exact changed paths. A delivery-bound outcome stays open until
+those receipts join; a source-only profile can complete without them. Missing or stale delivery evidence blocks
+delivery, not a source END whose profile excludes it. Preserve runtime state when verification fails and use the
+named recovery path before promotion.

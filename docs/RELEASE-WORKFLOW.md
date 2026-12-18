@@ -1,38 +1,29 @@
 # Release workflow
 
-1. Run [START](START-WORKFLOW.md) once; keep its lane ref.
-2. Finish authorized work and affected checks in the lane. A clean lane can have unpublished commits.
-   `npm run land -- --message="feat: ..."` publishes without rewriting history. Fast-forward the same
-   open, unqueued PR. Preserve history. Only the owner can park or abandon work. On a clean OS head,
-   use `npm run check -- --ci-run=<run id>` to skip tests covered by passing CI. Omit `--fresh` and
-   `--committed`. Keep required PR and protected push checks distinct.
-3. Run END from canonical for authorized effects only.
+1. Run [START](START-WORKFLOW.md) once and keep its lane ref.
+2. Finish the authorized change and affected checks in that lane. A clean lane can still have unpublished
+   commits. Run `npm run land -- --message="feat: ..."` to publish without rewriting history; update the same
+   open, unqueued PR by fast-forward. Only the owner can park or abandon work. Reuse passing CI only when its
+   exact candidate and inputs still match.
+3. Stop lane writers. From canonical, run the single END command:
 
    ```sh
-   npm run end -- --ref=<lane> --stopped --expected-head=<sha> --effects=merge,sync,cleanup
+   npm run end -- --ref=<lane> --stopped
    ```
 
-   Status must report exact `complete` after END; exit alone does not close the lane.
-   Pin one candidate with `--expected-head=<sha> --effects=merge,sync,cleanup --stopped`. Add `--timings`
-   to emit one JSON line per measured stage to stderr. Merge requires green checks,
-   [candidate review](../guides/REVIEW-PREVIEW.md) and verified zero-cost provider effects. `docs-only` or
-   `behavioral` in `.agentic-os/autonomous-merge` on protected `main`; fresh-base checks enforced for admins.
-   Outside the grant, get exact approval after CI before passing `--authority-head=<sha>`.
-   Exit `2` reports a wait or missing grant. Resume END after the condition changes. Receipts grant no authority.
+END binds the published candidate and applies the committed profile's authorized effects. It verifies the current
+review, required checks, protected integration, canonical sync, and eligible cleanup. Treat exact `complete` status
+as the receipt; command exit alone is not completion. Merge requires green checks and
+[candidate review](../guides/REVIEW-PREVIEW.md), plus verified zero-cost provider effects. The protected `main`
+grant covers only its declared change classes;
+fresh-base checks remain enforced for administrators.
 
-For multiple repositories, run the
-[cross-repository END runner](../guides/prd-tad-adr-mvp-gtm-coordinated-repo-closeout.md#cross-repository-end-runner)
-from canonical with one exact manifest:
+If the exact green candidate is outside the standing grant, obtain owner approval once for that SHA. Add
+`--authority-head=<sha>` only when END identifies that missing approval. Reuse the approval while the candidate,
+base, and required checks remain unchanged. Exit `2` names a wait or missing condition: resolve it, then rerun the
+same command. Do not supply routine `--expected-head` or `--effects` overrides.
 
-```sh
-node scripts/agentic-os-cross-repo-end.mjs --manifest=<absolute-json>
-```
-
-It selects one lane per repository per pass and verifies post-END status before reporting completion.
-Use a new pass after a same-repository canonical update. Exit `2` is resumable. The manifest grants no authority.
-`retain-all-cleanup` records deliberate retention; the clean checkout stays mounted and status reports complete
-after its exact local END receipt.
-
-Merge, sync, recoverable cleanup and allocation release retain separate proof. Refs/objects and unrelated
-bytes stay. [Tracked edits, collisions or identity drift require recovery.](../guides/USER-CLEANUP.md)
-Source closure never implies product delivery. Use [DEPLOY](../guides/DEPLOY-WORKFLOW.md) separately.
+For multiple repositories, run the same END command once per lane from each canonical checkout. Merge, sync, and
+cleanup retain their own receipts; refs and Git objects remain. Tracked edits, collisions, or identity drift block
+cleanup and point to [recovery guidance](../guides/USER-CLEANUP.md). Source closeout does not imply delivery; use
+[DEPLOY](../guides/DEPLOY-WORKFLOW.md) only when the product has a delivery obligation.
