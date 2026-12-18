@@ -16,13 +16,11 @@ END binds the published head and profile effects. Stop writers; run from canonic
 receipt; exit alone is not completion. Any wait keeps the lane open. Deployment stays separate. Use
 `--timings` to emit one JSON line per measured stage to stderr.
 
-Merge requires green checks, [candidate review](../guides/REVIEW-PREVIEW.md), and verified zero-cost provider
-effects. Fresh-base checks remain enforced for administrators. When the user request explicitly includes source
-END, that is one task-scoped source-integration grant for its declared repositories and write scope. After review
-and green checks on the exact current head, pass `--authority-head=<sha>` where required to bind that head; reuse
-the task grant across in-scope PRs, repositories, and waits without another prompt. The flag and receipts encode
-the existing decision; neither grants authority. Ask once only when source END was not requested or the task's
-scope/effect expands. Exit `2` reports a wait or missing grant; resolve it and rerun the same command.
+Merge needs green checks, exact review, and verified $0 effects; fresh-base checks still apply.
+One explicit source-END task request authorizes its declared repositories and write scope. After exact-head
+review and green checks, bind the SHA with `--authority-head` where required; reuse across scoped PRs, repos,
+and waits. The flag/receipts encode, never create, authority. Ask once only if source END was not requested or
+scope/effect expands. Exit `2` means wait/missing grant; resolve and rerun the same command.
 
 For work across repositories, run this same END command separately from each repository's canonical checkout
 and verify that lane's exact `complete` status. Each repository keeps its own exact-head review, checks, and
