@@ -49,8 +49,8 @@ END binds the published candidate and applies the committed repository profile. 
 protected integration, canonical sync, and eligible cleanup; exact `complete` status is the closeout receipt.
 An open or blocked result names the next action. Resolve that condition and rerun the same command, reusing valid
 grants while the candidate and checks remain unchanged. Cleanup removes or quarantines only eligible worktrees;
-refs and Git objects remain. Source closeout does not imply product delivery. For multiple repositories, run this
-same command once per lane from each repository's canonical checkout.
+refs and Git objects remain. Source closeout does not imply product delivery. For multiple repositories, use the
+single manifest runner in the [release workflow](docs/RELEASE-WORKFLOW.md).
 Solo maintainers use a PR and green CI with required approvals set to zero, bypass off, and no self-approval.
 Load deployment, rollback, recovery, cleanup, diagnostics, or extra validation only when the lane scope or its
 reported next action requires them. Each effect retains its owner's authority and receipt.

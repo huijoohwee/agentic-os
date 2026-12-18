@@ -63,5 +63,6 @@ From canonical, stop lane writers and run the same END entry point for hosted an
 review/check evidence, then performs only authorized integration, sync, and cleanup effects. Treat exact
 `complete` status as the receipt. If exit `2` names a missing condition, resolve it and rerun this command;
 reuse approval and checks while their exact inputs remain current. Obtain one exact-head approval only when the
-standing grant does not cover the green candidate. Use `reap` or recovery commands only when END names that
-blocker. Product deployment and rollback remain separate owner workflows.
+standing grant does not cover the green candidate. For `blocked-not-integrated`, use `npm run reap -- --ref=<lane>`
+(`/reap`) only when END names that blocker; treat its result as diagnostic, then rerun END. Product deployment
+and rollback remain separate owner workflows.

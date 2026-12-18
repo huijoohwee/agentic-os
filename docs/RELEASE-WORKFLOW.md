@@ -1,29 +1,39 @@
 # Release workflow
 
 1. Run [START](START-WORKFLOW.md) once and keep its lane ref.
-2. Finish the authorized change and affected checks in that lane. A clean lane can still have unpublished
-   commits. Run `npm run land -- --message="feat: ..."` to publish without rewriting history; update the same
-   open, unqueued PR by fast-forward. Only the owner can park or abandon work. Reuse passing CI only when its
-   exact candidate and inputs still match.
-3. Stop lane writers. From canonical, run the single END command:
+2. Finish authorized work and affected checks in the lane. A clean lane can have unpublished commits.
+   `npm run land -- --message="feat: ..."` publishes without rewriting history. Fast-forward the same
+   open, unqueued PR. Preserve history. Only the owner can park or abandon work. On a clean OS head, use
+   `npm run check -- --ci-run=<run id>` to skip tests covered by passing CI. Reuse that proof only while its
+   exact head, inputs, and workflow still match. Keep required PR and protected push checks distinct.
+3. Run END from canonical for authorized effects only. Stop lane writers and run the single END command:
 
    ```sh
    npm run end -- --ref=<lane> --stopped
    ```
 
-END binds the published candidate and applies the committed profile's authorized effects. It verifies the current
-review, required checks, protected integration, canonical sync, and eligible cleanup. Treat exact `complete` status
-as the receipt; command exit alone is not completion. Merge requires green checks and
-[candidate review](../guides/REVIEW-PREVIEW.md), plus verified zero-cost provider effects. The protected `main`
-grant covers only its declared change classes;
-fresh-base checks remain enforced for administrators.
+END binds the published head and profile effects. Stop writers; run from canonical. Exact `complete` status is the
+receipt; exit alone is not completion. Any wait keeps the lane open. Deployment stays separate.
 
-If the exact green candidate is outside the standing grant, obtain owner approval once for that SHA. Add
-`--authority-head=<sha>` only when END identifies that missing approval. Reuse the approval while the candidate,
-base, and required checks remain unchanged. Exit `2` names a wait or missing condition: resolve it, then rerun the
-same command. Do not supply routine `--expected-head` or `--effects` overrides.
+Merge requires green checks, [candidate review](../guides/REVIEW-PREVIEW.md), and verified zero-cost provider
+effects. The protected `main` grant covers only its declared change classes; fresh-base checks remain enforced
+for administrators. Outside the grant, get exact approval after CI before passing
+`--authority-head=<sha>`. Exit `2` reports a wait or missing grant; resolve it and rerun the same command.
+Receipts grant no authority.
 
-For multiple repositories, run the same END command once per lane from each canonical checkout. Merge, sync, and
-cleanup retain their own receipts; refs and Git objects remain. Tracked edits, collisions, or identity drift block
-cleanup and point to [recovery guidance](../guides/USER-CLEANUP.md). Source closeout does not imply delivery; use
-[DEPLOY](../guides/DEPLOY-WORKFLOW.md) only when the product has a delivery obligation.
+For multiple repositories, run the
+[cross-repository END runner](../guides/prd-tad-adr-mvp-gtm-coordinated-repo-closeout.md#cross-repository-end-runner)
+from canonical with one exact manifest:
+
+```sh
+node scripts/agentic-os-cross-repo-end.mjs --manifest=<absolute-json>
+```
+
+It selects one lane per repository per pass and verifies post-END status before reporting completion.
+Use a new pass after a same-repository canonical update. Exit `2` is resumable. The manifest grants no authority.
+`retain-all-cleanup` records deliberate retention; the clean checkout stays mounted and status reports complete
+after its exact local END receipt.
+
+Merge, sync, recoverable cleanup, and allocation release retain separate proof. Refs/objects and unrelated
+bytes stay. [Tracked edits, collisions or identity drift require recovery.](../guides/USER-CLEANUP.md)
+Source closure never implies product delivery. Use [DEPLOY](../guides/DEPLOY-WORKFLOW.md) separately.
