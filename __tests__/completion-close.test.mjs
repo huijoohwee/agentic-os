@@ -493,6 +493,8 @@ import { join } from 'node:path';
 import { git } from '../src/git.mjs';
 import { put } from '../src/lane-records.mjs';
 import { createRepositoryProfile } from '../src/governance.mjs';
+import { providerPolicy } from '../src/lane-state.mjs';
+import { inspectCompletionStatus } from '../bin/agentic-os-completion-status.mjs';
 import { projectProgressiveCloseout } from '../src/completion.mjs';
 import { runProgressiveCompletion } from '../bin/agentic-os-release-common-complete.mjs';
 
@@ -546,6 +548,9 @@ test('local END consumes exact approval, syncs canonical, and records retained w
   assert.equal(code, 0); assert.equal(get(ref, root).state, 'integrated'); assert.equal(git(root, 'rev-parse', 'HEAD'), head);
   assert.equal(git(remote, 'rev-parse', 'refs/heads/main'), head); assert.equal(git(lanePath, 'rev-parse', 'HEAD'), head);
   assert.equal(events.at(-1).receipt.schema, 'agentic-os/local-end-adlc-receipt/v1'); assert.equal(events.at(-1).receipt.workspaceDisposition, 'retained');
+  const status = inspectCompletionStatus(root, ref, providerPolicy(profile), profile);
+  assert.equal(status.closeout.retentionSatisfied, true);
+  assert.equal(status.closeout.adlcState, 'complete');
 });
 
 test('finish-and-publish requires exact admitted identity and observable current source', () => {
