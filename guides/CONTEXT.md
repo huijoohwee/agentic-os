@@ -57,7 +57,7 @@ The three browser/edge-safe modules in `runtime/` are independent of the Node go
 They use JavaScript and Web Crypto, have no network calls, model adapters, storage, or host imports,
 and load only through explicit package subpaths. The package root and always-load documents gain
 zero context imports/bytes. The migrated runtime's module set, byte and per-file line caps are pinned by
-`__tests__/context-runtime.test.mjs`; the harness module cap is `BUDGET` (`bin/agentic-os-module-budget.mjs`).
+`__tests__/context-runtime.test.mjs`; the harness module cap is `BUDGET` (`bin/agentic-os-module-budget.mjs`); `src/` total lines are report-only there.
 Two lazy CLI modules add source discovery without a daemon, cache directory, or new dependency.
 
 ### Source discovery
