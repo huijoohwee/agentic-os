@@ -97,7 +97,8 @@ Use the selected task worktree when checking an unpublished candidate. Do not cr
 |---|---|
 | Command dictionaries, ADLC prompt and portable skills (canvas, orchestration, customizations) | Agentic OS |
 | Domain and forensic skills (software-forensics, trading, ESP-IDF) | Agentic OS |
-| Chat prompt presets, skills catalog and provider-neutral agent facade | Agentic OS |
+| Chat prompt presets and provider-neutral agent facade | Agentic OS |
+| Skills catalog (`catalog/skills.json`) | Agentic Skills |
 | Hosted MCP profiles, Maps and GitHub MCP, Web App/PWA manifest and transfer contracts, references | Gateway |
 | Portable longitude core, route polylines and Google Maps Experience MCP projections | Geo |
 | Graph operations, Launch Copilot product plan and native Chat runbook | Graph |
