@@ -4,7 +4,7 @@ import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { audit } from './check-owner-reuse.mjs';
+import { audit, selectEnrolledReferences } from './check-owner-reuse.mjs';
 
 test('committed candidates reject direct routes, new copies, projection drift and package substitutions', t => {
   const root = mkdtempSync(join(tmpdir(), 'owner-reuse-'));
@@ -60,4 +60,13 @@ test('committed candidates reject direct routes, new copies, projection drift an
   write('.agentic-os/owner-projections.json', JSON.stringify({ [projection]: { owner, source } }));
   write(projection, 'export const version = 1;\n');
   assert.match(inspect(owner, commit()).join('\n'), /does not match/);
+});
+
+
+test('refresh retains explicitly enrolled references and rejects remapping', () => {
+  const first = { id: 'a', owner: 'owner', path: 'a.md' };
+  const other = { id: 'b', owner: 'owner', path: 'b.md' };
+  assert.deepEqual(selectEnrolledReferences([first, other], [first]), [first]);
+  assert.throws(() => selectEnrolledReferences([other], [first]));
+  assert.throws(() => selectEnrolledReferences([first], [first, first]));
 });

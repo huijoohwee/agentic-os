@@ -41,9 +41,10 @@ test('native documentation has bounded explicit assets, current links and separa
     }
     assert.equal(pkg.exports[entry.export], './' + entry.destination);
     assert.equal(fileURLToPath(import.meta.resolve('agentic-os/' + entry.export.slice(2))), path);
-    assert.match(text, /^owner: "agentic-os"$/m);
+    const gatewayExport = entry.destination === 'runtime/agents/docs/PROMPT-PRESETS.md';
+    assert.match(text, gatewayExport ? /^owner: "agentic-gateway"$/m : /^owner: "agentic-os"$/m);
     assert.match(text, /^load_policy: "on-demand"$/m);
-    assert.match(text, migrated
+    assert.match(text, gatewayExport ? /^status: "authoritative-source"$/m : migrated
       ? /^status: "source-migrated-consumer-cutover-pending"$/m
       : /^status: "source-authored-local-contract"$/m);
     assert.deepEqual(readinessClaims(text), [], entry.destination);

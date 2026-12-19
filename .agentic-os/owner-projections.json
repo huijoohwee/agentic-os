@@ -1,0 +1,7 @@
+{
+  "runtime/agents/docs/PROMPT-PRESETS.md": {
+    "owner": "agentic-gateway",
+    "source": "catalog/PROMPT-PRESETS.md",
+    "pin": "faab27a5bae87e72faaa2165e4804fb0a22e7e23"
+  }
+}
