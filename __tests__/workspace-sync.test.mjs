@@ -7,6 +7,7 @@ import { mkdirSync, readFileSync, writeFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { acquireOperationLock, finishOperationLock } from '../src/git.mjs';
 import { readWorkspaceKanban, syncWorkspace, watchWorkspace, watchLoop, watchSettings } from '../bin/agentic-os-workspace-sync.mjs';
+import { cycleHeader } from '../bin/agentic-os-workspace-kanban.mjs';
 import { fixture, consolidate, policy, CLI } from './helpers/workspace.mjs';
 const TASK_COLUMNS = ['id','type','status','priority','owner_profile','worker_process','target_profile','context_refs','acceptance','evidence','next_action','custom'];
 function taskBoard() {
@@ -287,6 +288,15 @@ test('Kanban cycle writes fail closed without a valid declared cycle', t => {
     assert.equal(attempt(s, create(v3Row(`NEW-${name}`, { cycle: 'S1' })), `f-create-${name}`).status === 0, false, name);
     assert.equal(attempt(s, create(v3Row(`EMPTY-${name}`)), `f-empty-${name}`).status, 0, name);
   }
+});
+
+test('Kanban snapshot carries the declared cycle, null without a header, and the reader rejects a malformed header', t => {
+  const dated = ['cycle: sprint-1', 'cycle_start: 2026-12-19', 'cycle_end: 2027-01-01', ''];
+  assert.deepEqual(readWorkspaceKanban(v3Fixture(t, dated).root, policy).cycle, { id: 'sprint-1', start: '2026-12-19', end: '2027-01-01' });
+  assert.equal(readWorkspaceKanban(v3Fixture(t, []).root, policy).cycle, null);
+  assert.equal(cycleHeader('# Board\n\n## Task Rows\n'), null);
+  for (const bad of [['cycle: S1', ''], ['cycle: S1', 'cycle_start: 2026-12-14', 'cycle_end: 2026-12-01', '']])
+    assert.throws(() => cycleHeader([...bad, '## Task Rows'].join('\n')), /task-cycle/u);
 });
 
 test('Kanban legacy board without title or cycle columns still writes as before and rejects those keys', t => {
