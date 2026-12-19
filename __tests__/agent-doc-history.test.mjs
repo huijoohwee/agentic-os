@@ -57,4 +57,8 @@ test('fleet discovery resolves transferred capabilities to their existing native
     assert.equal(entries[0].owner, 'github.com/huijoohwee/agentic-os');
     assert.ok(lstatSync(join(root, entries[0].source)).isFile());
   }
+  const skills = policy.responsibilities.filter(entry => entry.id === 'skills-catalog');
+  assert.equal(skills.length, 1);
+  assert.equal(skills[0].owner, 'github.com/huijoohwee/agentic-skills');
+  assert.equal(skills[0].source, 'catalog/skills.json');
 });
