@@ -14,6 +14,13 @@
       "baseProfileDigest": "d367dec4900ca8ce6a7f362132bfa096d54a2ec22d35797189f2f40bf2319568",
       "candidateProfileDigest": "389e15a511c1ce63c853de8f75eebdc74b6f517b3d6677f798ecdb604c5e963a",
       "reason": "Bind the audited owner-reuse check and quarantine clean worktree projections and registrations while retaining branches, remote refs, and objects."
+    },
+    {
+      "repository": "github.com/huijoohwee/dy-tt",
+      "baseRevision": "77041513cc16bda04f6391b31bd2d534880e2df1",
+      "baseProfileDigest": "3fb899838dd0edc316e88fdf202500009ff444b675ee67bcabc53e8aa5585f43",
+      "candidateProfileDigest": "38d5b82a327ab372b3fa3a0452f9048ee1343c272342fe86381fb4a8ccdac759",
+      "reason": "Enable recoverable quarantine for completed worktree projections and registrations while retaining branches, refs and objects."
     }
   ]
 }
