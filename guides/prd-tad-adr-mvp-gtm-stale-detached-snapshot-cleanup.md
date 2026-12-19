@@ -65,7 +65,7 @@ Two source paths, under 16 KiB authored, 30 active minutes, no runtime module or
 
 PR #920 at head `61eb5deb3478b46d6b962a460a74fc4373f252cf` merged into `main` as `c070ce4303af0c885ea088daf2c1a67409493c07` on 2026-12-16. Its source checks passed. The profile-policy PR and the exact local quarantine effect retain separate source, push-CI, and cleanup receipts; no deployment or production proof is claimed here.
 
-The earlier canonical draft is preserved byte-for-byte in [the 0.1.0 archive](archive/prd-tad-adr-mvp-gtm-stale-detached-snapshot-cleanup-plan-v0.1.0.md.txt), SHA-256 `54d50deb78a240d66e9c8a66b94695f4fb529ee72d78b5dd2682c442fb417c17`.
+The earlier canonical draft remains in Git history at `80e8c731` as `guides/archive/prd-tad-adr-mvp-gtm-stale-detached-snapshot-cleanup-plan-v0.1.0.md.txt`, SHA-256 `54d50deb78a240d66e9c8a66b94695f4fb529ee72d78b5dd2682c442fb417c17`.
 
 ## C01–C16 coverage
 
