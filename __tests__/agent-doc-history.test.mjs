@@ -51,10 +51,14 @@ test('packed historical proof is an explicit data asset with unchanged bytes', t
 
 test('fleet discovery resolves transferred capabilities to their existing native source owner', () => {
   const policy = JSON.parse(read('catalog/fleet-ownership.json'));
-  for (const id of ['agent-facade', 'skills-catalog']) {
+  for (const id of ['agent-facade']) {
     const entries = policy.responsibilities.filter(entry => entry.id === id);
     assert.equal(entries.length, 1);
     assert.equal(entries[0].owner, 'github.com/huijoohwee/agentic-os');
     assert.ok(lstatSync(join(root, entries[0].source)).isFile());
   }
+  const skills = policy.responsibilities.filter(entry => entry.id === 'skills-catalog');
+  assert.equal(skills.length, 1);
+  assert.equal(skills[0].owner, 'github.com/huijoohwee/agentic-skills');
+  assert.equal(skills[0].source, 'catalog/skills.json');
 });
