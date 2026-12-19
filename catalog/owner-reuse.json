@@ -281,41 +281,6 @@
       "id": "schema/coordination-scheduler-report",
       "owner": "agentic-os",
       "path": "runtime/planning/coordination-scheduler-report.v1.schema.json"
-    },
-    {
-      "id": "skill/adlc-closeout",
-      "owner": "agentic-skills",
-      "path": "skills/adlc-closeout/SKILL.md"
-    },
-    {
-      "id": "skill/build-prd-agentic",
-      "owner": "agentic-skills",
-      "path": "skills/build-prd-agentic/SKILL.md"
-    },
-    {
-      "id": "skill/build-prd-core",
-      "owner": "agentic-skills",
-      "path": "skills/build-prd-core/SKILL.md"
-    },
-    {
-      "id": "skill/build-prd-hackathon",
-      "owner": "agentic-skills",
-      "path": "skills/build-prd-hackathon/SKILL.md"
-    },
-    {
-      "id": "skill/build-prd-platform",
-      "owner": "agentic-skills",
-      "path": "skills/build-prd-platform/SKILL.md"
-    },
-    {
-      "id": "skill/build-prd-product",
-      "owner": "agentic-skills",
-      "path": "skills/build-prd-product/SKILL.md"
-    },
-    {
-      "id": "skill/code-review",
-      "owner": "agentic-skills",
-      "path": "skills/code-review/SKILL.md"
     }
   ],
   "assets": [
@@ -618,13 +583,6 @@
     ["agentic-os","skills/orchestration/SKILL.md","ea6115a738712e6e62b72e3f4743a4f1766fcf0b"],
     ["agentic-os","skills/software-forensics/SKILL.md","e41f81ea70bedc468615be14bc0a0880561be4c0"],
     ["agentic-os","skills/trading/SKILL.md","6305cffb4080b6b547d838a3cb986807c8ceaf28"],
-    ["agentic-os","runtime/planning/coordination-scheduler-report.v1.schema.json","c2dbd2260269bf31f6bb8395e977ec9c3cf7d4a2"],
-    ["agentic-skills","skills/adlc-closeout/SKILL.md","f87379d9530bb93bba9bdcd672115fb35bc3f7a5"],
-    ["agentic-skills","skills/build-prd-agentic/SKILL.md","32dd7e1a6cce955e329332479fa6edc848c9efec"],
-    ["agentic-skills","skills/build-prd-core/SKILL.md","1ceceebf1725cc533344f6a8822f47482a607b04"],
-    ["agentic-skills","skills/build-prd-hackathon/SKILL.md","99fa709f533dbb993cb4071e15d7900603fc5252"],
-    ["agentic-skills","skills/build-prd-platform/SKILL.md","d6ff53fa41cabad60f518c7350dd5e68e88c0ddc"],
-    ["agentic-skills","skills/build-prd-product/SKILL.md","0cde5ef39ae33232e4530d211ceddab286b99c34"],
-    ["agentic-skills","skills/code-review/SKILL.md","b47f77663343749879bfdbc39b1719f7fd2d3fd9"]
+    ["agentic-os","runtime/planning/coordination-scheduler-report.v1.schema.json","c2dbd2260269bf31f6bb8395e977ec9c3cf7d4a2"]
   ]
 }

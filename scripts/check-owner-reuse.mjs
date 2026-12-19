@@ -30,11 +30,20 @@ function tree(cwd, rev) {
 }
 const regular = entry => ['100644', '100755'].includes(entry?.mode);
 const read = (root, rev, path) => git(root, ['show', rev + ':' + path]);
-function catalog(workspace, {pins, baselines}) {
+export function selectEnrolledReferences(index, enrolled) {
+  const seen = new Set();
+  return enrolled.map(({ id, owner, path }) => {
+    const match = index.find(entry => entry.id === id && entry.owner === owner && entry.path === path);
+    if (!match || seen.has(id)) throw Error('Missing or duplicate enrolled reference: ' + id);
+    seen.add(id);
+    return match;
+  });
+}
+function catalog(workspace, {pins, baselines, references}) {
   const gateway = join(workspace, 'agentic-gateway'), revision = pins['agentic-gateway'];
   const index = read(gateway, revision, 'references/index.json');
   if (createHash('sha256').update(index).digest('hex') !== JSON.parse(read(gateway, revision, 'references/pin.json')).indexDigest) throw Error('Gateway index digest mismatch');
-  const refs = JSON.parse(index).entries;
+  const refs = selectEnrolledReferences(JSON.parse(index).entries, references);
   const assets = [];
   for (const [owner, select] of Object.entries(sources)) {
     const root = join(workspace, owner), rev = pins[owner];
