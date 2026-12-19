@@ -372,7 +372,7 @@ export function resolveCloseoutCleanupPolicy(root, profile, { allowUntrackedCano
 }
 
 export async function runReleaseCommonLocalCleanup({
-  root, ref, profile, cleanupDisposition = undefined,
+  root, ref, profile, cleanupDisposition = undefined, integratedSource = false,
   out = (line) => process.stdout.write(`${line}\n`),
   err = (line) => process.stderr.write(`${line}\n`),
   now = Date.now,
@@ -399,17 +399,20 @@ export async function runReleaseCommonLocalCleanup({
       fail('blocked-release-common-local-cleanup-lane', 'local cleanup requires one exact mounted clean lane');
     const assertWorkflowCurrent = createWorkflowEffectGuard(() => cleanupWorkflowContext(root, ref, profile.repository));
     assertWorkflowCurrent();
-    const workflow = noCI ? null : inferMergedReviewWorkflow({ repository: current.repository, pr, requiredChecks: [...current.requiredChecks].sort() }, { cwd: root, api });
+    if (integratedSource && (noCI || inheritedReview || record?.head !== status.lane.head
+      || !status.closeout.canonicalCurrent || !status.closeout.sourceIntegrated))
+      fail('blocked-release-common-local-cleanup-integration', 'The exact lane must already be integrated in current main');
+    const workflow = noCI || integratedSource ? null : inferMergedReviewWorkflow({ repository: current.repository, pr, requiredChecks: [...current.requiredChecks].sort() }, { cwd: root, api });
     const observeInheritedReview = () => { const predecessor = sameHeadSuccessorPredecessor({ root, ref, observed: get(ref, root), targetPath: status.lane.path, head: inheritedReview?.head }),
       laneReview = observeReview({ ref: inheritedReview?.ref, expectedHead: inheritedReview?.head, profile, cwd: root }),
       review = observeMergedReview({ repository: current.repository, pr: inheritedReview?.pr, requiredChecks: [...current.requiredChecks].sort(), workflow, mode: RECOVERY_MODE }, { cwd: root, api });
       if (!predecessor || predecessor.ref !== inheritedReview.ref || predecessor.pr !== inheritedReview.pr || laneReview.sourceHeadBound !== true || laneReview.review?.state !== 'MERGED' || laneReview.review.number !== inheritedReview.pr || laneReview.review.headRefOid !== inheritedReview.head || laneReview.review.headRefName !== inheritedReview.ref || review.branch !== inheritedReview.ref || review.head !== inheritedReview.head) fail('blocked-release-common-local-cleanup-review', 'inherited predecessor review or successor lineage changed'); return review; };
     const inheritedReviewBeforePlan = inheritedReview ? observeInheritedReview() : null;
     const resolvePolicy = (policyRoot, mode) => { if (policyRoot !== root || mode !== current.mode) fail('blocked-release-common-local-cleanup-policy', 'local cleanup policy drifted'); return resolveCloseoutCleanupPolicy(root, profile, { allowUntrackedCanonical }); };
-    const cleanupOptions = { now, api, resolvePolicy, ...(!noCI && { observeRemote: () => `${current.canonical}\trefs/heads/main` }) };
-    const planWorkflow = inheritedReview ? null : workflow;
+    const cleanupOptions = { now, api, resolvePolicy, ...(!noCI && !integratedSource && { observeRemote: () => `${current.canonical}\trefs/heads/main` }) };
+    const planWorkflow = inheritedReview || integratedSource ? null : workflow;
     const plan = planUserCleanup({ cwd: root, target: status.lane.path, pr, requiredChecks: [...current.requiredChecks].sort(), workflow: planWorkflow, noCI,
-      recovery: !noCI, cleanupDisposition, ...(inheritedReview && { currentIntegrationRecord: { state: cleanupRecord.state, head: cleanupRecord.head, baseSha: cleanupRecord.baseSha, pr: cleanupRecord.pr } }),
+      recovery: !noCI, cleanupDisposition, ...((inheritedReview || integratedSource) && { currentIntegrationRecord: { state: cleanupRecord.state, head: cleanupRecord.head, baseSha: cleanupRecord.baseSha, pr: cleanupRecord.pr } }),
     }, { ...cleanupOptions, maxContentEntries: current.limits.projectionEntryCeiling });
     if (plan.branch !== ref || plan.head !== status.lane.head) fail('blocked-release-common-local-cleanup-review', 'cleanup review does not match the exact lane');
     out(JSON.stringify(plan));
