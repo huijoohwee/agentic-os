@@ -6,6 +6,7 @@ import { isLaneRef, laneDirName, laneRef, parseLaneRef } from './lane-id.mjs';
 import { canonicalCheckoutRoot, assertCheckoutPlacement } from './canonical-resources.mjs';
 import { successorRecordPlan, transition } from './lane-state.mjs';
 import { assertPreservedSuccessorJoins } from './patch-identity.mjs';
+import { governanceDigest } from './governance.mjs';
 import * as laneRecords from './lane-records.mjs';
 export const LANE_BRANCH_LIMIT = 256;
 function layout(cwd, lane) {
@@ -175,6 +176,40 @@ function observedLanePaths(entry, record, protectedRef, cwd, writePaths) {
     ...committedLanePaths(`refs/heads/${entry.branch}`, protectedRef, cwd)])]
     .filter(path => !released.has(path)).sort();
 }
+// An unpublished lane at its base can release all claims without publishing.
+// Reuse only exact, unchanged releases while its checkout remains clean.
+function fullyReleasedActiveLane(entry, record, protectedSha, cwd) {
+  const releases = record?.handoff?.reservationPathReleases, base = record?.baseSha;
+  if (record?.state !== 'active' || record.pr !== null || record.writePaths?.length !== 0
+    || !base || (record.head != null && record.head !== base) || headSha('HEAD', entry.path) !== base
+    || currentBranch(entry.path) !== entry.branch || !protectedSha
+    || !isAncestor(base, protectedSha, cwd) || !Array.isArray(releases)
+    || releases.length < 1 || releases.length > 128) return false;
+  const risks = worktreeCleanupRisks(entry.path, { includeIgnored: false });
+  if (risks.dirtyTracked || risks.owned.length || risks.hidden.length) return false;
+  const seen = new Set();
+  return releases.every(evidence => {
+    if (!evidence || typeof evidence !== 'object') return false;
+    const { digest, ...body } = evidence, path = body.path;
+    if (body.schema !== 'agentic-os/reservation-path-release/v1' || typeof path !== 'string'
+      || !path || path.startsWith('/') || path.includes('\\') || path.split('/').some(part => !part || part === '.' || part === '..')
+      || seen.has(path) || body.laneHead !== base || body.bytesDiffer !== false
+      || !/^[a-f0-9]{40}$/u.test(body.protectedHead ?? '') || !isAncestor(base, body.protectedHead, cwd)
+      || !isAncestor(body.protectedHead, protectedSha, cwd) || governanceDigest(body) !== digest
+      || !body.lanePathEntry || !body.protectedPathEntry
+      || governanceDigest(body.lanePathEntry) !== governanceDigest(body.protectedPathEntry)) return false;
+    for (const revision of [body.protectedHead, protectedSha]) {
+      if (observeGit(['--literal-pathspecs', 'diff', '--quiet', base, revision, '--', path], { cwd, allowFail: true }) === null) return false;
+    }
+    const rows = decodeNulFields(observeGit(['--literal-pathspecs', 'ls-tree', '-z', base, '--', path], { cwd, binary: true }));
+    const row = rows?.length === 1 ? rows[0] : '', tab = row.indexOf('\t');
+    const [mode, type, oid] = row.slice(0, tab).split(' ');
+    if (tab < 0 || row.slice(tab + 1) !== path || !['100644', '100755'].includes(mode)
+      || type !== 'blob' || governanceDigest({ mode, type, oid }) !== governanceDigest(body.lanePathEntry)) return false;
+    seen.add(path);
+    return true;
+  });
+}
 function assertDisjointReservationExcept({ cwd, ref, writePaths, protectedRef, records, predecessorRef = null }) {
   const protectedSha = headSha(protectedRef, cwd), excluded = new Set([ref, predecessorRef].filter(Boolean));
   const active = worktrees(cwd).filter((entry) =>
@@ -183,8 +218,8 @@ function assertDisjointReservationExcept({ cwd, ref, writePaths, protectedRef, r
     'blocked-write-scope-missing', 'concurrent admission requires --write=<path[,path...]>');
   for (const entry of active) {
     const record = records[entry.branch], occupied = observedLanePaths(entry, record, protectedSha, cwd, writePaths);
-    const fullyReleased = record?.state === 'integrated' && record.writePaths?.length === 0
-      && record.handoff?.reservationPathReleases?.length > 0;
+    const fullyReleased = (record?.state === 'integrated' && record.writePaths?.length === 0
+      && record.handoff?.reservationPathReleases?.length > 0) || fullyReleasedActiveLane(entry, record, protectedSha, cwd);
     if (occupied.length === 0 && !fullyReleased) throw writeScopeError('blocked-unproven-write-scope',
       `active lane has no declared or observable write scope: ${entry.branch}`, { ref: entry.branch });
     for (const requested of writePaths) for (const path of occupied) {
