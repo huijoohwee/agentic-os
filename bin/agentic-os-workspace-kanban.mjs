@@ -55,7 +55,7 @@ export function readKanbanContext({ configRevision, remoteRevision, sourceRef, s
       configRevision, sourceRevision: selectedRevision, baseRevision, sourcePath: BOARD,
       sourceBlob: board.sourceBlob, contentSha256: hash(board.bytes), byteLength: board.byteLength,
       freshness: { status: localRevision ? (baseRevision === remoteRevision ? 'local-unpublished' : 'stale-local') : 'offline-local', remoteRevision: null },
-      content: board.content, grantsAuthority: false } };
+      content: board.content, ...cycleState(board.content), grantsAuthority: false } };
 }
 function table(content) {
   if (content.includes('\r')) FAIL('line-ending');
@@ -81,10 +81,17 @@ function cleanCell(value) {
   return value.replace(/(?<!\\)\|/gu, '&#124;');
 }
 const isoDay = value => /^\d{4}-\d{2}-\d{2}$/u.test(value ?? '') && new Date(`${value}T00:00:00Z`).toJSON()?.slice(0, 10) === value;
-function cycleCell(parsed, value, create) {
-  const head = parsed.lines.slice(0, parsed.start).join('\n'), get = key => head.match(new RegExp(`^${key}: (\\S+)$`, 'mu'))?.[1];
+export function cycleHeader(content) {
+  const head = content.split(/^## Task Rows$/mu)[0], get = key => head.match(new RegExp(`^${key}: (\\S+)$`, 'mu'))?.[1];
   const id = get('cycle'), start = get('cycle_start'), end = get('cycle_end');
-  const declared = id && /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/u.test(id) && isoDay(start) && isoDay(end) && start <= end ? id : null;
+  if (id === undefined && start === undefined && end === undefined) return null;
+  if (!id || !/^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/u.test(id) || !isoDay(start) || !isoDay(end) || start > end) FAIL('task-cycle');
+  return { id, start, end };
+}
+const cycleState = content => { try { return { cycle: cycleHeader(content) }; } catch (e) { return { cycle: null, cycleError: e.message }; } };
+const declaredCycle = content => { try { return cycleHeader(content); } catch { return null; } };
+function cycleCell(parsed, value, create) {
+  const declared = declaredCycle(parsed.lines.join('\n'))?.id ?? null;
   if (value === '' ? !(create || declared) : value !== declared) FAIL('task-cycle');
 }
 function editBoard(content, request) {
