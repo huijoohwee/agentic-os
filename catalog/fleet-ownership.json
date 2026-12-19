@@ -176,6 +176,7 @@
       "discovery": {"kinds":["runtime","catalog"],"summary":"Universal Gateway MCP server over stdio and stateless Streamable HTTP (/mcp, /healthz, --profile subsetting, USD 0 public open-data catalog and connectors).","transport":"mcp"}},
     {"id": "geo-local-poi", "owner": "github.com/huijoohwee/agentic-geo", "source": "src/local-poi.mjs",
       "consumers": ["github.com/huijoohwee/agentic-graph"],
+      "reuse": [{"consumer":"github.com/huijoohwee/agentic-graph","manifest":"canvas/package.json","package":"agentic-geo","entry":"canvas/src/features/geospatial/localPoiDirectoryModel.ts","specifier":"agentic-geo/local-poi"}],
       "discovery": {"kinds":["contract"],"summary":"Bounded (500 kB) GeoJSON point and area importer for local POI directories; the caller supplies the review and field-allowlist policy.","transport":"module"}},
     {"id": "geo-directory-view", "owner": "github.com/huijoohwee/agentic-geo", "source": "src/directory-view.mjs",
       "consumers": [],
