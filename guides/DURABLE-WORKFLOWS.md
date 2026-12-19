@@ -31,7 +31,7 @@ verification_scope: "Native economics, tracing, evaluation and Graph mission-con
 
 `DURABLE-AGENT-WORKFLOWS-001@0.2.0` joins the five roles below. This capability plan extends
 [composition DR-8](TECH-STACK.md#dr-8--specify-future-ownership-transfer-without-migrating-repositories)
-and [F10](FEATURES.md#f10--native-agent-composition-and-skill-harness) without replacing their historical evidence.
+and [F10](FEATURES.md#feature-owner-routes) without replacing their historical evidence.
 The predecessor `0.1.0` at `3663442db70b0e75c5eba487a86e7b444e9e7029` retains its migration
 implementation approval from 2026-09-15. This successor preserves AC-D01–D08 and proposes AC-D09–D14.
 The 2026-09-16 explicit IMPLEMENT instruction approves AC-D09–D14 at document SHA-256
