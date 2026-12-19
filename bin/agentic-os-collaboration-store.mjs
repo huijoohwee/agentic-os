@@ -1,7 +1,11 @@
 /** Explicit, bounded Git CAS transport for cooperative metadata; no checkout or provider session writes. */
 import { spawnSync } from 'node:child_process';
 import { TextDecoder } from 'node:util';
-import { observeGit, git, remoteTransport, acquireOperationLock, finishOperationLock, atomicAdvanceRef } from '../src/git.mjs';
+import { observeGit, git, remoteTransport, acquireOperationLock, finishOperationLock, atomicAdvanceRef,
+  decodeNulFields, headSha, isAncestor, worktreeCleanupRisks } from '../src/git.mjs';
+import { isLaneRef } from '../src/lane-id.mjs';
+import { worktreeFor } from '../src/worktree.mjs';
+import { get as laneRecord } from '../src/lane-records.mjs';
 import { canonicalJson, governanceDigest } from '../src/governance.mjs';
 import { workspaceConfiguration, selectedSources } from './agentic-os-workspace.mjs';
 import { memoryTaskContext } from './agentic-os-memory-task.mjs';
@@ -114,6 +118,43 @@ export function observeBoard(context, { offline = false, taskId = null } = {}) {
       maxActive: COLLAB_LIMITS.active }) });
   });
 }
+/** Observe the join between one shared task and its local checkout. This grants no effects. */
+export function inspectTaskLane(root, task, input, now = Date.now()) {
+  keys(input, 'id,ref,head,epoch');
+  if (typeof input.id !== 'string' || input.id !== task?.id || typeof input.ref !== 'string' || !isLaneRef(input.ref)
+    || typeof input.head !== 'string' || !SHA.test(input.head)) fail('lane-input');
+  if (task.state !== 'active' || !Number.isSafeInteger(task.expiresAt) || now >= task.expiresAt)
+    fail('lane-task-inactive');
+  if (!Number.isSafeInteger(input.epoch) || input.epoch < 1 || input.epoch !== task.epoch)
+    fail('lane-epoch');
+  if (!Array.isArray(task.writePaths) || !task.writePaths.length) fail('lane-read-only-task');
+  const record = laneRecord(input.ref, root), entry = worktreeFor(input.ref, root);
+  if (!record || record.state !== 'active' || record.device !== task.actor?.device
+    || !entry || entry.path !== record.worktree
+    || record.baseSha !== task.sourceRevision || headSha('HEAD', entry.path) !== input.head
+    || !isAncestor(task.sourceRevision, input.head, root)) fail('lane-binding');
+  if (JSON.stringify(record.writePaths) !== JSON.stringify(task.writePaths)) fail('lane-scope');
+  const changedPaths = args => {
+    const bytes = observeGit(args, { cwd: entry.path, binary: true, maxBuffer: 131072 });
+    const paths = decodeNulFields(bytes);
+    if (!paths) fail('lane-path-inventory');
+    return paths;
+  };
+  const risks = worktreeCleanupRisks(entry.path, { includeIgnored: false });
+  const paths = new Set([
+    ...changedPaths(['diff', '--name-only', '--no-renames', '-z', task.sourceRevision, input.head]),
+    ...changedPaths(['diff', '--cached', '--name-only', '--no-renames', '-z']),
+    ...risks.tracked, ...risks.owned, ...risks.hidden,
+  ]);
+  for (const path of paths) {
+    if (!task.writePaths.some(scope => path === scope || path.startsWith(`${scope}/`)))
+      fail('lane-outside-scope');
+  }
+  if (headSha('HEAD', entry.path) !== input.head || worktreeFor(input.ref, root)?.path !== entry.path
+    || JSON.stringify(laneRecord(input.ref, root)) !== JSON.stringify(record)) fail('lane-observation-drift');
+  return { schema: 'agentic-os/worktree-task-lane/v1', ref: input.ref, head: input.head, base: task.sourceRevision, writePaths: task.writePaths,
+    observedPaths: paths.size, ignoredPathsChecked: false, grantsAuthority: false };
+}
 export function updateBoard(context, operation, request) {
   return locked(context, () => {
     const { revision, board } = snapshot(context);
@@ -155,6 +196,17 @@ export function runCollaboration(root, policy, profile, argv, out = console.log)
   const input = path === null ? null : JSON.parse(new TextDecoder('utf-8', { fatal: true })
     .decode(readBoundedFile(path, 16384, 'collaboration input')));
   if (operation === 'get') { keys(input, 'id'); if (typeof input.id !== 'string') fail('task-id'); }
+  if (operation === 'check-lane') {
+    keys(input, 'id,ref,head,epoch');
+    if (typeof input.id !== 'string' || !input.id) fail('task-id');
+    const observed = observeBoard(context, { taskId: input.id });
+    const lane = inspectTaskLane(root, observed.task, input);
+    const current = observeBoard(context, { taskId: input.id });
+    if (JSON.stringify(current.task) !== JSON.stringify(observed.task) || Date.now() >= current.task.expiresAt)
+      fail('lane-board-drift');
+    out(`collaboration ${JSON.stringify({ ...current, status: 'lane-observed', lane })}`);
+    return 0;
+  }
   const receipt = operation === 'status' ? observeBoard(context, { offline: argv.includes('--offline') })
     : operation === 'get' ? observeBoard(context, { taskId: input.id }) : updateBoard(context, operation, input);
   out(`collaboration ${JSON.stringify(receipt)}`); return 0;

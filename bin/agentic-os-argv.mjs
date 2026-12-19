@@ -91,7 +91,7 @@ export function validateCommandArguments(command, argv) {
         requiredOptions: unified ? ['target', 'pr'] : ['target', 'pr', 'checks', 'workflow'] });
     }
     case 'collaborate': return argv[0] === 'status' ? exact(argv, { min: 1, flags: ['offline'] })
-      : ['get', 'submit', 'claim', 'renew', 'release', 'report', 'archive'].includes(argv[0])
+      : ['get', 'check-lane', 'submit', 'claim', 'renew', 'release', 'report', 'archive'].includes(argv[0])
         ? exact(argv, { min: 1, options: ['input'], requiredOptions: ['input'] }) : 'unknown collaboration operation';
     case 'workflow': return argv[0] === 'targets' ? exact(argv, { min: 1 })
       : ['collect', 'export', 'recommend', 'trace'].includes(argv[0]) ? exact(argv, { min: 1, options: argv[0] === 'export' ? ['input', 'offset', 'format'] : ['input'], requiredOptions: ['input'] })

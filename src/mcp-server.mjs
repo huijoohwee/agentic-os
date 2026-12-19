@@ -95,7 +95,7 @@ export const TOOLS = deepFreeze([
     name: 'collaborate', title: 'Coordinate optional shared work',
     description: 'Use enrolled shared Git coordination for on-demand agents; no model invocation or execution authority.',
     inputSchema: { type: 'object', properties: {
-      operation: { type: 'string', enum: ['status', 'get', 'submit', 'claim', 'renew', 'release', 'report', 'archive'] },
+      operation: { type: 'string', enum: ['status', 'get', 'check-lane', 'submit', 'claim', 'renew', 'release', 'report', 'archive'] },
       input: { type: 'string', minLength: 1, maxLength: 4096 }, offline: { type: 'boolean' },
     }, required: ['operation'], additionalProperties: false }, outputSchema: CLI_OUTPUT,
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
@@ -207,7 +207,7 @@ export function toolArguments(name, args) {
   if (name === 'memory') return memoryArguments(args, memorySchema, invalidParams);
   if (name === 'collaborate') {
     if (!plainObject(args) || !onlyKeys(args, ['operation', 'input', 'offline'])
-      || !['status', 'get', 'submit', 'claim', 'renew', 'release', 'report', 'archive'].includes(args.operation))
+      || !['status', 'get', 'check-lane', 'submit', 'claim', 'renew', 'release', 'report', 'archive'].includes(args.operation))
       invalidParams('collaborate requires a known operation');
     if (args.operation === 'status') {
       if (args.input !== undefined || args.offline !== undefined && typeof args.offline !== 'boolean')
