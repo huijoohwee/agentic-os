@@ -294,6 +294,14 @@ test('Kanban snapshot carries the declared cycle, null without a header, and the
   const dated = ['cycle: sprint-1', 'cycle_start: 2026-12-19', 'cycle_end: 2027-01-01', ''];
   assert.deepEqual(readWorkspaceKanban(v3Fixture(t, dated).root, policy).cycle, { id: 'sprint-1', start: '2026-12-19', end: '2027-01-01' });
   assert.equal(readWorkspaceKanban(v3Fixture(t, []).root, policy).cycle, null);
+  const prose = ['# Board', '', ...Array.from({ length: 40 }, (_, i) => `Planning note ${i}.`), ''];
+  const real = readWorkspaceKanban(v3Fixture(t, [...prose, ...dated]).root, policy);
+  assert.deepEqual(real.cycle, { id: 'sprint-1', start: '2026-12-19', end: '2027-01-01' });
+  for (const snap of [real, readWorkspaceKanban(v3Fixture(t, []).root, policy)]) assert.equal('cycleError' in snap, false);
+  for (const head of [['cycle: S1', ''], ['cycle_start: 2026-12-19', '']]) {
+    const bad = readWorkspaceKanban(v3Fixture(t, head).root, policy);
+    assert.equal(bad.cycle, null); assert.equal(bad.cycleError, 'blocked-workspace-kanban-task-cycle');
+  }
   assert.equal(cycleHeader('# Board\n\n## Task Rows\n'), null);
   for (const bad of [['cycle: S1', ''], ['cycle: S1', 'cycle_start: 2026-12-14', 'cycle_end: 2026-12-01', '']])
     assert.throws(() => cycleHeader([...bad, '## Task Rows'].join('\n')), /task-cycle/u);
