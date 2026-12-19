@@ -198,9 +198,10 @@ function fullyReleasedActiveLane(entry, record, protectedSha, cwd) {
       || !isAncestor(body.protectedHead, protectedSha, cwd) || governanceDigest(body) !== digest
       || !body.lanePathEntry || !body.protectedPathEntry
       || governanceDigest(body.lanePathEntry) !== governanceDigest(body.protectedPathEntry)) return false;
-    for (const revision of [body.protectedHead, protectedSha]) {
-      if (observeGit(['--literal-pathspecs', 'diff', '--quiet', base, revision, '--', path], { cwd, allowFail: true }) === null) return false;
-    }
+    // The release binds the tree at release time. Later protected changes do
+    // not revive a claim on an unchanged, clean checkout at its admitted base.
+    if (observeGit(['--literal-pathspecs', 'diff', '--quiet', base, body.protectedHead, '--', path],
+      { cwd, allowFail: true }) === null) return false;
     const rows = decodeNulFields(observeGit(['--literal-pathspecs', 'ls-tree', '-z', base, '--', path], { cwd, binary: true }));
     const row = rows?.length === 1 ? rows[0] : '', tab = row.indexOf('\t');
     const [mode, type, oid] = row.slice(0, tab).split(' ');
