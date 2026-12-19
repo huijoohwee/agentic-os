@@ -17,7 +17,7 @@ export const CURRENT_QUARANTINE_DISCARD_SCHEMA = 'agentic-os/current-quarantine-
 export const CURRENT_QUARANTINE_RECONCILIATION_SCHEMA = 'agentic-os/current-quarantine-reconciliation/v1';
 export const UNPUBLISHED_LANE_ABANDONMENT_PLAN_SCHEMA = 'agentic-os/unpublished-lane-abandonment-plan/v1';
 export const UNPUBLISHED_LANE_ABANDONMENT_RECEIPT_SCHEMA = 'agentic-os/unpublished-lane-abandonment-receipt/v1';
-const CLOSED_LANE_PLAN = 'agentic-os/closed-review-lane-abandonment-plan/v1';
+const CLOSED_LANE_PLAN = 'agentic-os/closed-review-lane-abandonment-plan/v1'; export const RETAINED_CLOSED_LANE_PLAN = 'agentic-os/closed-review-retained-quarantine-plan/v1';
 const CLOSED_LANE_RECEIPT = 'agentic-os/closed-review-lane-abandonment-receipt/v1';
 export const RECORD_ONLY_RETIREMENT_EFFECTS = Object.freeze(['record-retirement', 'retire-claim']);
 export const CLEANUP_EFFECTS = Object.freeze(['git-worktree-remove-clean',
@@ -405,8 +405,25 @@ export const validateSuccessorPreservationPlan = value => preservationRecord(val
 export const validateRetentionDispositionReceipt = value => preservationRecord(value, true, true);
 export const validateRetentionDispositionPlan = value => preservationRecord(value, false, true);
 function manifest(value, label) { exact(value, ['digest', 'bytes', 'entries'], label); return { digest: digest(value.digest, `${label} digest`), bytes: bound(value.bytes, Number.MAX_SAFE_INTEGER, `${label} bytes`), entries: count(value.entries, `${label} entries`) }; }
+function retainedClosedPlan(source) {
+  exact(source, ['schema', 'repository', 'profileDigest', 'ref', 'baseSha', 'head', 'targetPath',
+    'canonicalRef', 'canonicalRevision', 'reason', 'issuedAt', 'expiresAt', 'closedReview',
+    'retainedQuarantine', 'planDigest'], 'retained closed-review plan', false);
+  exact(source.closedReview, ['number', 'closedAt'], 'closed review'); if (!Number.isSafeInteger(source.closedReview.number) || source.closedReview.number < 1) fail('closed review number is invalid');
+  const q = source.retainedQuarantine; exact(q, ['coordinate', 'operationDigest', 'projectionManifest', 'registrationManifest'], 'retained quarantine');
+  const payload = { schema: RETAINED_CLOSED_LANE_PLAN, repository: text(source.repository, 'repository'),
+    profileDigest: digest(source.profileDigest, 'profileDigest'), ref: text(source.ref, 'ref'), baseSha: revision(source.baseSha, 'baseSha'),
+    head: revision(source.head, 'head'), targetPath: absolute(source.targetPath, 'targetPath'), canonicalRef: canonicalRef(source.canonicalRef),
+    canonicalRevision: revision(source.canonicalRevision, 'canonicalRevision'), reason: text(source.reason, 'reason'), issuedAt: instant(source.issuedAt, 'issuedAt'),
+    expiresAt: instant(source.expiresAt, 'expiresAt'), closedReview: { number: source.closedReview.number, closedAt: instant(source.closedReview.closedAt, 'closedAt') },
+    retainedQuarantine: { coordinate: digest(q.coordinate, 'coordinate'), operationDigest: digest(q.operationDigest, 'operationDigest'),
+      projectionManifest: manifest(q.projectionManifest, 'projectionManifest'), registrationManifest: manifest(q.registrationManifest, 'registrationManifest') } };
+  if (payload.reason.trim().length < 12 || Date.parse(payload.expiresAt) <= Date.parse(payload.issuedAt) || Date.parse(payload.expiresAt) - Date.parse(payload.issuedAt) > 300_000) fail('retained closed-review plan window or reason is invalid');
+  return signedRecord(source, payload, 'planDigest', 'planDigest', 'retained closed-review plan digest is invalid');
+}
 export function createLaneAbandonmentPlan(input) {
   const source = snap(input), keys = ['schema', 'repository', 'profileDigest', 'ref', 'baseSha', 'head', 'targetPath', 'canonicalRef', 'canonicalRevision', 'reason', 'issuedAt', 'expiresAt', 'recoveryInventoryDigest', 'recoveryInventoryContentEntries', 'projectionManifest', 'registrationManifest', 'peerRegistrationDigest', 'sharedRefDigest', 'objectInventoryDigest', 'sharedStateBytes', 'sharedStateEntries', 'observationDigest', 'planDigest'];
+  if (source.schema === RETAINED_CLOSED_LANE_PLAN) return retainedClosedPlan(source);
   const closed = source.schema === CLOSED_LANE_PLAN;
   if (!closed && source.schema !== UNPUBLISHED_LANE_ABANDONMENT_PLAN_SCHEMA) fail('lane abandonment plan schema is invalid');
   if (closed) keys.push('closedReview');

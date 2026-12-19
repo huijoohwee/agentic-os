@@ -19,7 +19,7 @@ import { gh } from '../src/github-provider.mjs';
 import { readBoundedStableFile } from '../src/cleanup-manifest.mjs';
 import { privateDirectoryIdentity, assertPrivateDirectoryIdentity, readPrivateFile,
   writePrivateFileExclusive } from '../src/file-integrity.mjs';
-import { createLaneAbandonmentPlan, createLaneAbandonmentReceipt,
+import { RETAINED_CLOSED_LANE_PLAN, createLaneAbandonmentPlan, createLaneAbandonmentReceipt,
   validateLaneAbandonmentPlan, validateLaneAbandonmentReceipt } from '../src/cleanup-records.mjs';
 import { RECOVERY_LIMITS } from './agentic-os-cleanup-recovery.mjs';
 
@@ -113,6 +113,27 @@ function binding(root, ref, profile, expected = null) {
     fail('lane-recovery', 'unknown prior checkout bytes require a separate recovery disposition');
   return { record, entry, ref, head, targetPath: path, baseSha: record.baseSha };
 }
+// A previously quarantined checkout can be closed without moving or recreating it.
+function retainedBinding(root, ref, profile, expected = null) {
+  const record = getLaneRecord(ref, root), head = headSha(`refs/heads/${ref}`, root);
+  if (!isLaneRef(ref) || record?.state !== 'published' || !Number.isSafeInteger(record.pr) || record.pr < 1
+    || !/^[a-f0-9]{40}$/u.test(head ?? '') || record.head !== head || record.base !== profile.canonical.remoteRef || !record.baseSha
+    || typeof record.worktree !== 'string' || !isAbsolute(record.worktree)
+    || lstatSync(record.worktree, { throwIfNoEntry: false })
+    || worktrees(root).some(row => row.branch === ref || row.path === record.worktree)
+    || expected && (expected.head !== head || expected.baseSha !== record.baseSha || expected.targetPath !== record.worktree))
+    fail('retained-binding', 'retained closure requires the exact unmounted published lane');
+  const evidence = observeRetainedQuarantineEvidence(root, ref, head, expected?.retainedQuarantine?.coordinate ?? null,
+    { canonicalRef: profile.canonical.localRef });
+  if (!evidence) fail('retained-evidence', 'the exact quarantine no longer verifies');
+  const registration = join(commonDir(root), 'agentic-os-cleanup-quarantine', evidence.coordinate, 'registration', 'gitdir');
+  if (utf8.decode(readBoundedStableFile(registration, 4096, 'retained gitdir')) !== `${join(record.worktree, '.git')}\n`)
+    fail('retained-binding', 'retained registration belongs to a different checkout');
+  const quarantine = { coordinate: evidence.coordinate, operationDigest: evidence.operationDigest,
+    projectionManifest: evidence.projectionManifest, registrationManifest: evidence.registrationManifest };
+  if (expected && !same(expected.retainedQuarantine, quarantine)) fail('retained-evidence', 'retained quarantine changed');
+  return { record, head, baseSha: record.baseSha, targetPath: record.worktree, quarantine };
+}
 function mechanics(plan) {
   return { ...LIMITS, mode: MODE, repository: plan.repository, targetPath: plan.targetPath,
     expectedBranch: plan.ref, expectedHeadRevision: plan.head, expectedCanonicalRef: plan.canonicalRef,
@@ -167,7 +188,9 @@ function readReceipt(root, ref) {
 }
 function retainedReceipt(root, ref, laneHead, laneRecord, profile) {
   const receipt = readReceipt(root, ref); if (!receipt) return null;
-  const plan = receipt.plan, coordinate = plan.planDigest, common = commonDir(root), archivePath = join(common, 'agentic-os-cleanup-quarantine', coordinate);
+  const plan = receipt.plan, retained = plan.schema === RETAINED_CLOSED_LANE_PLAN;
+  const coordinate = retained ? plan.retainedQuarantine.coordinate : plan.planDigest;
+  const common = commonDir(root), archivePath = join(common, 'agentic-os-cleanup-quarantine', coordinate);
   if (plan.repository !== profile.repository || plan.profileDigest !== profile.profileDigest
     || plan.ref !== ref || plan.head !== laneHead || plan.baseSha !== laneRecord?.baseSha
     || plan.targetPath !== laneRecord?.worktree || receipt.archivePath !== archivePath
@@ -177,6 +200,11 @@ function retainedReceipt(root, ref, laneHead, laneRecord, profile) {
     || worktrees(root).some(row => row.branch === ref || row.path === plan.targetPath)) return null;
   const evidence = observeRetainedQuarantineEvidence(root, ref, laneHead, coordinate,
     { canonicalRef: profile.canonical.localRef });
+  if (retained) {
+    try { retainedBinding(root, ref, profile, plan); } catch { return null; }
+    return evidence && evidence.operationDigest === receipt.operationDigest
+      && receipt.archiveDigest === governanceDigest({ planDigest: plan.planDigest, ...plan.retainedQuarantine }) ? receipt : null;
+  }
   if (!evidence || evidence.operationDigest !== receipt.operationDigest
     || !same(evidence.projectionManifest, plan.projectionManifest)
     || !same(evidence.registrationManifest, plan.registrationManifest)) return null;
@@ -189,11 +217,18 @@ export function planLaneAbandonment({ cwd = process.cwd(), ref, reason, now = Da
   publicationCheck = assertAbandonable, closedOnly = false } = {}) {
   const root = realpathSync(repoRoot(cwd)), profile = trustedRepositoryProfile(root).profile;
   if (!profile || realpathSync(root) !== root) fail('repository-profile', 'trusted canonical repository profile is required');
-  const lane = binding(root, ref, profile), closedReview = publicationCheck(root, profile, ref) ?? null;
+  const unmounted = !worktrees(root).some(row => row.branch === ref);
+  const lane = closedOnly && unmounted ? retainedBinding(root, ref, profile) : binding(root, ref, profile);
+  const closedReview = publicationCheck(root, profile, ref) ?? null;
   if (closedOnly && !closedReview) fail('closed-review', 'END requires an exact closed unmerged review');
   const canonicalRevision = canonical(root, profile, Boolean(closedReview));
   if (readReceipt(root, ref)) fail('already-abandoned', 'an abandonment receipt already exists for this lane');
   const issuedAtMs = now(); if (!Number.isSafeInteger(issuedAtMs) || issuedAtMs < 0) fail('clock', 'clock is invalid');
+  if (lane.quarantine) return createLaneAbandonmentPlan({ schema: RETAINED_CLOSED_LANE_PLAN, closedReview,
+    repository: profile.repository, profileDigest: profile.profileDigest, ref, baseSha: lane.baseSha,
+    head: lane.head, targetPath: lane.targetPath, canonicalRef: profile.canonical.localRef, canonicalRevision,
+    reason, issuedAt: new Date(issuedAtMs).toISOString(), expiresAt: new Date(issuedAtMs + 300_000).toISOString(),
+    retainedQuarantine: lane.quarantine });
   const recovery = collectRecoveryInventory({ cwd: lane.targetPath, canonicalRef: profile.canonical.localRef,
     maxContentEntries: LIMITS.projectionEntryCeiling });
   if (recovery.branch !== ref || recovery.headRevision !== lane.head || recovery.canonicalRevision !== canonicalRevision)
@@ -231,11 +266,22 @@ function createReceipt(root, plan, applied, now) {
     dataDeleted: false, claimRetired: false };
   return createLaneAbandonmentReceipt(payload);
 }
+function createRetainedReceipt(root, plan, now) {
+  const q = plan.retainedQuarantine, archivePath = join(commonDir(root), 'agentic-os-cleanup-quarantine', q.coordinate);
+  return createLaneAbandonmentReceipt({ schema: 'agentic-os/closed-review-lane-abandonment-receipt/v1', plan,
+    planDigest: plan.planDigest, operationDigest: q.operationDigest, archivePath,
+    projectionPath: join(archivePath, 'projection'), registrationPath: join(archivePath, 'registration'),
+    executedAt: new Date(now()).toISOString(), archiveDigest: governanceDigest({ planDigest: plan.planDigest, ...q }),
+    authority: 'explicit-local-user-consent', stoppedAcknowledged: true, archivePrivate: true, archiveArchived: true,
+    sourceIntegrated: false, sourceSuperseded: false, sourceAbandoned: true, providerAuthority: false,
+    branchRefsMutated: false, objectDatabaseMutated: false, dataDeleted: false, claimRetired: false });
+}
 export function applyLaneAbandonment(input, { cwd = process.cwd(), authorization,
   stopped = false, now = Date.now, probe = createRetirementOpenReaderProbe(),
   publicationCheck = assertAbandonable } = {}) {
   const plan = validateLaneAbandonmentPlan(input), root = realpathSync(repoRoot(cwd));
-  if (root === plan.targetPath || realpathSync(commonDir(root)) !== realpathSync(commonDir(plan.targetPath)))
+  const retained = plan.schema === RETAINED_CLOSED_LANE_PLAN;
+  if (root === plan.targetPath || !retained && realpathSync(commonDir(root)) !== realpathSync(commonDir(plan.targetPath)))
     fail('controller', 'cleanup controller must be a surviving peer in the target clone');
   if (stopped !== true || authorization !== laneAbandonmentAuthorization(plan))
     fail('authorization', 'apply requires the exact plan authorization and stopped-writer assertion');
@@ -250,32 +296,43 @@ export function applyLaneAbandonment(input, { cwd = process.cwd(), authorization
       if (!result) fail('receipt-drift', 'stored abandonment receipt no longer verifies');
     } else {
       const profile = trustedRepositoryProfile(root).profile; if (!profile) fail('repository-profile', 'trusted profile is unavailable');
-      canonical(root, profile, Boolean(plan.closedReview));
+      const canonicalRevision = canonical(root, profile, Boolean(plan.closedReview));
       if (!same(publicationCheck(root, profile, plan.ref) ?? null, plan.closedReview ?? null)) fail('review-drift', 'closed review changed after planning');
-      const eligibility = makeEligibility(plan), mounted = worktrees(root).some(row => row.path === plan.targetPath && row.branch === plan.ref);
-      let applied;
-      if (mounted) {
-        providerBinding(root, profile, plan.ref, publicationCheck, plan.closedReview ?? null);
-        const bindingNow = binding(root, plan.ref, profile, plan), current = collectRecoveryInventory({ cwd: bindingNow.targetPath,
-          canonicalRef: plan.canonicalRef, maxContentEntries: LIMITS.projectionEntryCeiling });
-        if (governanceDigest(current) !== plan.recoveryInventoryDigest) fail('recovery-drift', 'dirty worktree bytes changed after planning');
-        const before = observe(root, plan, { forceFreshRecoveryInventory: true }); assertObservation(plan, before);
-        probe(plan.targetPath);
-        applied = quarantineWorktreeTarget(mechanics(plan), before, { cwd: root, eligibility,
-          authorizeEffects() {
-            const fresh = now(); if (!Number.isSafeInteger(fresh) || fresh < Date.parse(plan.issuedAt) || fresh >= Date.parse(plan.expiresAt)) fail('expired', 'plan expired before quarantine');
-            providerBinding(root, profile, plan.ref, publicationCheck, plan.closedReview ?? null); probe(plan.targetPath);
-            assertObservation(plan, observe(root, plan, { forceFreshRecoveryInventory: true }));
-            return new Date(fresh).toISOString();
-          } });
+      let receipt;
+      if (retained) {
+        if (profile.repository !== plan.repository || profile.profileDigest !== plan.profileDigest || canonicalRevision !== plan.canonicalRevision)
+          fail('profile-drift', 'repository or canonical revision changed after planning');
+        retainedBinding(root, plan.ref, profile, plan);
+        const effectTime = now();
+        if (!Number.isSafeInteger(effectTime) || effectTime >= Date.parse(plan.expiresAt) || effectTime < Date.parse(plan.issuedAt))
+          fail('expired', 'plan expired before recording retained closure');
+        receipt = createRetainedReceipt(root, plan, () => effectTime);
       } else {
-        if (headSha(`refs/heads/${plan.ref}`, root) !== plan.head
-          || getLaneRecord(plan.ref, root)?.worktree !== plan.targetPath)
-          fail('partial-effect', 'unmounted lane identity changed after partial quarantine');
-        applied = classifyExistingWorktreeQuarantine(mechanics(plan), eligibility, { cwd: root });
-        if (!applied) fail('partial-effect', 'lane is unmounted but the exact recoverable quarantine is not complete');
+        const eligibility = makeEligibility(plan), mounted = worktrees(root).some(row => row.path === plan.targetPath && row.branch === plan.ref);
+        let applied;
+        if (mounted) {
+          providerBinding(root, profile, plan.ref, publicationCheck, plan.closedReview ?? null);
+          const bindingNow = binding(root, plan.ref, profile, plan), current = collectRecoveryInventory({ cwd: bindingNow.targetPath,
+            canonicalRef: plan.canonicalRef, maxContentEntries: LIMITS.projectionEntryCeiling });
+          if (governanceDigest(current) !== plan.recoveryInventoryDigest) fail('recovery-drift', 'dirty worktree bytes changed after planning');
+          const before = observe(root, plan, { forceFreshRecoveryInventory: true }); assertObservation(plan, before);
+          probe(plan.targetPath);
+          applied = quarantineWorktreeTarget(mechanics(plan), before, { cwd: root, eligibility,
+            authorizeEffects() {
+              const fresh = now(); if (!Number.isSafeInteger(fresh) || fresh < Date.parse(plan.issuedAt) || fresh >= Date.parse(plan.expiresAt)) fail('expired', 'plan expired before quarantine');
+              providerBinding(root, profile, plan.ref, publicationCheck, plan.closedReview ?? null); probe(plan.targetPath);
+              assertObservation(plan, observe(root, plan, { forceFreshRecoveryInventory: true }));
+              return new Date(fresh).toISOString();
+            } });
+        } else {
+          if (headSha(`refs/heads/${plan.ref}`, root) !== plan.head
+            || getLaneRecord(plan.ref, root)?.worktree !== plan.targetPath)
+            fail('partial-effect', 'unmounted lane identity changed after partial quarantine');
+          applied = classifyExistingWorktreeQuarantine(mechanics(plan), eligibility, { cwd: root });
+          if (!applied) fail('partial-effect', 'lane is unmounted but the exact recoverable quarantine is not complete');
+        }
+        receipt = createReceipt(root, plan, applied, now);
       }
-      const receipt = createReceipt(root, plan, applied, now);
       const directory = join(commonDir(root), RECEIPT_DIRECTORY);
       if (!lstatSync(directory, { throwIfNoEntry: false })) mkdirSync(directory, { mode: 0o700 });
       const parent = privateDirectoryIdentity(directory, 'abandonment receipt directory');
