@@ -11,7 +11,7 @@ export function enrollFixtureWorkspace(root) {
   run(source, ['config', 'user.name', 'Workspace Test']);
   run(source, ['config', 'user.email', 'workspace@example.invalid']);
   for (const role of ['.memory', '.todo', '.artifacts']) {
-    mkdirSync(join(source, role)); writeFileSync(join(source, role, 'README.md'), role + '\n');
+    mkdirSync(join(source, role)); writeFileSync(join(source, role, 'fixture.txt'), role + '\n');
   }
   mkdirSync(join(source, '.todo/docs')); writeFileSync(join(source, '.todo/docs/TODO.md'), '# Planning\n');
   run(source, ['add', '.']); run(source, ['commit', '--quiet', '-m', 'workspace fixture']);
