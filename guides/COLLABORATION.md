@@ -132,6 +132,29 @@ acquire the shared claim and an existing disjoint native lane, verify its source
 the stop deadline. Read-only workers inspect immutable commits, not peers' dirty files. Stop first, report
 once, independently review, and use [memory capture](MEMORY.md) for a separately reviewed durable decision.
 
+### Check a shared task against its local lane
+
+After claiming a task and creating its native lane, run
+`agentic-os collaborate check-lane --input=<file>` with this local JSON shape.
+
+```json
+{
+  "id": "<task ID>",
+  "ref": "<exact native lane ref>",
+  "head": "<full current lane commit>",
+  "epoch": 1
+}
+```
+
+Use the epoch returned by the claim and the same device identifier used by the native lane.
+The check observes the online board and the registered lane, compares the device, base and
+declared write paths, and checks committed, staged and working paths against that scope.
+It rechecks the task after inventory and fails on observed drift. Ignored paths are excluded.
+The receipt is point-in-time context with `grantsAuthority:false`. It cannot prove the
+identity of a running process or authorize a subsequent write. Recheck the owning claim
+and local reservation before effects. The same operation is available through the
+`collaborate` tool with `operation: "check-lane"` and the local input path.
+
 ### Sequence-numbered peer board, overview projection and stall recovery
 
 For portable host-agnostic multi-agent execution, load the on-demand
