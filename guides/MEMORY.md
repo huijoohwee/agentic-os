@@ -198,6 +198,11 @@ memory-log/v1 frontmatter before the entry in the same fence; existing headers c
 Capture bounds the handoff and its memory block by `TASK_MEMORY_LIMITS`. A handoff can
 link large logs instead of embedding them. No shared source bytes are changed by this command.
 
+At handoff, write one memory-log/v1 entry with `type: resume`, `scope: <task id>`, `summary: <lane ref>;
+<sourceRevision>; <contentSha256>; <next_action>` and `refs: [<board blob URL at that revision>]`. On resume,
+rerun `agentic-os workspace kanban` and compare the cited values with the new snapshot. Any difference means
+the handoff is stale: reread the board before acting. The anchor is the owner ref revision, not repo HEAD.
+
 Publication remains a separate effect: refresh, use a clean scoped workspace branch at the proposal
 revision, verify the target blob/prefix against `baseBlob` and `baseSha256`, apply only `append`, run
 the source's exact workspace/planning checks, and review/merge under existing authority. Refresh
