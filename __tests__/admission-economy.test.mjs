@@ -1,3 +1,4 @@
+import { enrollFixtureWorkspace, WORKSPACE_OWNER } from './helpers/material-workspace.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -19,15 +20,16 @@ import { validateCommandArguments } from '../bin/agentic-os-argv.mjs';
 const exec = promisify(execFile);
 const cli = fileURLToPath(new URL('../bin/agentic-os.mjs', import.meta.url));
 function fixture(t) {
-  const parent = mkdtempSync(join(tmpdir(), 'admission-economy-')), root = join(parent, 'economy');
+  const parent = mkdtempSync(join(tmpdir(), 'admission-economy-')), root = join(parent, 'agentic-os');
   t.after(() => rmSync(parent, { recursive: true, force: true })); mkdirSync(root);
   const run = (...args) => git(args, { cwd: root });
   run('init', '--quiet', '--initial-branch=main'); run('config', 'user.name', 'Test'); run('config', 'user.email', 'test@example.invalid');
   const policy = { protectedBranch: 'main', protectedRef: 'refs/remotes/origin/main' };
-  const profile = createRepositoryProfile({ repository: 'github.com/example/economy',
+  const profile = createRepositoryProfile({ repository: WORKSPACE_OWNER,
     canonical: { localRef: 'refs/heads/main', remoteRef: policy.protectedRef },
     adapters: { repository: { id: 'git', version: '1' }, provider: null } });
   const plan = 'native-prd-tad-adr-mvp-gtm.md';
+  enrollFixtureWorkspace(root);
   writeFileSync(join(root, '.gitignore'), '.DS_Store\n');
   writeFileSync(join(root, plan), '# Existing joined plan\n');
   writeFileSync(join(root, '.agentic-os.json'), JSON.stringify(profile));
@@ -272,9 +274,9 @@ test('two real START contenders cannot both consume one declared slot', async t 
   startWorkflow(f.root, f.profile.repository, { revision, planningPath: f.plan, worktreeId: 'test-device--one',
     execution: { version: 1, checkoutLimit: 1, dependencies: { version: 1, edges: [] } } });
   const selected = f.selected();
-  const invoke = scope => exec(process.execPath, [cli, 'start', scope, '--device=test-device', '--write=owned.txt', `--mission=${selected.path}`], { cwd: f.root }).then(() => 0, error => error.code);
+  const invoke = scope => exec(process.execPath, [cli, 'start', scope, '--device=test-device', '--write=owned.txt', `--mission=${selected.path}`], { cwd: f.root }).then(() => ({ code: 0 }), error => ({ code: error.code, stderr: error.stderr }));
   const result = await Promise.all([invoke('one'), invoke('two')]);
-  assert.equal(result.filter(code => code === 0).length, 1, JSON.stringify(result));
+  assert.equal(result.filter(item => item.code === 0).length, 1, JSON.stringify(result));
   assert.equal(worktrees(f.root).length, 2); assert.equal(f.selected().manifest.allocations.length, 1);
 });
 

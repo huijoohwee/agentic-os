@@ -220,6 +220,7 @@
   },
   "files": [
     ".agentic-os.json",
+    ".agentic-os-workspace.json",
     ".githooks",
     ".github/workflows/ci.yml",
     "bin",

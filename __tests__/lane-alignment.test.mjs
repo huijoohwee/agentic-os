@@ -1,3 +1,4 @@
+import { enrollFixtureWorkspace, WORKSPACE_OWNER } from './helpers/material-workspace.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
@@ -498,7 +499,8 @@ test('dedicated CLI reuses the native successor allocation and completes workflo
   for (const mode of ['native completion', 'overlap refusal', 'interrupted START resume', 'reconciled completion', 'owner-updated cache completion', 'squash completion', 'squash interrupted START resume']) await t.test(mode, async sub => {
     const overlapping = mode === 'overlap refusal', squash = mode.startsWith('squash');
     const f = fixture(sub), policy = { protectedBranch: 'main', protectedRef: 'refs/remotes/origin/main' };
-    const profile = createRepositoryProfile({ repository: 'github.com/example/alignment', canonical: { localRef: 'refs/heads/main', remoteRef: policy.protectedRef }, adapters: { repository: { id: 'git', version: '1' }, provider: null } });
+    const profile = createRepositoryProfile({ repository: WORKSPACE_OWNER, canonical: { localRef: 'refs/heads/main', remoteRef: policy.protectedRef }, adapters: { repository: { id: 'git', version: '1' }, provider: null } });
+    enrollFixtureWorkspace(f.root);
     write(f.root, '.agentic-os.json', JSON.stringify(profile)); write(f.root, 'prd-tad-adr-mvp-gtm.md', '# Plan\n');
     write(f.root, '.gitignore', 'node_modules/\n'); write(f.root, 'native-owned.txt', 'native base\n'); commit(f.root); git(f.root, 'push', '--quiet', 'origin', 'main');
     ensureRepositoryTrust(f.root, profile, { allowCreate: true });
@@ -632,7 +634,8 @@ test('successor readmission binds a recovered allocation head and member atomica
   git(root, 'init', '--quiet', '--initial-branch=main');
   for (const [key, value] of [['user.name', 'Fixture'], ['user.email', 'fixture@example.invalid'], ['commit.gpgsign', 'false'], ['core.autocrlf', 'false'], ['core.filemode', 'true']]) git(root, 'config', key, value);
   const policy = { protectedBranch: 'main', protectedRef: 'refs/remotes/origin/main' };
-  const profile = createRepositoryProfile({ repository: 'github.com/example/alignment', canonical: { localRef: 'refs/heads/main', remoteRef: policy.protectedRef }, adapters: { repository: { id: 'git', version: '1' }, provider: null } });
+  const profile = createRepositoryProfile({ repository: WORKSPACE_OWNER, canonical: { localRef: 'refs/heads/main', remoteRef: policy.protectedRef }, adapters: { repository: { id: 'git', version: '1' }, provider: null } });
+  enrollFixtureWorkspace(root);
   write(root, '.agentic-os.json', JSON.stringify(profile));
   write(root, 'prd-tad-adr-mvp-gtm.md', '---\ndoc_type: PRD-TAD-ADR-MVP-GTM\n---\n# Native plan\n');
   write(root, '.gitignore', 'node_modules/\n'); write(root, 'native-owned.txt', 'native base\n'); commit(root);
@@ -689,7 +692,8 @@ test('alignment advances a recovered existing member and allocation atomically',
   git(root, 'init', '--quiet', '--initial-branch=main');
   for (const [key, value] of [['user.name', 'Fixture'], ['user.email', 'fixture@example.invalid'], ['commit.gpgsign', 'false'], ['core.autocrlf', 'false'], ['core.filemode', 'true']]) git(root, 'config', key, value);
   const policy = { protectedBranch: 'main', protectedRef: 'refs/remotes/origin/main' };
-  const profile = createRepositoryProfile({ repository: 'github.com/example/alignment', canonical: { localRef: 'refs/heads/main', remoteRef: policy.protectedRef }, adapters: { repository: { id: 'git', version: '1' }, provider: null } });
+  const profile = createRepositoryProfile({ repository: WORKSPACE_OWNER, canonical: { localRef: 'refs/heads/main', remoteRef: policy.protectedRef }, adapters: { repository: { id: 'git', version: '1' }, provider: null } });
+  enrollFixtureWorkspace(root);
   write(root, '.agentic-os.json', JSON.stringify(profile)); write(root, 'prd-tad-adr-mvp-gtm.md', '# Native plan\n');
   write(root, '.gitignore', 'node_modules/\n'); write(root, 'native-owned.txt', 'native base\n'); commit(root);
   git(root, 'init', '--quiet', '--bare', remote); git(root, 'remote', 'add', 'origin', remote); git(root, 'push', '--quiet', '-u', 'origin', 'main');
