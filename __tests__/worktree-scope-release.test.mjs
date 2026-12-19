@@ -35,12 +35,21 @@ function fixture(t) {
   const check = () => assertDisjointReservation({ cwd: root,
     ref: 'agent/device-0232231d4a19/next-scope', writePaths: ['one.md'],
     protectedRef: 'refs/remotes/origin/main', records: laneRecords.load(root).lanes });
-  return { root, lane, ref, check };
+  return { root, lane, ref, check, git };
 }
 
 test('a fully released clean unpublished lane permits a new reservation', t => {
   const s = fixture(t);
   assert.equal(laneRecords.get(s.ref, s.root).state, 'active');
+  assert.doesNotThrow(s.check);
+});
+
+test('protected changes do not revive an unchanged released claim', t => {
+  const s = fixture(t);
+  writeFileSync(join(s.root, 'one.md'), 'new protected bytes\n');
+  s.git(['add', 'one.md']);
+  s.git(['commit', '--quiet', '--message', 'protected advance']);
+  s.git(['update-ref', 'refs/remotes/origin/main', s.git(['rev-parse', 'HEAD'])]);
   assert.doesNotThrow(s.check);
 });
 
