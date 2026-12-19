@@ -29,8 +29,7 @@ or unknown shapes fail closed.
 | `queued` | PR accepted into the merge queue | no |
 | `integrated` | Content proven present on the profile's canonical remote ref | no |
 
-`integrated` is still not lane closure. Under canonical-dev, END ADLC also needs canonical sync back to
-the fetched canonical remote ref plus separate retirement and cleanup receipts.
+`integrated` is not lane closure. Use [END](RELEASE-WORKFLOW.md) from canonical for sync and cleanup.
 
 ## Transitions and refusals
 
