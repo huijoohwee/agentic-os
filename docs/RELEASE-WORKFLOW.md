@@ -27,6 +27,10 @@ grant; resolve it and rerun the same command. Receipts grant no authority.
 Each repo runs END from canonical and verifies exact `complete`; `retain-all-cleanup` retains its clean checkout after
 the local receipt.
 
+For a clean lane whose changes already match current `main`, END can use the existing local cleanup owner to
+quarantine the checkout. It rechecks the lane and current content, retains refs and objects, and records local
+cleanup without claiming a PR merge or provider retirement. Untracked files in canonical remain untouched.
+
 Merge, sync, recoverable cleanup, and allocation release retain separate proof. Refs/objects and unrelated
 bytes stay. [Tracked edits, collisions or identity drift require recovery.](../guides/USER-CLEANUP.md)
 Source closure never implies product delivery. Use [DEPLOY](../guides/DEPLOY-WORKFLOW.md) separately.

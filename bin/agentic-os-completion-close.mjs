@@ -208,6 +208,39 @@ export async function runCoreCloseout({ root, argv, policy, profile, integrate, 
     const remote = profile.canonical.remoteRef.match(/^refs\/remotes\/([^/]+)\//u)?.[1];
     if (!remote) fail('blocked-closeout-remote', 'Canonical remote is missing');
     gitFetch(remote, root);
+    const integrated = inspectCompletionStatus(root, ref, policy, profile, { allowUntrackedCanonical: true, cleanupReceipt: journal.read('cleanup') });
+    const record = get(ref, root);
+    if (flag(argv, 'stopped') && option(argv, 'authority-head') === null
+      && (selectedEffects === 'end' || selectedEffects === 'cleanup')
+      && integrated.closeout.canonicalCurrent && integrated.closeout.sourceIntegrated
+      && integrated.lane.mounted && integrated.lane.clean && integrated.lane.head === expectedHead
+      && record?.head === expectedHead && Number.isSafeInteger(record.pr) && record.pr > 0
+      && ['ancestor', 'ancestor-content-inclusion', 'exact-tree-projection'].includes(integrated.integration?.kind)) {
+      // The source is already in main. The cleanup owner rechecks its exact content
+      // and preserves the checkout without claiming a merge or changing refs.
+      const complete = await import('./agentic-os-release-common-complete.mjs');
+      let receipt;
+      const code = await complete.runReleaseCommonLocalCleanup({ root, ref, profile, err,
+        allowUntrackedCanonical: true, integratedSource: true,
+        cleanupDisposition: option(argv, 'cleanup-disposition') ?? undefined,
+        out: line => {
+          const value = JSON.parse(line);
+          if (value.schema === 'agentic-os/user-cleanup-plan/v1') journal.save('cleanup-plan', value);
+          if (value.schema === 'agentic-os/user-cleanup-receipt/v1') receipt = value;
+        } });
+      if (code !== 0 || !receipt) fail('blocked-closeout-cleanup', 'Integrated lane cleanup did not return a receipt');
+      journal.save('cleanup', receipt);
+      const settled = inspectCompletionStatus(root, ref, policy, profile, { allowUntrackedCanonical: true, cleanupReceipt: receipt });
+      if (!settled.closeout.cleanupSatisfied || settled.lane.mounted || settled.closeout.missionState !== 'source_complete')
+        fail('blocked-closeout-cleanup', 'Integrated lane cleanup could not be verified');
+      const { releaseWorkflowAllocation } = await import('./agentic-os-workflow.mjs');
+      const allocation = releaseWorkflowAllocation(root, profile.repository, ref);
+      journal.save('allocation', allocation);
+      out(JSON.stringify({ schema: 'agentic-os/progressive-completion/v2', authority: false, event: 'summary',
+        ref, head: expectedHead, selectedEffects: effects, completedEffects: ['cleanup'],
+        sourceComplete: true, workspaceClosed: true, deliveryState: settled.closeout.deliveryState, nextAction: null }));
+      return finishOperationLock(lock, { label: 'closeout', result: 0 });
+    }
     const { gh, observeGitHubReview } = await import('../src/github-provider.mjs'); let checkWorkflow;
     const observe = async () => {
       let reviewRef = ref, inheritedReview = false, observed = observeGitHubReview({ ref, expectedHead, profile, cwd: root });
