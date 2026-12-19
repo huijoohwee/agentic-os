@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync } from 'node:fs';
+import { existsSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { assertMaterialObservation, requireMaterialWorkspace } from '../bin/agentic-os-material-workspace.mjs';
 import { fixture, consolidate, policy } from './helpers/workspace.mjs';
@@ -38,6 +38,8 @@ test('offline, incomplete and mixed observations cannot admit material work', ()
 });
 test('material START blocks before provisioning while routine START stays available', t => {
   const s = fixture(t, false);
+  writeFileSync(join(s.root, '.gitignore'), '.DS_Store\n');
+  s.commit(s.root); s.run(s.root, ['push', '--quiet', 'origin', 'main']);
   const blocked = s.invoke('start', 'material', '--device=device-a', '--checkout-limit=1', '--write=change.txt');
   assert.notEqual(blocked.status, 0);
   assert.match(blocked.stderr, /blocked-material-workspace-enrollment-required/u);
