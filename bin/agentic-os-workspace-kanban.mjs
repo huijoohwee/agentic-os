@@ -7,6 +7,7 @@ import { acquireOperationLock, atomicAdvanceRef, commonDir, finishOperationLock,
 
 const BOARD = '.todo/docs/kanban.md', RECEIPTS = '.todo/.agentic-os/kanban-operations';
 const SHA = /^[a-f0-9]{40}(?:[a-f0-9]{24})?$/u, REQUIRED = ['id','type','status','priority','owner_profile','worker_process','target_profile','context_refs','acceptance','evidence','next_action'];
+const STATUSES = ['triage','backlog','ready','doing','blocked','review','done'];
 const FAIL = reason => { throw Object.assign(new Error(`blocked-workspace-kanban-${reason}`), { reason }); };
 const hash = value => createHash('sha256').update(value).digest('hex');
 const readGit = (root, args, options = {}) => observeGit(args, { cwd: root, maxBuffer: 65536, ...options });
@@ -79,6 +80,13 @@ function cleanCell(value) {
   if (typeof value !== 'string' || Buffer.byteLength(value) > 4096 || /[\u0000-\u001f\u007f]/u.test(value)) FAIL('cell-value');
   return value.replace(/(?<!\\)\|/gu, '&#124;');
 }
+const isoDay = value => /^\d{4}-\d{2}-\d{2}$/u.test(value ?? '') && new Date(`${value}T00:00:00Z`).toJSON()?.slice(0, 10) === value;
+function cycleCell(parsed, value, create) {
+  const head = parsed.lines.slice(0, parsed.start).join('\n'), get = key => head.match(new RegExp(`^${key}: (\\S+)$`, 'mu'))?.[1];
+  const id = get('cycle'), start = get('cycle_start'), end = get('cycle_end');
+  const declared = id && /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/u.test(id) && isoDay(start) && isoDay(end) && start <= end ? id : null;
+  if (value === '' ? !(create || declared) : value !== declared) FAIL('task-cycle');
+}
 function editBoard(content, request) {
   const parsed = table(content), idIndex = parsed.header.indexOf('id'), id = request.operation === 'create' ? request.row?.id : request.id;
   const matches = parsed.data.filter(row => row.cells[idIndex] === id);
@@ -90,17 +98,22 @@ function editBoard(content, request) {
     if (!Number.isSafeInteger(request.row.priority) || request.row.priority < 0 || request.row.priority > 5) FAIL('task-priority');
     const cells = parsed.header.map(key => key === 'priority' ? String(request.row[key]) : cleanCell(request.row[key]));
     if (!/^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/u.test(id) || !['task','handoff','sync'].includes(request.row.type)
-      || !['backlog','ready','doing','blocked','review','done'].includes(request.row.status)
-      || !request.row.owner_profile || !request.row.acceptance) FAIL('task-fields');
+      || !STATUSES.includes(request.row.status)
+      || !request.row.owner_profile || !request.row.acceptance
+      || parsed.header.includes('title') && (typeof request.row.title !== 'string' || !request.row.title.trim())) FAIL('task-fields');
+    if (parsed.header.includes('cycle')) cycleCell(parsed, request.row.cycle, true);
     nextLine = `| ${cells.join(' | ')} |`; operation = 'create';
   } else if (request.operation === 'update') {
     if (!byId || !request.patch || !Object.keys(request.patch).length
-      || Object.keys(request.patch).some(key => !['status','priority','owner_profile','worker_process','target_profile','context_refs','acceptance','evidence','next_action'].includes(key))) FAIL('task-update');
+      || Object.keys(request.patch).some(key => !['status','priority','owner_profile','worker_process','target_profile','context_refs','acceptance','evidence','next_action','title','cycle'].includes(key)
+        || ['title','cycle'].includes(key) && !parsed.header.includes(key))) FAIL('task-update');
     oldRevision = hash(byId.line);
     if (request.expectedRowRevision !== oldRevision) FAIL('stale-row');
     const cells = [...byId.cells];
     for (const [key, value] of Object.entries(request.patch)) {
-      if (key === 'status' && !['backlog','ready','doing','blocked','review','done'].includes(value)) FAIL('task-status');
+      if (key === 'status' && !STATUSES.includes(value)) FAIL('task-status');
+      if (key === 'title' && (typeof value !== 'string' || !value.trim())) FAIL('task-fields');
+      if (key === 'cycle') cycleCell(parsed, value, false);
       if (key === 'priority' && (!Number.isSafeInteger(value) || value < 0 || value > 5)) FAIL('task-priority');
       cells[parsed.header.indexOf(key)] = key === 'priority' ? String(value) : cleanCell(value);
     }

@@ -234,3 +234,67 @@ test('concurrent Kanban writes serialize on the local owner ref and reject stale
   const snapshot = readWorkspaceKanban(s.root, policy);
   assert.equal(['RACE-A','RACE-B'].filter(id => snapshot.content.includes(`| ${id} |`)).length, 1);
 });
+
+const V3_COLUMNS = ['id','title','type','status','priority','owner_profile','worker_process','target_profile','context_refs','acceptance','evidence','next_action','cycle'];
+function v3Fixture(t, headerLines) {
+  const s = consolidate(fixture(t)), row = ['EXISTING-1','First','task','triage','1','operator','none','none','@file:todo/task.md','Keep it','evidence','Review it',''];
+  writeFileSync(join(s.sources.todo, 'docs/kanban.md'), [...headerLines, '## Task Rows', `| ${V3_COLUMNS.join(' | ')} |`,
+    `|${V3_COLUMNS.map(() => '---').join('|')}|`, `| ${row.join(' | ')} |`, '', '## Ledger Projection', ''].join('\n'));
+  s.commit(s.container); s.run(s.container, ['push', '--quiet', 'origin', 'main']); s.run(s.container, ['fetch', '--quiet', 'origin', 'main']);
+  return s;
+}
+const CYCLE = ['cycle: S1', 'cycle_start: 2026-12-01', 'cycle_end: 2026-12-14', ''];
+const v3Row = (id, over = {}) => ({ id, title: 'A title', type: 'task', status: 'triage', priority: 1, owner_profile: 'operator',
+  worker_process: 'none', target_profile: 'none', context_refs: '@file:todo/x.md', acceptance: 'Done', evidence: 'none', next_action: 'Look', cycle: '', ...over });
+function attempt(s, build, label) {
+  const snapshot = readWorkspaceKanban(s.root, policy), request = build(snapshot);
+  return s.invoke('workspace', 'kanban', 'task', `--input=${taskInput(s, { expectedSourceRevision: snapshot.sourceRevision,
+    idempotencyKey: `v3-${label}-0123456789`, ...request }, label)}`);
+}
+const create = row => () => ({ operation: 'create', expectedRowRevision: null, row });
+const patch = (body, id = 'EXISTING-1') => snapshot => ({ operation: 'update', id, expectedRowRevision: rowRevision(snapshot, id), patch: body });
+
+test('Kanban writer accepts triage, requires a title, and checks the declared cycle when the header has those columns', t => {
+  const s = v3Fixture(t, CYCLE), ok = (label, build) => assert.equal(attempt(s, build, label).status, 0, label);
+  const bad = (label, build, pattern) => { const r = attempt(s, build, label); assert.notEqual(r.status, 0, label); assert.match(r.stderr, pattern, label); };
+  const first = readWorkspaceKanban(s.root, policy), replayInput = { operation: 'create', expectedSourceRevision: first.sourceRevision,
+    expectedRowRevision: null, idempotencyKey: 'v3-replay-0123456789', row: v3Row('NEW-1') };
+  const committed = taskResult(s.invoke('workspace', 'kanban', 'task', `--input=${taskInput(s, replayInput, 'c-triage')}`));
+  ok('c-cycle', create(v3Row('NEW-2', { cycle: 'S1' })));
+  bad('c-no-title', create(v3Row('NEW-3', { title: '' })), /task-fields/u);
+  bad('c-blank-title', create(v3Row('NEW-4', { title: '   ' })), /task-fields/u);
+  bad('c-num-title', create(v3Row('NEW-5', { title: 7 })), /cell-value|task-fields/u);
+  bad('c-bad-status', create(v3Row('NEW-6', { status: 'later' })), /task-fields/u);
+  bad('c-other-cycle', create(v3Row('NEW-7', { cycle: 'S2' })), /task-cycle/u);
+  ok('u-title', patch({ title: 'Renamed' }));
+  bad('u-empty-title', patch({ title: '' }), /task-fields/u);
+  ok('u-status', patch({ status: 'backlog' }));
+  bad('u-bad-status', patch({ status: 'later' }), /task-status/u);
+  ok('u-cycle', patch({ cycle: 'S1' }));
+  ok('u-clear-cycle', patch({ cycle: '' }));
+  bad('u-other-cycle', patch({ cycle: 'S9' }), /task-cycle/u);
+  bad('u-unknown-key', patch({ nope: 'x' }), /task-update/u);
+  assert.match(readWorkspaceKanban(s.root, policy).content, /\| EXISTING-1 \| Renamed \| task \| backlog \|/u);
+  assert.deepEqual(taskResult(s.invoke('workspace', 'kanban', 'task', `--input=${taskInput(s, replayInput, 'c-replay')}`)), committed);
+});
+
+test('Kanban cycle writes fail closed without a valid declared cycle', t => {
+  for (const [name, lines] of [['none', []], ['range', ['cycle: S1', 'cycle_start: 2026-12-14', 'cycle_end: 2026-12-01', '']],
+    ['date', ['cycle: S1', 'cycle_start: 2026-13-01', 'cycle_end: 2026-12-14', '']], ['partial', ['cycle: S1', '']]]) {
+    const s = v3Fixture(t, lines);
+    const set = attempt(s, patch({ cycle: 'S1' }), `f-set-${name}`), clear = attempt(s, patch({ cycle: '' }), `f-clear-${name}`);
+    for (const r of [set, clear]) { assert.notEqual(r.status, 0, name); assert.match(r.stderr, /task-cycle/u, name); }
+    assert.equal(attempt(s, create(v3Row(`NEW-${name}`, { cycle: 'S1' })), `f-create-${name}`).status === 0, false, name);
+    assert.equal(attempt(s, create(v3Row(`EMPTY-${name}`)), `f-empty-${name}`).status, 0, name);
+  }
+});
+
+test('Kanban legacy board without title or cycle columns still writes as before and rejects those keys', t => {
+  const s = kanbanFixture(t), snapshot = readWorkspaceKanban(s.root, policy);
+  const row = { id: 'LEGACY-1', type: 'task', status: 'ready', priority: 1, owner_profile: 'operator', worker_process: 'none',
+    target_profile: 'none', context_refs: '@file:todo/x.md', acceptance: 'Done', evidence: 'none', next_action: 'Look', custom: 'c' };
+  assert.equal(attempt(s, create(row), 'l-create').status, 0);
+  assert.equal(attempt(s, create({ ...row, id: 'LEGACY-2', status: 'triage' }), 'l-triage').status, 0);
+  for (const key of ['title', 'cycle']) assert.match(attempt(s, patch({ [key]: 'x' }), `l-${key}`).stderr, /task-update/u);
+  assert.notEqual(snapshot.sourceRevision, readWorkspaceKanban(s.root, policy).sourceRevision);
+});
