@@ -596,3 +596,18 @@ for (const committed of [false, true]) test(`batch END preserves real unpublishe
   assert.equal(events.at(-1).nextActions[0].id, 'finish-and-publish');
   assert.equal(events.at(-1).authority, false);
 });
+
+import { deriveCloseoutVerdict } from '../bin/agentic-os-completion-status.mjs';
+
+test('routine integrated closeout directs sync and cleanup through the same END owner', () => {
+  const base = { sourceIntegrated: true, canonicalCurrent: true, laneMounted: true,
+    laneClean: true, laneHead: true, quarantineProfile: true, quarantineObserved: false,
+    localPolicyCandidate: true, findingCodes: ['provider-authority-unverified'], ref: REF };
+  const cleanup = deriveCloseoutVerdict(base);
+  const sync = deriveCloseoutVerdict({ ...base, canonicalCurrent: false,
+    findingCodes: ['canonical-not-current-clean', 'provider-authority-unverified'] });
+  assert.equal(cleanup.nextAction.command, `npm run end -- --ref=${REF} --stopped`);
+  assert.equal(sync.nextAction.command, cleanup.nextAction.command);
+  assert.equal(sync.nextAction.id, 'canonical-sync-plan');
+  assert.equal(cleanup.authorizesEffects, false);
+});
