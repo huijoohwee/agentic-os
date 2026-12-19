@@ -52,19 +52,19 @@ Validate with `node --test __tests__/lane-cache-workspace.test.mjs __tests__/lan
 
 ## Enroll once per consuming clone
 
-On a new device, clone the one private repository, then enroll from canonical `agentic-os`:
+On a new device, clone the one private repository, then enroll each participating canonical clone:
 
 ```sh
 git clone --branch main https://github.com/huijoohwee/.workspace.git ../.workspace
 git config --local agentic-os.workspaceRoot ../.workspace
-node bin/agentic-os.mjs workspace
+agentic-os workspace
 ```
 
 Clone only into an absent destination. Do not overwrite existing data or reset dirty work.
 Relative enrollment resolves from the canonical worktree; linked lanes share it. Other clones
 and devices enroll independently. Forks select their own remote in the protected configuration.
-Installed consumers use their installed CLI; the package does not distribute private source
-configuration or enroll a clone automatically.
+Installed consumers use their pinned CLI. The package distributes the workspace source contract,
+while enrollment remains local to each clone and is never automatic.
 
 `.agentic-os-workspace.json` uses `agentic-os/workspace/v2`: one exact `remote` and `branch`, plus
 three distinct `sources` with `path` values. Memory adds its relative shard `directory`; TODO adds
@@ -85,7 +85,13 @@ the owner publication workflow integrates them and the receiving device verifies
 
 ## Startup and resume
 
-`agentic-os start <scope> --write=<paths>` observes enrolled context before lane creation.
+Material START with a plan, mission, explicit checkout allowance or readmission requires local
+workspace enrollment and a current, coherent v2 observation before lane creation or reuse.
+The receipt binds the consumer base, contract digest and shared revision. Consumers use the
+contract shipped by the pinned Agentic OS package; the OS owner uses its protected contract.
+Routine START stays independent. Offline cache is available for inspection and cannot admit
+material work. A missing enrollment reports `blocked-material-workspace-enrollment-required`.
+Run `agentic-os workspace` to inspect source freshness. Enroll each clone explicitly as above.
 On resume run `agentic-os workspace`; `--source=memory|todo|artifacts` selects one responsibility.
 `agentic-os memory` selects memory only. `--offline` uses local committed references and the last
 validated memory cache, with remote freshness explicitly unknown.
@@ -136,7 +142,7 @@ three separately synchronized repositories at the operator's request. The existi
 accepts a bounded nested directory; v2 validates one clone identity and distinct role paths, while
 v1 preserves its explicit compatibility contract. Source histories and migration receipts stay
 at the private owner. `__tests__/workspace-startup.test.mjs` and `startup-memory.test.mjs` verify
-startup, scoped retrieval, offline reuse, dirty-byte preservation, remote advances, locks, nested
+startup, material admission, scoped retrieval, offline reuse, dirty-byte preservation, remote advances, locks, nested
 paths and identity failures. Run `npm run check` for package regression and budget gates.
 
 ## Continuous collaboration (WORKSPACE-STARTUP-001@2.1.0)

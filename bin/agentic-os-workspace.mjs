@@ -1,6 +1,8 @@
 /** Workspace discovery composes source-owned memory, planning and artifact retrieval. */
 import { lstatSync, realpathSync } from 'node:fs';
 import { join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { readBoundedFile } from '../src/catalog-input.mjs';
 import { acquireOperationLock, commonDir, finishOperationLock, observeGit,
   remoteTransport, repoRoot, worktrees } from '../src/git.mjs';
 import { hydrateMemory, hydrateSelectedMemory, validateSource } from './agentic-os-memory.mjs';
@@ -10,8 +12,14 @@ const SHA = /^[a-f0-9]{40}(?:[a-f0-9]{24})?$/u;
 const ROLES = ['memory', 'todo', 'artifacts'];
 const fail = reason => { throw new Error(`blocked-workspace-${reason}`); };
 const read = (cwd, args, options = {}) => observeGit(args, { cwd, maxBuffer: 8192, ...options });
-export function workspaceConfiguration(root, revision) {
+export function packagedWorkspaceConfiguration(root) {
+  const path = fileURLToPath(new URL('../.agentic-os-workspace.json', import.meta.url));
+  const bytes = readBoundedFile(path, 4096, 'workspace contract');
+  return validateWorkspaceConfiguration(JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes)), root);
+}
+export function workspaceConfiguration(root, revision, { allowPackaged = true } = {}) {
   const mode = read(root, ['ls-tree', revision, '--', FILE]);
+  if (!mode && allowPackaged) return packagedWorkspaceConfiguration(root);
   if (!mode.startsWith('100644 blob ')) fail('config-file');
   const config = JSON.parse(read(root, ['show', `${revision}:${FILE}`], { maxBuffer: 4096 }));
   return validateWorkspaceConfiguration(config, root);
@@ -97,7 +105,7 @@ function observeSource(path, spec, offline, role, shared = null) {
   return result;
 }
 export function hydrateWorkspace(root, policy,
-  { revision = null, offline = false, source = null, sync = false } = {}) {
+  { revision = null, offline = false, source = null, sync = false, contract = null } = {}) {
   if (source !== null && !ROLES.includes(source)) fail('unknown-source');
   const selected = read(root, ['config', '--local', '--get-all', 'agentic-os.workspaceRoot'], { allowFail: true });
   if (selected === null) return source && source !== 'memory' ? { status: 'disabled', reason: 'local-enrollment-required' }
@@ -107,7 +115,8 @@ export function hydrateWorkspace(root, policy,
     fail('duplicate-enrollment');
   const configRevision = revision ?? read(root, ['rev-parse', '--verify', `${policy.protectedRef}^{commit}`]);
   if (!SHA.test(configRevision)) fail('config-revision');
-  const config = workspaceConfiguration(root, configRevision), roles = source ? [source] : ROLES;
+  const config = contract ? validateWorkspaceConfiguration(contract, root) : workspaceConfiguration(root, configRevision);
+  const roles = source ? [source] : ROLES;
   if (sync && config.schema !== 'agentic-os/workspace/v2') fail('sync-requires-v2');
   const { container, sources } = selectedSources(root, policy, selected, config, roles);
   const lock = acquireOperationLock('agentic-os-workspace', root);

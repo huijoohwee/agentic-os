@@ -162,6 +162,8 @@ export async function cmdStart(root, argv, policy, profile, services) {
     selected = readSelectedWorkflow(root, profile.repository, { input, required: input !== null, worktreeId, ref, navigation: Boolean(input || readmit) });
     if (selected && planningPath === selected.manifest.planning.path) planSnapshot = validateWorkflowPlanning(root, profile.repository, { revision: artifacts.fetchedProtectedSha, planningPath });
     if (!selected && planningPath && explicitLimit === null) explicitLimit = DEFAULT_TASK_CHECKOUTS; const enrolled = Boolean(selected?.manifest.execution || input || planningPath || explicitLimit !== null || readmit);
+    if (enrolled) artifacts.workspaceObservation = (await import('./agentic-os-material-workspace.mjs'))
+      .requireMaterialWorkspace(root, policy, profile.repository);
     assertCheckoutPlacement(path, worktrees(root)); if (input && selected) selectedAgain(root, profile.repository, selected);
     if (!enrolled && bound) {
       const identity = observeExisting(root, ref, path, records[ref], expectedHead, requested, policy, null, false, { profile });
@@ -278,7 +280,7 @@ export async function cmdStart(root, argv, policy, profile, services) {
           if (!(recoveredSuccessorReadmit && alignment)) selected = selectedSourceRecovery ? withMember(root, profile.repository, selected, worktreeId, identity.head, allocation) : recordAllocation(root, profile.repository, selected, allocation);
         }
         out(JSON.stringify({ schema: 'agentic-os/start-admission/v1', authority: false, status: readmit ? 'readmitted' : 'reused',
-          ref, worktree: path, head: identity.head, writeDigest: allocation.writeDigest, workflow: selected.path, digest: selected.digest, ...(recertification ? { recertified: { previousWriteDigest: row.writeDigest, writeDigest: allocation.writeDigest, providerAuthority: false, integrationProof: false, cleanupAuthority: false } } : {}), ...(identity.recoveryReceipt ? { recovery: identity.recoveryReceipt } : {}), created: false }));
+          ref, worktree: path, head: identity.head, writeDigest: allocation.writeDigest, workspaceObservation: artifacts.workspaceObservation ?? null, workflow: selected.path, digest: selected.digest, ...(recertification ? { recertified: { previousWriteDigest: row.writeDigest, writeDigest: allocation.writeDigest, providerAuthority: false, integrationProof: false, cleanupAuthority: false } } : {}), ...(identity.recoveryReceipt ? { recovery: identity.recoveryReceipt } : {}), created: false }));
         result = 0;
       } else {
         if (refresh) fail('refresh-missing', 'Refresh never provisions another checkout');
@@ -324,7 +326,7 @@ export async function cmdStart(root, argv, policy, profile, services) {
       if (enrolled && allocation) selected = recordAllocation(root, profile.repository, selected, { ...allocation, state: 'active' });
       out(`lane ${ref}\nworktree ${created.path}\nbase ${policy.protectedRef} @ ${baseSha.slice(0, 9)}`);
       out(JSON.stringify({ schema: 'agentic-os/start-admission/v1', authority: false, status: 'created', ref,
-        worktree: created.path, head: baseSha, workflow: selected?.path ?? null, enforcement: enrolled ? 'declared-mission' : 'standalone' }));
+        worktree: created.path, head: baseSha, workspaceObservation: artifacts.workspaceObservation ?? null, workflow: selected?.path ?? null, enforcement: enrolled ? 'declared-mission' : 'standalone' }));
       result = 0;
     }
   } catch (caught) {
