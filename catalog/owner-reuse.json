@@ -20,7 +20,7 @@
   },
   "pins": {
     "agentic-os": "cbf17d519537aaf492b1da204849c42f211e23b1",
-    "agentic-gateway": "b7f09173f7d6178327ed4797a86166ede7559ad1",
+    "agentic-gateway": "faab27a5bae87e72faaa2165e4804fb0a22e7e23",
     "agentic-design-system": "ac00a39a8016bc9be4abfa95d10f865d344be730",
     "agentic-sheets": "57d7baf9bd0b7fd08833c19dedbf9aeaca7f683b",
     "agentic-base": "dadc550ea021417c21c99691139d801031f62251",
@@ -281,18 +281,64 @@
       "id": "schema/coordination-scheduler-report",
       "owner": "agentic-os",
       "path": "runtime/planning/coordination-scheduler-report.v1.schema.json"
+    },
+    {
+      "id": "skill/adlc-closeout",
+      "owner": "agentic-skills",
+      "path": "skills/adlc-closeout/SKILL.md"
+    },
+    {
+      "id": "skill/build-prd-agentic",
+      "owner": "agentic-skills",
+      "path": "skills/build-prd-agentic/SKILL.md"
+    },
+    {
+      "id": "skill/build-prd-core",
+      "owner": "agentic-skills",
+      "path": "skills/build-prd-core/SKILL.md"
+    },
+    {
+      "id": "skill/build-prd-hackathon",
+      "owner": "agentic-skills",
+      "path": "skills/build-prd-hackathon/SKILL.md"
+    },
+    {
+      "id": "skill/build-prd-platform",
+      "owner": "agentic-skills",
+      "path": "skills/build-prd-platform/SKILL.md"
+    },
+    {
+      "id": "skill/build-prd-product",
+      "owner": "agentic-skills",
+      "path": "skills/build-prd-product/SKILL.md"
+    },
+    {
+      "id": "skill/code-review",
+      "owner": "agentic-skills",
+      "path": "skills/code-review/SKILL.md"
     }
   ],
   "assets": [
-    ["agentic-gateway","catalog/PROMPT-PRESETS.md","8baffeaa3c750060873a76b3c537652520117240","3b3ec2c7f80887b96d4e3da064a5085fce2d9733","e8c9104f9b5501e9dba6c2aad0fe58d7b80ea8fe","f88312a601136b0e3423b27496976c6c97224086"],
+    ["agentic-gateway","catalog/PROMPT-PRESETS.md","63ff3298cf87bef463615056a12785eeea5b025b","3b3ec2c7f80887b96d4e3da064a5085fce2d9733","8baffeaa3c750060873a76b3c537652520117240","db91fce2a78edb1bfb66d62cff40d9276c1c3555","e8c9104f9b5501e9dba6c2aad0fe58d7b80ea8fe","ef85cb354cb85d1073cb3a0e61974df9fa265e67","f88312a601136b0e3423b27496976c6c97224086"],
+    ["agentic-gateway","connectors/acp-commerce.mjs","1c955f73ef729345d2557ffef07ca781eae62315"],
+    ["agentic-gateway","connectors/airtable.mjs","a878428c108f072ffd8e27366e40ad901608a3e3"],
+    ["agentic-gateway","connectors/alibaba-cloud-core-backend.mjs","a56a2fe58673c3bb00b7ce99c86374e0a27df66b"],
+    ["agentic-gateway","connectors/alibaba-cloud-core-mcp.mjs","7bd1a97a7ca73444cf7006993b35a51ef98a63a4"],
+    ["agentic-gateway","connectors/alibaba-cloud-core.mjs","be4fb03058b5934ef9d235072ab7509e19dcca5d","053702412032aacdcd117f7bb4d72047b3e43672"],
     ["agentic-gateway","connectors/blender-mcp.mjs","55f7773261d141ff591563b55bce1aefdb50c3a1"],
     ["agentic-gateway","connectors/browser-extension.mjs","e13dd7bc322404c750a4134953eccbbf8c8b0f01"],
     ["agentic-gateway","connectors/chrome-web-store.mjs","da100ff49958f53c47a1b28ee15d973c7c981985"],
+    ["agentic-gateway","connectors/commerce-interoperability.mjs","b645111cd5fa43b28a0b10fced02ae849055ab6d"],
     ["agentic-gateway","connectors/github-mcp.mjs","77ae6239e36bca097083cb185d2c2f9684b4cc8d"],
     ["agentic-gateway","connectors/google-maps-mcp.mjs","ed01183e9296f739775614030ca5dace47a0dd05","20912153e4b49ab88f4be8c637d06878f0c8838f"],
-    ["agentic-gateway","connectors/hitpay.mjs","89caf1444859e082983db412a1d91dd2c8d24252"],
-    ["agentic-gateway","connectors/hosted-mcp.mjs","8d5c492535e661d5dd4776cfc748b5ed12d88761","16fc988e32c6cd17861b8dc1594d5db4d81b550c"],
+    ["agentic-gateway","connectors/hitpay.mjs","50c9eca5cb4c9dd1ccb435ccf85d3008fb83b056","89caf1444859e082983db412a1d91dd2c8d24252"],
+    ["agentic-gateway","connectors/hosted-mcp.mjs","3a3d15823daa594cb1e1d2adca6c3d030efb175a","16fc988e32c6cd17861b8dc1594d5db4d81b550c","85ed2d3ae20d83d645845591f8d392e6c5ef4e8d","8d5c492535e661d5dd4776cfc748b5ed12d88761"],
     ["agentic-gateway","connectors/hyperframes.mjs","771cd635aac3173614e4107dd7c061197defcc74","39bc7cc9a7e6b13336b1fceeb0cd7c434e4c09d7"],
+    ["agentic-gateway","connectors/lark-base-database-projection.mjs","a5fd377a2138889368fd12d63b943edf4e438a6d","f4ba2e678d2dd698964014d92c98ca41da932039"],
+    ["agentic-gateway","connectors/lark-base-database-wire.mjs","202c469d8df6e2d4914bc57a17ac5ee3131ab936","c628e4078cfb6d101fbd0383f2e5bab3b1e23f25"],
+    ["agentic-gateway","connectors/lark-base-database.mjs","94581e4c2cf010af59f3edb8e6f80f948f734bb5","81aab1c48ad5a4a3848901e17a3bce8e241f77f2"],
+    ["agentic-gateway","connectors/lark-base.mjs","9aaee59623b9d4e8384641de982ed5f7f46b3ec0","790fd939ee481798a62198793a68c2a73b51f081"],
+    ["agentic-gateway","connectors/lark-cli.mjs","7714d48a1035a1588c729930ce6a92bd57959d46"],
     ["agentic-gateway","connectors/moomoo-analyst-consensus.mjs","3c61e3e492ea26a36f3018598e0ef20d235441c0"],
     ["agentic-gateway","connectors/moomoo-ark.mjs","9c324e6002b9e82c83a2b5a49bf36740e82442eb"],
     ["agentic-gateway","connectors/moomoo-calendar.mjs","14146823b54a02e9c733fff6d1858da263673eb9","ad150d7d472295741cd27953474b7a8052062f0a","b115999debe2dc566dd36997fb6001b1046443f7"],
@@ -324,23 +370,33 @@
     ["agentic-gateway","connectors/moomoo-valuation.mjs","becd44b10d10af74721e9d2e720b9a639b1be934"],
     ["agentic-gateway","connectors/moomoo-watchlist.mjs","c6ae9e8e660a352c4d013c4879145e55d9f36766"],
     ["agentic-gateway","connectors/moomoo.mjs","b88d0fa4f33c6e1612fc899e84b8bf42a9b7dd86","25a22a13db87b0f02588cb935dcd28a9197a9174","3f045fde0ade4b0a5b0e1ac3f839a86360994c28","561993b4888e9f0307796dcb24b77aa2f0ba78bc","fcb00bf197a286d1524ed4de482623db1cc5818a"],
+    ["agentic-gateway","connectors/notion.mjs","bafd3fa4f1e0e95586bd60a1a823c47d5891884b"],
     ["agentic-gateway","connectors/open-data-analytics.mjs","d2830862948cc6e3b4493df3a08f0f688f9ff323"],
     ["agentic-gateway","connectors/open-data-catalog.mjs","c0961c88b4d174c955a06b38c5b04cf965cc681d"],
     ["agentic-gateway","connectors/open-data-http.mjs","703238f291f82fe2349e08decc212de434593db9"],
     ["agentic-gateway","connectors/open-data-sg-rail.mjs","669bef36cd88e220854300bf489cab99d9f271dc"],
     ["agentic-gateway","connectors/openai-audio.mjs","7ae7cceeea2f587c46fc1b19d5d7a63e8e5bfbde"],
-    ["agentic-gateway","connectors/profiles.json","f8ae64971bdcc9ed5754a13aa5a06efba2b54041","33a84eff19a6ae7760821627d2246851852eaf73","5606136387da0da04fc19a3d5a93b05b7fc08663","5aeaaf0fcfcbba838c9747d62f013901d1e256b1","66381109202e1d116f65261424cb565a769c42f7","85ff8adb506a96839c518fa0ac9fd2647ab7f305","8c7e860dd984150b501cc010e584af59b7cebbce","aa43d140b5e1aa6c6ba066b9ae769ba044bfb4ca","b4df34113ceca2fd47a16a058d5cbaf70f48243b","dbc72f5ea85215e8640253be59147d2ab2174c89"],
+    ["agentic-gateway","connectors/profiles.json","b281229219857d711e48932f022ce967a9be9749","2a649000a46f39a06fd0888a3fdba314c5838a97","33a84eff19a6ae7760821627d2246851852eaf73","5606136387da0da04fc19a3d5a93b05b7fc08663","5aeaaf0fcfcbba838c9747d62f013901d1e256b1","66381109202e1d116f65261424cb565a769c42f7","763aabd129c589a3588dff40686e086780cba14a","85ff8adb506a96839c518fa0ac9fd2647ab7f305","8c7e860dd984150b501cc010e584af59b7cebbce","aa43d140b5e1aa6c6ba066b9ae769ba044bfb4ca","b4df34113ceca2fd47a16a058d5cbaf70f48243b","d8edb3a2850f1c6956d250bc77d0a8cec60c68ac","dbc72f5ea85215e8640253be59147d2ab2174c89","f8ae64971bdcc9ed5754a13aa5a06efba2b54041"],
+    ["agentic-gateway","connectors/readonly-mcp.mjs","c40a777de37a7981f4a5f8e9c3f2da499736bdfe"],
+    ["agentic-gateway","connectors/record-snapshot-internal.mjs","585d68a30b5009c27739ec642f8e5e91280a6e3f"],
+    ["agentic-gateway","connectors/record-snapshot.mjs","2e9f42af44f3693c59250f295702972832dbda8a"],
     ["agentic-gateway","connectors/stripe-payment-link.mjs","62a6119741ab2552de57c1bac6ae81251fae1a27"],
+    ["agentic-gateway","connectors/tiktok-adlib.mjs","7cfdd581f59399ab97259c6d0552f25d4802156a"],
+    ["agentic-gateway","connectors/tiktok-ads.mjs","47934d2e07ebe0d55b95617dd39d9dd1b82d8b64"],
+    ["agentic-gateway","connectors/tiktok-asset.mjs","85599070e93593338a7b4bbea5b30200680181b0"],
+    ["agentic-gateway","connectors/ucp-commerce.mjs","b7bd6791d9b638afb1d7fb3febdc51dd138b9d75"],
     ["agentic-gateway","connectors/web-app-capabilities.mjs","b834de4f5fe6b1bcfe70243403828a4a4a8dc92c"],
     ["agentic-gateway","connectors/web-app-manifest.mjs","92a46de2753fd326dd1149d6b2cb9076b675790a"],
+    ["agentic-gateway","connectors/whatsapp-cloud.mjs","48ef09bdf4271328e9734bcc6c99eb4c90d8161b"],
+    ["agentic-gateway","connectors/whatsapp-webhook.mjs","0910d875c42810f4f3e34bd1ebb8849e6166f9d2","03aa507fb9c7321067f90d0941f5f0657385efce"],
     ["agentic-gateway","connectors/x402-facilitator.mjs","ca639dddd3d95c5c66d05e3b3f167c030a4345a2"],
     ["agentic-gateway","connectors/x402-qualification.mjs","4d897fb7c7f01b97e19b0e70c20e35ce95f55ed6"],
     ["agentic-gateway","connectors/x402-wire.mjs","af6ba706f1c45c0887ed14ae68f05d83ddcbaca4"],
-    ["agentic-gateway","presets.mjs","ea765cf17d3150ba6a4ca55637c38a4e187bc93c","b42c789a1fe543bb0968f40923971ee22741532a"],
+    ["agentic-gateway","presets.mjs","7784d46982876a6e11ea263507ab125a5cb8f3f2","b42c789a1fe543bb0968f40923971ee22741532a","ea765cf17d3150ba6a4ca55637c38a4e187bc93c"],
     ["agentic-gateway","provider-profiles.mjs","74bcb1fbed29e61148df56249ca440d46b1abbfc","b38e16b4485ac090ce71b61a6815bef43c416ad4","d9a20cdd375f47e25c9c8360ad18d869ff915732"],
-    ["agentic-gateway","references.mjs","9753ab69df4ab0fd42a32239b979648b4685d699","1868cb332e614c080265e0342860533ff8537e01"],
+    ["agentic-gateway","references.mjs","96b5f4904fe655f7aa060a44e96d5dd0c1e0d031","1868cb332e614c080265e0342860533ff8537e01","9753ab69df4ab0fd42a32239b979648b4685d699"],
     ["agentic-gateway","resolver.mjs","315ea578c65df380dbf96b1b8fa7cf53217bc58f","5c6c660e38ecee3a215fbf856c5961ee90f35059","c7fe4513f9a0df47cc7c6c96c4a117b39a31509d","f46b90a48ef2c9ec6edbdd88af380e8b26190df8"],
-    ["agentic-gateway","transfer/browser-files.mjs","b0d45f43c9a8f012f35caf9266e9f84accf77bc2"],
+    ["agentic-gateway","transfer/browser-files.mjs","9a7acab453814c020f3d55ba6e1580ce5dba791b","b0d45f43c9a8f012f35caf9266e9f84accf77bc2"],
     ["agentic-gateway","transfer/copied-page.mjs","732bd9d4255719d71380c39b0c94c6735aa59f13"],
     ["agentic-gateway","transfer/record-export.mjs","cf819309ee9f7b80df19894b4d5bdaa5ed5d2512"],
     ["agentic-design-system","packages/react-dashboard/src/index.ts","4f9a5d401b6c50760d3801716b823928c4b98717","07b03ed5f8bb6bf435620b7718a7a613af13004c","4676e66cb8c3b1fc2b147aaf484b17f2ef13c1dd","7dfe4dc5ddd4b83897af8a353ffba71680922205"],
@@ -560,8 +616,15 @@
     ["agentic-os","skills/customizations/SKILL.md","1d584f65d9a66827b26401d86820952b084c92e6"],
     ["agentic-os","skills/esp-idf/SKILL.md","d9b9687fa6cc09744261817a33559cf5b4741043"],
     ["agentic-os","skills/orchestration/SKILL.md","ea6115a738712e6e62b72e3f4743a4f1766fcf0b"],
-    ["agentic-os","skills/software-forensics/SKILL.md","3ea86aedc7174e84a35cc57cd18214f77e0a787d"],
+    ["agentic-os","skills/software-forensics/SKILL.md","e41f81ea70bedc468615be14bc0a0880561be4c0"],
     ["agentic-os","skills/trading/SKILL.md","6305cffb4080b6b547d838a3cb986807c8ceaf28"],
-    ["agentic-os","runtime/planning/coordination-scheduler-report.v1.schema.json","c2dbd2260269bf31f6bb8395e977ec9c3cf7d4a2"]
+    ["agentic-os","runtime/planning/coordination-scheduler-report.v1.schema.json","c2dbd2260269bf31f6bb8395e977ec9c3cf7d4a2"],
+    ["agentic-skills","skills/adlc-closeout/SKILL.md","f87379d9530bb93bba9bdcd672115fb35bc3f7a5"],
+    ["agentic-skills","skills/build-prd-agentic/SKILL.md","32dd7e1a6cce955e329332479fa6edc848c9efec"],
+    ["agentic-skills","skills/build-prd-core/SKILL.md","1ceceebf1725cc533344f6a8822f47482a607b04"],
+    ["agentic-skills","skills/build-prd-hackathon/SKILL.md","99fa709f533dbb993cb4071e15d7900603fc5252"],
+    ["agentic-skills","skills/build-prd-platform/SKILL.md","d6ff53fa41cabad60f518c7350dd5e68e88c0ddc"],
+    ["agentic-skills","skills/build-prd-product/SKILL.md","0cde5ef39ae33232e4530d211ceddab286b99c34"],
+    ["agentic-skills","skills/code-review/SKILL.md","b47f77663343749879bfdbc39b1719f7fd2d3fd9"]
   ]
 }
