@@ -29,7 +29,7 @@ This is a derived navigation and acceptance index, not a complete independent PR
 
 For task-first discovery of a registered shared capability, use the [single-owner action-first capability index](./prd-tad-adr-mvp-gtm-single-owner-action-first-capability-index.md). This feature view stays portfolio-oriented; the action-first index maps task phrases to a registered owner source without changing lifecycle status, readiness or effect authority.
 
-The feature register (`catalog/feature-roadmap.json`) holds what a feature is: its identity, owner, lifecycle and next action. The board cycle holds when, and is the only date range. A board row links a feature by citing `feature-roadmap.json#<feature-id>` in its `context_refs`. Shared capabilities and skills are discovered with `agentic-os capabilities` (CLI or MCP tool).
+The feature register (`catalog/feature-roadmap.json`) holds what a feature is: its identity, owner, lifecycle and next action. The board cycle is the only place a date range belongs; no cycle is declared yet. The intended join is a board row naming its register id (`feature-roadmap.json#<feature-id>`) in `context_refs`. The board's reference rules do not define that form yet, and no row uses it yet. Shared capabilities and skills are discovered with `agentic-os capabilities` (CLI or MCP tool).
 
 ## Central feature roadmap
 
