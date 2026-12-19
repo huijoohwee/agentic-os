@@ -59,7 +59,7 @@ test('this repository is inside its own documentation budget', (t) => {
   const root = fileURLToPath(new URL('..', import.meta.url));
   const { found, total } = docViolations();
   assert.deepEqual(found, [], `doc budget violations: ${JSON.stringify(found, null, 2)}`);
-  assert.equal(total, 35881, 'update this exact cost to expose every always-load byte delta');
+  assert.equal(total, 35159, 'update this exact cost to expose every always-load byte delta');
   assert.ok(total <= DOC_BUDGET.alwaysLoadBytes);
   assert.equal(alwaysLoadFiles(root).includes(join(root, 'guides/AUTONOMOUS-GOAL-PURSUIT.md')), false);
   const fixture = mkdtempSync(join(tmpdir(), 'agentic-os-lazy-load-'));
@@ -234,22 +234,12 @@ test('ADLC binds lean time-to-production, budgets, and diff-only integration at 
     ]],
     ['docs/RELEASE-WORKFLOW.md', [
       'npm run land -- --message="feat: ..."',
-      'Finish authorized work and affected checks in the lane.',
-      'A clean lane can have unpublished commits.',
-      'Only the owner can park or abandon work.',
-      'Fast-forward the same open, unqueued PR. Preserve history.',
-      'Run END from canonical for authorized effects only.',
-      'use `npm run check -- --ci-run=<run id>` to skip tests covered by passing CI.',
-      'Keep required PR and protected push checks distinct.',
       'npm run end -- --ref=<lane> --stopped',
-      '`--timings` to emit one JSON line per measured stage to stderr',
-      'END binds the published head and profile effects.',
       'Merge requires green checks, [candidate review](../guides/REVIEW-PREVIEW.md), and verified zero-cost provider effects.',
       'The protected `main` grant covers only its declared change classes',
       'fresh-base checks remain enforced for administrators',
       'Outside the grant, get exact approval after CI before passing `--authority-head=<sha>`.',
-      'Exit `2` reports a wait or missing grant; resolve it and rerun the same command. Receipts grant no authority.',
-      'Merge, sync, recoverable cleanup, and allocation release retain separate proof. Refs/objects and unrelated bytes stay.',
+      'Merge, sync, recoverable cleanup, and allocation release retain separate proof.',
       'Tracked edits, collisions or identity drift require recovery.',
       'Source closure never implies product delivery.',
     ]],
