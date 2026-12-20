@@ -67,6 +67,21 @@ test('serialized plan command output round-trips through authenticated apply', t
   assert.equal(get(f.ref, f.root).head, f.base);
 });
 
+test('mounted rebind can bind the first committed head of an unpublished lane', t => {
+  const f = fixture(t), record = { ...f.record };
+  delete record.head;
+  putExact(record, f.record, f.root);
+  write(f.lane, 'owned/committed.txt', 'candidate\n');
+  const head = commit(f.lane, 'candidate');
+  write(f.lane, 'additional.txt', 'newly authorized bytes\n');
+  const plan = planLaneRebind({ cwd: f.root, ref: f.ref, mode: 'mounted' });
+  assert.equal(plan.previousHead, null);
+  assert.equal(plan.head, head);
+  assert.ok(plan.addedPaths.includes('additional.txt'));
+  applyLaneRebind({ cwd: f.root, planPath: savePlan(f, plan), authorization: authorize(plan), stopped: true });
+  assert.equal(get(f.ref, f.root).head, head);
+});
+
 test('mounted rebind refuses dirty-byte drift after planning without changing lane state', t => {
   const f = fixture(t); write(f.lane, 'owned/dirty.txt', 'before\0bytes');
   const plan = planLaneRebind({ cwd: f.root, ref: f.ref, mode: 'mounted' }), path = savePlan(f, plan);
