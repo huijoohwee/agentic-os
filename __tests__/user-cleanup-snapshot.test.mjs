@@ -304,10 +304,28 @@ test('integrated cleanup blocks when bound canonical untracked paths or bytes dr
   assert.equal(existsSync(path.target), true); assert.equal(readFileSync(join(path.root, 'new.md'), 'utf8'), 'new owner plan\n');
 });
 
-test('detached snapshot cleanup still requires canonical main to be clean', t => {
-  const s = fixture(t); writeFileSync(join(s.root, 'keep.md'), 'owner plan\n');
-  assert.throws(s.plan, /snapshot-controller-drift/);
-  assert.equal(existsSync(s.target), true); assert.equal(readFileSync(join(s.root, 'keep.md'), 'utf8'), 'owner plan\n');
+test('detached cleanup binds canonical drafts and rejects changes before quarantine', t => {
+  const s = fixture(t), draft = join(s.root, 'keep.md');
+  const cleanPlan = s.plan();
+  assert.equal(Object.hasOwn(cleanPlan.policy, 'canonicalUntrackedInventory'), false);
+  writeFileSync(draft, 'first draft\n');
+  assert.throws(() => s.apply(cleanPlan), /snapshot-policy-drift/);
+  const plan = s.plan(); assert.equal(plan.policy.canonicalUntrackedInventory.entries, 1);
+  writeFileSync(draft, 'other draft\n');
+  assert.throws(() => s.apply(plan), /snapshot-policy-drift/);
+  assert.equal(existsSync(s.target), true);
+  assert.equal(s.apply(s.plan()).bytesDeleted, false);
+  assert.equal(readFileSync(draft, 'utf8'), 'other draft\n');
+});
+
+test('tracked canonical edits block detached cleanup and archives still require a clean controller', t => {
+  const snapshot = fixture(t), archive = fixture(t, { archive: true });
+  writeFileSync(join(snapshot.root, 'product.txt'), 'in progress\n');
+  writeFileSync(join(archive.root, 'keep.md'), 'archive draft\n');
+  for (const s of [snapshot, archive]) {
+    assert.throws(s.plan, /snapshot-controller-drift/);
+    assert.equal(existsSync(s.target), true);
+  }
 });
 
 test('Git-only cleanup rejects unknown lanes, head drift, open readers, wrong consent and origin changes before moving', t => {

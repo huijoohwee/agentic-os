@@ -194,11 +194,11 @@ function localOriginProof(root, transport, ref, head, canonical, targetPath, pro
   const proof = localProvider ? observeLocalIntegration(root, profile, record, canonical, origin) : null;
   return { ref, targetPath, state: record.state, baseSha: record.baseSha, origin, head, ...(proof && { proof }) };
 }
-function snapshotPolicy(root, expectedHead, options = {}, ref = null, targetPath = null) {
+function snapshotPolicy(root, expectedHead, options = {}, ref = null, targetPath = null, archive = false) {
   if (realpathSync(repoRoot(root)) !== root || currentBranch(root) !== 'main') refuse('snapshot-controller');
   const canonical = snapshotRead(root, ['rev-parse', '--verify', 'refs/heads/main^{commit}']);
   const trackedStatus = snapshotRead(root, ['status', '--porcelain', '--untracked-files=no']);
-  const canonicalUntrackedInventory = ref === null ? null : observeCanonicalUntrackedInventory(root);
+  const canonicalUntrackedInventory = archive ? null : observeCanonicalUntrackedInventory(root);
   if ((!ref && !isAncestor(expectedHead, canonical, root)) || snapshotRead(root, ['rev-parse', '--verify', 'HEAD']) !== canonical
     || snapshotRead(root, ['rev-parse', '--verify', 'refs/remotes/origin/main']) !== canonical
     || trackedStatus || !canonicalUntrackedInventory
@@ -222,7 +222,7 @@ function snapshotPolicy(root, expectedHead, options = {}, ref = null, targetPath
     || cleanup.remoteTrackingRef !== 'retain' || cleanup.unreachableObjects !== 'retain'
     || !dispositions.includes(projection) || cleanup.worktreeRegistration !== projection) refuse('snapshot-cleanup-policy');
   return { schema: integration ? 'agentic-os/local-integrated-cleanup-policy/v1' : 'agentic-os/detached-main-snapshot-cleanup-policy/v1',
-    ...(integration ? { integration, canonicalUntrackedInventory } : {}), root, repository,
+    ...(integration && { integration }), ...(integration || canonicalUntrackedInventory?.entries ? { canonicalUntrackedInventory } : {}), root, repository,
     remoteUrlDigest: transport.urlDigest, remoteMain, canonical, repositoryProfileDigest: profile.profileDigest,
     cleanup, limits: RECOVERY_LIMITS };
 }
@@ -232,7 +232,7 @@ function archivePolicy(root, ref, expectedHead, targetPath, options = {}) {
   if (!canonical) refuse('archive-canonical');
   if (headSha(`refs/heads/${ref}`, root) !== expectedHead) refuse('archive-head-drift');
   if (isAncestor(expectedHead, canonical, root)) refuse('archive-already-integrated');
-  const base = snapshotPolicy(root, canonical, options, null, targetPath), observed = observeRepositoryProfileAtRef({ repository: root, ref: 'refs/heads/main' });
+  const base = snapshotPolicy(root, canonical, options, null, targetPath, true), observed = observeRepositoryProfileAtRef({ repository: root, ref: 'refs/heads/main' });
   if (observed.revision !== base.canonical || !observed.profile?.capabilities?.includes('quarantine-worktree-cleanup-opt-in')
     || base.cleanup.worktreeProjection !== 'quarantine' || base.cleanup.worktreeRegistration !== 'quarantine') refuse('archive-cleanup-policy');
   const transport = remoteTransport('origin', root), remoteArchiveRef = options.observeRemoteBranch
