@@ -1,5 +1,6 @@
 {
   "baselines": {
+    "msme-launch": "7d4deb589fc80f78a674308c451073f5dd815d0397a9fd302b03932abca2f76c",
     "dy-tt": "e5d573bcee9dfc14585e8517e1d10b9e69b2fa0ec8dc1200fb202a2c4982e7b1",
     "joohwee": "a7469b5bd677d9828f54a8d118315cb9c45b3df4f267802d66cd995cef7eb90e",
     "agentic-base": "d3d0b43533384eb6652c1d3d4c7d6c68cab26f8caea53ec762102e6f24ca8704",
