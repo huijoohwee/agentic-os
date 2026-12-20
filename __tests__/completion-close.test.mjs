@@ -425,11 +425,12 @@ for (const autonomous of [false, true]) test(`native END binds its plan, merges 
     const base = git(root, 'rev-parse', 'HEAD');
     git(root, 'init', '--bare', '--quiet', bare); git(root, 'remote', 'add', 'origin', url); git(root, 'push', '--quiet', bare, 'main'); git(root, 'update-ref', 'refs/remotes/origin/main', base);
     git(root, 'worktree', 'add', '--quiet', '-b', ref, lane);
-    const worktreeId = 'core-e2e';
-    startWorkflow(root, profile.repository, { revision: base, planningPath, worktreeId,
+    const worktreeId = 'lane';
+    if (autonomous) startWorkflow(root, profile.repository, { revision: base, planningPath, worktreeId,
       execution: { version: 1, checkoutLimit: 1, dependencies: { version: 1, edges: [] } },
       allocation: { worktreeId, ref, path: lane, baseRevision: base, headRevision: base,
         writeDigest: 'a'.repeat(64), state: 'active', operation: 'create' } });
+    else git(root, 'config', 'agentic-os.workflowManifest', join(parent, 'unrelated', 'manifest.json'));
     writeFileSync(join(lane, 'business.md'), 'updated\n');
     writeFileSync(join(lane, planningPath), `${planning}\nShared-skill disposition: no-change — fixture has no reusable portable skill change\n`);
     git(lane, 'add', 'business.md', planningPath); git(lane, 'commit', '--quiet', '-m', 'change'); const staleHead = git(lane, 'rev-parse', 'HEAD'), unrelatedPrd = 'prd-tad-adr-mvp-gtm-unrelated.md'; writeFileSync(join(root, unrelatedPrd), `${planning}\nShared-skill disposition: no-change — unrelated protected plan change\n`);

@@ -45,8 +45,11 @@ function run() {
     throw new Error('candidate changes the protected consumer profile; add an exact transition to catalog/consumer-profile-transitions.json in a separately reviewed AOS source change');
   }
 
+  const protectedScripts = git(['ls-tree', '--name-only', base, '--', 'package.json'])
+    ? JSON.parse(git(['show', `${base}:package.json`])).scripts ?? {}
+    : {};
   const findings = consumerReleaseEnforcementFindings(root, candidate, providerPolicy(candidate), {
-    expectedAosRevision: aosRevision,
+    expectedAosRevision: aosRevision, protectedScripts,
   });
   const failed = findings.filter((finding) => !finding.ok);
   if (failed.length) {

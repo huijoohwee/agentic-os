@@ -3,14 +3,14 @@
 1. [START](START-WORKFLOW.md) once and keep the lane ref.
 2. Finish the scoped changes and checks in the lane. Run `npm run land -- --message="feat: ..."`
    to publish. A clean lane can have unpublished commits. Update the same open, unqueued PR without rewriting history.
-3. Stop lane writers. From the repository's canonical checkout, run one END command
+3. Stop lane writers. From the canonical checkout, use the sole END command:
 
    ```sh
    npm run end -- --ref=<lane> --stopped
    ```
 
-END handles the repository's selected merge, canonical sync and recoverable cleanup. Verify the
-`complete` receipt. If END reports a wait, resolve the reported blocker and rerun the same command.
+END handles merge, canonical sync and recoverable cleanup. Verify the `complete` receipt.
+If a check or merge is pending, rerun the same command after it completes.
 Reuse exact-input check evidence while it remains current. On a clean OS head, use
 `npm run check -- --ci-run=<run id>` to skip tests covered by passing CI. Keep PR and protected push checks distinct.
 

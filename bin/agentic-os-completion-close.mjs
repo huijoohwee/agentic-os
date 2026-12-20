@@ -4,6 +4,7 @@ import { realpathSync, mkdirSync, readdirSync } from 'node:fs'; import { join } 
 import { runAuthorizedCloseout, hasDevReleasePolicy, verifyDevRelease, verifyAutonomousMergeProtection, verifyCloseoutReviewBase } from '../lib/dev-release.mjs';
 export { runAuthorizedCloseout };
 import { canonicalJson, governanceDigest } from '../src/governance.mjs';
+import { checkoutId } from '../src/canonical-resources.mjs';
 import { repoRoot, currentBranch, headSha, isAncestor, observeGit, decodeNulFields, worktreeInventory, acquireOperationLock, finishOperationLock, commonDir, fetch as gitFetch } from '../src/git.mjs';
 import { collectWriteSet, coversClass } from '../src/autonomy-class.mjs';
 import { readBoundedStableFile } from '../src/cleanup-manifest.mjs';
@@ -245,7 +246,11 @@ export async function runCoreCloseout({ root, argv, policy, profile, integrate, 
     const { gh, observeGitHubReview } = await import('../src/github-provider.mjs'); let checkWorkflow;
     const observe = async () => {
       let reviewRef = ref, inheritedReview = false, observed = observeGitHubReview({ ref, expectedHead, profile, cwd: root });
-      const workflow = (await import('./agentic-os-workflow.mjs')).readSelectedWorkflow(root, profile.repository, { ref, required: true, navigation: false }), repository = profile.repository.replace(/^github\.com\//u, '');
+      const { readSelectedWorkflow } = await import('./agentic-os-workflow.mjs');
+      readSelectedWorkflow(root, profile.repository, {
+        ref, worktreeId: record?.worktree ? checkoutId(record.worktree) : null, required: true, navigation: false,
+      });
+      const repository = profile.repository.replace(/^github\.com\//u, '');
       if (!observed.sourceHeadBound && observed.reason === 'review-not-found') { const successor = get(ref, root), prior = sameHeadSuccessorPredecessor({ root, ref, observed: successor, targetPath: successor?.worktree, head: expectedHead });
         if (!prior) { const lane = inspectCompletionStatus(root, ref, policy, profile, { cleanupReceipt: journal.read('cleanup'), allowUntrackedCanonical: true }).lane, localEdits = lane.mounted && !lane.clean; fail(localEdits ? 'blocked-closeout-preflight-source' : 'blocked-closeout-preflight-review', `${localEdits ? 'This lane has uncommitted local changes and no published review for its selected head' : 'No published review is bound to this exact lane head'}. Run LAND in the lane, then rerun END after its exact-head review and required checks are green; no effects attempted`); }
         if (effects.length !== 1 || effects[0] !== 'cleanup') fail('blocked-closeout-inherited-review-effects', 'An inherited predecessor review authorizes cleanup only; select --effects=cleanup');
