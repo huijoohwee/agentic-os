@@ -205,6 +205,7 @@ export async function runCoreCloseout({ root, argv, policy, profile, integrate, 
   let result, error;
   try {
     const journal = closeoutEvidence(root, ref, expectedHead);
+    let synchronizedRevision = null;
     const remote = profile.canonical.remoteRef.match(/^refs\/remotes\/([^/]+)\//u)?.[1];
     if (!remote) fail('blocked-closeout-remote', 'Canonical remote is missing');
     gitFetch(remote, root);
@@ -306,12 +307,16 @@ export async function runCoreCloseout({ root, argv, policy, profile, integrate, 
       },
       synchronize: async () => {
         const { planCanonicalSync, applyCanonicalSync } = await import('../src/canonical-sync.mjs'); gitFetch(remote, root);
+        const revision = headSha(profile.canonical.remoteRef, root);
+        if (!revision) fail('blocked-closeout-remote', 'Fetched protected revision is missing');
         const plan = planCanonicalSync({ cwd: root, branch: policy.protectedBranch, targetRef: profile.canonical.remoteRef, preserveUntracked: true, fastForwardClean: true });
         if (plan.inventory.length) fail('blocked-closeout-dirty-canonical', 'Canonical authored bytes require the recovery workflow');
         journal.save('sync-plan', plan);
-        return applyCanonicalSync(plan, { cwd: root, authorization: plan.authorization, exclusive: plan.exclusiveAuthorization });
+        const receipt = applyCanonicalSync(plan, { cwd: root, authorization: plan.authorization, exclusive: plan.exclusiveAuthorization });
+        synchronizedRevision = revision;
+        return receipt;
       },
-      integrate: async () => { if (await integrate() !== 0) fail('blocked-closeout-integration', 'Native integration classification refused'); },
+      integrate: async () => { if (await integrate(synchronizedRevision) !== 0) fail('blocked-closeout-integration', 'Native integration classification refused'); },
       cleanup: async () => {
         let receipt;
         if (!(await observe()).mounted) { const [{ applyUserCleanup }, { resolveCloseoutCleanupPolicy }] = await Promise.all([import('./agentic-os-cleanup-user.mjs'), import('./agentic-os-release-common-complete.mjs')]);
