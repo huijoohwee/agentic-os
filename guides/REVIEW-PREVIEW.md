@@ -26,3 +26,11 @@ protected push CI and served SHA readback. Production delivery uses its own rece
 
 Managed Dev commands must set `X-Agentic-Dev-Revision` and echo
 `AGENTIC_OS_REVIEW_INSTANCE` as `X-Agentic-Review-Instance` on managed startup.
+
+Managed startup binds `AGENTIC_OS_DEV_ROOT` and `AGENTIC_OS_DEV_REVISION` to the registered candidate.
+Consumers can call `assertDevCheckout(root)` from `agentic-os/dev-release` at their single Dev entry.
+Revision headers enforce the same binding when these variables are present. Start from the package's
+current checkout, use one default edition, and require explicit selection for samples. A local data
+configuration may select inputs, but must never select another source worktree. A mismatched root,
+revision or dirty managed checkout fails before serving. Unmanaged dirty previews may run without
+advertising clean release evidence.
