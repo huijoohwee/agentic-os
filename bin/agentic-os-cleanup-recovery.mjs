@@ -216,10 +216,11 @@ function snapshotPolicy(root, expectedHead, options = {}, ref = null, targetPath
     : snapshotRead(root, ['ls-remote', '--refs', '--', transport.fetchUrl, 'refs/heads/main']);
   if (remoteMain !== `${canonical}\trefs/heads/main`) refuse('snapshot-remote-main-drift');
   const cleanup = profile.cleanup;
-  const disposition = integration ? 'retain' : 'quarantine';
+  const projection = cleanup?.worktreeProjection;
+  const dispositions = integration ? ['retain'] : ['quarantine', 'remove-clean'];
   if (!cleanup || cleanup.localBranch !== 'retain' || cleanup.remoteBranch !== 'retain'
     || cleanup.remoteTrackingRef !== 'retain' || cleanup.unreachableObjects !== 'retain'
-    || cleanup.worktreeProjection !== disposition || cleanup.worktreeRegistration !== disposition) refuse('snapshot-cleanup-policy');
+    || !dispositions.includes(projection) || cleanup.worktreeRegistration !== projection) refuse('snapshot-cleanup-policy');
   return { schema: integration ? 'agentic-os/local-integrated-cleanup-policy/v1' : 'agentic-os/detached-main-snapshot-cleanup-policy/v1',
     ...(integration ? { integration, canonicalUntrackedInventory } : {}), root, repository,
     remoteUrlDigest: transport.urlDigest, remoteMain, canonical, repositoryProfileDigest: profile.profileDigest,
@@ -348,8 +349,8 @@ export function applyLocalWorktreeCleanup(plan, { cwd = process.cwd(), authoriza
       try { applied = quarantineWorktreeTarget(mechanics, before, { cwd: root, eligibility: eligible, observePolicy,
         authorizeEffects() {
           observePolicy(mechanics, root);
-          if (integrated) {
-            if (!options.createReaderProbe) refuse('integrated-reader-probe');
+          if (integrated || policy.cleanup.worktreeProjection === 'remove-clean') {
+            if (!options.createReaderProbe) refuse(integrated ? 'integrated-reader-probe' : 'snapshot-reader-probe');
             const probe = options.createReaderProbe();
             [body.targetPath, before.adminPath].forEach(probe);
           }
