@@ -47,7 +47,7 @@ Systematically verify interactive and multi-viewport UI states in read-only sess
 
 ## External-reference mode
 
-Use when studying an unowned public page for generic interaction design (read-only, never a copy):
+Study public interaction patterns read-only.
 
 - Observe via the authorized browser across study viewport breakpoints and read-only pointer, drag,
   and keyboard states. Never log in, submit forms, or use account features.
@@ -57,8 +57,9 @@ Use when studying an unowned public page for generic interaction design (read-on
 - Name the reference only by an anonymous label (`REF-A`). Never store or cite its origin, hostname,
   URL path, brand, copy, text, assets, images, screenshots, scripts, markup, styles, or code in any
   file, commit, or PR. Describe patterns in your own words.
-- Keep notes in operator scratch space; nothing in the repository may depend on the reference, and
-  anti-patterns violating target invariants must be rejected.
+- Keep notes in scratch. Reject dependencies and patterns that violate target invariants.
+- Visible data grants no reuse rights. Verify an independent source, licence, attribution,
+  field allowlist and consent. Reconcile input, withheld and output counts before publication.
 
 ## Trace repository structure
 

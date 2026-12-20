@@ -99,6 +99,7 @@ test('software-forensics-skill covers interactive verification, shared-owner reu
       'viewport breakpoints', 'pointer', 'drag', '`Tab`', '`Escape`', 'arrow keys',
       'theme', 'offline', 'degraded-renderer', 'spec-versus-runtime drift', '`REF-A`',
       'shared-owner', 'duplicate, conflicting, or overriding',
+      'independent source, licence, attribution', 'field allowlist and consent', 'withheld and output counts',
     ]) assert.ok(text.includes(phrase), phrase);
     assert.deepEqual([...text.matchAll(/^- `([\w-]+)`:/gmu)].map(match => match[1]),
       ['reuse', 'extend-owner', 'consumer-only', 'defer']);
