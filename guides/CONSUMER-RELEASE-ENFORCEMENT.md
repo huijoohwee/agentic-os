@@ -4,6 +4,8 @@
 
 For each candidate, the action reads `.agentic-os.json` from the protected base commit, validates that the candidate preserves that profile, and binds it to the GitHub repository identity. It then checks the consumer's required workflow job names (using the job ID when a job has no explicit `name:`), lifecycle script aliases, SHA-pinned AOS action, and matching exact AOS package/lockfile pin with integrity. Any missing or conflicting binding fails the check with a direct repair message.
 
+When a PR changes `end` or `finish`, CI requires exactly `"end": "agentic-os release-common complete-adlc --apply"` and no `finish` script. Do not bake wait overrides into the script. Unchanged legacy scripts do not block unrelated PRs.
+
 For consumers that adopted the owner-reuse action or declared `agentic-os` in `devDependencies`, local `doctor` checks for a
 single full action SHA and matching package/lock pin. When only the runtime dependency is declared, it derives the expected
 revision from the exact package spec and reports the missing action pin. LAND and END require one exact action pin matching

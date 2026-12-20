@@ -505,6 +505,27 @@ jobs:
   assert.match(jobFinding.detail, /do not declare/i);
 });
 
+test('consumer CI rejects new END variants without blocking unchanged legacy scripts', (t) => {
+  const root = consumerFixture(t, {});
+  const profile = createRepositoryProfile({
+    repository: 'github.com/example/docs',
+    canonical: { localRef: 'refs/heads/main', remoteRef: 'refs/remotes/origin/main' },
+    adapters: { repository: { id: 'git', version: '1' }, provider: { id: 'github', version: '1' } },
+  });
+  const end = 'agentic-os release-common complete-adlc --apply';
+  const legacy = { finish: 'agentic-os finish' };
+  function check(protectedScripts, scripts) {
+    writeFileSync(join(root, 'package.json'), JSON.stringify({ scripts }));
+    return consumerReleaseEnforcementFindings(root, profile, providerPolicy(profile), { protectedScripts })
+      .find(finding => finding.id === 'consumer-script-end')?.ok;
+  }
+  assert.equal(check(legacy, { ...legacy, check: 'node --test' }), undefined);
+  assert.equal(check(legacy, { end }), true);
+  assert.equal(check(legacy, { end, ...legacy }), false);
+  assert.equal(check({ end }, { end: `${end} --timeout-ms=300000` }), false);
+  assert.equal(check({ end }, {}), false);
+});
+
 test('a consistent lock alone cannot qualify an old review runtime', (t) => {
   const root = consumerFixture(t, {});
   const profile = createRepositoryProfile({
