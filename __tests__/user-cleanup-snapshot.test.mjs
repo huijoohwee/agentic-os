@@ -16,7 +16,7 @@ import { planAutoUserCleanup } from '../bin/agentic-os-cleanup-user.mjs';
 
 const NOW = Date.parse('2026-10-31T00:00:00Z');
 const git = (cwd, ...args) => execFileSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
-function fixture(t, { local = false, detached = false, checked = false, archive = false, quarantineOptIn = true, archiveRef = 'archive/fixture/superseded' } = {}) {
+function fixture(t, { local = false, detached = false, checked = false, archive = false, quarantineOptIn = true, archiveRef = 'archive/fixture/superseded', removeClean = false } = {}) {
   const parent = realpathSync(mkdtempSync(join(tmpdir(), 'agentic-os-snapshot-cleanup-'))), root = join(parent, 'root'), target = join(parent, 'snapshot');
   mkdirSync(root);
   git(root, 'init', '--quiet', '--initial-branch=main'); git(root, 'config', 'user.name', 'Fixture');
@@ -30,9 +30,10 @@ function fixture(t, { local = false, detached = false, checked = false, archive 
     canonical: { localRef: 'refs/heads/main', remoteRef: 'refs/remotes/origin/main' },
     adapters: { repository: { id: 'git', version: '1' }, provider: checked ? { id: 'local', version: '1' } : local ? null : { id: 'github', version: '1' } },
     requiredChecks: checked ? ['check'] : [], ...(checked ? { gates: ['approve'] } : {}),
-    capabilities: local ? ['retain-all-cleanup'] : archive && quarantineOptIn ? ['quarantine-worktree-cleanup-opt-in'] : [], cleanup: { localBranch: 'retain', remoteBranch: 'retain',
-      remoteTrackingRef: 'retain', unreachableObjects: 'retain', worktreeProjection: local || archive && !quarantineOptIn ? 'retain' : 'quarantine',
-      worktreeRegistration: local || archive && !quarantineOptIn ? 'retain' : 'quarantine' } });
+    capabilities: local ? ['retain-all-cleanup'] : archive && quarantineOptIn ? ['quarantine-worktree-cleanup-opt-in']
+      : removeClean ? ['remove-clean-worktree-cleanup-opt-in'] : [], cleanup: { localBranch: 'retain', remoteBranch: 'retain',
+      remoteTrackingRef: 'retain', unreachableObjects: 'retain', worktreeProjection: local || archive && !quarantineOptIn ? 'retain' : removeClean ? 'remove-clean' : 'quarantine',
+      worktreeRegistration: local || archive && !quarantineOptIn ? 'retain' : removeClean ? 'remove-clean' : 'quarantine' } });
   writeFileSync(join(root, '.agentic-os.json'), `${JSON.stringify(profile)}\n`);
   writeFileSync(join(root, '.gitignore'), '.runtime/\n'); writeFileSync(join(root, 'product.txt'), 'canonical\n');
   git(root, 'add', '.'); git(root, 'commit', '--quiet', '-m', 'canonical main');
@@ -72,6 +73,18 @@ test('exact detached main snapshots are quarantined recoverably without ref or o
   assert.equal(readFileSync(join(receipt.projectionQuarantinePath, '.runtime/ignored.txt'), 'utf8'), 'retained local bytes\n');
   assert.equal(existsSync(receipt.registrationQuarantinePath), true);
   assert.equal(s.apply(plan, { now: () => NOW + 900001 }).replayed, true);
+});
+
+test('explicit snapshot cleanup preserves bytes under remove-clean and checks for readers', t => {
+  const s = fixture(t, { removeClean: true }), plan = s.plan(), inspected = [];
+  assert.equal(plan.policy.cleanup.worktreeProjection, 'remove-clean');
+  assert.throws(() => s.apply(plan), /snapshot-reader-probe/);
+  assert.equal(existsSync(s.target), true);
+  const receipt = s.apply(plan, {}, { ...s.options, createReaderProbe: () => path => inspected.push(path) });
+  assert.deepEqual(inspected, [s.target, plan.observation.adminPath]);
+  assert.equal(receipt.bytesDeleted, false);
+  assert.equal(receipt.result, 'quarantined');
+  assert.equal(readFileSync(join(receipt.projectionQuarantinePath, '.runtime/ignored.txt'), 'utf8'), 'retained local bytes\n');
 });
 
 test('older detached main snapshots remain eligible while current main retains their exact commit', t => {

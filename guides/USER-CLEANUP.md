@@ -201,7 +201,9 @@ agentic-os cleanup apply --plan=<saved-json> \
 ```
 
 The projection and registration move into `.git/agentic-os-cleanup-quarantine/<planDigest>/`; bytes, refs and
-objects remain. No provider or deployment authority is granted. Drift, aliases, dirty files, attached
+objects remain. This explicit snapshot operation also accepts paired `remove-clean` profiles after a
+reader scan of the checkout and registration. Paired `retain` profiles keep the snapshot mounted.
+No provider or deployment authority is granted. Drift, aliases, dirty files, attached
 branches, nonancestor heads, stale remote `main`, or expired plans fail closed.
 
 Local archive mode requires a clean attached unpublished `archive/*` branch whose head is not in `main`; it
