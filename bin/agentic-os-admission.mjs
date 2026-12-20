@@ -481,10 +481,10 @@ function planLaneRebindCore({ cwd = process.cwd(), ref, mode, ...request }) {
   if (!record.worktree || !isAbsolute(record.worktree) || !record.base || !record.baseSha) throw rebindBlock('record', 'lane record lacks an exact worktree or base binding');
   const cachedPath = resolve(record.worktree), head = headSha(`refs/heads/${ref}`, root);
   if (!head) throw rebindBlock('branch', `local branch is missing: ${ref}`);
-  if (!record.head || !headSha(record.head, root) || head !== record.head
-    && observeGit(['merge-base', '--is-ancestor', record.head, head], { cwd: root, allowFail: true }) === null) throw rebindBlock('ancestry', 'observed branch is not the recorded head or its descendant');
-  const registrations = worktreeInventory(root), entry = registrations.find(row => row.branch === ref),
-    pathEntry = registrations.find(row => row.path === cachedPath), targetPath = mode === 'mounted' ? entry?.path : cachedPath;
+  const anchor = record.head ?? (mode === 'mounted' && record.state === 'active' && record.pr === null ? record.baseSha : null);
+  if (!anchor || !headSha(anchor, root) || head !== anchor
+    && observeGit(['merge-base', '--is-ancestor', anchor, head], { cwd: root, allowFail: true }) === null) throw rebindBlock('ancestry', 'observed branch does not retain its recorded head or admitted base');
+  const registrations = worktreeInventory(root), entry = registrations.find(row => row.branch === ref), pathEntry = registrations.find(row => row.path === cachedPath), targetPath = mode === 'mounted' ? entry?.path : cachedPath;
   let displaced;
   if (mode === 'mounted') {
     if (!entry || entry.head !== head || entry.locked || entry.prunable || currentBranch(targetPath) !== ref
@@ -519,7 +519,7 @@ function planLaneRebindCore({ cwd = process.cwd(), ref, mode, ...request }) {
   if (publishedRestore && remoteHead !== head) throw rebindBlock('published-head', 'live remote lane ref must exactly match the recorded published head');
   const body = { schema: REBIND_SCHEMA, mode, ref, root, targetPath,
     ...(displaced ? { displaced } : {}),
-    previousRecordSha256: rebindDigest(record), previousHead: record.head, head,
+    previousRecordSha256: rebindDigest(record), previousHead: record.head ?? null, head,
     protectedRef: record.base, protectedHead, baseSha: record.baseSha, remoteHead,
     refsSha256: refInventoryDigest(root), writePathsBefore: [...(record.writePaths ?? [])],
     writePathsAfter: writePaths, addedPaths: writePaths.filter(path => !(record.writePaths ?? []).includes(path)),
