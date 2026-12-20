@@ -128,7 +128,7 @@ async function cmdReleaseCommon(cwd, root, argv, policy, profile, once = false, 
     case 'complete-adlc': case 'complete': {
       if (flag(rest, 'apply')) return (await import('./agentic-os-completion-close.mjs')).runCoreCloseout({
         root, argv: rest, policy, profile, out, err,
-        integrate: () => cmdFinishAndReap(root, [`--ref=${option(rest, 'ref')}`], policy, profile),
+        integrate: revision => cmdFinishAndReap(root, [`--ref=${option(rest, 'ref')}`], policy, profile, revision),
       });
       const completeModule = await import('./agentic-os-release-common-complete.mjs');
       if (action === 'complete-adlc' || option(rest, 'worktrees') !== null) return completeModule.runProgressiveCompletion({
@@ -197,8 +197,8 @@ async function cmdReleaseCommon(cwd, root, argv, policy, profile, once = false, 
       return cmdReleaseCommonHelp();
   }
 }
-async function cmdFinishAndReap(root, argv, policy, profile) {
-  return cmdFinish(root, argv, policy, profile, true);
+async function cmdFinishAndReap(root, argv, policy, profile, fetchedRevision) {
+  return cmdFinish(root, argv, policy, profile, true, fetchedRevision);
 }
 async function cmdStatus(root, argv, profile, policy) {
   const device = assertDevice(option(argv, 'device') ?? deviceSegment());
@@ -245,7 +245,7 @@ async function cmdReap(root, argv, policy, profile, fetchedBaseSha = undefined) 
   if (survey.integrated.length > 0 || stale.length > 0) { out(''); out('classification only; authenticated retire(claim) and cleanup receipts remain required.'); }
   return 0;
 }
-async function cmdFinish(root, argv, policy, profile, includeReap = false) {
+async function cmdFinish(root, argv, policy, profile, includeReap = false, fetchedRevision = null) {
   requireCanonical(root, policy);
   const ref = option(argv, 'ref');
   if (!ref || !isLaneRef(ref)) {
@@ -264,8 +264,12 @@ async function cmdFinish(root, argv, policy, profile, includeReap = false) {
     return 1;
   }
   const { assertProfileCurrent } = await import('./agentic-os-auxiliary.mjs');
-  effectReceipt('fetch', gitFetch(remoteName(policy, root), root));
+  if (!fetchedRevision) effectReceipt('fetch', gitFetch(remoteName(policy, root), root));
   const baseSha = assertProfileCurrent(root, policy, profile);
+  if (fetchedRevision && baseSha !== fetchedRevision) {
+    err('blocked-protected-ref-race: protected revision changed after canonical sync');
+    return 1;
+  }
   if (!baseSha || !integrationProof(baseSha, laneHead, { cwd: root })) {
     err(`blocked-not-integrated: ${ref} is not exactly projected into ${policy.protectedRef}`);
     return 1;
