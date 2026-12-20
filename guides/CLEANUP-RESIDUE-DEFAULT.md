@@ -30,11 +30,10 @@ removal. Captured ignored bytes use the recoverable quarantine path; unresolved 
 mounted until recovery. A cleanup receipt proves only its recorded local cleanup and integration facts; it never
 proves provider authority, claim retirement, delivery, or full ADLC completion.
 
-For a clean integrated lane, canonical `main` may retain visible untracked files when their exact path, type,
+For a clean integrated lane or detached main snapshot, canonical `main` may retain visible untracked files when their exact path, type,
 mode, size, and content inventory is stable and within 1,024 entries and 16 MiB. The cleanup plan binds that
 inventory and apply rechecks it; the lane is quarantined while canonical files stay in place. Inventory drift,
-unsupported entries, or limit overflow blocks the operation. Detached snapshot cleanup still requires a clean
-canonical checkout.
+unsupported entries, or limit overflow blocks the operation. Tracked canonical edits block both operations.
 
 ## Operator cues
 

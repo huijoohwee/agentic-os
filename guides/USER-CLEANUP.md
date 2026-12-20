@@ -188,8 +188,9 @@ From the surviving canonical root, prepare an exact, short-lived plan:
 agentic-os cleanup plan --mode=local-snapshot --target=<absolute-worktree-path> --expected-head=<full-commit-sha>
 ```
 
-The plan requires clean canonical `main`, matching `origin/main`, a live advertisement, and a clean detached
-target at the supplied full SHA. That SHA must be an ancestor of current `main`; unrelated history is refused.
+The plan requires canonical `main` with clean tracked files, matching `origin/main`, a live advertisement,
+and a clean detached target at the supplied full SHA. Visible canonical drafts are inventoried within
+1,024 entries and 16 MiB. Apply rechecks their paths, modes, sizes and contents before quarantine. That SHA must be an ancestor of current `main`; unrelated history is refused.
 It binds both heads, profile, remote, target inventory, peers, shared refs and object-store inventory. Review
 the printed path, heads, inventory and expiry; stop all processes using the target.
 
