@@ -1,0 +1,117 @@
+/** Prepare one consumer pin change using protected upstream evidence. */
+import { execFileSync } from 'node:child_process';
+import { lstatSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
+import { resolve, relative, isAbsolute } from 'node:path';
+import { pathToFileURL } from 'node:url';
+
+const OWNER = 'huijoohwee/agentic-os';
+const SHA = /^[a-f0-9]{40}$/u;
+const ACTION = /(uses:\s*huijoohwee\/agentic-os\/\.github\/actions\/owner-reuse@)([a-f0-9]{40})(?=[\s#]|$)/gu;
+const ARCHIVE = `https://codeload.github.com/${OWNER}/tar.gz/`;
+const exactPin = spec => typeof spec === 'string' && (
+  [ARCHIVE, `github:${OWNER}#`].map(prefix => spec.startsWith(prefix) && spec.slice(prefix.length)).find(value => SHA.test(value || '')) || null
+);
+const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+const fail = message => { throw new Error(message); };
+
+export function planConsumerPin({ manifest, lock, workflows, projections = {}, catalog, blob, target }) {
+  if (!SHA.test(target)) fail('Expected a full upstream revision');
+  const current = exactPin(manifest.devDependencies?.['agentic-os']);
+  const installed = lock.packages?.['node_modules/agentic-os'];
+  if (!current || exactPin(lock.packages?.['']?.devDependencies?.['agentic-os']) !== current
+    || !installed?.integrity?.startsWith('sha512-') || !installed.resolved?.endsWith(current))
+    fail('Current package and lock pins must agree');
+  const actionPins = Object.values(workflows).flatMap(value => [...value.matchAll(ACTION)].map(match => match[2]));
+  if (actionPins.length < 1 || actionPins.some(value => value !== current)) fail('Current owner action pins must agree with the runtime');
+  if (current === target) return { changed: false, target };
+  const projected = Object.fromEntries(Object.entries(projections).map(([file, row]) => {
+    if (!row.pin) return [file, row];
+    const pin = catalog.pins[row.owner];
+    const owner = catalog.assets.find(asset => asset[0] === row.owner && asset[1] === row.source);
+    if (!SHA.test(pin ?? '') || !owner || blob(file) !== owner[2])
+      fail(`Refresh ${file} from its enrolled owner before the pin can advance`);
+    return [file, { ...row, pin }];
+  }));
+  return { changed: true, target, current, projected,
+    workflows: Object.fromEntries(Object.entries(workflows).map(([file, value]) => [
+      file, value.replace(ACTION, (_, prefix) => prefix + target),
+    ])),
+  };
+}
+
+function run(root, command, args) {
+  return execFileSync(command, args, { cwd: root, encoding: 'utf8', timeout: 120_000, maxBuffer: 4 * 1024 * 1024 }).trim();
+}
+
+function protectedRevision(root) {
+  const gh = (...args) => JSON.parse(run(root, 'gh', args));
+  const branch = gh('api', `repos/${OWNER}/branches/main`);
+  const revision = branch.commit?.sha;
+  if (!branch.protected || !SHA.test(revision ?? '')) fail('Owner main must be protected and resolve to an exact revision');
+  const runs = gh('run', 'list', '--repo', OWNER, '--commit', revision, '--branch', 'main', '--event', 'push',
+    '--workflow', 'ci.yml', '--limit', '1', '--json', 'databaseId,conclusion,headSha');
+  const runInfo = runs[0];
+  if (!runInfo?.databaseId || runInfo.headSha !== revision || runInfo.conclusion !== 'success')
+    fail('Latest protected owner revision does not have successful push CI');
+  const { jobs } = gh('run', 'view', String(runInfo.databaseId), '--repo', OWNER, '--json', 'jobs');
+  if (!['budgets', 'test'].every(name => jobs.some(job => job.name === name && job.conclusion === 'success')))
+    fail('Owner push CI lacks successful budgets and test jobs');
+  const content = gh('api', `repos/${OWNER}/contents/catalog/owner-reuse.json?ref=${revision}`).content;
+  return { target: revision, catalog: JSON.parse(Buffer.from(content, 'base64').toString('utf8')) };
+}
+
+export function promoteConsumerPin(root) {
+  root = realpathSync(root);
+  const pathFor = file => {
+    const path = resolve(root, file);
+    if (relative(root, path) !== file || !lstatSync(path).isFile() || realpathSync(path) !== path)
+      fail(`Expected a regular tracked consumer file: ${file}`);
+    return path;
+  };
+  const read = file => readFileSync(pathFor(file), 'utf8');
+  const git = (...args) => run(root, 'git', args);
+  if (git('status', '--porcelain=v1', '--untracked-files=all')) fail('Start from a clean consumer checkout');
+  const { target, catalog } = protectedRevision(root);
+  const manifest = JSON.parse(read('package.json')), lock = JSON.parse(read('package-lock.json'));
+  const files = git('ls-files', '--', '.github/workflows').split('\n').filter(file => /\.ya?ml$/u.test(file));
+  const workflows = Object.fromEntries(files.map(file => [file, read(file)]));
+  const projectionPath = '.agentic-os/owner-projections.json';
+  const projections = git('ls-files', '--', projectionPath) ? JSON.parse(read(projectionPath)) : {};
+  const candidate = planConsumerPin({ manifest, lock, workflows, projections, catalog, target, blob: file => {
+    const path = relative(root, resolve(root, file));
+    if (!path || isAbsolute(path) || path.startsWith('../') || path !== file) fail('Projection must be repository-relative');
+    return git('rev-parse', '--verify', 'HEAD:' + file);
+  } });
+  if (!candidate.changed) return candidate;
+  const plannedFiles = ['package.json', 'package-lock.json',
+    ...files.filter(file => candidate.workflows[file] !== workflows[file]),
+    ...(!same(projections, candidate.projected) ? [projectionPath] : [])];
+  const original = new Map(plannedFiles.map(file => [file, read(file)]));
+  try {
+    run(root, 'npm', ['install', '--package-lock-only', '--ignore-scripts', '--no-audit', '--no-fund',
+      '--save-dev', '--save-exact', ARCHIVE + target]);
+    const after = JSON.parse(read('package-lock.json'));
+    for (const key of new Set([...Object.keys(lock.packages), ...Object.keys(after.packages)])) {
+      if (key && key !== 'node_modules/agentic-os' && !same(lock.packages[key], after.packages[key]))
+        fail(`Unexpected lockfile change for ${key}`);
+    }
+    if (exactPin(JSON.parse(read('package.json')).devDependencies?.['agentic-os']) !== target
+      || exactPin(after.packages['']?.devDependencies?.['agentic-os']) !== target
+      || after.packages['node_modules/agentic-os']?.resolved !== ARCHIVE + target
+      || !after.packages['node_modules/agentic-os']?.integrity?.startsWith('sha512-'))
+      fail('Prepared package and lock pins disagree with the selected release');
+    for (const file of plannedFiles.slice(2)) {
+      const value = file === projectionPath ? JSON.stringify(candidate.projected, null, 2) + '\n' : candidate.workflows[file];
+      writeFileSync(pathFor(file), value);
+    }
+  } catch (error) {
+    for (const [file, value] of original) if (read(file) !== value) writeFileSync(pathFor(file), value);
+    throw error;
+  }
+  return { changed: true, target, prior: candidate.current };
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
+  if (process.argv.length !== 3) fail('Usage: node scripts/promote-consumer-pin.mjs <consumer-root>');
+  console.log(JSON.stringify(promoteConsumerPin(resolve(process.argv[2]))));
+}

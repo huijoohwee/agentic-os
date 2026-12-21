@@ -20,6 +20,23 @@ Pin the shared action to its exact reviewed AOS commit. Install the lifecycle ru
 
 This is an exact compatibility check, not a network lookup for the newest upstream commit. Consumers advance to a newer runtime through the paired, reviewed pin refresh above.
 
+## Automated consumer pin preparation
+
+From a clean registered consumer lane, run the shared owner tool:
+
+```sh
+node <reviewed-agentic-os-checkout>/scripts/promote-consumer-pin.mjs <consumer-lane>
+```
+
+The tool selects the exact protected owner release with successful push CI and prepares matching package,
+lockfile and owner-action pins. An enrolled projection can advance its metadata when its bytes already match
+the owner catalog. Otherwise regenerate it through its owner before retrying. Consumers with additional
+native pin bindings, such as Graph's runtime docs contract, keep their existing promotion workflow.
+
+Schedule the tool through an existing trusted consumer workflow or local runner. Publish through the consumer's
+review path and use auto-merge only under its protected checks and existing grants. This tool prepares the
+diff on disk. It grants no provider write, merge, or deployment authority.
+
 ## Default Dev release
 
 1. Check the published PR head against the current protected base. Wait for all required checks and reviews to pass.
