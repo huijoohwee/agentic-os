@@ -174,9 +174,13 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   if (mode === 'fleet') {
     if (mainRevision(root, owner) !== process.env.GITHUB_SHA) throw new Error('Fleet workflow must run on exact protected main');
     const { target } = protectedRevision(root);
-    if (name) requireTarget(name);
-    const names = name ? [name] : fleetPinTargets(JSON.parse(readFileSync(fleet)));
-    output({ revision: target, repositories: JSON.stringify(names) });
+    const enrolled = String(process.env.AOS_FLEET_PIN_REPOSITORIES ?? '').split(/[,\s]+/u).filter(Boolean);
+    if (!enrolled.length || new Set(enrolled).size !== enrolled.length) {
+      throw new Error('Publisher requires a nonempty, unique list of enrolled repositories');
+    }
+    for (const repository of enrolled) requireTarget(repository);
+    if (name && !enrolled.includes(name)) throw new Error('Requested repository is outside the App enrollment');
+    output({ revision: target, repositories: JSON.stringify(name ? [name] : enrolled) });
   } else if (mode === 'prepare') {
     const result = prepareConsumer(root, name, args[0]);
     output(result);

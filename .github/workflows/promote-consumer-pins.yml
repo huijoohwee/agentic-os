@@ -42,6 +42,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           CONSUMER: ${{ inputs.repository }}
+          AOS_FLEET_PIN_REPOSITORIES: ${{ vars.AOS_FLEET_PIN_REPOSITORIES }}
         run: node scripts/publish-consumer-pin.mjs fleet "$CONSUMER"
 
   promote:

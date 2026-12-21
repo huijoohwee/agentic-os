@@ -39,7 +39,8 @@ repository. The publisher matches the consumer's protected check names to its re
 reuses one exact candidate. It retains branches when it closes an untouched superseded candidate.
 
 Configure the private publisher with `AOS_FLEET_PIN_APP_CLIENT_ID` and `AOS_FLEET_PIN_APP_PRIVATE_KEY` on Agentic OS.
-Use selected installation repositories, and grant Contents, Pull requests, and Workflows write access.
+Use selected installation repositories, list the same repositories in `AOS_FLEET_PIN_REPOSITORIES`,
+and grant Contents, Pull requests, and Workflows write access.
 Enable squash and auto-merge on each admitted repository. Provider check and review requirements remain in force.
 The fleet publisher defers to repositories that own a native pin workflow.
 
