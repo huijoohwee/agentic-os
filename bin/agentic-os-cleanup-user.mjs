@@ -13,7 +13,7 @@ import { privateDirectoryIdentity, legacyPrivateDirectoryIdentity, assertPrivate
   tightenLegacyPrivateDirectory } from '../src/file-integrity.mjs';
 import { inferMergedReviewWorkflow, observeMergedReview, reviewOptions, refuse } from './agentic-os-cleanup-review.mjs';
 import { option } from './agentic-os-argv.mjs';
-import { RECOVERY_MODE, RECOVERY_LIMITS, SCHEMA, MODE, NO_CI_MODE, recoveryPolicy, recoveryIntegration,
+import { RECOVERY_MODE, RECOVERY_LIMITS, SCHEMA, MODE, NO_CI_MODE, recoveryPolicy, recoveryIntegration, observeCanonicalUntrackedInventory,
   SNAPSHOT_CLEANUP_SCHEMA, INTEGRATED_CLEANUP_SCHEMA, ARCHIVE_CLEANUP_SCHEMA, planLocalWorktreeCleanup, applyLocalWorktreeCleanup,
   validateUserCleanupPlan, prepareCurrentIntegrationReview, cleanupEligibility as eligibility, withCleanupLock as locked, planFields as fields } from './agentic-os-cleanup-recovery.mjs';
 import { classifyLaneChangeClass, SUPPORTED_CHANGE_CLASSES, successorIntegrationProof,
@@ -43,7 +43,7 @@ function resolveChangeClass(declared, observed) {
     refuse('change-class-mismatch', `declared --change-class=docs-only but observed ${observed}`);
   return { declared, observed, fastPath };
 }
-function policy(root, mode = MODE, { changeClass = undefined } = {}) {
+function policy(root, mode = MODE, { changeClass, successor } = {}) {
   if (realpathSync(repoRoot(root)) !== root || read(root, ['symbolic-ref', '--quiet', 'HEAD']) !== 'refs/heads/main')
     refuse('canonical-controller');
   const enrollment = mode === RECOVERY_MODE ? 'quarantine-recovery' : mode === NO_CI_MODE ? 'quarantine-no-ci' : 'quarantine';
@@ -60,21 +60,23 @@ function policy(root, mode = MODE, { changeClass = undefined } = {}) {
   const match = remoteUrl.match(/^(?:https:\/\/github\.com\/|git@github\.com:)([A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+?)(?:\.git)?$/u);
   if (!match || match[1].split('/').some(s => s === '.' || s === '..')) refuse('remote-identity');
   const canonical = read(root, ['rev-parse', '--verify', 'refs/heads/main^{commit}']);
+  const drafts = mode === RECOVERY_MODE && successor ? observeCanonicalUntrackedInventory(root) : null;
   if (read(root, ['rev-parse', '--verify', 'HEAD']) !== canonical
     || read(root, ['rev-parse', '--verify', 'refs/remotes/origin/main']) !== canonical
-    || read(root, ['status', '--porcelain', '--untracked-files=all'])) refuse('canonical-not-clean');
+    || drafts && (drafts.headRevision !== canonical || drafts.branch !== 'main')
+    || read(root, ['status', '--porcelain', drafts ? '--untracked-files=no' : '--untracked-files=all'])) refuse('canonical-not-clean');
   const noCIProfile = profiledNoCI ? recoveryPolicy(root, match[1], { requireChecks: false }) : null;
   if (noCIProfile?.requiredChecks.length) refuse('profile-checks-required');
   return { root, repository: match[1], remoteUrl, canonical, localRef: 'refs/heads/main',
-    mode, enrollment: mode === MODE ? KEY : `${KEY}=${enrollment}`,
+    ...(drafts?.entries ? { canonicalUntrackedInventory: drafts } : {}), mode, enrollment: mode === MODE ? KEY : `${KEY}=${enrollment}`,
     ...(mode === RECOVERY_MODE ? recoveryPolicy(root, match[1]) : noCIProfile ?? {}),
     selectedEffects: ['remove-clean-projection', 'remove-clean-registration'] };
 }
 function resolvePolicy(root, mode, resolver = null, options = {}) {
   return typeof resolver === 'function' ? resolver(root, mode, options) : policy(root, mode, options);
 }
-function observePolicy(mechanics, root, resolver = null, changeClass = undefined) {
-  const current = resolvePolicy(root, mechanics.mode, resolver, { changeClass });
+function observePolicy(mechanics, root, resolver, options) {
+  const current = resolvePolicy(root, mechanics.mode, resolver, options);
   if (governanceDigest(current) !== mechanics.profileDigest || current.canonical !== mechanics.expectedCanonicalRevision
     || `github.com/${current.repository}` !== mechanics.repository) refuse('local-policy-drift');
   return { root, canonicalRevision: current.canonical,
@@ -194,7 +196,7 @@ export function planUserCleanup({ cwd = process.cwd(), target, pr, requiredCheck
       || JSON.stringify([...new Set(requiredChecks)].sort()) !== JSON.stringify(requiredChecks)) refuse('review-options');
   } else reviewOptions({ repository: 'placeholder/repository', pr, requiredChecks, workflow, mode, historicalCheckGap });
   return locked(root, () => {
-    const current = resolvePolicy(root, mode, policyResolver, { changeClass }), targetPath = realpathSync(target);
+    const policyOptions = { changeClass, successor }, current = resolvePolicy(root, mode, policyResolver, policyOptions), targetPath = realpathSync(target);
     refuseUnknownLaneBytes(targetPath, root, { recovery });
     if (recovery && current.requiredChecks.some(name => !requiredChecks.includes(name))) refuse('profile-checks-missing');
     if (currentIntegrationRecord && !same(requiredChecks, [...current.requiredChecks].sort())) refuse('profile-checks-missing');
@@ -232,7 +234,7 @@ export function planUserCleanup({ cwd = process.cwd(), target, pr, requiredCheck
     mergedState(plan, options, boundIntegration ?? review);
     plan.observation = observeWorktreeCleanupTarget(mechanics(plan), { cwd: root,
       observePolicy: (configured, configuredRoot) => observePolicy(configured, configuredRoot,
-        policyResolver, changeClassInfo.fastPath ? changeClassInfo.declared : undefined) });
+        policyResolver, policyOptions) });
     plan.planDigest = governanceDigest(plan);
     return validatePlan(plan);
   });
@@ -272,11 +274,12 @@ export function applyUserCleanup(input, { cwd = process.cwd(), authorization, st
   return locked(root, () => {
     refuseUnknownLaneBytes(plan.targetPath, root, { recovery: plan.mode === RECOVERY_MODE });
     const m = mechanics(plan), eligible = eligibility(plan);
-    const changeClass = plan.changeClass?.fastPath === true ? plan.changeClass.declared : undefined; observePolicy(m, root, policyResolver, changeClass); mergedState(plan, options);
-    if (plan.mode === RECOVERY_MODE && (!same(resolvePolicy(root, plan.mode, policyResolver), plan.recoveryPolicy)
+    const policyOptions = { changeClass: plan.changeClass?.declared, successor: plan.successor };
+    observePolicy(m, root, policyResolver, policyOptions); mergedState(plan, options);
+    if (plan.mode === RECOVERY_MODE && (!same(resolvePolicy(root, plan.mode, policyResolver, policyOptions), plan.recoveryPolicy)
       || plan.recoveryPolicy.requiredChecks.some(name => !plan.requiredChecks.includes(name)))) refuse('recovery-policy-drift');
     const configuredObservePolicy = (configured, configuredRoot) =>
-      observePolicy(configured, configuredRoot, policyResolver, changeClass);
+      observePolicy(configured, configuredRoot, policyResolver, policyOptions);
     let applied = classifyExistingWorktreeQuarantine(m, eligible, {
       cwd: root, observePolicy: configuredObservePolicy,
     }), removalIntegration = null, providerReview = null, removedClean = false, cleanRemovalObservation = null;
@@ -288,7 +291,7 @@ export function applyUserCleanup(input, { cwd = process.cwd(), authorization, st
       });
       if (!same(before, plan.observation)) refuse('observation-drift');
       try {
-        const authorizeEffects = () => { const time = now(); if (time < plan.issuedAt || time >= plan.expiresAt) refuse('expired'); observePolicy(m, root, policyResolver, changeClass); return new Date(time).toISOString(); };
+        const authorizeEffects = () => { const time = now(); if (time < plan.issuedAt || time >= plan.expiresAt) refuse('expired'); observePolicy(m, root, policyResolver, policyOptions); return new Date(time).toISOString(); };
         const lane = plan.branch ? get(plan.branch, root) : null, current = plan.currentIntegration?.record ?? lane,
           reviewBound = plan.currentIntegration || plan.review?.branch === plan.branch && plan.review?.head === plan.head && plan.review?.pr === plan.pr
             && plan.review?.checks?.length === plan.requiredChecks.length && plan.review.checks.every((check, index) => check?.name === plan.requiredChecks[index] && check.conclusion === 'success'),

@@ -155,7 +155,7 @@ export function prepareCurrentIntegrationReview({ root, targetPath, canonical, r
 }
 const snapshotRead = (cwd, args, options = {}) => observeGit(args, { cwd, maxBuffer: 65536, ...options });
 const SNAPSHOT_TTL = 900_000;
-function observeCanonicalUntrackedInventory(root) {
+export function observeCanonicalUntrackedInventory(root) {
   const capture = () => {
     const headRevision = headSha('HEAD', root), branch = currentBranch(root), paths = decodeNulFields(observeGit(
       ['ls-files', '--others', '--exclude-standard', '-z'], { cwd: root, binary: true, maxBuffer: 64 * 1024 * 1024 }));
