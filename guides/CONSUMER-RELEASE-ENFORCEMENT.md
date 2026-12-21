@@ -30,8 +30,8 @@ node <reviewed-agentic-os-checkout>/scripts/promote-consumer-pin.mjs <consumer-l
 
 The tool selects the exact protected owner release with successful push CI and prepares matching package,
 lockfile and owner-action pins. An enrolled projection can advance its metadata when its bytes already match
-the owner catalog. Otherwise regenerate it through its owner before retrying. Consumers with additional
-native pin bindings, such as Graph's runtime docs contract, keep their existing promotion workflow.
+the owner catalog. Otherwise regenerate it through its owner before retrying. Graph's preparation
+adapter advances its runtime docs, authority, and CI bindings together with its package pin.
 
 The protected Agentic OS fleet workflow reads the active repository registry and checks the owner push
 before selecting a pin. It prepares each candidate before minting an installation token limited to that
@@ -43,6 +43,8 @@ Use selected installation repositories, list the same repositories in `AOS_FLEET
 and grant Contents, Pull requests, and Workflows write access.
 Enable squash and auto-merge on each admitted repository. Provider check and review requirements remain in force.
 The fleet publisher defers to repositories that own a native pin workflow.
+Graph uses the fleet publisher as its sole publisher. Add Graph to the repository list after
+its local schedule is retired, then verify a Graph-only run of the fleet workflow.
 
 ## Default Dev release
 

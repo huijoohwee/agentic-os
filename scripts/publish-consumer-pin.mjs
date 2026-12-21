@@ -14,7 +14,6 @@ const branchPattern = /^agent\/pin-([a-f0-9]{12})-([a-f0-9]{12})\/agentic-os-pin
 const scope = 'agentic-os-pin';
 const policyPath = '.agentic-os.json';
 const localPublishers = new Set([
-  '.github/workflows/promote-agentic-canvas-os.yml',
   '.github/workflows/promote-agentic-os.yml',
 ]);
 
@@ -30,7 +29,7 @@ function api(root, ...args) {
 
 export function fleetPinTargets(registry) {
   return registry.repositories.map(({ id }) => id.match(/^github\.com\/huijoohwee\/([a-z0-9][a-z0-9.-]*)$/u)?.[1])
-    .filter(name => name && name !== 'agentic-os' && name !== 'agentic-graph');
+    .filter(name => name && name !== 'agentic-os');
 }
 
 function requireTarget(name) {
@@ -107,8 +106,37 @@ export function prepareConsumer(root, name, revision, projectSheets = false) {
   }
   const base = git('rev-parse', 'HEAD');
   if (!sha.test(base) || mainRevision(root, repository) !== base
-    || git('remote', 'get-url', 'origin').toLowerCase() !== `https://github.com/${repository}`) {
+    || git('remote', 'get-url', 'origin').toLowerCase().replace(/\.git$/u, '') !== `https://github.com/${repository}`) {
     throw new Error('Consumer checkout does not match current protected main');
+  }
+  if (name === 'agentic-graph') {
+    const prepared = JSON.parse(command(root, 'node', 'scripts/promote-agentic-canvas-os-revision.mjs',
+      '--prepare-central', revision));
+    const expected = [
+      '.github/workflows/adlc-authority.yml',
+      '.github/workflows/integration.yml',
+      'docs/documents/agentic-graph-adlc-authority-enrollment-prd-tad-adr-mvp-gtm.md',
+      'docs/runtime-readiness-contract.md',
+      'package-lock.json',
+      'package.json',
+    ].sort();
+    if (prepared.target !== revision || prepared.base !== base) {
+      throw new Error('Graph adapter returned a different target or base');
+    }
+    if (prepared.changed === false && prepared.status === 'current') return prepared;
+    if (prepared.changed !== true
+      || !Array.isArray(prepared.files) || JSON.stringify([...prepared.files].sort()) !== JSON.stringify(expected)) {
+      throw new Error('Graph adapter returned a different reserved file set');
+    }
+    git('add', '--all', '--', ...expected);
+    if (git('diff', '--name-only') || git('ls-files', '--others', '--exclude-standard')) {
+      throw new Error('Unexpected unstaged changes after preparing Graph pin');
+    }
+    if (JSON.stringify(git('diff', '--cached', '--name-only').split('\n').sort()) !== JSON.stringify(expected)) {
+      throw new Error('Graph staged paths differ from the reserved pin projection');
+    }
+    git('diff', '--cached', '--check');
+    return { changed: true, target: revision, base, tree: git('write-tree') };
   }
   const paths = git('ls-files').split('\n');
   if (paths.some(file => localPublishers.has(file))) return { changed: false, status: 'native-publisher' };
@@ -227,7 +255,8 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     }
     for (const repository of enrolled) requireTarget(repository);
     if (name && !enrolled.includes(name)) throw new Error('Requested repository is outside the App enrollment');
-    output({ revision: target, repositories: JSON.stringify(name ? [name] : enrolled) });
+    const repositories = name ? [name] : enrolled;
+    output({ revision: target, repositories: JSON.stringify(repositories) });
   } else if (mode === 'project-sheets') {
     const result = prepareConsumer(root, 'agentic-sheets', name, true);
     output(result);
