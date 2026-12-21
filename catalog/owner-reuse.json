@@ -21,7 +21,7 @@
     "singabldr": "b0f9795faecd2a4c230430d064cd0cf708dbdc35e6147210d165cf67406fa422"
   },
   "pins": {
-    "agentic-os": "cbf17d519537aaf492b1da204849c42f211e23b1",
+    "agentic-os": "c483321502bbe993a9453d27baa1407455a8bc19",
     "agentic-gateway": "faab27a5bae87e72faaa2165e4804fb0a22e7e23",
     "agentic-design-system": "610b94ffc665237f79a18f403ec98eaec4a4fbf5",
     "agentic-sheets": "57d7baf9bd0b7fd08833c19dedbf9aeaca7f683b",
@@ -578,16 +578,16 @@
     ["huijoohwee.github.io","schema/agentic-rag/video-generation-widget.jsonld","a63015f242d4fc77285a7fe50ad7f5c77c16d3a2"],
     ["huijoohwee.github.io","schema/agentic-rag/workflow.jsonld","210a768699c1a3e01c9b536159ccac20401c2920"],
     ["huijoohwee.github.io","schema/agentic-rag/youtube.jsonld","a713a4b621e274a7a7c691db4b2630c91968740f"],
-    ["agentic-os","catalog/dictionaries/DICTIONARY-COMMAND.md","4e79a4e18203dc68a77390dce6050d62679f8215"],
+    ["agentic-os","catalog/dictionaries/DICTIONARY-COMMAND.md","b98db7d61bc16aa177a100f15f77955381da6f8c","4e79a4e18203dc68a77390dce6050d62679f8215"],
     ["agentic-os","catalog/dictionaries/DICTIONARY-SEMANTIC.md","17304d637e373569d12389583104970b47b648a5"],
     ["agentic-os","catalog/dictionaries/DICTIONARY-BINDING.md","6ee10c8d8e2450d7d36695fb06734388173a7684"],
-    ["agentic-os","catalog/invocation.json","1e05f9d8d685cabd4633742ac88cfb8b4c96d32d"],
+    ["agentic-os","catalog/invocation.json","824461d9f7021f28ccacdfaefc343154aaaedc7e","1e05f9d8d685cabd4633742ac88cfb8b4c96d32d"],
     ["agentic-os","skills/canvas/SKILL.md","fa3b3a7b7d55990b8445bab274de1a3b779a018a"],
     ["agentic-os","skills/customizations/SKILL.md","1d584f65d9a66827b26401d86820952b084c92e6"],
     ["agentic-os","skills/esp-idf/SKILL.md","d9b9687fa6cc09744261817a33559cf5b4741043"],
     ["agentic-os","skills/orchestration/SKILL.md","ea6115a738712e6e62b72e3f4743a4f1766fcf0b"],
-    ["agentic-os","skills/software-forensics/SKILL.md","e41f81ea70bedc468615be14bc0a0880561be4c0"],
+    ["agentic-os","skills/software-forensics/SKILL.md","ad93a6443db8986b5e2426b8d8a930b6a31cffc1","e41f81ea70bedc468615be14bc0a0880561be4c0"],
     ["agentic-os","skills/trading/SKILL.md","6305cffb4080b6b547d838a3cb986807c8ceaf28"],
-    ["agentic-os","runtime/planning/coordination-scheduler-report.v1.schema.json","c2dbd2260269bf31f6bb8395e977ec9c3cf7d4a2"]
+    ["agentic-os","runtime/planning/coordination-scheduler-report.v1.schema.json","b8f1861dda4680311949f0695233a4807cb50294","c2dbd2260269bf31f6bb8395e977ec9c3cf7d4a2"]
   ]
 }
