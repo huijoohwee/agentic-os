@@ -39,6 +39,13 @@ test('drift in owner bytes and runtime-action parity blocks promotion', () => {
   assert.deepEqual(planConsumerPin({ ...fixture(), target: current }), { changed: false, target: current });
 });
 
+test('owner source pin follows the runtime while preserving other owner pins and formatting', () => {
+  const sourcePins = '{\n  "agentic-os": "' + current + '",\n  "agentic-base": "' + current + '"\n}\n';
+  const input = { ...fixture(), sourcePins };
+  assert.equal(planConsumerPin(input).sourcePinText, sourcePins.replace(current, target));
+  assert.throws(() => planConsumerPin({ ...input, sourcePins: sourcePins.replace(current, pin) }), /Source owner pin must agree/u);
+});
+
 test('fleet repair accepts only a proven ancestor for each older binding', () => {
   const input = fixture();
   input.workflows[workflow] = input.workflows[workflow].replace(current, pin);
