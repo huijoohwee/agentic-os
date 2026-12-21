@@ -429,7 +429,7 @@ test('fleet-workflow-contract binds START and ADLC to the registered authority',
   assert.deepEqual(actual.repositories.find(row => row.id === 'github.com/huijoohwee/agentic-skills'),
     { id: 'github.com/huijoohwee/agentic-skills', directory: 'agentic-skills', role: 'source', planningRoots: [] });
   const { devReleaseRepositories } = await import('../lib/dev-release.mjs');
-  assert.deepEqual(devReleaseRepositories().sort(), actual.repositories.map(r => r.id).sort());
+  assert.deepEqual(devReleaseRepositories().sort(), [...actual.repositories.map(r => r.id), 'github.com/huijoohwee/msme-launch'].sort());
   // The owner-reuse catalog also records audited consumer baselines outside the source fleet.
   assert.deepEqual(Object.keys(JSON.parse(read('catalog/owner-reuse.json')).baselines).sort(),
     [...actual.repositories.map(r => r.directory), 'singabldr', 'dy-tt', 'msme-launch'].sort());

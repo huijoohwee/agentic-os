@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, writeFileSync, readFileSync, rmSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { join } from 'node:path';
+import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
@@ -286,4 +287,45 @@ test('an unavailable preview or an unexpected merged head blocks Dev readiness',
   await assert.rejects(verifyDevRelease(args, { read: provider(), readGit,
     preview: async () => { throw Error('stale preview'); } }), /stale preview/);
   await assert.rejects(verifyDevRelease(args, { read: provider(r => { if (r.merged) r.head.sha = revision; }), readGit }), /identity/);
+});
+
+
+test('MSME END verifies the canonical dev entry and rejects an occupied port or stale revision', async t => {
+  const cwd = mkdtempSync(join(tmpdir(), 'msme-dev-release-'));
+  t.after(() => rmSync(cwd, { recursive: true, force: true }));
+  const consumer = 'huijoohwee/msme-launch';
+  const read = provider(result => {
+    if (result.merged) result.base.repo.full_name = consumer;
+    if (result.workflow_runs) Object.assign(result.workflow_runs[0], {
+      repository: { full_name: consumer }, path: '.github/workflows/checks.yml',
+      html_url: url.replace(repository, consumer),
+    });
+  });
+  writeFileSync(join(cwd, 'package.json'), JSON.stringify({ scripts: { dev: 'node dev.mjs' } }));
+  const entry = `import { createServer } from 'node:http';
+import { realpathSync } from 'node:fs';
+if (realpathSync(process.env.AGENTIC_OS_DEV_ROOT) !== realpathSync(process.cwd())) process.exit(1);
+const headers = { 'X-Agentic-Dev-Revision': REVISION, 'X-Agentic-Review-Instance': process.env.AGENTIC_OS_REVIEW_INSTANCE };
+createServer((_request, response) => response.writeHead(200, headers).end()).listen(Number(process.env.PORT), '127.0.0.1');`;
+  writeFileSync(join(cwd, 'dev.mjs'), entry.replace('REVISION,', 'process.env.AGENTIC_OS_DEV_REVISION,'));
+  const occupied = createServer();
+  await new Promise((resolve, reject) => occupied.once('error', reject).listen(0, '127.0.0.1', resolve));
+  const port = String(occupied.address().port);
+  const original = process.env.PORT;
+  process.env.PORT = port;
+  t.after(() => {
+    if (original === undefined) delete process.env.PORT;
+    else process.env.PORT = original;
+    if (occupied.listening) occupied.close();
+  });
+  const verify = () => verifyDevRelease({ ...args, repository: consumer, cwd }, { read, readGit });
+  await assert.rejects(verify, /is occupied/);
+  await new Promise(resolve => occupied.close(resolve));
+  assert.equal((await verify()).port, 'http://127.0.0.1:' + port + '/');
+  writeFileSync(join(cwd, 'dev.mjs'), entry.replace('REVISION,', JSON.stringify(expectedHead) + ','));
+  // Use a different free port while the previous npm process group is shutting down.
+  await new Promise((resolve, reject) => occupied.once('error', reject).listen(0, '127.0.0.1', resolve));
+  process.env.PORT = String(occupied.address().port);
+  await new Promise(resolve => occupied.close(resolve));
+  await assert.rejects(verify, /did not serve the started instance/);
 });
