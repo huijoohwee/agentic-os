@@ -43,7 +43,7 @@ function run(root, command, args) {
   return execFileSync(command, args, { cwd: root, encoding: 'utf8', timeout: 120_000, maxBuffer: 4 * 1024 * 1024 }).trim();
 }
 
-function protectedRevision(root) {
+export function protectedRevision(root) {
   const gh = (...args) => JSON.parse(run(root, 'gh', args));
   const branch = gh('api', `repos/${OWNER}/branches/main`);
   const revision = branch.commit?.sha;
@@ -60,7 +60,7 @@ function protectedRevision(root) {
   return { target: revision, catalog: JSON.parse(Buffer.from(content, 'base64').toString('utf8')) };
 }
 
-export function promoteConsumerPin(root) {
+export function promoteConsumerPin(root, release = null) {
   root = realpathSync(root);
   const pathFor = file => {
     const path = resolve(root, file);
@@ -71,7 +71,7 @@ export function promoteConsumerPin(root) {
   const read = file => readFileSync(pathFor(file), 'utf8');
   const git = (...args) => run(root, 'git', args);
   if (git('status', '--porcelain=v1', '--untracked-files=all')) fail('Start from a clean consumer checkout');
-  const { target, catalog } = protectedRevision(root);
+  const { target, catalog } = release ?? protectedRevision(root);
   const manifest = JSON.parse(read('package.json')), lock = JSON.parse(read('package-lock.json'));
   const files = git('ls-files', '--', '.github/workflows').split('\n').filter(file => /\.ya?ml$/u.test(file));
   const workflows = Object.fromEntries(files.map(file => [file, read(file)]));
@@ -108,7 +108,7 @@ export function promoteConsumerPin(root) {
     for (const [file, value] of original) if (read(file) !== value) writeFileSync(pathFor(file), value);
     throw error;
   }
-  return { changed: true, target, prior: candidate.current };
+  return { changed: true, target, prior: candidate.current, files: plannedFiles };
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {

@@ -29,3 +29,29 @@ test('drift in owner bytes and runtime-action parity blocks promotion', () => {
   assert.throws(() => planConsumerPin(broken), /action pins must agree/u);
   assert.deepEqual(planConsumerPin({ ...fixture(), target: current }), { changed: false, target: current });
 });
+
+test('fleet targets come from the active registry and leave Graph and OS with their existing owners', async () => {
+  const { fleetPinTargets } = await import('../scripts/publish-consumer-pin.mjs');
+  assert.deepEqual(fleetPinTargets({ repositories: [
+    { id: 'github.com/another-owner/agentic-base' },
+    { id: 'github.com/huijoohwee/agentic-os' },
+    { id: 'github.com/huijoohwee/agentic-graph' },
+    { id: 'github.com/huijoohwee/agentic-base' },
+  ], historical: [{ id: 'github.com/huijoohwee/retired' }] }), ['agentic-base']);
+});
+
+test('fleet publisher refuses duplicate, forked and human candidates', async () => {
+  const { findPublisherCandidate } = await import('../scripts/publish-consumer-pin.mjs');
+  const repository = 'huijoohwee/agentic-base', app = 'agentic-os-pin';
+  const candidate = {
+    number: 1,
+    user: { login: app + '[bot]' },
+    head: { ref: 'agent/pin-bbbbbbbbbbbb-aaaaaaaaaaaa/agentic-os-pin', sha: target, repo: { full_name: repository } },
+    base: { ref: 'main' },
+  };
+  assert.equal(findPublisherCandidate([], repository, app), null);
+  assert.equal(findPublisherCandidate([candidate], repository, app), candidate);
+  assert.throws(() => findPublisherCandidate([candidate, { ...candidate, number: 2 }], repository, app), /More than one open/u);
+  assert.throws(() => findPublisherCandidate([{ ...candidate, user: { login: 'human' } }], repository, app), /another publisher/u);
+  assert.throws(() => findPublisherCandidate([{ ...candidate, head: { ...candidate.head, repo: { full_name: 'fork/agentic-base' } } }], repository, app), /another publisher/u);
+});

@@ -1,0 +1,97 @@
+name: Promote Agentic OS consumer pins
+
+on:
+  schedule:
+    - cron: '43 4 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: promote-agentic-os-consumer-pins
+  cancel-in-progress: false
+
+jobs:
+  fleet:
+    if: github.repository == 'huijoohwee/agentic-os' && github.ref == 'refs/heads/main' && vars.AOS_FLEET_PIN_APP_CLIENT_ID != ''
+    runs-on: ubuntu-slim
+    timeout-minutes: 5
+    outputs:
+      repositories: ${{ steps.registry.outputs.repositories }}
+      revision: ${{ steps.registry.outputs.revision }}
+    steps:
+      - name: Check public runner eligibility
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: test "$(gh api "repos/$GITHUB_REPOSITORY" --jq .visibility)" = public
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: 22
+      - name: Select protected owner revision and registered consumers
+        id: registry
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/publish-consumer-pin.mjs fleet
+
+  promote:
+    needs: fleet
+    runs-on: ubuntu-slim
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        repository: ${{ fromJSON(needs.fleet.outputs.repositories) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.fleet.outputs.revision }}
+          fetch-depth: 0
+          path: owner
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: huijoohwee/${{ matrix.repository }}
+          ref: main
+          fetch-depth: 0
+          path: consumer
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: 22
+      - name: Prepare the exact pin before granting publication access
+        id: candidate
+        working-directory: consumer
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CONSUMER: ${{ matrix.repository }}
+          REVISION: ${{ needs.fleet.outputs.revision }}
+        run: node ../owner/scripts/publish-consumer-pin.mjs prepare "$CONSUMER" "$REVISION"
+      - name: Mint one repository-scoped installation token
+        if: steps.candidate.outputs.changed == 'true'
+        id: publisher
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+        with:
+          client-id: ${{ vars.AOS_FLEET_PIN_APP_CLIENT_ID }}
+          private-key: ${{ secrets.AOS_FLEET_PIN_APP_PRIVATE_KEY }}
+          owner: huijoohwee
+          repositories: ${{ matrix.repository }}
+          permission-contents: write
+          permission-pull-requests: write
+          permission-workflows: write
+      - name: Publish and arm protected auto-merge for one candidate
+        if: steps.candidate.outputs.changed == 'true'
+        working-directory: consumer
+        env:
+          GH_TOKEN: ${{ steps.publisher.outputs.token }}
+          APP: ${{ steps.publisher.outputs.app-slug }}
+          CONSUMER: ${{ matrix.repository }}
+          REVISION: ${{ steps.candidate.outputs.target }}
+          BASE: ${{ steps.candidate.outputs.base }}
+          TREE: ${{ steps.candidate.outputs.tree }}
+        run: node ../owner/scripts/publish-consumer-pin.mjs publish "$CONSUMER" "$APP" "$REVISION" "$BASE" "$TREE"
