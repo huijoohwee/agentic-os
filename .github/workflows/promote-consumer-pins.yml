@@ -45,8 +45,42 @@ jobs:
           AOS_FLEET_PIN_REPOSITORIES: ${{ vars.AOS_FLEET_PIN_REPOSITORIES }}
         run: node scripts/publish-consumer-pin.mjs fleet "$CONSUMER"
 
-  promote:
+  sheets-projection:
     needs: fleet
+    if: contains(fromJSON(needs.fleet.outputs.repositories), 'agentic-sheets')
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    outputs:
+      base: ${{ steps.project.outputs.base }}
+      patch: ${{ steps.project.outputs.patch }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.fleet.outputs.revision }}
+          fetch-depth: 0
+          path: owner
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: huijoohwee/agentic-sheets
+          ref: main
+          fetch-depth: 0
+          path: consumer
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: 22
+      - name: Generate Sheets artifacts without an installation token
+        id: project
+        working-directory: consumer
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REVISION: ${{ needs.fleet.outputs.revision }}
+        run: node ../owner/scripts/publish-consumer-pin.mjs project-sheets "$REVISION"
+
+  promote:
+    needs: [fleet, sheets-projection]
+    if: always() && needs.fleet.result == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 12
     strategy:
@@ -78,6 +112,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           CONSUMER: ${{ matrix.repository }}
           REVISION: ${{ needs.fleet.outputs.revision }}
+          AOS_SHEETS_PATCH: ${{ matrix.repository == 'agentic-sheets' && needs.sheets-projection.outputs.patch || '' }}
+          AOS_SHEETS_PATCH_BASE: ${{ matrix.repository == 'agentic-sheets' && needs.sheets-projection.outputs.base || '' }}
         run: node ../owner/scripts/publish-consumer-pin.mjs prepare "$CONSUMER" "$REVISION"
       - name: Mint one repository-scoped installation token
         if: steps.candidate.outputs.changed == 'true'
