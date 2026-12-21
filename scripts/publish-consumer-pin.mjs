@@ -70,6 +70,16 @@ function output(values) {
   }
 }
 
+function proveOwnerAncestor(root, prior, revision) {
+  try {
+    command(root, 'git', 'merge-base', '--is-ancestor', prior, revision);
+    return true;
+  } catch (error) {
+    if (error.status === 1) return false;
+    throw error;
+  }
+}
+
 export function prepareConsumer(root, name, revision) {
   requireTarget(name);
   const repository = `huijoohwee/${name}`;
@@ -89,7 +99,11 @@ export function prepareConsumer(root, name, revision) {
   if (profile.repository?.toLowerCase() !== `github.com/${repository}` || !profile.requiredChecks?.length) {
     throw new Error('Consumer release profile does not match its repository and required checks');
   }
-  const plan = promoteConsumerPin(root, { target: revision, catalog: JSON.parse(readFileSync(catalog)) });
+  const plan = promoteConsumerPin(root, {
+    target: revision,
+    catalog: JSON.parse(readFileSync(catalog)),
+    isProtectedAncestor: prior => proveOwnerAncestor(realpathSync(new URL('..', import.meta.url)), prior, revision),
+  });
   if (!plan.changed) return { changed: false, status: 'current' };
   git('add', '--', ...plan.files);
   if (git('diff', '--name-only') || git('ls-files', '--others', '--exclude-standard')) {

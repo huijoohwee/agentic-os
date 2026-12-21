@@ -14,7 +14,7 @@ const exactPin = spec => typeof spec === 'string' && (
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const fail = message => { throw new Error(message); };
 
-export function planConsumerPin({ manifest, lock, workflows, projections = {}, catalog, blob, target }) {
+export function planConsumerPin({ manifest, lock, workflows, projections = {}, catalog, blob, target, isProtectedAncestor = null }) {
   if (!SHA.test(target)) fail('Expected a full upstream revision');
   const current = exactPin(manifest.devDependencies?.['agentic-os']);
   const installed = lock.packages?.['node_modules/agentic-os'];
@@ -23,9 +23,12 @@ export function planConsumerPin({ manifest, lock, workflows, projections = {}, c
     fail('Current package and lock pins must agree');
   const actionBindings = Object.values(workflows).flatMap(value => [...value.matchAll(ACTION)]);
   const hasOwnerAction = actionBindings.some(([, prefix]) => prefix.endsWith('/owner-reuse@'));
-  if (!hasOwnerAction || actionBindings.some(([, , revision]) => revision !== current))
-    fail('Current owner action pins must agree with the runtime');
-  if (current === target) return { changed: false, target };
+  const divergent = [...new Set(actionBindings.map(([, , revision]) => revision).filter(revision => revision !== current))];
+  if (!hasOwnerAction || (divergent.length
+    && (!isProtectedAncestor || ![current, ...divergent].every(isProtectedAncestor)))) {
+    fail('Current owner action pins must agree with the runtime or prove protected owner ancestry');
+  }
+  if (current === target && divergent.length === 0) return { changed: false, target };
   const projected = Object.fromEntries(Object.entries(projections).map(([file, row]) => {
     if (!row.pin) return [file, row];
     const pin = catalog.pins[row.owner];
@@ -73,7 +76,7 @@ export function promoteConsumerPin(root, release = null) {
   const read = file => readFileSync(pathFor(file), 'utf8');
   const git = (...args) => run(root, 'git', args);
   if (git('status', '--porcelain=v1', '--untracked-files=all')) fail('Start from a clean consumer checkout');
-  const { target, catalog } = release ?? protectedRevision(root);
+  const { target, catalog, isProtectedAncestor } = release ?? protectedRevision(root);
   const manifest = JSON.parse(read('package.json'));
   const originalLock = read('package-lock.json');
   const lock = JSON.parse(originalLock);
@@ -81,7 +84,7 @@ export function promoteConsumerPin(root, release = null) {
   const workflows = Object.fromEntries(files.map(file => [file, read(file)]));
   const projectionPath = '.agentic-os/owner-projections.json';
   const projections = git('ls-files', '--', projectionPath) ? JSON.parse(read(projectionPath)) : {};
-  const candidate = planConsumerPin({ manifest, lock, workflows, projections, catalog, target, blob: file => {
+  const candidate = planConsumerPin({ manifest, lock, workflows, projections, catalog, target, isProtectedAncestor, blob: file => {
     const path = relative(root, resolve(root, file));
     if (!path || isAbsolute(path) || path.startsWith('../') || path !== file) fail('Projection must be repository-relative');
     return git('rev-parse', '--verify', 'HEAD:' + file);
