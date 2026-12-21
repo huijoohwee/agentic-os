@@ -22,10 +22,47 @@ test('plan advances every owner action and refreshes projection metadata only fo
   assert.equal(candidate.projected[file].pin, pin);
 });
 
+test('the shared owner and fleet actions advance as one runtime pin', () => {
+  const input = fixture();
+  const fleet = 'uses: huijoohwee/agentic-os/.github/actions/fleet-reuse@';
+  input.workflows[workflow] += '\n' + fleet + current;
+  assert.ok(planConsumerPin(input).workflows[workflow].includes(fleet + target));
+  input.workflows[workflow] = input.workflows[workflow].replace(fleet + current, fleet + pin);
+  assert.throws(() => planConsumerPin(input), /Current owner action pins must agree/u);
+});
+
 test('drift in owner bytes and runtime-action parity blocks promotion', () => {
   assert.throws(() => planConsumerPin({ ...fixture(), blob: () => current }), /Refresh content\/view.js/u);
   const broken = fixture();
   broken.workflows[workflow] = broken.workflows[workflow].replace(current, target);
   assert.throws(() => planConsumerPin(broken), /action pins must agree/u);
   assert.deepEqual(planConsumerPin({ ...fixture(), target: current }), { changed: false, target: current });
+});
+
+test('fleet targets come from the active registry and leave Graph and OS with their existing owners', async () => {
+  const { fleetPinTargets } = await import('../scripts/publish-consumer-pin.mjs');
+  assert.deepEqual(fleetPinTargets({ repositories: [
+    { id: 'github.com/another-owner/agentic-base' },
+    { id: 'github.com/huijoohwee/agentic-os' },
+    { id: 'github.com/huijoohwee/agentic-graph' },
+    { id: 'github.com/huijoohwee/agentic-base' },
+  ], historical: [{ id: 'github.com/huijoohwee/retired' }] }), ['agentic-base']);
+});
+
+test('fleet publisher refuses duplicate, forked and human candidates', async () => {
+  const { findPublisherCandidate } = await import('../scripts/publish-consumer-pin.mjs');
+  const repository = 'huijoohwee/agentic-base', app = 'agentic-os-pin';
+  const candidate = {
+    number: 1,
+    user: { login: app + '[bot]' },
+    head: { ref: 'agent/pin-bbbbbbbbbbbb-aaaaaaaaaaaa/agentic-os-pin', sha: target, repo: { full_name: repository } },
+    base: { ref: 'main' },
+  };
+  assert.equal(findPublisherCandidate([], repository, app), null);
+  assert.equal(findPublisherCandidate([candidate], repository, app), candidate);
+  const mixedCase = { ...candidate, head: { ...candidate.head, repo: { full_name: 'huijoohwee/GameXR' } } };
+  assert.equal(findPublisherCandidate([mixedCase], 'huijoohwee/gamexr', app), mixedCase);
+  assert.throws(() => findPublisherCandidate([candidate, { ...candidate, number: 2 }], repository, app), /More than one open/u);
+  assert.throws(() => findPublisherCandidate([{ ...candidate, user: { login: 'human' } }], repository, app), /another publisher/u);
+  assert.throws(() => findPublisherCandidate([{ ...candidate, head: { ...candidate.head, repo: { full_name: 'fork/agentic-base' } } }], repository, app), /another publisher/u);
 });

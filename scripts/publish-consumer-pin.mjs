@@ -1,0 +1,194 @@
+import { execFileSync } from 'node:child_process';
+import { readFileSync, realpathSync, writeFileSync } from 'node:fs';
+import { pathToFileURL } from 'node:url';
+import { promoteConsumerPin, protectedRevision } from './promote-consumer-pin.mjs';
+
+const owner = 'huijoohwee/agentic-os';
+const fleet = new URL('../catalog/fleet-ownership.json', import.meta.url);
+const catalog = new URL('../catalog/owner-reuse.json', import.meta.url);
+const sha = /^[a-f0-9]{40}$/u;
+const slug = /^[a-z0-9][a-z0-9.-]*$/u;
+const branchPattern = /^agent\/pin-([a-f0-9]{12})-([a-f0-9]{12})\/agentic-os-pin$/u;
+const scope = 'agentic-os-pin';
+const policyPath = '.agentic-os.json';
+const localPublishers = new Set([
+  '.github/workflows/promote-agentic-canvas-os.yml',
+  '.github/workflows/promote-agentic-os.yml',
+]);
+
+function command(root, executable, ...args) {
+  return execFileSync(executable, args, {
+    cwd: root, encoding: 'utf8', timeout: 120_000, maxBuffer: 8 * 1024 * 1024,
+  }).trimEnd();
+}
+
+function api(root, ...args) {
+  return JSON.parse(command(root, 'gh', 'api', ...args));
+}
+
+export function fleetPinTargets(registry) {
+  return registry.repositories.map(({ id }) => id.match(/^github\.com\/huijoohwee\/([a-z0-9][a-z0-9.-]*)$/u)?.[1])
+    .filter(name => name && name !== 'agentic-os' && name !== 'agentic-graph');
+}
+
+function requireTarget(name) {
+  if (!fleetPinTargets(JSON.parse(readFileSync(fleet))).includes(name)) {
+    throw new Error('Repository is outside the registered fleet pin publishers');
+  }
+}
+
+function mainRevision(root, repository, publish = false) {
+  const settings = api(root, `repos/${repository}`);
+  const branch = api(root, `repos/${repository}/branches/main`);
+  if (settings.visibility !== 'public' || settings.default_branch !== 'main'
+    || !branch.protected || !sha.test(branch.commit?.sha ?? '')) {
+    throw new Error(`${repository} requires a public checkout and exact protected main`);
+  }
+  if (publish) {
+    const classic = branch.protection?.required_status_checks?.contexts ?? [];
+    const rules = api(root, `repos/${repository}/rules/branches/main`);
+    const required = new Set([...classic, ...rules.flatMap(rule => rule.type === 'required_status_checks'
+      ? rule.parameters.required_status_checks.map(check => check.context) : [])]);
+    const profile = JSON.parse(readFileSync(`${root}/${policyPath}`));
+    if (profile.repository !== `github.com/${repository}` || !profile.requiredChecks?.length
+      || profile.requiredChecks.some(check => !required.has(check))) {
+      throw new Error('Provider required checks do not cover the consumer release profile');
+    }
+    if (!settings.allow_auto_merge || !settings.allow_squash_merge) {
+      throw new Error(`${repository} needs squash and protected auto-merge enabled`);
+    }
+  }
+  return branch.commit.sha;
+}
+
+function output(values) {
+  for (const value of Object.values(values)) {
+    if (String(value).includes('\n') || String(value).includes('\r')) throw new Error('Invalid workflow output');
+  }
+  if (process.env.GITHUB_OUTPUT) {
+    writeFileSync(process.env.GITHUB_OUTPUT, Object.entries(values).map(([key, value]) => `${key}=${value}\n`).join(''), { flag: 'a' });
+  }
+}
+
+export function prepareConsumer(root, name, revision) {
+  requireTarget(name);
+  const repository = `huijoohwee/${name}`;
+  const git = (...args) => command(root, 'git', ...args);
+  if (!sha.test(revision) || mainRevision(root, owner) !== revision) {
+    throw new Error('Protected owner revision moved after fleet selection');
+  }
+  const base = git('rev-parse', 'HEAD');
+  if (!sha.test(base) || mainRevision(root, repository) !== base
+    || git('remote', 'get-url', 'origin').toLowerCase() !== `https://github.com/${repository}`) {
+    throw new Error('Consumer checkout does not match current protected main');
+  }
+  const paths = git('ls-files').split('\n');
+  if (paths.some(file => localPublishers.has(file))) return { changed: false, status: 'native-publisher' };
+  if (!paths.includes(policyPath)) throw new Error('Missing consumer release profile');
+  const profile = JSON.parse(readFileSync(`${root}/${policyPath}`));
+  if (profile.repository !== `github.com/${repository}` || !profile.requiredChecks?.length) {
+    throw new Error('Consumer release profile does not match its repository and required checks');
+  }
+  const plan = promoteConsumerPin(root, { target: revision, catalog: JSON.parse(readFileSync(catalog)) });
+  if (!plan.changed) return { changed: false, status: 'current' };
+  git('add', '--', ...plan.files);
+  if (git('diff', '--name-only') || git('ls-files', '--others', '--exclude-standard')) {
+    throw new Error('Unexpected unstaged changes after preparing the pin');
+  }
+  git('diff', '--cached', '--check');
+  return { changed: true, target: revision, base, tree: git('write-tree') };
+}
+
+export function findPublisherCandidate(pulls, repository, app) {
+  const matches = pulls.filter(pull => branchPattern.test(pull.head?.ref ?? ''));
+  if (matches.length > 1) throw new Error('More than one open fleet pin candidate');
+  const [pull] = matches;
+  if (!pull) return null;
+  if (pull.user?.login !== `${app}[bot]` || pull.head?.repo?.full_name?.toLowerCase() !== repository
+    || pull.base?.ref !== 'main' || !sha.test(pull.head.sha ?? '')) {
+    throw new Error(`Fleet pin namespace is held by another publisher on #${pull.number}`);
+  }
+  return pull;
+}
+
+function preservePreviousCandidate(root, ownerRoot, endpoint, pull, target, base, tree) {
+  const [commit, ...extra] = api(root, `${endpoint}/commits`);
+  const [, oldTarget, oldBase] = branchPattern.exec(pull.head.ref);
+  const oldTitle = `Promote Agentic OS ${oldTarget}`;
+  const parents = commit?.parents ?? [];
+  if (!commit || extra.length || commit.sha !== pull.head.sha || commit.commit.message !== oldTitle
+    || pull.title !== oldTitle || parents.length !== 1 || !parents[0].sha.startsWith(oldBase)) {
+    throw new Error(`Fleet pin #${pull.number} is not a single generated commit`);
+  }
+  if (target.startsWith(oldTarget) && base === parents[0].sha) {
+    if (commit.commit.tree.sha !== tree) throw new Error('Existing fleet pin candidate differs from the prepared tree');
+    return true;
+  }
+  command(root, 'git', 'merge-base', '--is-ancestor', parents[0].sha, base);
+  const previousOwner = command(ownerRoot, 'git', 'rev-parse', '--verify', `${oldTarget}^{commit}`);
+  command(ownerRoot, 'git', 'merge-base', '--is-ancestor', previousOwner, target);
+  const current = api(root, endpoint);
+  if (current.state !== 'open' || current.head.sha !== pull.head.sha || current.body !== pull.body
+    || current.comments || current.review_comments || api(root, `${endpoint}/reviews`).length) {
+    throw new Error(`Fleet pin #${pull.number} changed or has existing discussion or review`);
+  }
+  command(root, 'gh', 'pr', 'close', String(pull.number), '--repo', pull.base.repo.full_name);
+  return false;
+}
+
+export function publishConsumer(root, ownerRoot, name, app, target, base, tree) {
+  requireTarget(name);
+  if (!slug.test(app) || ![target, base, tree].every(value => sha.test(value))) {
+    throw new Error('Publication requires an installation identity and exact candidate revisions');
+  }
+  const repository = `huijoohwee/${name}`;
+  const git = (...args) => command(root, 'git', ...args);
+  const protectedOwnerRef = git('ls-remote', `https://github.com/${owner}.git`, 'refs/heads/main');
+  if (protectedOwnerRef !== `${target}\trefs/heads/main` || mainRevision(root, repository, true) !== base
+    || git('rev-parse', 'HEAD') !== base || git('write-tree') !== tree) {
+    throw new Error('Owner, consumer or staged candidate moved after preparation');
+  }
+  const pulls = api(root, '--paginate', '--slurp', `repos/${repository}/pulls?state=open&base=main&per_page=100`).flat();
+  const previous = findPublisherCandidate(pulls, repository, app);
+  if (previous && preservePreviousCandidate(root, ownerRoot, `repos/${repository}/pulls/${previous.number}`, previous, target, base, tree)) {
+    command(root, 'gh', 'pr', 'merge', String(previous.number), '--repo', repository, '--auto', '--squash', '--match-head-commit', previous.head.sha);
+    return previous.html_url;
+  }
+  if (mainRevision(root, repository) !== base) throw new Error('Consumer main advanced while acquiring publication scope');
+  const branch = `agent/pin-${target.slice(0, 12)}-${base.slice(0, 12)}/${scope}`;
+  const title = `Promote Agentic OS ${target.slice(0, 12)}`;
+  git('switch', '--create', branch);
+  git('-c', `user.name=${app}[bot]`, '-c', `user.email=${app}[bot]@users.noreply.github.com`, 'commit', '-m', title);
+  const head = git('rev-parse', 'HEAD');
+  command(root, 'gh', 'auth', 'setup-git', '--hostname', 'github.com');
+  git('push', 'origin', `HEAD:refs/heads/${branch}`);
+  const body = `---\naction: /change\nscope: "#agentic.os.pin"\nactor: "@${app}"\nbase_sha: "${base}"\n---\n\nPromote the protected Agentic OS revision ${target} through the shared consumer pin reconciler.`;
+  const pr = command(root, 'gh', 'pr', 'create', '--repo', repository, '--base', 'main', '--head', branch, '--title', title, '--body', body);
+  command(root, 'gh', 'pr', 'merge', pr, '--repo', repository, '--auto', '--squash', '--match-head-commit', head);
+  return pr;
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const [mode, name, ...args] = process.argv.slice(2);
+  const root = process.cwd();
+  if (mode === 'fleet') {
+    if (mainRevision(root, owner) !== process.env.GITHUB_SHA) throw new Error('Fleet workflow must run on exact protected main');
+    const { target } = protectedRevision(root);
+    const enrolled = String(process.env.AOS_FLEET_PIN_REPOSITORIES ?? '').split(/[,\s]+/u).filter(Boolean);
+    if (!enrolled.length || new Set(enrolled).size !== enrolled.length) {
+      throw new Error('Publisher requires a nonempty, unique list of enrolled repositories');
+    }
+    for (const repository of enrolled) requireTarget(repository);
+    if (name && !enrolled.includes(name)) throw new Error('Requested repository is outside the App enrollment');
+    output({ revision: target, repositories: JSON.stringify(name ? [name] : enrolled) });
+  } else if (mode === 'prepare') {
+    const result = prepareConsumer(root, name, args[0]);
+    output(result);
+    console.log(JSON.stringify({ repository: name, ...result }));
+  } else if (mode === 'publish') {
+    const [app, target, base, tree] = args;
+    console.log(publishConsumer(root, realpathSync(new URL('..', import.meta.url)), name, app, target, base, tree));
+  } else {
+    throw new Error('Expected fleet, prepare or publish');
+  }
+}
