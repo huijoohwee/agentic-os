@@ -61,14 +61,14 @@ test('fleet repair accepts only a proven ancestor for each older binding', () =>
   assert.ok(planned.workflows[workflow].endsWith(target));
 });
 
-test('fleet targets come from the active registry and leave Graph and OS with their existing owners', async () => {
+test('fleet targets include Graph for the central adapter and retain OS ownership', async () => {
   const { fleetPinTargets } = await import('../scripts/publish-consumer-pin.mjs');
   assert.deepEqual(fleetPinTargets({ repositories: [
     { id: 'github.com/another-owner/agentic-base' },
     { id: 'github.com/huijoohwee/agentic-os' },
     { id: 'github.com/huijoohwee/agentic-graph' },
     { id: 'github.com/huijoohwee/agentic-base' },
-  ], historical: [{ id: 'github.com/huijoohwee/retired' }] }), ['agentic-base']);
+  ], historical: [{ id: 'github.com/huijoohwee/retired' }] }), ['agentic-graph', 'agentic-base']);
 });
 
 test('fleet publisher refuses duplicate, forked and human candidates', async () => {
