@@ -6,7 +6,7 @@ import { pathToFileURL } from 'node:url';
 
 const OWNER = 'huijoohwee/agentic-os';
 const SHA = /^[a-f0-9]{40}$/u;
-const ACTION = /(uses:\s*huijoohwee\/agentic-os\/\.github\/actions\/owner-reuse@)([a-f0-9]{40})(?=[\s#]|$)/gu;
+const ACTION = /(uses:\s*huijoohwee\/agentic-os\/\.github\/actions\/(?:owner-reuse|fleet-reuse)@)([a-f0-9]{40})(?=[\s#]|$)/gu;
 const ARCHIVE = `https://codeload.github.com/${OWNER}/tar.gz/`;
 const exactPin = spec => typeof spec === 'string' && (
   [ARCHIVE, `github:${OWNER}#`].map(prefix => spec.startsWith(prefix) && spec.slice(prefix.length)).find(value => SHA.test(value || '')) || null
@@ -21,8 +21,10 @@ export function planConsumerPin({ manifest, lock, workflows, projections = {}, c
   if (!current || exactPin(lock.packages?.['']?.devDependencies?.['agentic-os']) !== current
     || !installed?.integrity?.startsWith('sha512-') || !installed.resolved?.endsWith(current))
     fail('Current package and lock pins must agree');
-  const actionPins = Object.values(workflows).flatMap(value => [...value.matchAll(ACTION)].map(match => match[2]));
-  if (actionPins.length < 1 || actionPins.some(value => value !== current)) fail('Current owner action pins must agree with the runtime');
+  const actionBindings = Object.values(workflows).flatMap(value => [...value.matchAll(ACTION)]);
+  const hasOwnerAction = actionBindings.some(([, prefix]) => prefix.endsWith('/owner-reuse@'));
+  if (!hasOwnerAction || actionBindings.some(([, , revision]) => revision !== current))
+    fail('Current owner action pins must agree with the runtime');
   if (current === target) return { changed: false, target };
   const projected = Object.fromEntries(Object.entries(projections).map(([file, row]) => {
     if (!row.pin) return [file, row];

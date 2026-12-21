@@ -22,6 +22,15 @@ test('plan advances every owner action and refreshes projection metadata only fo
   assert.equal(candidate.projected[file].pin, pin);
 });
 
+test('the shared owner and fleet actions advance as one runtime pin', () => {
+  const input = fixture();
+  const fleet = 'uses: huijoohwee/agentic-os/.github/actions/fleet-reuse@';
+  input.workflows[workflow] += '\n' + fleet + current;
+  assert.ok(planConsumerPin(input).workflows[workflow].includes(fleet + target));
+  input.workflows[workflow] = input.workflows[workflow].replace(fleet + current, fleet + pin);
+  assert.throws(() => planConsumerPin(input), /Current owner action pins must agree/u);
+});
+
 test('drift in owner bytes and runtime-action parity blocks promotion', () => {
   assert.throws(() => planConsumerPin({ ...fixture(), blob: () => current }), /Refresh content\/view.js/u);
   const broken = fixture();
