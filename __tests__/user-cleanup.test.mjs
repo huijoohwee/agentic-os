@@ -82,6 +82,36 @@ test('missing exact consent, stop acknowledgement, local enrollment and governed
   writeFileSync(join(s.root, '.agentic-os.json'), '{}\n');
   assert.throws(() => s.apply(plan), /profile-governed/); assert.ok(existsSync(s.target));
 });
+test('a reviewed successor binds stable canonical drafts across plan and quarantine', t => {
+  const s = fixture(t), predecessorRef = 'legacy-checkpoint', draft = join(s.root, 'draft.md');
+  g(s.target, 'switch', '--quiet', '-c', predecessorRef);
+  const profile = createRepositoryProfile({ repository: 'github.com/example/private',
+    canonical: { localRef: 'refs/heads/main', remoteRef: 'refs/remotes/origin/main' },
+    adapters: { repository: { id: 'git', version: '1' }, provider: { id: 'github', version: '1' } },
+    requiredChecks: ['planning'] });
+  writeFileSync(join(s.root, '.agentic-os.json'), JSON.stringify(profile));
+  g(s.root, 'add', '.agentic-os.json'); g(s.root, 'commit', '--quiet', '-m', 'enroll recovery');
+  const canonical = g(s.root, 'rev-parse', 'HEAD'); g(s.root, 'update-ref', 'refs/remotes/origin/main', canonical);
+  ensureRepositoryTrust(s.root, profile, { allowCreate: true });
+  g(s.root, 'config', '--local', 'agentic-os.userCleanup', 'quarantine-recovery');
+  Object.assign(s.values.checks.check_runs[0], { app: { id: 15368, slug: 'github-actions' }, completed_at: '2026-09-09T23:00:00Z' });
+  const options = { ...s.options, observeRemote: () => canonical + '\trefs/heads/main' };
+  const input = { ...s.input, recovery: true, successor: { predecessorRef, predecessorHead: s.head, replacedPaths: [] } };
+  const plan = () => planUserCleanup(input, options);
+  writeFileSync(draft, 'original\n');
+  const first = plan(); assert.equal(first.recoveryPolicy.canonicalUntrackedInventory.entries, 1);
+  assert.throws(() => planUserCleanup({ ...input, successor: undefined }, options), /canonical-not-clean/);
+  writeFileSync(draft, 'modified\n');
+  assert.throws(() => s.apply(first, options), /local-policy-drift/);
+  assert.ok(existsSync(s.target));
+  writeFileSync(join(s.root, 'file.txt'), 'tracked edit\n');
+  assert.throws(plan, /canonical-not-clean/);
+  g(s.root, 'restore', 'file.txt');
+  const receipt = s.apply(plan(), options);
+  assert.equal(receipt.integration.kind, 'reviewed-successor');
+  assert.equal(receipt.bytesDeleted, false); assert.equal(existsSync(s.target), false);
+  assert.equal(readFileSync(draft, 'utf8'), 'modified\n');
+});
 test('expired plans, changed ignored bytes and changed remote evidence fail before quarantine', t => {
   const s = fixture(t), plan = s.plan();
   assert.throws(() => s.apply(plan, { now: () => NOW + 900000 }), /expired/);

@@ -261,13 +261,15 @@ later revisions. Apply rechecks the transition and all preservation conditions. 
 
 ## Same-repository historical successor
 
-To stay within existing module caps, the release-complete shortcut for quarantining a predecessor
-through a later same-repository PR was removed. The underlying `planUserCleanup` API still supports
-an explicit `successor` binding with the predecessor ref/head and replacement paths, followed by the
-ordinary authorized `applyUserCleanup` step. There is no CLI wrapper for that case. Do not substitute
-cross-repository supersession: if the predecessor's own integration evidence is unavailable, leave its
-closeout continuable until an owner provides an exact recovery path. The cross-repository disposition
-below remains available only for a private archived source and a public active successor repository.
+From the surviving canonical checkout, use the reviewed `planUserCleanup` API with `recovery: true`,
+the merged successor PR, its workflow and required checks, and an explicit `successor` containing
+`predecessorRef`, `predecessorHead` and `replacedPaths`. Select only reviewed replacements. Use an empty
+list when every predecessor change survives byte-for-byte. Inspect the proof and inventory, stop readers
+and writers, then call `applyUserCleanup` with the plan's exact authorization and stopped acknowledgement.
+
+Tracked canonical files must be clean. Visible canonical drafts stay in place. The successor plan binds
+their inventory within 1,024 entries and 16 MiB, and apply rechecks it before quarantine. The protected
+review, retained predecessor, current main and cleanup enrollment are verified independently.
 
 ## Cross-repository source supersession
 
