@@ -74,7 +74,9 @@ export function promoteConsumerPin(root, release = null) {
   const git = (...args) => run(root, 'git', args);
   if (git('status', '--porcelain=v1', '--untracked-files=all')) fail('Start from a clean consumer checkout');
   const { target, catalog } = release ?? protectedRevision(root);
-  const manifest = JSON.parse(read('package.json')), lock = JSON.parse(read('package-lock.json'));
+  const manifest = JSON.parse(read('package.json'));
+  const originalLock = read('package-lock.json');
+  const lock = JSON.parse(originalLock);
   const files = git('ls-files', '--', '.github/workflows').split('\n').filter(file => /\.ya?ml$/u.test(file));
   const workflows = Object.fromEntries(files.map(file => [file, read(file)]));
   const projectionPath = '.agentic-os/owner-projections.json';
@@ -102,6 +104,10 @@ export function promoteConsumerPin(root, release = null) {
       || after.packages['node_modules/agentic-os']?.resolved !== ARCHIVE + target
       || !after.packages['node_modules/agentic-os']?.integrity?.startsWith('sha512-'))
       fail('Prepared package and lock pins disagree with the selected release');
+    if (!originalLock.trim().includes('\n')) {
+      const eol = originalLock.endsWith('\r\n') ? '\r\n' : originalLock.endsWith('\n') ? '\n' : '';
+      writeFileSync(pathFor('package-lock.json'), JSON.stringify(after) + eol);
+    }
     for (const file of plannedFiles.slice(2)) {
       const value = file === projectionPath ? JSON.stringify(candidate.projected, null, 2) + '\n' : candidate.workflows[file];
       writeFileSync(pathFor(file), value);

@@ -50,7 +50,7 @@ function mainRevision(root, repository, publish = false) {
     const required = new Set([...classic, ...rules.flatMap(rule => rule.type === 'required_status_checks'
       ? rule.parameters.required_status_checks.map(check => check.context) : [])]);
     const profile = JSON.parse(readFileSync(`${root}/${policyPath}`));
-    if (profile.repository !== `github.com/${repository}` || !profile.requiredChecks?.length
+    if (profile.repository?.toLowerCase() !== `github.com/${repository}` || !profile.requiredChecks?.length
       || profile.requiredChecks.some(check => !required.has(check))) {
       throw new Error('Provider required checks do not cover the consumer release profile');
     }
@@ -86,7 +86,7 @@ export function prepareConsumer(root, name, revision) {
   if (paths.some(file => localPublishers.has(file))) return { changed: false, status: 'native-publisher' };
   if (!paths.includes(policyPath)) throw new Error('Missing consumer release profile');
   const profile = JSON.parse(readFileSync(`${root}/${policyPath}`));
-  if (profile.repository !== `github.com/${repository}` || !profile.requiredChecks?.length) {
+  if (profile.repository?.toLowerCase() !== `github.com/${repository}` || !profile.requiredChecks?.length) {
     throw new Error('Consumer release profile does not match its repository and required checks');
   }
   const plan = promoteConsumerPin(root, { target: revision, catalog: JSON.parse(readFileSync(catalog)) });
