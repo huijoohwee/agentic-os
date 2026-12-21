@@ -39,6 +39,16 @@ test('drift in owner bytes and runtime-action parity blocks promotion', () => {
   assert.deepEqual(planConsumerPin({ ...fixture(), target: current }), { changed: false, target: current });
 });
 
+test('fleet repair accepts only a proven ancestor for each older binding', () => {
+  const input = fixture();
+  input.workflows[workflow] = input.workflows[workflow].replace(current, pin);
+  assert.throws(() => planConsumerPin(input), /must agree/u);
+  assert.throws(() => planConsumerPin({ ...input, isProtectedAncestor: value => value === current }), /protected owner ancestry/u);
+  const planned = planConsumerPin({ ...input, isProtectedAncestor: value => [current, pin].includes(value) });
+  assert.equal(planned.changed, true);
+  assert.ok(planned.workflows[workflow].endsWith(target));
+});
+
 test('fleet targets come from the active registry and leave Graph and OS with their existing owners', async () => {
   const { fleetPinTargets } = await import('../scripts/publish-consumer-pin.mjs');
   assert.deepEqual(fleetPinTargets({ repositories: [

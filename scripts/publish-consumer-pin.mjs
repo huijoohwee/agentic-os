@@ -50,7 +50,7 @@ function mainRevision(root, repository, publish = false) {
     const required = new Set([...classic, ...rules.flatMap(rule => rule.type === 'required_status_checks'
       ? rule.parameters.required_status_checks.map(check => check.context) : [])]);
     const profile = JSON.parse(readFileSync(`${root}/${policyPath}`));
-    if (profile.repository !== `github.com/${repository}` || !profile.requiredChecks?.length
+    if (profile.repository?.toLowerCase() !== `github.com/${repository}` || !profile.requiredChecks?.length
       || profile.requiredChecks.some(check => !required.has(check))) {
       throw new Error('Provider required checks do not cover the consumer release profile');
     }
@@ -70,6 +70,16 @@ function output(values) {
   }
 }
 
+function proveOwnerAncestor(root, prior, revision) {
+  try {
+    command(root, 'git', 'merge-base', '--is-ancestor', prior, revision);
+    return true;
+  } catch (error) {
+    if (error.status === 1) return false;
+    throw error;
+  }
+}
+
 export function prepareConsumer(root, name, revision) {
   requireTarget(name);
   const repository = `huijoohwee/${name}`;
@@ -86,10 +96,14 @@ export function prepareConsumer(root, name, revision) {
   if (paths.some(file => localPublishers.has(file))) return { changed: false, status: 'native-publisher' };
   if (!paths.includes(policyPath)) throw new Error('Missing consumer release profile');
   const profile = JSON.parse(readFileSync(`${root}/${policyPath}`));
-  if (profile.repository !== `github.com/${repository}` || !profile.requiredChecks?.length) {
+  if (profile.repository?.toLowerCase() !== `github.com/${repository}` || !profile.requiredChecks?.length) {
     throw new Error('Consumer release profile does not match its repository and required checks');
   }
-  const plan = promoteConsumerPin(root, { target: revision, catalog: JSON.parse(readFileSync(catalog)) });
+  const plan = promoteConsumerPin(root, {
+    target: revision,
+    catalog: JSON.parse(readFileSync(catalog)),
+    isProtectedAncestor: prior => proveOwnerAncestor(realpathSync(new URL('..', import.meta.url)), prior, revision),
+  });
   if (!plan.changed) return { changed: false, status: 'current' };
   git('add', '--', ...plan.files);
   if (git('diff', '--name-only') || git('ls-files', '--others', '--exclude-standard')) {
