@@ -1,7 +1,9 @@
 import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { promoteConsumerPin, protectedRevision } from './promote-consumer-pin.mjs';
+import { applySheetsProjection, makeSheetsProjection } from './prepare-sheets-pin-projection.mjs';
 
 const owner = 'huijoohwee/agentic-os';
 const fleet = new URL('../catalog/fleet-ownership.json', import.meta.url);
@@ -80,7 +82,23 @@ function proveOwnerAncestor(root, prior, revision) {
   }
 }
 
-export function prepareConsumer(root, name, revision) {
+export function reconcileReleaseFingerprints(text, files, previousBytes, preparedBytes) {
+  const inventory = JSON.parse(text).files;
+  const digest = bytes => createHash('sha256').update(bytes).digest('hex');
+  let updated = text;
+  for (const file of files.filter(path => Object.hasOwn(inventory, path))) {
+    const previous = inventory[file];
+    if (previous !== digest(previousBytes(file))) {
+      throw new Error('Release fingerprint already differs from the protected consumer source: ' + file);
+    }
+    const binding = JSON.stringify(file) + ': ' + JSON.stringify(previous);
+    if (updated.split(binding).length !== 2) throw new Error('Expected one exact release fingerprint: ' + file);
+    updated = updated.replace(binding, JSON.stringify(file) + ': ' + JSON.stringify(digest(preparedBytes(file))));
+  }
+  return updated;
+}
+
+export function prepareConsumer(root, name, revision, projectSheets = false) {
   requireTarget(name);
   const repository = `huijoohwee/${name}`;
   const git = (...args) => command(root, 'git', ...args);
@@ -105,7 +123,22 @@ export function prepareConsumer(root, name, revision) {
     isProtectedAncestor: prior => proveOwnerAncestor(realpathSync(new URL('..', import.meta.url)), prior, revision),
   });
   if (!plan.changed) return { changed: false, status: 'current' };
+  if (name === 'gamexr') {
+    const path = 'docs/drone/evidence/source-snapshot.json';
+    const text = readFileSync(`${root}/${path}`, 'utf8');
+    const updated = reconcileReleaseFingerprints(text, plan.files,
+      file => execFileSync('git', ['show', `HEAD:${file}`], { cwd: root, maxBuffer: 500_000, timeout: 5000 }),
+      file => readFileSync(`${root}/${file}`));
+    if (updated !== text) {
+      writeFileSync(`${root}/${path}`, updated);
+      plan.files.push(path);
+    }
+  }
   git('add', '--', ...plan.files);
+  if (projectSheets) return { changed: true, base, patch: makeSheetsProjection(root, revision) };
+  if (name === 'agentic-sheets') {
+    applySheetsProjection(root, process.env.AOS_SHEETS_PATCH, base, process.env.AOS_SHEETS_PATCH_BASE);
+  }
   if (git('diff', '--name-only') || git('ls-files', '--others', '--exclude-standard')) {
     throw new Error('Unexpected unstaged changes after preparing the pin');
   }
@@ -195,6 +228,9 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     for (const repository of enrolled) requireTarget(repository);
     if (name && !enrolled.includes(name)) throw new Error('Requested repository is outside the App enrollment');
     output({ revision: target, repositories: JSON.stringify(name ? [name] : enrolled) });
+  } else if (mode === 'project-sheets') {
+    const result = prepareConsumer(root, 'agentic-sheets', name, true);
+    output(result);
   } else if (mode === 'prepare') {
     const result = prepareConsumer(root, name, args[0]);
     output(result);
@@ -203,6 +239,6 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     const [app, target, base, tree] = args;
     console.log(publishConsumer(root, realpathSync(new URL('..', import.meta.url)), name, app, target, base, tree));
   } else {
-    throw new Error('Expected fleet, prepare or publish');
+    throw new Error('Expected fleet, project-sheets, prepare or publish');
   }
 }

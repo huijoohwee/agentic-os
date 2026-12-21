@@ -1,3 +1,8 @@
+import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { planConsumerPin } from '../scripts/promote-consumer-pin.mjs';
@@ -82,4 +87,40 @@ test('fleet publisher refuses duplicate, forked and human candidates', async () 
   assert.throws(() => findPublisherCandidate([candidate, { ...candidate, number: 2 }], repository, app), /More than one open/u);
   assert.throws(() => findPublisherCandidate([{ ...candidate, user: { login: 'human' } }], repository, app), /another publisher/u);
   assert.throws(() => findPublisherCandidate([{ ...candidate, head: { ...candidate.head, repo: { full_name: 'fork/agentic-base' } } }], repository, app), /another publisher/u);
+});
+
+test('isolated Sheets build transfers only a bounded patch for the same consumer base', async t => {
+  const { applySheetsProjection } = await import('../scripts/prepare-sheets-pin-projection.mjs');
+  const scratch = mkdtempSync(join(tmpdir(), 'sheets-pin-projection-'));
+  t.after(() => rmSync(scratch, { recursive: true, force: true }));
+  const git = (...args) => execFileSync('git', args, { cwd: scratch, encoding: 'utf8' });
+  const snapshot = 'sheets/invocation-catalog.json';
+  mkdirSync(join(scratch, 'sheets'));
+  writeFileSync(join(scratch, snapshot), '{}\n');
+  writeFileSync(join(scratch, 'package.json'), '{}\n');
+  git('init', '-q');
+  git('add', snapshot, 'package.json');
+  git('-c', 'user.name=Test', '-c', 'user.email=test@example.com', 'commit', '-qm', 'Before projection');
+  const base = git('rev-parse', 'HEAD').trim();
+  writeFileSync(join(scratch, snapshot), '{"revision":"next"}\n');
+  const expected = Buffer.from(git('diff', '--binary')).toString('base64');
+  writeFileSync(join(scratch, 'package.json'), '{"version":"1.2.3"}\n');
+  const unapproved = Buffer.from(git('diff', '--binary')).toString('base64');
+  git('restore', '--', snapshot, 'package.json');
+  assert.throws(() => applySheetsProjection(scratch, expected, base, target), /stale/u);
+  assert.throws(() => applySheetsProjection(scratch, unapproved, base, base), /registered Sheets/u);
+  applySheetsProjection(scratch, expected, base, base);
+  assert.equal(git('diff', '--cached', '--name-only').trim(), snapshot);
+  assert.equal(git('diff', '--cached', '--name-only', '--', 'package.json'), '');
+});
+
+
+test('runtime promotion updates only matching protected release fingerprints', async () => {
+  const { reconcileReleaseFingerprints } = await import('../scripts/publish-consumer-pin.mjs');
+  const digest = value => createHash('sha256').update(value).digest('hex');
+  const before = JSON.stringify({ files: { 'package.json': digest('old pin'), 'other.txt': digest('untouched') } }, null, 2);
+  const after = reconcileReleaseFingerprints(before, ['package.json', 'package-lock.json'], () => 'old pin', () => 'new pin');
+  assert.equal(after, before.replace(digest('old pin'), digest('new pin')));
+  assert.throws(() => reconcileReleaseFingerprints(before, ['package.json'], () => 'drift', () => 'new pin'),
+    /already differs from the protected consumer source/u);
 });
