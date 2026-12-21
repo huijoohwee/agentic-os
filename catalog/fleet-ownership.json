@@ -198,6 +198,7 @@
       "discovery": {"kinds":["contract"],"summary":"Directory map style builder: local land and area polygons, optional route and region-group fills, and palette-role colors.","transport":"module"}},
     {"id": "design-map-panel", "owner": "github.com/huijoohwee/agentic-design-system", "source": "site/map-panel.js",
       "consumers": ["github.com/huijoohwee/agentic-commerce-os"],
+      "reuse": [{"consumer":"github.com/huijoohwee/agentic-commerce-os","snapshot":"config/design-system-static-release.json"}],
       "discovery": {"kinds":["contract"],"summary":"Host-driven map panel for directory views: the host owns the map engine, data, camera and selection.","transport":"source"}},
     {"id": "base-record-links", "owner": "github.com/huijoohwee/agentic-base", "source": "src/record-links.mjs",
       "consumers": ["github.com/huijoohwee/agentic-gateway","github.com/huijoohwee/agentic-commerce-os","github.com/huijoohwee/agentic-trading-platform"],
