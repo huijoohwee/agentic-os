@@ -1,4 +1,5 @@
 import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -111,4 +112,15 @@ test('isolated Sheets build transfers only a bounded patch for the same consumer
   applySheetsProjection(scratch, expected, base, base);
   assert.equal(git('diff', '--cached', '--name-only').trim(), snapshot);
   assert.equal(git('diff', '--cached', '--name-only', '--', 'package.json'), '');
+});
+
+
+test('runtime promotion updates only matching protected release fingerprints', async () => {
+  const { reconcileReleaseFingerprints } = await import('../scripts/publish-consumer-pin.mjs');
+  const digest = value => createHash('sha256').update(value).digest('hex');
+  const before = JSON.stringify({ files: { 'package.json': digest('old pin'), 'other.txt': digest('untouched') } }, null, 2);
+  const after = reconcileReleaseFingerprints(before, ['package.json', 'package-lock.json'], () => 'old pin', () => 'new pin');
+  assert.equal(after, before.replace(digest('old pin'), digest('new pin')));
+  assert.throws(() => reconcileReleaseFingerprints(before, ['package.json'], () => 'drift', () => 'new pin'),
+    /already differs from the protected consumer source/u);
 });
