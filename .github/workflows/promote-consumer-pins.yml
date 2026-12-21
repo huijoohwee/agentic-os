@@ -4,6 +4,11 @@ on:
   schedule:
     - cron: '43 4 * * *'
   workflow_dispatch:
+    inputs:
+      repository:
+        description: One registered repository to verify
+        type: string
+        required: false
 
 permissions:
   contents: read
@@ -16,7 +21,7 @@ concurrency:
 jobs:
   fleet:
     if: github.repository == 'huijoohwee/agentic-os' && github.ref == 'refs/heads/main' && vars.AOS_FLEET_PIN_APP_CLIENT_ID != ''
-    runs-on: ubuntu-slim
+    runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
       repositories: ${{ steps.registry.outputs.repositories }}
@@ -36,11 +41,12 @@ jobs:
         id: registry
         env:
           GH_TOKEN: ${{ github.token }}
-        run: node scripts/publish-consumer-pin.mjs fleet
+          CONSUMER: ${{ inputs.repository }}
+        run: node scripts/publish-consumer-pin.mjs fleet "$CONSUMER"
 
   promote:
     needs: fleet
-    runs-on: ubuntu-slim
+    runs-on: ubuntu-latest
     timeout-minutes: 12
     strategy:
       fail-fast: false

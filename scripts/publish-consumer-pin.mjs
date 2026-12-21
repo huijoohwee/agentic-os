@@ -174,7 +174,8 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   if (mode === 'fleet') {
     if (mainRevision(root, owner) !== process.env.GITHUB_SHA) throw new Error('Fleet workflow must run on exact protected main');
     const { target } = protectedRevision(root);
-    const names = fleetPinTargets(JSON.parse(readFileSync(fleet)));
+    if (name) requireTarget(name);
+    const names = name ? [name] : fleetPinTargets(JSON.parse(readFileSync(fleet)));
     output({ revision: target, repositories: JSON.stringify(names) });
   } else if (mode === 'prepare') {
     const result = prepareConsumer(root, name, args[0]);
