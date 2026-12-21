@@ -60,6 +60,8 @@ test('fleet publisher refuses duplicate, forked and human candidates', async () 
   };
   assert.equal(findPublisherCandidate([], repository, app), null);
   assert.equal(findPublisherCandidate([candidate], repository, app), candidate);
+  const mixedCase = { ...candidate, head: { ...candidate.head, repo: { full_name: 'huijoohwee/GameXR' } } };
+  assert.equal(findPublisherCandidate([mixedCase], 'huijoohwee/gamexr', app), mixedCase);
   assert.throws(() => findPublisherCandidate([candidate, { ...candidate, number: 2 }], repository, app), /More than one open/u);
   assert.throws(() => findPublisherCandidate([{ ...candidate, user: { login: 'human' } }], repository, app), /another publisher/u);
   assert.throws(() => findPublisherCandidate([{ ...candidate, head: { ...candidate.head, repo: { full_name: 'fork/agentic-base' } } }], repository, app), /another publisher/u);

@@ -79,7 +79,7 @@ export function prepareConsumer(root, name, revision) {
   }
   const base = git('rev-parse', 'HEAD');
   if (!sha.test(base) || mainRevision(root, repository) !== base
-    || git('remote', 'get-url', 'origin') !== `https://github.com/${repository}`) {
+    || git('remote', 'get-url', 'origin').toLowerCase() !== `https://github.com/${repository}`) {
     throw new Error('Consumer checkout does not match current protected main');
   }
   const paths = git('ls-files').split('\n');
@@ -104,7 +104,7 @@ export function findPublisherCandidate(pulls, repository, app) {
   if (matches.length > 1) throw new Error('More than one open fleet pin candidate');
   const [pull] = matches;
   if (!pull) return null;
-  if (pull.user?.login !== `${app}[bot]` || pull.head?.repo?.full_name !== repository
+  if (pull.user?.login !== `${app}[bot]` || pull.head?.repo?.full_name?.toLowerCase() !== repository
     || pull.base?.ref !== 'main' || !sha.test(pull.head.sha ?? '')) {
     throw new Error(`Fleet pin namespace is held by another publisher on #${pull.number}`);
   }
