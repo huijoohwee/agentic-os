@@ -19,6 +19,14 @@ The protected `main` grant covers only its declared change classes; fresh-base c
 administrators. Outside the grant, get exact approval after CI before passing `--authority-head=<sha>`.
 The flag records approval.
 
+START and END record project lifecycle events under the repository's Git common
+directory at `agentic-os-project-events/`. They retain attempts and outcomes
+across process restarts and worktree cleanup. END reuses the lane's START
+binding. An older lane without a binding is recorded at repository scope.
+A pending or interrupted attempt does not establish completion. Events contain
+repository, project, lane ref, selected revision when known, and outcome.
+They stay local and grant no authority.
+
 Each repository owns its END receipt. Merge, sync, recoverable cleanup, and allocation release retain separate proof.
 Refs/objects and unrelated bytes stay. Tracked edits, collisions or identity drift require recovery.
 Source closure never implies product delivery. [Deployment](../guides/DEPLOY-WORKFLOW.md) has a separate receipt.

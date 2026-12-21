@@ -1,13 +1,18 @@
 # Start
 
 External artifacts alone need no Git lane or END.
-Run `npm run lane -- <scope> --write=<paths> [--plan=<PRD-path>]` from canonical.
+Run `npm run lane -- <scope> --write=<paths> [--plan=<PRD-path>] [--project=<id>]` from canonical.
 Edit only in the registered checkout printed by START.
 Every environment uses sibling `.worktrees/<repo>/<device>--<lane>`; the root is
 `join(dirname(root), '.worktrees', repo)` beside the canonical checkout.
 For new lanes, reject `$CODEX_HOME/worktrees` and `AGENTIC_OS_WORKTREE_ROOT`; END can read legacy registrations.
 Keep dependencies and writable fixtures lane-local.
 Require repo-wide root and nested `.DS_Store` ignores.
+Use `--project=<id>` for a named project. Reuse the same ID in every
+contributing repository. Without an ID, START records repository scope.
+The first recorded START attempt binds the lane ref to that identity. Resumes inherit it.
+For a different project, start a different lane.
+
 Routine work needs no mission; navigation enrolls none. END uses bound workflows; unbound routines stand alone.
 Resume open unqueued PRs with history intact; expand scope explicitly.
 [Fleet rules](../guides/prd-tad-adr-mvp-gtm-fleet-registry.md#operator-rules).

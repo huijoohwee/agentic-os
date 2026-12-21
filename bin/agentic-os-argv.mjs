@@ -214,7 +214,7 @@ export function validateCommandArguments(command, argv) {
     }
     case 'start': {
       const error = exact(argv, { min: 1, max: 1,
-        options: ['device', 'write', 'plan', 'mission', 'checkout-limit', 'expected-head'], flags: ['readmit'] });
+        options: ['device', 'write', 'plan', 'mission', 'project', 'checkout-limit', 'expected-head'], flags: ['readmit'] });
       if (error) return error;
       const limit = option(argv, 'checkout-limit'), head = option(argv, 'expected-head');
       if (limit !== null && (!/^[0-9]$/.test(limit) || Number(limit) > MAX_TASK_CHECKOUTS)) return `checkout-limit must be an integer from 0 through ${MAX_TASK_CHECKOUTS}`;

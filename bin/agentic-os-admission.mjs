@@ -5,7 +5,7 @@ import { acquireOperationLock, finishOperationLock, currentBranch, decodeNulFiel
   fetch as gitFetch, observeGit, observeGitLines, remoteRefSha, remoteTransport, repoRoot, trackedChanges,
   untrackedPaths, worktreeInventory, worktrees } from '../src/git.mjs';
 import { snapshotWorktreeEntry } from '../src/file-integrity.mjs';
-import { assertDevice, deviceSegment, isLaneRef, laneRef, parseLaneRef } from '../src/lane-id.mjs';
+import { isLaneRef, parseLaneRef } from '../src/lane-id.mjs';
 import { checkoutId, DEFAULT_TASK_CHECKOUTS, MAX_TASK_CHECKOUTS, assertCheckoutPlacement } from '../src/canonical-resources.mjs';
 import * as store from '../src/lane-records.mjs';
 import { draftPlanRebindAllowed, matchesAllocationCheckpointSuccessor, readmissionPredecessors, successorLineage } from '../src/lane-state.mjs';
@@ -125,13 +125,13 @@ function observeExisting(root, ref, path, record, expectedHead, requested, polic
   if (recoveryReceipt) { store.putExact(record, null, root); recovery.artifacts.effectsRetained = true; recovery.artifacts.allocation = recoveryReceipt; }
   return { head, reserved, lineage, record, recoveryReceipt };
 }
-export async function cmdStart(root, argv, policy, profile, services) {
+export async function cmdStart(...args) {
+  return (await import('./agentic-os-project-tracking.mjs')).trackStart(runStart, ...args);
+}
+async function runStart(root, argv, policy, profile, services, { scope, device, ref }) {
   const { out, err, projectCache, effectReceipt, remoteName, requireCanonical, refresh = null,
     enforceCheckoutName = false } = services;
-  const [scope] = positional(argv), device = assertDevice(option(argv, 'device') ?? deviceSegment());
-  if (!scope) { err('usage: start <scope> --write=<paths>'); return 1; }
   if (enforceCheckoutName) assertStartCheckout(root, profile);
-  const ref = laneRef(scope, device);
   let path = lanePath(scope, device, root), worktreeId = checkoutId(path);
   const requested = option(argv, 'write') === null ? [] : parseWritePaths(option(argv, 'write'));
   const planningPath = option(argv, 'plan'), input = option(argv, 'mission');

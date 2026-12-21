@@ -164,7 +164,17 @@ function closeoutEvidence(root, ref, head) {
   };
   return { read, save, directory };
 }
-export async function runCoreCloseout({ root, argv, policy, profile, integrate, out = console.log, err = console.error }) {
+export async function runCoreCloseout(options) {
+  const { root, argv, profile, out = console.log } = options;
+  const ref = option(argv, 'ref');
+  if (!isLaneRef(ref)) return runCloseout(options);
+  const { trackProjectLifecycle } = await import('./agentic-os-project-tracking.mjs');
+  return trackProjectLifecycle({ root, repository: profile.repository, ref, phase: 'end',
+    head: option(argv, 'expected-head') ?? get(ref, root)?.head ?? null, out },
+  trackedOut => runCloseout({ ...options, out: trackedOut }));
+}
+
+async function runCloseout({ root, argv, policy, profile, integrate, out = console.log, err = console.error }) {
   const ref = option(argv, 'ref'), expectedHead = option(argv, 'expected-head') ?? get(ref, root)?.head, selectedEffects = option(argv, 'effects') ?? 'end', effects = selectedEffects === 'end' ? ['merge', 'sync', 'cleanup'] : selectedEffects.split(',');
   if (!isLaneRef(ref) || !sha(expectedHead) || currentBranch(root) !== policy.protectedBranch)
     fail('blocked-closeout-selection', 'END requires canonical source, one lane, and its exact head');
