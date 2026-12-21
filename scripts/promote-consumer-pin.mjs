@@ -8,13 +8,14 @@ const OWNER = 'huijoohwee/agentic-os';
 const SHA = /^[a-f0-9]{40}$/u;
 const ACTION = /(uses:\s*huijoohwee\/agentic-os\/\.github\/actions\/(?:owner-reuse|fleet-reuse)@)([a-f0-9]{40})(?=[\s#]|$)/gu;
 const ARCHIVE = `https://codeload.github.com/${OWNER}/tar.gz/`;
+const SOURCE_PIN_PATH = 'scripts/owner-revisions.json';
 const exactPin = spec => typeof spec === 'string' && (
   [ARCHIVE, `github:${OWNER}#`].map(prefix => spec.startsWith(prefix) && spec.slice(prefix.length)).find(value => SHA.test(value || '')) || null
 );
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const fail = message => { throw new Error(message); };
 
-export function planConsumerPin({ manifest, lock, workflows, projections = {}, catalog, blob, target, isProtectedAncestor = null }) {
+export function planConsumerPin({ manifest, lock, workflows, projections = {}, sourcePins = null, catalog, blob, target, isProtectedAncestor = null }) {
   if (!SHA.test(target)) fail('Expected a full upstream revision');
   const current = exactPin(manifest.devDependencies?.['agentic-os']);
   const installed = lock.packages?.['node_modules/agentic-os'];
@@ -28,7 +29,16 @@ export function planConsumerPin({ manifest, lock, workflows, projections = {}, c
     && (!isProtectedAncestor || ![current, ...divergent].every(isProtectedAncestor)))) {
     fail('Current owner action pins must agree with the runtime or prove protected owner ancestry');
   }
+  const ownerPin = sourcePins === null ? undefined : JSON.parse(sourcePins)['agentic-os'];
+  if (ownerPin !== undefined && ownerPin !== current) fail('Source owner pin must agree with the runtime');
   if (current === target && divergent.length === 0) return { changed: false, target };
+  let sourcePinText = sourcePins;
+  if (ownerPin !== undefined && ownerPin !== target) {
+    const keyAndPin = /("agentic-os"\s*:\s*")([a-f0-9]{40})(")/gu;
+    const matches = [...sourcePins.matchAll(keyAndPin)];
+    if (matches.length !== 1 || matches[0][2] !== ownerPin) fail('Expected one explicit Agentic OS source pin');
+    sourcePinText = sourcePins.replace(keyAndPin, (_, prefix, prior, suffix) => prefix + target + suffix);
+  }
   const projected = Object.fromEntries(Object.entries(projections).map(([file, row]) => {
     if (!row.pin) return [file, row];
     const pin = catalog.pins[row.owner];
@@ -37,7 +47,7 @@ export function planConsumerPin({ manifest, lock, workflows, projections = {}, c
       fail(`Refresh ${file} from its enrolled owner before the pin can advance`);
     return [file, { ...row, pin }];
   }));
-  return { changed: true, target, current, projected,
+  return { changed: true, target, current, projected, sourcePinText,
     workflows: Object.fromEntries(Object.entries(workflows).map(([file, value]) => [
       file, value.replace(ACTION, (_, prefix) => prefix + target),
     ])),
@@ -84,7 +94,8 @@ export function promoteConsumerPin(root, release = null) {
   const workflows = Object.fromEntries(files.map(file => [file, read(file)]));
   const projectionPath = '.agentic-os/owner-projections.json';
   const projections = git('ls-files', '--', projectionPath) ? JSON.parse(read(projectionPath)) : {};
-  const candidate = planConsumerPin({ manifest, lock, workflows, projections, catalog, target, isProtectedAncestor, blob: file => {
+  const sourcePins = git('ls-files', '--', SOURCE_PIN_PATH) ? read(SOURCE_PIN_PATH) : null;
+  const candidate = planConsumerPin({ manifest, lock, workflows, projections, sourcePins, catalog, target, isProtectedAncestor, blob: file => {
     const path = relative(root, resolve(root, file));
     if (!path || isAbsolute(path) || path.startsWith('../') || path !== file) fail('Projection must be repository-relative');
     return git('rev-parse', '--verify', 'HEAD:' + file);
@@ -92,7 +103,8 @@ export function promoteConsumerPin(root, release = null) {
   if (!candidate.changed) return candidate;
   const plannedFiles = ['package.json', 'package-lock.json',
     ...files.filter(file => candidate.workflows[file] !== workflows[file]),
-    ...(!same(projections, candidate.projected) ? [projectionPath] : [])];
+    ...(!same(projections, candidate.projected) ? [projectionPath] : []),
+    ...(candidate.sourcePinText !== sourcePins ? [SOURCE_PIN_PATH] : [])];
   const original = new Map(plannedFiles.map(file => [file, read(file)]));
   try {
     run(root, 'npm', ['install', '--package-lock-only', '--ignore-scripts', '--no-audit', '--no-fund',
@@ -112,7 +124,8 @@ export function promoteConsumerPin(root, release = null) {
       writeFileSync(pathFor('package-lock.json'), JSON.stringify(after) + eol);
     }
     for (const file of plannedFiles.slice(2)) {
-      const value = file === projectionPath ? JSON.stringify(candidate.projected, null, 2) + '\n' : candidate.workflows[file];
+      const value = file === projectionPath ? JSON.stringify(candidate.projected, null, 2) + '\n'
+        : file === SOURCE_PIN_PATH ? candidate.sourcePinText : candidate.workflows[file];
       writeFileSync(pathFor(file), value);
     }
   } catch (error) {
