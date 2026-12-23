@@ -107,7 +107,8 @@ export function validateGitHubTransitionPolicy(value) {
     fail('GitHub transition policy lacks one exact protected authority prefix or target set');
   if (recovery) {
     policy.historicalIntegrations = enrollments(source.historicalIntegrations, historicalEnrollment);
-    policy.preservationAdoptions = enrollments(source.preservationAdoptions, preservationAdoption);
+    policy.preservationAdoptions = enrollments(source.preservationAdoptions, preservationAdoption,
+      entry => canonicalJson([entry.repository, entry.predecessorRef ?? entry.reviewedRef]));
     if (retention) policy.retentionAdoptions = enrollments(source.retentionAdoptions, preservationAdoption);
     if ([...policy.historicalIntegrations, ...policy.preservationAdoptions, ...(policy.retentionAdoptions ?? [])].some((entry) => !policy.targetRepositories.includes(entry.repository))) fail('recovery enrollment target is not authorized');
     if (Buffer.byteLength(canonicalJson(policy), 'utf8') > RECOVERY_POLICY_LIMITS.bytes) fail('GitHub transition policy exceeds the bounded source-control cache');
@@ -152,10 +153,10 @@ function review(value, target) {
     fail('recovery review must name the exact target pull request');
   return result;
 }
-function enrollments(value, mapper) {
+function enrollments(value, mapper, identity = entry => entry.reviewLocator) {
   if (!Array.isArray(value) || value.length > RECOVERY_POLICY_LIMITS.enrollments) fail('recovery enrollments must be bounded');
   const entries = value.map(mapper).sort((a, b) => canonicalJson(a).localeCompare(canonicalJson(b)));
-  if (new Set(entries.map((entry) => entry.reviewLocator)).size !== entries.length) fail('recovery enrollments must be unique');
+  if (new Set(entries.map(identity)).size !== entries.length) fail('recovery enrollments must be unique');
   return entries;
 }
 function historicalEnrollment(source) {
