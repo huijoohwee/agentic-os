@@ -298,3 +298,24 @@ test('owner gate checks unlisted styles and rejects substituted delivered CSS', 
   revision = commit(delivered, ':root { --agentic-row-height: 40px }');
   assert.throws(() => checkChangedDesignStyles({...options, revision, ownerAssets: []}), /altered Design System projection/u);
 });
+
+test('shared theme requires the owner import and rejects inherited local declarations', t => {
+  const git = (root, args) => execFileSync('git', ['-C', root, ...args], { stdio: ['ignore', 'pipe', 'pipe'] });
+  const specifier = 'agentic-design-system/graph-theme.css';
+  const repo = dcRepo(t, { 'index.css': `@import '${specifier}';\n` });
+  const options = { repository: 'github.com/huijoohwee/agentic-graph', root: repo.path, base: repo.head,
+    git, matrix: { consumers: [{ repository: 'github.com/huijoohwee/agentic-graph', kind: 'installed-package',
+      sharedTheme: { path: 'index.css', specifier } }] } };
+  const commit = (file, content) => {
+    writeFileSync(join(repo.path, file), content);
+    git(repo.path, ['add', file]);
+    git(repo.path, ['commit', '-qm', 'candidate']);
+    return git(repo.path, ['rev-parse', 'HEAD']).toString().trim();
+  };
+  checkChangedDesignStyles({ ...options, revision: repo.head });
+  let revision = commit('extra.css', ':root { --agentic-theme-accent: red }');
+  assert.throws(() => checkChangedDesignStyles({ ...options, revision }), /redeclares centrally owned --agentic-theme-accent in extra\.css/u);
+  revision = commit('extra.css', '.local { color: inherit }');
+  revision = commit('index.css', '/* @import "agentic-design-system/graph-theme.css"; */');
+  assert.throws(() => checkChangedDesignStyles({ ...options, revision }), /must import agentic-design-system\/graph-theme\.css once/u);
+});
