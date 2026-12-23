@@ -4,18 +4,18 @@
   "designSystemOwner": "github.com/huijoohwee/agentic-design-system",
   "alignment": {
     "policy": "unified-release-with-bounded-value-equivalent-skew",
-    "targetRevision": "43a9b1db9f66ddfe97b927558aff3dbe3a538f08",
-    "sharedUiSourceSha256": "sha256:f1ff7d4e0c012c7f05b152d6507d10b7f6241a9e246ea0c8f66b767dd10df34c",
-    "sharedUiProjectionSha256": "sha256:b65cacafb21d31274e43b9cdf12aa565b075d0286cbd4803964fc57870c75740",
+    "targetRevision": "09de73ecb8dd177894e321c67aa6c72f5a0be653",
+    "sharedUiSourceSha256": "sha256:cb818624eed42372c71186bffd3155826fd627dff8f8f495e16edba206bc8553",
+    "sharedUiProjectionSha256": "sha256:70212dc96cd7211cfc8bf80f4338ec8bf101b1156acdd7ed1e961e9aff2fe851",
     "convergence": "next-design-system-release",
-    "note": "Use the protected Design System release or prove identical shared CSS bytes. Canvas OS receives its browser UI through Graph. Geo has no browser surface."
+    "note": "Use the shared controls release. The later Design System menu description badge is an independently added selector with identical shared tokens and control rules. Canvas OS consumes Graph output; Geo is headless."
   },
   "consumers": [
     {
       "repository": "github.com/huijoohwee/agentic-base",
       "kind": "installed-package",
       "pinPath": "package.json",
-      "registryRevision": "43a9b1db9f66ddfe97b927558aff3dbe3a538f08",
+      "registryRevision": "09de73ecb8dd177894e321c67aa6c72f5a0be653",
       "alignment": "aligned",
       "sharedUiProjectionPath": "site/vendor/shared-ui-profile.css",
       "ownedStylesheets": [
@@ -41,15 +41,20 @@
           "profile": "packages/views-react/src/browser/shared-ui-profile.css"
         }
       },
-      "projectedCss": {
-        "sheets/dist/browser-data-view.css": "packages/views-react/dist/browser-data-view.css"
+      "embeddedProjection": {
+        "repository": "github.com/huijoohwee/agentic-sheets",
+        "pinPath": "sheets/owner.json",
+        "directory": "sheets/dist",
+        "manifest": "artifact-manifest.json",
+        "revision": "8883bcd0e8131950d4ca587b493d6a0fd792eb80",
+        "manifestSha256": "830d5c8847e642046918d6838d76a0bfc0aa7bd1feb1434ada949ff5586ee00e"
       }
     },
     {
       "repository": "github.com/huijoohwee/agentic-commerce-os",
       "kind": "vendored-pin",
       "pinPath": "config/shared-ui-profile.pin.json",
-      "registryRevision": "43a9b1db9f66ddfe97b927558aff3dbe3a538f08",
+      "registryRevision": "09de73ecb8dd177894e321c67aa6c72f5a0be653",
       "alignment": "aligned",
       "sharedUiProjectionPath": "site/vendor/shared-ui-profile.css",
       "ownedStylesheets": [
@@ -107,13 +112,16 @@
         "public/agentic-design-system/vendor/typography.css": "site/vendor/typography.css",
         "public/agentic-design-system/viewer-surface.css": "site/viewer-surface.css"
       },
-      "sharedTheme": {"path": "public/local-first/workspace-shell.css", "specifier": "./graph-theme.css"}
+      "sharedTheme": {
+        "path": "public/local-first/workspace-shell.css",
+        "specifier": "./graph-theme.css"
+      }
     },
     {
       "repository": "github.com/huijoohwee/agentic-sheets",
       "kind": "vendored-pin",
       "pinPath": "design/shared-ui-profile.pin.json",
-      "registryRevision": "43a9b1db9f66ddfe97b927558aff3dbe3a538f08",
+      "registryRevision": "09de73ecb8dd177894e321c67aa6c72f5a0be653",
       "alignment": "aligned",
       "sharedUiProjectionPath": "site/vendor/shared-ui-profile.css",
       "ownedStylesheets": [
@@ -138,10 +146,13 @@
     },
     {
       "repository": "github.com/huijoohwee/agentic-graph",
-      "sharedTheme": {"path": "canvas/src/index.css", "specifier": "agentic-design-system/graph-theme.css"},
+      "sharedTheme": {
+        "path": "canvas/src/index.css",
+        "specifier": "agentic-design-system/graph-theme.css"
+      },
       "kind": "vendored-pin",
       "pinPath": "canvas/src/styles/shared-ui-profile.pin.json",
-      "registryRevision": "43a9b1db9f66ddfe97b927558aff3dbe3a538f08",
+      "registryRevision": "09de73ecb8dd177894e321c67aa6c72f5a0be653",
       "alignment": "aligned",
       "sharedUiProjectionPath": "site/vendor/shared-ui-profile.css",
       "ownedStylesheets": [
@@ -205,7 +216,7 @@
       "repository": "github.com/huijoohwee/agentic-trading-platform",
       "kind": "exact-snapshot",
       "pinPath": "scripts/owner-revisions.json",
-      "registryRevision": "43a9b1db9f66ddfe97b927558aff3dbe3a538f08",
+      "registryRevision": "09de73ecb8dd177894e321c67aa6c72f5a0be653",
       "alignment": "aligned",
       "sharedUiProjectionPath": "site/vendor/shared-ui-profile.css",
       "ownedStylesheets": [
@@ -231,7 +242,7 @@
       "repository": "github.com/huijoohwee/agentic-gateway",
       "kind": "installed-package",
       "pinPath": "package.json",
-      "registryRevision": "43a9b1db9f66ddfe97b927558aff3dbe3a538f08",
+      "registryRevision": "09de73ecb8dd177894e321c67aa6c72f5a0be653",
       "alignment": "aligned",
       "sharedUiProjectionPath": "site/vendor/shared-ui-profile.css",
       "ownedStylesheets": [
@@ -242,8 +253,8 @@
       "repository": "github.com/huijoohwee/msme-launch",
       "kind": "exact-snapshot",
       "pinPath": "owners.json",
-      "registryRevision": "43a9b1db9f66ddfe97b927558aff3dbe3a538f08",
-      "alignment": "aligned",
+      "registryRevision": "79d805ec2fff8d8141c49e37034ba92205929242",
+      "alignment": "value-equivalent-skew",
       "sharedUiProjectionPath": "site/vendor/shared-ui-profile.css",
       "ownedStylesheets": [
         "web/style.css"

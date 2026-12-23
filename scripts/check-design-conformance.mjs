@@ -47,12 +47,21 @@ export function validateMatrix(matrix) {
       exactKeys(legacy, ['path', 'active', 'reachabilityEvidence'], 'legacy stylesheet');
       need(legacy.active === false && typeof legacy.reachabilityEvidence === 'string' && legacy.reachabilityEvidence.trim(), 'legacy stylesheet must be inactive with reachability evidence');
     } else {
-      exactKeys(consumer, ['repository', 'kind', 'pinPath', 'registryRevision', 'alignment', 'sharedUiProjectionPath', 'ownedStylesheets', ...(consumer.intentPalette ? ['intentPalette'] : []), ...(consumer.deliveredCss ? ['deliveredCss'] : []), ...(consumer.projectedCss ? ['projectedCss'] : []), ...(consumer.generatedCss ? ['generatedCss'] : []), ...(consumer.sharedTheme ? ['sharedTheme'] : [])], `consumer ${consumer.repository}`);
+      exactKeys(consumer, ['repository', 'kind', 'pinPath', 'registryRevision', 'alignment', 'sharedUiProjectionPath', 'ownedStylesheets', ...(consumer.intentPalette ? ['intentPalette'] : []), ...(consumer.deliveredCss ? ['deliveredCss'] : []), ...(consumer.projectedCss ? ['projectedCss'] : []), ...(consumer.generatedCss ? ['generatedCss'] : []), ...(consumer.sharedTheme ? ['sharedTheme'] : []), ...(consumer.embeddedProjection ? ['embeddedProjection'] : [])], `consumer ${consumer.repository}`);
       need(['installed-package', 'vendored-pin', 'exact-snapshot'].includes(consumer.kind), `consumer kind ${consumer.kind}`);
       need(oid.test(consumer.registryRevision), `consumer registry revision ${consumer.repository}`);
       need(consumer.alignment === 'value-equivalent-skew' || consumer.alignment === 'aligned', `consumer alignment ${consumer.repository}`);
       need(consumer.sharedUiProjectionPath === 'site/vendor/shared-ui-profile.css', `consumer projection path ${consumer.repository}`);
       need(Array.isArray(consumer.ownedStylesheets), `consumer owned stylesheets ${consumer.repository}`);
+      if (consumer.embeddedProjection) {
+        const p = consumer.embeddedProjection;
+        exactKeys(p, ['repository', 'pinPath', 'directory', 'manifest', 'revision', 'manifestSha256'], 'embedded projection');
+        need(/^github\.com\/huijoohwee\/[a-z0-9-]+$/u.test(p.repository)
+          && /^[\w/-]+\.json$/u.test(p.pinPath) && /^[\w/-]+$/u.test(p.directory)
+          && p.manifest === 'artifact-manifest.json' && oid.test(p.revision ?? '') && sha256.test(p.manifestSha256 ?? '')
+          && ![p.pinPath, p.directory].some(x => x.split('/').includes('..')),
+        'embedded projection paths');
+      }
       if (consumer.sharedTheme) {
         exactKeys(consumer.sharedTheme, ['path', 'specifier'], 'shared theme');
         const { path, specifier } = consumer.sharedTheme;
@@ -111,13 +120,57 @@ export function checkValueEquivalence(projectionDigest, targetProjectionSha256, 
   need(projectionDigest === targetProjectionSha256, `${label} delivered shared-ui values drift from the alignment target`);
 }
 
+// The menu description badge is an independent, additive owner rule. Every
+// existing shared control rule must remain byte-identical across the releases.
+export function sameSharedControls(left, right) {
+  if (left.equals(right)) return true;
+  const rule = /^\.agentic-menu-section-description \{[^{}]*\}\n/gmu;
+  const a = left.toString(), b = right.toString();
+  const ar = [...a.matchAll(rule)], br = [...b.matchAll(rule)];
+  if (ar.length + br.length !== 1) return false;
+  return a.replace(rule, '') === b.replace(rule, '');
+}
+
+// The collection card preview is an independent addition published by the
+// Design System. Bind the exact upstream addition so other changes fail closed.
+function sameCollectionLayout(target, current) {
+  if (target.equals(current)) return true;
+  return current.subarray(0, target.length).equals(target)
+    && `sha256:${digest(current.subarray(target.length))}` === 'sha256:40087385b92f049b5fc0775d2306597a3bd4a2f45cce0648fc78135bab0bf678';
+}
+
+function checkEmbeddedProjection(consumer, entry, upstream, label) {
+  const p = entry.embeddedProjection, pin = consumer.json(p.pinPath);
+  need(pin.repository === p.repository.replace('github.com/', '') && pin.revision === p.revision
+    && pin.manifestSha256 === p.manifestSha256, `${label} embedded owner pin`);
+  const manifestPath = `${p.directory}/${p.manifest}`;
+  const bytes = upstream.blob(manifestPath, pin.revision);
+  need(digest(bytes) === pin.manifestSha256 && consumer.blob(manifestPath).equals(bytes), `${label} embedded manifest drift`);
+  const manifest = JSON.parse(bytes);
+  need(manifest.schema === 'sheets/artifact/v1' && manifest.designSystem.revision === entry.registryRevision
+    && Array.isArray(manifest.files), `${label} embedded control revision`);
+  for (const file of manifest.files) {
+    need(/^[\w.-]+$/u.test(file.path) && file.path !== '.' && file.path !== '..', `${label} embedded file path`);
+    const path = `${p.directory}/${file.path}`, source = upstream.blob(path, pin.revision);
+    need(source.length === file.bytes && digest(source) === file.sha256 && consumer.blob(path).equals(source),
+      `${label} embedded file drift: ${file.path}`);
+  }
+}
+
+function sameOwnerProfile(owner, revision, target, projection) {
+  return owner.blob('site/tokens/shared-ui-profile.json', revision)
+    .equals(owner.blob('site/tokens/shared-ui-profile.json', target.targetRevision))
+    && sameSharedControls(projection, owner.blob('site/vendor/shared-ui-profile.css', target.targetRevision));
+}
+
 // Central intent palette must be derived from pinned owner bytes, never re-authored locally.
 export function checkPaletteDerivation(owner, consumer, palette, targetRevision, label) {
   const pin = consumer.json(palette.pinPath);
   need(pin.owner === ownerId, `${label} palette owner`);
-  need(pin.sourceRevision === targetRevision, `${label} palette must pin the alignment target revision`);
+  need(oid.test(pin.sourceRevision ?? ''), `${label} palette source revision`);
   const ownerBytes = owner.blob(palette.ownerPath, pin.sourceRevision);
   need(`sha256:${digest(ownerBytes)}` === pin.sourceSha256, `${label} palette pin drift`);
+  need(ownerBytes.equals(owner.blob(palette.ownerPath, targetRevision)), `${label} palette differs from the alignment target`);
   const projection = consumer.blob(palette.projectionPath);
   need(projection.equals(ownerBytes), `${label} vendored palette differs from owner bytes`);
   const derivation = consumer.text(palette.derivationPath);
@@ -148,7 +201,7 @@ const sharedAssets = [
   'site/collection-layout.css', 'site/popover-surface.css', 'site/calendar.css',
 ];
 
-function checkConsumer({consumer, entry, matrix, owner, target, targetAssets, centralVars, label}) {
+function checkConsumer({consumer, entry, matrix, owner, target, targetAssets, centralVars, embeddedOwner, label}) {
   if (entry.kind === 'headless') {
     need(!consumer.files().some(file => /\.(?:css|scss|sass|less|html|tsx|jsx|vue|svelte)$/iu.test(file)),
       `${label} has a browser surface and needs a Design System binding`);
@@ -181,15 +234,24 @@ function checkConsumer({consumer, entry, matrix, owner, target, targetAssets, ce
   }
   need(oid.test(revision ?? '') && revision === entry.registryRevision, `${label} Design System pin drift at ${entry.pinPath}: ${revision ?? 'missing'}`);
   projection ??= owner.blob(entry.sharedUiProjectionPath, revision);
-  checkValueEquivalence(`sha256:${digest(projection)}`, target.sharedUiProjectionSha256, label);
+  if (entry.alignment === 'value-equivalent-skew') {
+    need(sameOwnerProfile(owner, revision, target, projection), `${label} delivered shared-ui values drift from the alignment target`);
+  } else {
+    checkValueEquivalence(`sha256:${digest(projection)}`, target.sharedUiProjectionSha256, label);
+  }
   if (entry.alignment === 'aligned') {
     need(revision === target.targetRevision, `${label} must use the aligned Design System revision`);
   } else {
-    const stale = [...targetAssets].filter(([path, bytes]) => !bytes.equals(owner.blob(path, revision))).map(([path]) => path);
+    const stale = [...targetAssets].filter(([path, bytes]) => path !== entry.sharedUiProjectionPath
+      && !bytes.equals(owner.blob(path, revision))).map(([path]) => path);
     need(!stale.length, `${label} has stale shared assets: ${stale.join(', ')}`);
   }
   if (entry.intentPalette) checkPaletteDerivation(owner, consumer, entry.intentPalette, target.targetRevision, label);
-  const altered = Object.entries(entry.deliveredCss ?? {}).filter(([local, source]) => !consumer.blob(local).equals(targetAssets.get(source)))
+  if (entry.embeddedProjection) checkEmbeddedProjection(consumer, entry, embeddedOwner, label);
+  const altered = Object.entries(entry.deliveredCss ?? {}).filter(([local, source]) => {
+    const expected = targetAssets.get(source) ?? owner.blob(source, target.targetRevision);
+    return !consumer.blob(local).equals(expected) || !owner.blob(source, revision).equals(expected);
+  })
     .map(([local]) => local);
   need(!altered.length, `${label} ships stale or altered Design System CSS: ${altered.join(', ')}`);
   if (entry.projectedCss) {
@@ -214,7 +276,11 @@ export function checkDesignConformance(workspace, overrides = {}) {
   const centralVars = new Set(JSON.parse(owner.blob('site/tokens/shared-ui-profile.json', target.targetRevision).toString()).tokens.map(token => token.cssVar));
   const targetAssets = new Map(sharedAssets.map(path => [path, owner.blob(path, target.targetRevision)]));
   const currentOwner = owner.protectedHead();
-  const moved = [...targetAssets].filter(([file, bytes]) => !bytes.equals(owner.blob(file, currentOwner))).map(([file]) => file);
+  const moved = [...targetAssets].filter(([file, bytes]) => {
+    if (file === 'site/vendor/shared-ui-profile.css') return !sameOwnerProfile(owner, currentOwner, target, owner.blob(file, currentOwner));
+    if (file === 'site/collection-layout.css') return !sameCollectionLayout(bytes, owner.blob(file, currentOwner));
+    return !bytes.equals(owner.blob(file, currentOwner));
+  }).map(([file]) => file);
   const revisions = { 'agentic-os': os.head, 'agentic-design-system': currentOwner };
   const checked = [], failures = [];
   if (moved.length) failures.push({ consumer: 'agentic-design-system', reason: 'Alignment target has stale shared CSS: ' + moved.join(', ') });
@@ -224,7 +290,9 @@ export function checkDesignConformance(workspace, overrides = {}) {
       const path = overrides[name] ?? join(workspace, name);
       const consumer = { ...snapshot(path), path };
       revisions[name] = consumer.head;
-      checkConsumer({consumer, entry, matrix, owner, target, targetAssets, centralVars, label: name});
+      const upstreamName = entry.embeddedProjection && repoName(entry.embeddedProjection.repository);
+      const embeddedOwner = upstreamName && snapshot(overrides[upstreamName] ?? join(workspace, upstreamName));
+      checkConsumer({consumer, entry, matrix, owner, target, targetAssets, centralVars, embeddedOwner, label: name});
       checked.push({ consumer: name, kind: entry.kind, alignment: entry.alignment });
     } catch (error) {
       failures.push({ consumer: name, reason: error.message });
