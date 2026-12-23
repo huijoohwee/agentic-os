@@ -55,8 +55,11 @@ export function validateMatrix(matrix) {
       need(Array.isArray(consumer.ownedStylesheets), `consumer owned stylesheets ${consumer.repository}`);
       if (consumer.sharedTheme) {
         exactKeys(consumer.sharedTheme, ['path', 'specifier'], 'shared theme');
-        need(consumer.ownedStylesheets.includes(consumer.sharedTheme.path)
-          && /^agentic-design-system\/[a-z0-9-]+\.css$/u.test(consumer.sharedTheme.specifier), 'shared theme binding');
+        const { path, specifier } = consumer.sharedTheme;
+        const relative = /^\.\/[a-z0-9-]+\.css$/u.test(specifier)
+          && consumer.deliveredCss?.[path.slice(0, path.lastIndexOf('/') + 1) + specifier.slice(2)] === 'site/graph-theme.css';
+        need(consumer.ownedStylesheets.includes(path)
+          && (/^agentic-design-system\/[a-z0-9-]+\.css$/u.test(specifier) || relative), 'shared theme binding');
       }
       for (const [local, source] of Object.entries(consumer.deliveredCss ?? {})) {
         need(/^[\w./-]+\.css$/u.test(local) && /^site\/[\w./-]+\.css$/u.test(source), 'delivered CSS paths');

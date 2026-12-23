@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { checkChangedDesignStyles } from '../scripts/check-design-token-overrides.mjs';
@@ -329,4 +329,23 @@ test('shared theme requires the owner import and rejects inherited local declara
   revision = commit('extra.css', '.local { color: inherit }');
   revision = commit('index.css', '/* @import "agentic-design-system/graph-theme.css"; */');
   assert.throws(() => checkChangedDesignStyles({ ...options, revision }), /must import agentic-design-system\/graph-theme\.css once/u);
+});
+
+test('relative shared theme imports require an enrolled owner projection', t => {
+  const matrix = JSON.parse(readFileSync(new URL('../catalog/design-consumer-matrix.json', import.meta.url)));
+  const commerce = matrix.consumers.find(entry => entry.repository.endsWith('/agentic-commerce-os'));
+  validateMatrix(matrix);
+  delete commerce.deliveredCss['public/local-first/graph-theme.css'];
+  assert.throws(() => validateMatrix(matrix), /shared theme binding/u);
+  const repo = dcRepo(t, { 'workspace.css': '@import "./graph-theme.css";\n' });
+  const options = { repository: 'github.com/huijoohwee/agentic-commerce-os', root: repo.path, base: repo.head,
+    git: (root, args) => execFileSync('git', ['-C', root, ...args], { stdio: ['ignore', 'pipe', 'pipe'] }),
+    matrix: { consumers: [{ repository: 'github.com/huijoohwee/agentic-commerce-os', kind: 'vendored-pin',
+      sharedTheme: { path: 'workspace.css', specifier: './graph-theme.css' } }] } };
+  checkChangedDesignStyles({ ...options, revision: repo.head });
+  writeFileSync(join(repo.path, 'workspace.css'), '/* @import "./graph-theme.css"; */');
+  runGit(repo.path, 'add', 'workspace.css');
+  runGit(repo.path, 'commit', '-qm', 'remove import');
+  assert.throws(() => checkChangedDesignStyles({ ...options, revision: runGit(repo.path, 'rev-parse', 'HEAD') }),
+    /must import .\/graph-theme\.css once/u);
 });
