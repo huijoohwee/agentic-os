@@ -22,3 +22,18 @@ test('generated CSS binds its output and tracked inputs to the registered profil
   files['profile.css'] = Buffer.from('changed');
   assert.equal(verifyGeneratedCss(rule, css, read), false);
 });
+
+test('external generated CSS requires a clean revision and matching shared profile', () => {
+  const profile = Buffer.from('shared profile'), css = Buffer.from('compiled stylesheet');
+  const manifest = { schema: 'external/v1', sourceRevision: 'a'.repeat(40), sourceDirty: false,
+    inputs: [{ path: 'owner/profile.css', bytes: profile.length, sha256: digest(profile) }],
+    outputs: [{ path: 'view.css', bytes: css.length, sha256: digest(css) }] };
+  const rule = { schema: 'external/v1', manifest: 'manifest.json', output: 'view.css',
+    profile: 'profile.css', sourceProfile: 'owner/profile.css', external: true };
+  const read = path => path === 'profile.css' ? profile : Buffer.from(JSON.stringify(manifest));
+  assert.equal(verifyGeneratedCss(rule, css, read), true);
+  manifest.sourceDirty = true;
+  assert.equal(verifyGeneratedCss(rule, css, read), false);
+  manifest.sourceDirty = false;
+  assert.equal(verifyGeneratedCss({ ...rule, prefix: true }, css, read), false);
+});
