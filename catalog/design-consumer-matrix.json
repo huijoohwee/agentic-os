@@ -99,6 +99,14 @@
         "design/panel-section.css": "site/panel-section.css",
         "design/toolbar.css": "site/toolbar.css",
         "design/shared-ui-profile.css": "site/vendor/shared-ui-profile.css"
+      },
+      "projectedCss": {
+        "sheets/dist/shared-ui-profile.css": "design/shared-ui-profile.css",
+        "sheets/dist/toolbar.css": "design/toolbar.css",
+        "sheets/dist/floating-panel.css": "design/floating-panel.css",
+        "sheets/dist/panel-section.css": "design/panel-section.css",
+        "sheets/dist/collection-layout.css": "design/collection-layout.css",
+        "sheets/dist/skills-commands.css": "design/skills-commands.css"
       }
     },
     {
