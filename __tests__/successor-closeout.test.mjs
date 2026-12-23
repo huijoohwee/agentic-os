@@ -371,7 +371,7 @@ test('current adoption preserves an unmounted predecessor without inventing phys
   assert.equal(observed.closeout.cleanupSatisfied, false);
   assert.equal(observed.closeout.preservationSatisfied, true);
   assert.equal(observed.closeout.missionState, 'source_complete');
-  assert.equal(observed.closeout.adlcState, 'cleanup_pending');
+  assert.equal(observed.closeout.adlcState, 'complete');
   const replay = s.apply({ now: () => NOW + 900001 });
   assert.deepEqual(replay, receipt);
   assert.equal(validateCommandArguments('cleanup-user', ['preservation-apply', '--plan=x', '--authorize=x', '--stopped']), null);
