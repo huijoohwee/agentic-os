@@ -84,6 +84,7 @@
     },
     {
       "repository": "github.com/huijoohwee/agentic-graph",
+      "sharedTheme": {"path": "canvas/src/index.css", "specifier": "agentic-design-system/graph-theme.css"},
       "kind": "vendored-pin",
       "pinPath": "canvas/src/styles/shared-ui-profile.pin.json",
       "registryRevision": "43a9b1db9f66ddfe97b927558aff3dbe3a538f08",

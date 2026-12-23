@@ -47,12 +47,17 @@ export function validateMatrix(matrix) {
       exactKeys(legacy, ['path', 'active', 'reachabilityEvidence'], 'legacy stylesheet');
       need(legacy.active === false && typeof legacy.reachabilityEvidence === 'string' && legacy.reachabilityEvidence.trim(), 'legacy stylesheet must be inactive with reachability evidence');
     } else {
-      exactKeys(consumer, ['repository', 'kind', 'pinPath', 'registryRevision', 'alignment', 'sharedUiProjectionPath', 'ownedStylesheets', ...(consumer.intentPalette ? ['intentPalette'] : []), ...(consumer.deliveredCss ? ['deliveredCss'] : []), ...(consumer.projectedCss ? ['projectedCss'] : [])], `consumer ${consumer.repository}`);
+      exactKeys(consumer, ['repository', 'kind', 'pinPath', 'registryRevision', 'alignment', 'sharedUiProjectionPath', 'ownedStylesheets', ...(consumer.intentPalette ? ['intentPalette'] : []), ...(consumer.deliveredCss ? ['deliveredCss'] : []), ...(consumer.projectedCss ? ['projectedCss'] : []), ...(consumer.sharedTheme ? ['sharedTheme'] : [])], `consumer ${consumer.repository}`);
       need(['installed-package', 'vendored-pin', 'exact-snapshot'].includes(consumer.kind), `consumer kind ${consumer.kind}`);
       need(oid.test(consumer.registryRevision), `consumer registry revision ${consumer.repository}`);
       need(consumer.alignment === 'value-equivalent-skew' || consumer.alignment === 'aligned', `consumer alignment ${consumer.repository}`);
       need(consumer.sharedUiProjectionPath === 'site/vendor/shared-ui-profile.css', `consumer projection path ${consumer.repository}`);
       need(Array.isArray(consumer.ownedStylesheets), `consumer owned stylesheets ${consumer.repository}`);
+      if (consumer.sharedTheme) {
+        exactKeys(consumer.sharedTheme, ['path', 'specifier'], 'shared theme');
+        need(consumer.ownedStylesheets.includes(consumer.sharedTheme.path)
+          && /^agentic-design-system\/[a-z0-9-]+\.css$/u.test(consumer.sharedTheme.specifier), 'shared theme binding');
+      }
       for (const [local, source] of Object.entries(consumer.deliveredCss ?? {})) {
         need(/^[\w./-]+\.css$/u.test(local) && /^site\/[\w./-]+\.css$/u.test(source), 'delivered CSS paths');
       }
