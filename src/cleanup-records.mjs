@@ -353,10 +353,10 @@ function preservationRecord(value, receipt, allowCurrent = false) {
     if (protectedReceipt && (transition?.repository !== `github.com/${review.repository}` || transition.reviewLocator !== review.url || transition.immutableRevision !== review.merge)) fail('protected retirement receipt does not join the selected review');
   }
   if (current) typedFields(retention, discarded ? 'retainedIndexBytesDigest retainedHeadBytesDigest' : 'retainedIndexInventoryDigest recoveryInventoryDigest', digest);
-  exact(state, ['root', 'policyRoot', 'policyRevision', 'policyRepository', 'workflow', 'predecessorHead', 'successorHead', 'peerRegistrationDigest', 'cacheDigest', ...(receipt ? ['planDigest', 'planIssuedAt'] : [])], 'preservation state');
+  exact(state, ['root', 'policyRoot', 'policyRevision', 'policyRepository', 'workflow', 'predecessorHead', 'successorHead', 'peerRegistrationDigest', 'cacheDigest', ...(Object.hasOwn(state, 'canonicalUntrackedInventoryDigest') ? ['canonicalUntrackedInventoryDigest'] : []), ...(receipt ? ['planDigest', 'planIssuedAt'] : [])], 'preservation state');
   typedFields(state, 'root policyRoot', absolute);
   typedFields(state, 'policyRevision predecessorHead successorHead', revision);
-  typedFields(state, 'peerRegistrationDigest cacheDigest', digest);
+  typedFields(state, 'peerRegistrationDigest cacheDigest' + (Object.hasOwn(state, 'canonicalUntrackedInventoryDigest') ? ' canonicalUntrackedInventoryDigest' : ''), digest);
   if (receipt) {
     digest(state.planDigest, 'preservation planDigest'); instant(state.planIssuedAt, 'preservation planIssuedAt');
     if (Date.parse(state.planIssuedAt) > Date.parse(source.issuedAt)) fail('preservation issuance chronology is invalid');

@@ -441,7 +441,7 @@ function preservationPolicy(root) {
   return { root, revision, repository: trust.repository, policy };
 }
 function preservationObservation(root, adoption, policyRoot, workflow, options = {}) {
-  const current = policy(root, RECOVERY_MODE), authority = preservationPolicy(policyRoot);
+  const current = policy(root, RECOVERY_MODE, { successor: true }), authority = preservationPolicy(policyRoot);
   selectPreservationAdoption(authority.policy, adoption);
   if (adoption.repository !== `github.com/${current.repository}`) refuse('preservation-repository');
   const retained = adoption.schema === 'agentic-os/current-quarantine-adoption/v1', standalone = adoption.schema === 'agentic-os/standalone-lane-retention-adoption/v1', sameHead = adoption.schema === SAME_HEAD_LANE_RETENTION_ADOPTION_SCHEMA, mountedRetention = standalone || sameHead;
@@ -468,13 +468,14 @@ function preservationObservation(root, adoption, policyRoot, workflow, options =
   const retention = mountedRetention ? { branchRef: refs[1], retainedHead: heads[1], worktreePath: lane.path, worktreeClean: true, integrationReceiptDigest: adoption.integrationReceiptDigest } : observed && retained ? { ...observed, originalReceipt: options.originalReceipt } : observed;
   if (!retention) refuse('preservation-retention');
   if (retained && retention.originalReceiptDigest !== adoption.originalReceiptDigest) refuse('preservation-original-receipt');
-  if (!same(current, policy(root, RECOVERY_MODE)) || !same(authority, preservationPolicy(policyRoot)) || !same(peers, worktrees(root))
+  if (!same(current, policy(root, RECOVERY_MODE, { successor: true })) || !same(authority, preservationPolicy(policyRoot)) || !same(peers, worktrees(root))
     || cacheDigest !== governanceDigest(refs.map(ref => get(ref, root))) || refs.some((ref, index) => read(root, ['rev-parse', `refs/heads/${ref}`]) !== heads[index])
     || mountedRetention && (read(lane.path, ['rev-parse', '--verify', 'HEAD']) !== heads[1] || read(lane.path, ['status', '--porcelain', '--untracked-files=all']) || sameHead && worktrees(root).some(peer => peer.branch === refs[0])))
     refuse('preservation-observation-race');
   const state = { root, policyRoot: authority.root, policyRevision: authority.revision,
     policyRepository: authority.repository, workflow, predecessorHead: heads[0], successorHead: heads[1],
-    peerRegistrationDigest: governanceDigest(peers), cacheDigest };
+    peerRegistrationDigest: governanceDigest(peers), cacheDigest,
+    ...(current.canonicalUntrackedInventory ? { canonicalUntrackedInventoryDigest: governanceDigest(current.canonicalUntrackedInventory) } : {}) };
   return { repository: adoption.repository, canonicalRevision: current.canonical,
     profileDigest: current.repositoryProfileDigest, policyDigest: governanceDigest(authority.policy),
     review, integration, retention, state };
