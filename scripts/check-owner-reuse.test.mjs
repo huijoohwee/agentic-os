@@ -4,7 +4,8 @@ import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { audit, selectEnrolledReferences } from './check-owner-reuse.mjs';
+import { createHash } from 'node:crypto';
+import { audit, referenceAsset, selectEnrolledReferences } from './check-owner-reuse.mjs';
 import { checkSharedOwnerBindings } from './check-fleet-reuse.mjs';
 
 test('shared owner bindings reject Gateway import substitution and unregistered dependencies', t => {
@@ -101,4 +102,26 @@ test('refresh retains explicitly enrolled references and rejects remapping', () 
   assert.deepEqual(selectEnrolledReferences([first, other], [first]), [first]);
   assert.throws(() => selectEnrolledReferences([other], [first]));
   assert.throws(() => selectEnrolledReferences([first], [first, first]));
+});
+
+test('reference projections use the enrolled owner pin and retain the cited blob', t => {
+  const root = mkdtempSync(join(tmpdir(), 'reference-pin-'));
+  t.after(() => rmSync(root, {recursive:true, force:true}));
+  const git = (...args) => execFileSync('git', args, {cwd:root, encoding:'utf8'}).trim();
+  const write = value => writeFileSync(join(root, 'source.md'), value);
+  const commit = () => {
+    git('add', 'source.md');
+    git('-c','user.name=fixture','-c','user.email=fixture@example.invalid','commit','-qm','fixture');
+    return git('rev-parse', 'HEAD');
+  };
+  git('init', '-q');
+  write('cited');
+  const revision = commit(), cited = git('rev-parse', revision + ':source.md');
+  write('pinned');
+  const pin = commit(), current = git('rev-parse', pin + ':source.md');
+  git('update-ref', 'refs/remotes/origin/main', pin);
+  const ref = {owner:'owner', path:'source.md', revision, digest:createHash('sha256').update('cited').digest('hex')};
+  assert.deepEqual(referenceAsset(root, ref, pin), ['owner','source.md',current,cited]);
+  assert.deepEqual(referenceAsset(root, ref), ['owner','source.md',cited]);
+  assert.throws(() => referenceAsset(root, {...ref, digest:'invalid'}, pin));
 });

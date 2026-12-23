@@ -41,6 +41,16 @@ export function selectEnrolledReferences(index, enrolled) {
     return match;
   });
 }
+// Gateway records can cite a historical revision. Projections use the owner's
+// enrolled pin, while retaining the cited blob for historical copy detection.
+export function referenceAsset(root, {owner, path, revision, digest}, pin) {
+  git(root, ['merge-base', '--is-ancestor', revision, 'refs/remotes/origin/main']);
+  if (createHash('sha256').update(read(root, revision, path)).digest('hex') !== digest) throw Error('Invalid Gateway body: ' + path);
+  if (pin) git(root, ['merge-base', '--is-ancestor', pin, 'refs/remotes/origin/main']);
+  const cited = git(root, ['rev-parse', revision + ':' + path]).trim();
+  const current = pin ? git(root, ['rev-parse', pin + ':' + path]).trim() : cited;
+  return [owner, path, current, ...(cited === current ? [] : [cited])];
+}
 function catalog(workspace, {pins, baselines, references}) {
   const gateway = join(workspace, 'agentic-gateway'), revision = pins['agentic-gateway'];
   const index = read(gateway, revision, 'references/index.json');
@@ -60,12 +70,7 @@ function catalog(workspace, {pins, baselines, references}) {
     }
     for (const [path, hashes] of versions) assets.push([owner, path, files.get(path).hash, ...[...hashes].filter(hash => hash !== files.get(path).hash).sort()]);
   }
-  for (const { owner, path, revision, digest } of refs) {
-    const root = join(workspace, owner);
-    git(root, ['merge-base', '--is-ancestor', revision, 'refs/remotes/origin/main']);
-    if (createHash('sha256').update(read(root, revision, path)).digest('hex') !== digest) throw Error('Invalid Gateway body: ' + path);
-    assets.push([owner, path, git(root, ['rev-parse', revision + ':' + path]).trim()]);
-  }
+  for (const ref of refs) assets.push(referenceAsset(join(workspace, ref.owner), ref, pins[ref.owner]));
   return { baselines, pins, references: refs.map(({id, owner, path}) => ({id, owner, path})), assets };
 }
 function serialize(policy) {
