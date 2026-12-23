@@ -33,6 +33,14 @@
         "packages/views-react/src/controls/toolbar.css": "site/toolbar.css",
         "packages/views-react/src/panels/floatingPanelShell.css": "site/floating-panel.css"
       },
+      "generatedCss": {
+        "packages/views-react/dist/browser-data-view.css": {
+          "manifest": "packages/views-react/dist/browser-data-view.manifest.json",
+          "schema": "agentic-base/browser-data-view-artifact/v1",
+          "output": "browser-data-view.css",
+          "profile": "packages/views-react/src/browser/shared-ui-profile.css"
+        }
+      },
       "projectedCss": {
         "sheets/dist/browser-data-view.css": "packages/views-react/dist/browser-data-view.css"
       }
