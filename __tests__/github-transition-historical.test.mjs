@@ -182,3 +182,12 @@ test('historical integration rejects a changed current scope despite otherwise v
     /historical integration initial claim scope changed/u);
   assert.equal(fx.api.publications.size, 0);
 });
+
+test('one merged review can preserve distinct predecessor refs', () => {
+  const other = { ...ADOPTION, predecessorRef: 'agent/device/other', replacedPaths: [...ADOPTION.replacedPaths] };
+  assert.equal(validateGitHubTransitionPolicy({ ...POLICY, preservationAdoptions: [ADOPTION, other] })
+    .preservationAdoptions.length, 2);
+  assert.throws(() => validateGitHubTransitionPolicy({ ...POLICY, preservationAdoptions: [
+    ADOPTION, { ...ADOPTION, replacedPaths: [...ADOPTION.replacedPaths], reviewLocator: 'https://github.com/example/target/pull/8' }
+  ] }), /enrollments must be unique/);
+});
