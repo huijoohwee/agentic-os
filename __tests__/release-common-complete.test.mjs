@@ -388,6 +388,21 @@ test('retire-empty-active accepts only unchanged, exact handoff releases and rec
   assert.equal(receipt.reservationReleaseDigest, governanceDigest([evidence]));
 });
 
+test('retire-empty-active accepts a protected change after an exact release', t => {
+  const subject = emptyActiveFixture(t), evidence = exactReservationRelease(subject);
+  writeFileSync(join(subject.root, 'base.txt'), 'successor change\n');
+  git(['add', 'base.txt'], { cwd: subject.root });
+  git(['commit', '--quiet', '-m', 'Advance protected source'], { cwd: subject.root });
+  git(['update-ref', 'refs/remotes/origin/main', git(['rev-parse', 'HEAD'], { cwd: subject.root })], { cwd: subject.root });
+  put({ ref: subject.ref, device: 'test-device', scope: 'empty-active', state: 'active',
+    base: 'refs/remotes/origin/main', baseSha: subject.base, worktree: subject.lane, pr: null,
+    createdAt: new Date(0).toISOString(), writePaths: [], handoff: { reservationPathReleases: [evidence] } }, subject.root);
+  const result = retireEmptyActive(subject);
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(existsSync(subject.lane), false);
+  assert.equal(readFileSync(join(subject.root, 'base.txt'), 'utf8'), 'successor change\n');
+});
+
 for (const changed of [false, true]) test(`retire-empty-active checks released bytes after a protected advance (changed=${changed})`, t => {
   const subject = emptyActiveFixture(t);
   const file = changed ? 'base.txt' : 'different.txt';
