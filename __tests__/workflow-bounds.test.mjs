@@ -280,3 +280,21 @@ test('fleet design gate rejects new CSS overrides and accepts a geometry input',
   // The newly added override remains discoverable even when a later candidate edits it.
   assert.throws(() => checkChangedDesignStyles({ ...moved, base: options.base }), message);
 });
+
+test('owner gate checks unlisted styles and rejects substituted delivered CSS', t => {
+  const git = (root, args) => execFileSync('git', ['-C', root, ...args]);
+  const repo = dcRepo(t, { 'unlisted.css': '.report { display: grid }' });
+  const commit = (path, content) => {
+    writeFileSync(join(repo.path, path), content);
+    git(repo.path, ['add', path]);
+    git(repo.path, ['commit', '-qm', 'candidate']);
+    return git(repo.path, ['rev-parse', 'HEAD']).toString().trim();
+  };
+  const options = {repository: 'github.com/huijoohwee/agentic-sheets', root: repo.path, base: repo.head, git};
+  let revision = commit('unlisted.css', ':root { --agentic-row-height: 40px }');
+  assert.throws(() => checkChangedDesignStyles({...options, revision}), /row-height.*unlisted\.css/u);
+  const delivered = 'design/toolbar.css';
+  mkdirSync(join(repo.path, 'design'));
+  revision = commit(delivered, ':root { --agentic-row-height: 40px }');
+  assert.throws(() => checkChangedDesignStyles({...options, revision, ownerAssets: []}), /altered Design System projection/u);
+});

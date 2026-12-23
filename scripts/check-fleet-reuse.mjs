@@ -252,6 +252,25 @@ export function fleetBindings(repository, policy = readPolicy()) {
     .filter(proof => proof.consumer === repository).map(reuse => ({...role, reuse})));
 }
 
+// The owner-reuse CI action uses the same package and import contract as fleet qualification.
+// This local check needs only candidate Git objects, including the committed lockfile.
+export function checkSharedOwnerBindings({root, repository, revision, policy = readPolicy()}) {
+  const owners = new Set(policy.responsibilities.filter(role => ['shared-ui-profile', 'gateway-resolution'].includes(role.id))
+    .map(role => role.owner));
+  const bindings = fleetBindings(repository, policy).filter(role => owners.has(role.owner) && role.reuse.manifest);
+  const cache = new Map();
+  const read = path => cache.get(path) ?? cache.set(path, readCandidate(root, revision, path)).get(path);
+  checkCoverage(policy, bindings, repository, root, revision, read, owners);
+  const revisions = new Map();
+  for (const role of bindings) {
+    const {revision: pin} = checkPackage(role, read);
+    if (revisions.has(role.owner) && revisions.get(role.owner) !== pin)
+      fail('conflicting ' + short(role.owner) + ' revisions in registered bindings');
+    revisions.set(role.owner, pin);
+  }
+  return bindings.length;
+}
+
 export function readOwnershipField(frontmatter, key) {
   const lines = frontmatter.split(/\r?\n/u);
   const pattern = new RegExp(`^(?:${key}|"${key}"|'${key}'):\\s*(.*?)\\s*$`);
@@ -315,11 +334,11 @@ export function* ownershipFiles(run, root, pathspec, includes, revision, limits)
 }
 
 // An enrolled consumer may not carry an owner dependency that no binding names.
-function checkCoverage(policy, bindings, repository, root, revision, read) {
-  const packages = new Set(policy.responsibilities.filter(role => role.owner !== repository).flatMap(role => [role.reuse ?? []].flat())
+function checkCoverage(policy, bindings, repository, root, revision, read, selectedOwners) {
+  const packages = new Set(policy.responsibilities.filter(role => role.owner !== repository && (!selectedOwners || selectedOwners.has(role.owner))).flatMap(role => [role.reuse ?? []].flat())
     .map(proof => proof.package).filter(Boolean));
   const owners = policy.repositories.map(entry => entry.id)
-    .filter(id => id !== repository && id.startsWith('github.com/'))
+    .filter(id => id !== repository && id.startsWith('github.com/') && (!selectedOwners || selectedOwners.has(id)))
     .map(id => [id, new RegExp(String.raw`^(?:(?:(?:git\+)?(?:git|https?|ssh)://(?:git@)?(?:codeload\.)?github\.com/)|git@github\.com:|github:)?` +
       id.slice(11).replaceAll('.', '\\.') + String.raw`(?:\.git)?(?:[#/]|$)`, 'iu')]);
   const manifests = decode(execFileSync('git', ['--no-optional-locks','ls-tree','-rz','--name-only',revision],
@@ -467,8 +486,7 @@ function fixtureCommit(fixture, revision, path, mode, after, label) {
   return candidate;
 }
 
-export function qualify({root, repository, revision, ownerRoot, fetchOwners, fresh, pinAudit, designCi, policy = readPolicy()}) {
-  if (designCi) checkChangedDesignStyles({repository,root,revision,git,ci:true});
+export function qualify({root, repository, revision, ownerRoot, fetchOwners, fresh, pinAudit, policy = readPolicy()}) {
   const roles = fleetBindings(repository, policy);
   const scratch = mkdtempSync(join(tmpdir(), 'fleet-qualification-'));
   const ownerRoots = new Map();
@@ -563,8 +581,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
     }
     let result;
     if (values.qualify) {
-      result = qualify({...options, fetchOwners: values['fetch-owners'], pinAudit,
-        designCi: process.env.GITHUB_ACTIONS === 'true' && Boolean(values['expected-revision'])});
+      result = qualify({...options, fetchOwners: values['fetch-owners'], pinAudit});
     } else {
       result = checkFleetReuse({...options, fresh: false});
       const packageOwners = new Set(fleetBindings(repository).map(role => role.owner));

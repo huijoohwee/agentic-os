@@ -6,6 +6,13 @@ Consumer integration jobs call the pinned OS owner-reuse action with the exact a
 node scripts/check-owner-reuse.mjs --root="$consumer" --repo="$repository_name" --base="$audited_commit" --revision="$candidate_commit"
 ```
 
+The owner-reuse action also checks changed consumer CSS against the shared Design System rules and
+checks registered Design System and Gateway package bindings, lockfiles and static imports.
+New owner dependencies require a fleet registration. Changed delivered styles must match recorded
+owner blobs or their declared local projection. Existing style declarations are compared with the
+protected event base, so unchanged historical declarations remain eligible for migration.
+The action must be pinned to a revision containing these checks in each consumer workflow.
+
 Use the Gateway reference ID and its pinned index for indexed guidelines, dictionaries, schemas, catalogs and skills. Keep schema identifiers and historical evidence that require the original owner URI. New direct source routes and increases in a path's audited citation count fail. Source owners keep their own definitions.
 
 Import shared code from its owner package. Pin installed Gateway, Design System, Sheets, Base and Geo dependencies to the owning GitHub repository and a full commit. The lock must agree on the package, source, revision and SHA-512 integrity. Peer compatibility declarations remain with libraries.

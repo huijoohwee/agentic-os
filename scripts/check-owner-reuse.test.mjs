@@ -5,6 +5,37 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { audit, selectEnrolledReferences } from './check-owner-reuse.mjs';
+import { checkSharedOwnerBindings } from './check-fleet-reuse.mjs';
+
+test('shared owner bindings reject Gateway import substitution and unregistered dependencies', t => {
+  const root = mkdtempSync(join(tmpdir(), 'shared-owner-'));
+  t.after(() => rmSync(root, {recursive:true, force:true}));
+  const git = (...args) => execFileSync('git', args, {cwd:root, encoding:'utf8'}).trim();
+  const write = (path, value) => writeFileSync(join(root, path), value);
+  const commit = () => {
+    git('add', '-A');
+    git('-c','user.name=fixture','-c','user.email=fixture@example.invalid','commit','-qm','fixture');
+    return git('rev-parse','HEAD');
+  };
+  git('init', '-q');
+  const repository = 'github.com/huijoohwee/agentic-graph';
+  const owner = 'github.com/huijoohwee/agentic-gateway', pin = 'a'.repeat(40);
+  const spec = 'github:huijoohwee/agentic-gateway#' + pin;
+  const manifest = {dependencies:{'agentic-gateway':spec}};
+  write('package.json', JSON.stringify(manifest));
+  write('package-lock.json', JSON.stringify({packages:{'':manifest, 'node_modules/agentic-gateway':{
+    resolved:'https://codeload.github.com/huijoohwee/agentic-gateway/tar.gz/' + pin, integrity:'sha512-' + 'A'.repeat(86) + '==' }}}));
+  write('entry.mjs', "import { resolve } from 'agentic-gateway';\n");
+  const policy = {repositories:[{id:repository},{id:owner}], responsibilities:[{id:'gateway-resolution', owner,
+    reuse:[{consumer:repository, manifest:'package.json', package:'agentic-gateway', entry:'entry.mjs', specifier:'agentic-gateway'}]}]};
+  const check = revision => checkSharedOwnerBindings({root, repository, revision, policy});
+  assert.equal(check(commit()), 1);
+  write('entry.mjs', "import { resolve } from './local-resolver.mjs';\n");
+  assert.throws(() => check(commit()), /registered static import missing/u);
+  write('entry.mjs', "import { resolve } from 'agentic-gateway';\n");
+  write('package.json', JSON.stringify({dependencies:{...manifest.dependencies, 'gateway-fork':'npm:agentic-gateway@1'}}));
+  assert.throws(() => check(commit()), /unregistered owner dependency/u);
+});
 
 test('committed candidates reject direct routes, new copies, projection drift and package substitutions', t => {
   const root = mkdtempSync(join(tmpdir(), 'owner-reuse-'));
