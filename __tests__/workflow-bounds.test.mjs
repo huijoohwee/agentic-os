@@ -349,3 +349,13 @@ test('relative shared theme imports require an enrolled owner projection', t => 
   assert.throws(() => checkChangedDesignStyles({ ...options, revision: runGit(repo.path, 'rev-parse', 'HEAD') }),
     /must import .\/graph-theme\.css once/u);
 });
+
+test('registered styles reject inherited shared token declarations', t => {
+  const repo = dcRepo(t, { 'styles.css': ':root { --agentic-row-height: 24px }' });
+  const options = { repository: 'github.com/huijoohwee/agentic-base', root: repo.path, base: repo.head,
+    git: (root, args) => execFileSync('git', ['-C', root, ...args], { stdio: ['ignore', 'pipe', 'pipe'] }),
+    matrix: { consumers: [{ repository: 'github.com/huijoohwee/agentic-base', kind: 'installed-package',
+      ownedStylesheets: ['styles.css'] }] } };
+  assert.throws(() => checkChangedDesignStyles({ ...options, revision: repo.head }),
+    /redeclares centrally owned --agentic-row-height in styles\.css/u);
+});
