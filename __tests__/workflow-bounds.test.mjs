@@ -262,7 +262,8 @@ test('design conformance rejects nested surface overrides and escaped token name
 test('fleet design gate rejects new CSS overrides and accepts a geometry input', t => {
   const git = (root, args) => execFileSync('git', ['-C', root, ...args]);
   const repo = dcRepo(t, { 'sheets/styles.css': '.sheet { min-width: 0 }' });
-  const options = { repository: 'github.com/huijoohwee/agentic-sheets', root: repo.path, base: repo.head, git };
+  const options = { repository: 'github.com/huijoohwee/agentic-sheets', root: repo.path, base: repo.head, git,
+    matrix: { consumers: [{ repository: 'github.com/huijoohwee/agentic-sheets', kind: 'vendored-pin' }] } };
   const commit = (file, content) => {
     writeFileSync(join(repo.path, file), content);
     git(repo.path, ['add', file]);
@@ -290,13 +291,23 @@ test('owner gate checks unlisted styles and rejects substituted delivered CSS', 
     git(repo.path, ['commit', '-qm', 'candidate']);
     return git(repo.path, ['rev-parse', 'HEAD']).toString().trim();
   };
-  const options = {repository: 'github.com/huijoohwee/agentic-sheets', root: repo.path, base: repo.head, git};
+  const options = {repository: 'github.com/huijoohwee/agentic-sheets', root: repo.path, base: repo.head, git,
+    matrix: {consumers: [{repository: 'github.com/huijoohwee/agentic-sheets', kind: 'vendored-pin'}]}};
   let revision = commit('unlisted.css', ':root { --agentic-row-height: 40px }');
   assert.throws(() => checkChangedDesignStyles({...options, revision}), /row-height.*unlisted\.css/u);
   const delivered = 'design/toolbar.css';
   mkdirSync(join(repo.path, 'design'));
   revision = commit(delivered, ':root { --agentic-row-height: 40px }');
-  assert.throws(() => checkChangedDesignStyles({...options, revision, ownerAssets: []}), /altered Design System projection/u);
+  const projectionOptions = {...options, matrix: {
+    designSystemOwner: 'github.com/huijoohwee/agentic-design-system', consumers: [{
+      repository: 'github.com/huijoohwee/agentic-sheets', kind: 'vendored-pin',
+      deliveredCss: {'design/toolbar.css': 'site/toolbar.css'} }]}, revision};
+  assert.throws(() => checkChangedDesignStyles({...projectionOptions, ownerAssets: []}), /altered Design System projection/u);
+  const blob = git(repo.path, ['rev-parse', revision + ':' + delivered]).toString().trim();
+  const ownerAssets = [['agentic-design-system', 'site/toolbar.css', blob]];
+  checkChangedDesignStyles({...projectionOptions, base: revision, ownerAssets});
+  assert.throws(() => checkChangedDesignStyles({...projectionOptions, base: revision, ownerAssets: []}),
+    /altered Design System projection/u);
 });
 
 test('shared theme requires the owner import and rejects inherited local declarations', t => {

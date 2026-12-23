@@ -60,7 +60,23 @@
         "public/local-first/panel-section.css": "site/panel-section.css",
         "public/local-first/popover-surface.css": "site/popover-surface.css",
         "public/local-first/toolbar.css": "site/toolbar.css",
-        "public/local-first/shared-ui-profile.css": "site/vendor/shared-ui-profile.css"
+        "public/local-first/shared-ui-profile.css": "site/vendor/shared-ui-profile.css",
+        "public/agentic-design-system/collection-layout.css": "site/collection-layout.css",
+        "public/agentic-design-system/floating-panel.css": "site/floating-panel.css",
+        "public/agentic-design-system/hover.css": "site/hover.css",
+        "public/agentic-design-system/map-panel.css": "site/map-panel.css",
+        "public/agentic-design-system/panel-section.css": "site/panel-section.css",
+        "public/agentic-design-system/panels.css": "site/panels.css",
+        "public/agentic-design-system/registry.css": "site/registry.css",
+        "public/agentic-design-system/rich-text.css": "site/rich-text.css",
+        "public/agentic-design-system/skills-commands.css": "site/skills-commands.css",
+        "public/agentic-design-system/toolbar.css": "site/toolbar.css",
+        "public/agentic-design-system/vendor/base-profile.css": "site/vendor/base-profile.css",
+        "public/agentic-design-system/vendor/commerce-theme.css": "site/vendor/commerce-theme.css",
+        "public/agentic-design-system/vendor/graph-profile.css": "site/vendor/graph-profile.css",
+        "public/agentic-design-system/vendor/shared-ui-profile.css": "site/vendor/shared-ui-profile.css",
+        "public/agentic-design-system/vendor/typography.css": "site/vendor/typography.css",
+        "public/agentic-design-system/viewer-surface.css": "site/viewer-surface.css"
       }
     },
     {
