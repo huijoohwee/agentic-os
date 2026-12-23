@@ -475,7 +475,7 @@ function preservationObservation(root, adoption, policyRoot, workflow, options =
   const state = { root, policyRoot: authority.root, policyRevision: authority.revision,
     policyRepository: authority.repository, workflow, predecessorHead: heads[0], successorHead: heads[1],
     peerRegistrationDigest: governanceDigest(peers), cacheDigest,
-    ...(current.canonicalUntrackedInventory ? { canonicalUntrackedInventory: current.canonicalUntrackedInventory } : {}) };
+    ...(current.canonicalUntrackedInventory ? { canonicalUntrackedInventoryDigest: governanceDigest(current.canonicalUntrackedInventory) } : {}) };
   return { repository: adoption.repository, canonicalRevision: current.canonical,
     profileDigest: current.repositoryProfileDigest, policyDigest: governanceDigest(authority.policy),
     review, integration, retention, state };

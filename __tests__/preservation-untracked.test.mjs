@@ -113,7 +113,7 @@ function preservedFixture(t, { sharedHead = false, untracked = false } = {}) {
 
 test('canonical untracked inventory is preserved and bound to replay', t => {
   const s = preservedFixture(t, { untracked: true });
-  assert.equal(s.plan.state.canonicalUntrackedInventory.entries, 1);
+  assert.match(s.plan.state.canonicalUntrackedInventoryDigest, /^[a-f0-9]{64}$/u);
   const draft = join(s.root, 'local-plan.md');
   writeFileSync(draft, 'changed draft');
   assert.throws(() => s.apply(), /preservation-drift/);

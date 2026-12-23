@@ -179,7 +179,7 @@ export function inspectCompletionStatus(root, ref, policy, profile, { successor 
   const reservationReleased = laneRecord?.state === 'integrated' && Array.isArray(laneRecord?.writePaths) && laneRecord.writePaths.length === 0;
   const acceptedMissingBytes = Boolean((retainedClean || quarantineObserved) && recoveryDisposition?.outcome === 'unrecoverable-accepted' && recoveryDisposition.ref === ref && recoveryDisposition.head === laneHead && recoveryDisposition.worktree === laneRecord?.worktree && recoveryDisposition.preserveCheckout === true && recoveryDisposition.preserveRef === true && recoveryDisposition.cleanupAuthorized === false && recoveryDisposition.deploymentAuthorized === false);
   const preservation = preservationReceipt ? verifySuccessorPreservation(root, preservationReceipt, { localOnly: true }) : null;
-  const canonicalClean = read(root, ['status', '--porcelain', `--untracked-files=${allowUntrackedCanonical || preservation?.state.canonicalUntrackedInventory ? 'no' : 'all'}`]) === '';
+  const canonicalClean = read(root, ['status', '--porcelain', `--untracked-files=${allowUntrackedCanonical || preservation?.state.canonicalUntrackedInventoryDigest ? 'no' : 'all'}`]) === '';
   const lossDispositionVerified = preservation?.disposition === 'current-quarantine-discard-acknowledged' || Boolean(discardedEvidence), lossDispositionReceiptDigest = preservation?.receiptDigest ?? (discardedEvidence ? cleanupReceipt.receiptDigest : null);
   const unknownDirtyState = laneRecord?.recovery?.dirtyState === 'unobservable-at-missing-path'
     && !acceptedMissingBytes && !lossDispositionVerified;
