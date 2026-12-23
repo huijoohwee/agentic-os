@@ -55,10 +55,11 @@ export function validateMatrix(matrix) {
       need(Array.isArray(consumer.ownedStylesheets), `consumer owned stylesheets ${consumer.repository}`);
       if (consumer.embeddedProjection) {
         const p = consumer.embeddedProjection;
-        exactKeys(p, ['repository', 'pinPath', 'directory', 'manifest'], 'embedded projection');
+        exactKeys(p, ['repository', 'pinPath', 'directory', 'manifest', 'revision', 'manifestSha256'], 'embedded projection');
         need(/^github\.com\/huijoohwee\/[a-z0-9-]+$/u.test(p.repository)
           && /^[\w/-]+\.json$/u.test(p.pinPath) && /^[\w/-]+$/u.test(p.directory)
-          && p.manifest === 'artifact-manifest.json' && ![p.pinPath, p.directory].some(x => x.split('/').includes('..')),
+          && p.manifest === 'artifact-manifest.json' && oid.test(p.revision ?? '') && sha256.test(p.manifestSha256 ?? '')
+          && ![p.pinPath, p.directory].some(x => x.split('/').includes('..')),
         'embedded projection paths');
       }
       if (consumer.sharedTheme) {
@@ -140,7 +141,8 @@ function sameCollectionLayout(target, current) {
 
 function checkEmbeddedProjection(consumer, entry, upstream, label) {
   const p = entry.embeddedProjection, pin = consumer.json(p.pinPath);
-  need(pin.repository === p.repository.replace('github.com/', '') && oid.test(pin.revision ?? ''), `${label} embedded owner pin`);
+  need(pin.repository === p.repository.replace('github.com/', '') && pin.revision === p.revision
+    && pin.manifestSha256 === p.manifestSha256, `${label} embedded owner pin`);
   const manifestPath = `${p.directory}/${p.manifest}`;
   const bytes = upstream.blob(manifestPath, pin.revision);
   need(digest(bytes) === pin.manifestSha256 && consumer.blob(manifestPath).equals(bytes), `${label} embedded manifest drift`);

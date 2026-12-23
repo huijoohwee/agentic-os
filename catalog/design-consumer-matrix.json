@@ -45,7 +45,9 @@
         "repository": "github.com/huijoohwee/agentic-sheets",
         "pinPath": "sheets/owner.json",
         "directory": "sheets/dist",
-        "manifest": "artifact-manifest.json"
+        "manifest": "artifact-manifest.json",
+        "revision": "8883bcd0e8131950d4ca587b493d6a0fd792eb80",
+        "manifestSha256": "830d5c8847e642046918d6838d76a0bfc0aa7bd1feb1434ada949ff5586ee00e"
       }
     },
     {
