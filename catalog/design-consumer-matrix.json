@@ -33,6 +33,14 @@
         "packages/views-react/src/controls/toolbar.css": "site/toolbar.css",
         "packages/views-react/src/panels/floatingPanelShell.css": "site/floating-panel.css"
       },
+      "generatedCss": {
+        "packages/views-react/dist/browser-data-view.css": {
+          "manifest": "packages/views-react/dist/browser-data-view.manifest.json",
+          "schema": "agentic-base/browser-data-view-artifact/v1",
+          "output": "browser-data-view.css",
+          "profile": "packages/views-react/src/browser/shared-ui-profile.css"
+        }
+      },
       "projectedCss": {
         "sheets/dist/browser-data-view.css": "packages/views-react/dist/browser-data-view.css"
       }
@@ -53,6 +61,25 @@
         "public/local-first/housing-comparison.css",
         "public/local-first/planning-explorer.css"
       ],
+      "generatedCss": {
+        "public/local-first/agentic-base-data-view.css": {
+          "manifest": "config/agentic-base-data-view.json",
+          "schema": "agentic-base/consumer-artifact/v1",
+          "output": "agentic-base-data-view.css",
+          "profile": "public/local-first/shared-ui-profile.css",
+          "sourceProfile": "packages/views-react/src/browser/shared-ui-profile.css",
+          "external": true,
+          "prefix": true
+        },
+        "public/local-first/graph-data-view.css": {
+          "manifest": "config/graph-data-view.json",
+          "schema": "agentic-graph/data-view-artifact/v1",
+          "output": "graph-data-view.css",
+          "profile": "public/local-first/shared-ui-profile.css",
+          "sourceProfile": "canvas/src/styles/shared-ui-profile.css",
+          "external": true
+        }
+      },
       "deliveredCss": {
         "public/local-first/calendar.css": "site/calendar.css",
         "public/local-first/collection-layout.css": "site/collection-layout.css",

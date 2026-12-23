@@ -47,7 +47,7 @@ export function validateMatrix(matrix) {
       exactKeys(legacy, ['path', 'active', 'reachabilityEvidence'], 'legacy stylesheet');
       need(legacy.active === false && typeof legacy.reachabilityEvidence === 'string' && legacy.reachabilityEvidence.trim(), 'legacy stylesheet must be inactive with reachability evidence');
     } else {
-      exactKeys(consumer, ['repository', 'kind', 'pinPath', 'registryRevision', 'alignment', 'sharedUiProjectionPath', 'ownedStylesheets', ...(consumer.intentPalette ? ['intentPalette'] : []), ...(consumer.deliveredCss ? ['deliveredCss'] : []), ...(consumer.projectedCss ? ['projectedCss'] : []), ...(consumer.sharedTheme ? ['sharedTheme'] : [])], `consumer ${consumer.repository}`);
+      exactKeys(consumer, ['repository', 'kind', 'pinPath', 'registryRevision', 'alignment', 'sharedUiProjectionPath', 'ownedStylesheets', ...(consumer.intentPalette ? ['intentPalette'] : []), ...(consumer.deliveredCss ? ['deliveredCss'] : []), ...(consumer.projectedCss ? ['projectedCss'] : []), ...(consumer.generatedCss ? ['generatedCss'] : []), ...(consumer.sharedTheme ? ['sharedTheme'] : [])], `consumer ${consumer.repository}`);
       need(['installed-package', 'vendored-pin', 'exact-snapshot'].includes(consumer.kind), `consumer kind ${consumer.kind}`);
       need(oid.test(consumer.registryRevision), `consumer registry revision ${consumer.repository}`);
       need(consumer.alignment === 'value-equivalent-skew' || consumer.alignment === 'aligned', `consumer alignment ${consumer.repository}`);
@@ -66,6 +66,15 @@ export function validateMatrix(matrix) {
       }
       for (const [local, source] of Object.entries(consumer.projectedCss ?? {})) {
         need(/^[\w./-]+\.css$/u.test(local) && /^[\w./-]+\.css$/u.test(source) && local !== source, 'projected CSS paths');
+      }
+      for (const [local, rule] of Object.entries(consumer.generatedCss ?? {})) {
+        exactKeys(rule, ['manifest', 'schema', 'output', 'profile', ...(rule.external ? ['external', 'sourceProfile'] : []), ...(rule.prefix ? ['prefix'] : [])], 'generated CSS rule');
+        const safe = path => typeof path === 'string' && /^[\w./-]+$/u.test(path) && !path.startsWith('/') && !path.split('/').includes('..');
+        need(safe(local) && local.endsWith('.css') && safe(rule.manifest) && rule.manifest.endsWith('.json')
+          && safe(rule.output) && rule.output.endsWith('.css') && typeof rule.schema === 'string'
+          && Object.hasOwn(consumer.deliveredCss ?? {}, rule.profile)
+          && (!rule.external || rule.external === true && safe(rule.sourceProfile))
+          && (!rule.prefix || rule.prefix === true), 'generated CSS binding');
       }
       if (consumer.intentPalette) {
         exactKeys(consumer.intentPalette, ['ownerPath', 'projectionPath', 'pinPath', 'derivationPath', 'forbiddenLiteral'], 'intent palette');
