@@ -5,11 +5,12 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
-import { checkChangedDesignStyles } from '../lib/design-token-overrides.mjs';
+import { checkChangedDesignStyles, verifyEmbeddedCss } from '../lib/design-token-overrides.mjs';
 import { checkSharedOwnerBindings } from './check-fleet-reuse.mjs';
 
 const policyFile = new URL('../catalog/owner-reuse.json', import.meta.url);
 const readPolicy = () => JSON.parse(readFileSync(policyFile));
+const designMatrix = JSON.parse(readFileSync(new URL('../catalog/design-consumer-matrix.json', import.meta.url)));
 const oid = /^[a-f\d]{40}$/;
 const bound = 16 * 1024 * 1024;
 const git = (cwd, args) => execFileSync('git', ['--no-replace-objects', ...args],
@@ -266,11 +267,35 @@ export function audit(root, repo, baseline, revision, policy = readPolicy(), opt
     if (!byHash.has(hash)) byHash.set(hash, new Set());
     byHash.get(hash).add(owner + '/' + path);
   }
+  const embedded = designMatrix.consumers.find(row => row.repository === 'github.com/huijoohwee/' + repo);
+  const embeddedRule = embedded?.embeddedProjection, embeddedFiles = new Set(), blobs = new Map();
+  const blob = path => {
+    if (!blobs.has(path)) blobs.set(path, execFileSync('git', ['--no-replace-objects', 'show', revision + ':' + path],
+      {cwd:root, maxBuffer:bound, timeout:60000}));
+    return blobs.get(path);
+  };
+  if (embeddedRule) {
+    for (const path of previous.keys()) {
+      if (path.startsWith(embeddedRule.directory + '/') && !candidate.has(path))
+        errors.push(path + ': registered embedded owner artifact was removed');
+    }
+    for (const [path, file] of candidate) {
+      if (!path.startsWith(embeddedRule.directory + '/') || previous.get(path)?.hash === file.hash) continue;
+      try {
+        const manifestPath = embeddedRule.directory + '/' + embeddedRule.manifest;
+        const name = path === manifestPath
+          ? embeddedRule.directory + '/' + JSON.parse(blob(manifestPath)).files[0].path : path;
+        if (!regular(file) || !verifyEmbeddedCss(name, embedded, blob)) throw Error('invalid embedded owner artifact ' + path);
+        embeddedFiles.add(path);
+      } catch (error) { errors.push(path + ': ' + error.message); }
+    }
+  }
   const manifest = '.agentic-os/owner-projections.json', enrolled = new Set();
   if (candidate.has(manifest)) {
     if (!regular(candidate.get(manifest))) throw Error('Invalid owner projection manifest');
     const records = JSON.parse(read(root, revision, manifest));
     for (const [path, {owner, source, pin}] of Object.entries(records)) {
+      if (embeddedFiles.has(path)) continue;
       const asset = policy.assets.find(row => row[0] === owner && row[1] === source);
       const file = candidate.get(path);
       // An enrolled local source and its projection can advance together in one commit.
@@ -286,6 +311,7 @@ export function audit(root, repo, baseline, revision, policy = readPolicy(), opt
   }
   let copies = 0;
   for (const [path, current] of candidate) {
+    if (embeddedFiles.has(path)) continue;
     const before = previous.get(path), now = byHash.get(current.hash), was = byHash.get(before?.hash);
     if (now?.has(repo + '/' + path) || was?.has(repo + '/' + path)) continue;
     if (now) copies++;
