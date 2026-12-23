@@ -305,7 +305,7 @@ When native succession used one shared checkout and the successor is already qua
 be no separate predecessor projection or cleanup receipt. Explicitly select a reviewed current
 `agentic-os/successor-preservation-adoption/v1` entry from the committed v2 transition policy. It binds
 the exact predecessor/successor refs and heads, successor review/merge, every accepted replacement path
-and the authentic successor quarantine coordinate. Cache lineage or ancestor equality alone is insufficient.
+and the authentic successor quarantine coordinate. Distinct unmounted refs at the same exact head may use an empty replacement list. The same content proof and retained-byte checks still apply. Cache lineage or ancestor equality alone is insufficient.
 
 Run from the clean/current canonical target clone, using the trusted authority policy's clean canonical
 checkout; both selected lanes must already be unmounted:

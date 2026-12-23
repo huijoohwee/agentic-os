@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createRepositoryProfile, RETAIN_ALL_CLEANUP, governanceDigest, canonicalJson } from '../src/governance.mjs';
 import { validateSuccessorPreservationReceipt, validateRetentionDispositionReceipt } from '../src/cleanup-records.mjs';
-import { encodeGitHubTransitionPolicy } from '../src/github-transition-policy.mjs';
+import { encodeGitHubTransitionPolicy, validateGitHubTransitionPolicy } from '../src/github-transition-policy.mjs';
 import { ensureRepositoryTrust } from '../src/git-repository.mjs';
 import * as laneRecords from '../src/lane-records.mjs';
 import { successorIntegrationProof, createReservationScopeReleasePlan, applyReservationScopeRelease } from '../src/patch-identity.mjs';
@@ -19,7 +19,7 @@ const NOW = Date.parse('2026-09-14T00:00:00Z');
 const git = (cwd, ...args) => execFileSync('git', args,
   { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
 
-function fixture(t, { replacement = true } = {}) {
+function fixture(t, { replacement = true, sharedHead = false } = {}) {
   const parent = realpathSync(mkdtempSync(join(tmpdir(), 'agentic-os-successor-')));
   t.after(() => rmSync(parent, { recursive: true, force: true }));
   const root = join(parent, 'root'), target = join(parent, 'old'), next = join(parent, 'next');
@@ -43,9 +43,11 @@ function fixture(t, { replacement = true } = {}) {
   git(target, 'add', '.'); git(target, 'commit', '--quiet', '-m', 'old implementation');
   const oldHead = git(target, 'rev-parse', 'HEAD');
   git(root, 'worktree', 'add', '--quiet', '-b', nextRef, next, oldHead);
-  if (replacement) writeFileSync(join(next, 'starter.py'), 'speed = 3\n');
-  else writeFileSync(join(next, 'successor-note.md'), 'additional reviewed context\n');
-  git(next, 'add', '.'); git(next, 'commit', '--quiet', '-m', 'reviewed replacement');
+  if (!sharedHead) {
+    if (replacement) writeFileSync(join(next, 'starter.py'), 'speed = 3\n');
+    else writeFileSync(join(next, 'successor-note.md'), 'additional reviewed context\n');
+    git(next, 'add', '.'); git(next, 'commit', '--quiet', '-m', 'reviewed replacement');
+  }
   const reviewedHead = git(next, 'rev-parse', 'HEAD');
   git(root, 'merge', '--squash', '--quiet', nextRef); git(root, 'commit', '--quiet', '-m', 'accepted review');
   const merge = git(root, 'rev-parse', 'HEAD');
@@ -241,8 +243,8 @@ test('current preservation accepts a reviewed sibling successor that preserves p
   assert.equal(readFileSync(join(physical.projectionQuarantinePath, 'runtime/notes.txt'), 'utf8'), 'preserve me');
 });
 
-function preservedFixture(t) {
-  const s = fixture(t);
+function preservedFixture(t, { sharedHead = false } = {}) {
+  const s = fixture(t, { sharedHead });
   git(s.root, 'worktree', 'remove', s.next);
   git(s.target, 'checkout', '--quiet', s.nextRef);
   const physicalPlan = planUserCleanup({ ...s.input, successor: undefined }, s.options);
@@ -251,7 +253,7 @@ function preservedFixture(t) {
   const adoption = { schema: 'agentic-os/successor-preservation-adoption/v1',
     repository: 'github.com/example/GameXR', predecessorRef: s.oldRef, predecessorHead: s.oldHead,
     successorRef: s.nextRef, successorHead: s.reviewedHead, merge: s.merge,
-    reviewLocator: 'https://github.com/example/GameXR/pull/12', replacedPaths: ['starter.py'],
+    reviewLocator: 'https://github.com/example/GameXR/pull/12', replacedPaths: sharedHead ? [] : ['starter.py'],
     quarantineCoordinate: physical.planDigest, historicalSuccessionAuthorityProven: false };
   const transitionPolicy = { schema: 'agentic-os/github-transition-policy/v2',
     authorityRepository: adoption.repository, authorityRef: 'refs/heads/main',
@@ -269,6 +271,23 @@ function preservedFixture(t) {
     authorization: `agentic-os:successor-preservation:${plan.planDigest}`, stopped: true, ...overrides });
   return { ...s, adoption, physical, plan, options, apply };
 }
+
+test('unmounted distinct refs at the same head preserve without replacement paths', t => {
+  const s = preservedFixture(t, { sharedHead: true });
+  assert.equal(s.oldHead, s.reviewedHead);
+  assert.deepEqual(s.plan.integration.replacements, []);
+  const receipt = s.apply();
+  assert.equal(validateSuccessorPreservationReceipt(receipt).disposition, 'successor-preserved');
+  assert.equal(receipt.physicalCleanupPerformed, false);
+  const policy = JSON.parse(git(s.root, 'show', 'HEAD:.agentic-os/github-transition-policy.json'));
+  const adoption = policy.preservationAdoptions[0];
+  assert.throws(() => validateGitHubTransitionPolicy({ ...policy, preservationAdoptions: [
+    { ...adoption, successorHead: 'a'.repeat(40) }
+  ] }), /distinct retained successor/);
+  assert.throws(() => validateGitHubTransitionPolicy({ ...policy, preservationAdoptions: [
+    { ...adoption, successorRef: adoption.predecessorRef }
+  ] }), /distinct retained successor/);
+});
 
 function sameHeadFixture(t) {
   const s = fixture(t), retainedRef = 'agent/device/moomoo-stream-recovery';
