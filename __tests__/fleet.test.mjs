@@ -434,7 +434,7 @@ test('fleet-workflow-contract binds START and ADLC to the registered authority',
   assert.deepEqual(Object.keys(JSON.parse(read('catalog/owner-reuse.json')).baselines).sort(),
     [...actual.repositories.map(r => r.directory), 'singabldr', 'dy-tt', 'msme-launch'].sort());
   const pilot = actual.responsibilities.filter(role => role.reuse).map(role => role.id);
-  assert.deepEqual(pilot.sort(), ['annotation-targets','base-record-engine','base-record-links','chat-prompt-presets','commerce-control-plane','design-map-panel','gateway-hyperframes','gateway-moomoo-stock-screen','gateway-references','gateway-resolution','gateway-x402-qualification','gateway-x402-wire','geo-local-poi','geo-longitude-core','geo-route-polylines','graph-runtime',
+  assert.deepEqual(pilot.sort(), ['annotation-targets','base-record-engine','base-record-links','chat-prompt-presets','commerce-control-plane','design-map-panel','gateway-hyperframes','gateway-lark-base-cli','gateway-moomoo-stock-screen','gateway-references','gateway-resolution','gateway-x402-qualification','gateway-x402-wire','geo-local-poi','geo-longitude-core','geo-route-polylines','graph-runtime',
     'hosted-mcp-profiles','invocation-dictionaries','lifecycle-governance','portable-code-review-skill','shared-ui-profile','spatial-shared-core','trading-provider-coverage','trading-skill','workbook-calculation']);
   // An empty check list proves no adoption: each audited product enrolls every owner it pins.
   const enrolled = name => new Set(actual.responsibilities.flatMap(role => [role.reuse ?? []].flat()
@@ -489,6 +489,10 @@ test('registered reuse accepts pinned offline inputs and rejects altered consume
   put(empty, 'package.json', '{');
   assert.throws(() => checkFleetReuse({root:empty,repository:sample,revision:commit(empty),policy:noBindings}), /unreadable manifest/u);
   const gateway = make('agentic-gateway'), os = make('agentic-os'), graph = make('agentic-graph');
+  const lark = fleetBindings('github.com/huijoohwee/agentic-sheets', actual).find(role => role.id === 'gateway-lark-base-cli');
+  assert.equal(lark.source, 'connectors/lark-base.mjs');
+  assert.equal(lark.reuse.entry, 'scripts/lark-cli-preview.mjs');
+  assert.equal(lark.reuse.specifier, 'agentic-gateway/connectors/lark-base');
   const osBindings = fleetBindings('github.com/huijoohwee/agentic-os', actual);
   const osRole = osBindings.find(role => role.id === 'chat-prompt-presets');
   const docRole = osBindings.find(role => role.id === 'gateway-references');
