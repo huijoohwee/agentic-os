@@ -248,7 +248,10 @@ function checkConsumer({consumer, entry, matrix, owner, target, targetAssets, ce
   }
   if (entry.intentPalette) checkPaletteDerivation(owner, consumer, entry.intentPalette, target.targetRevision, label);
   if (entry.embeddedProjection) checkEmbeddedProjection(consumer, entry, embeddedOwner, label);
-  const altered = Object.entries(entry.deliveredCss ?? {}).filter(([local, source]) => !consumer.blob(local).equals(targetAssets.get(source)))
+  const altered = Object.entries(entry.deliveredCss ?? {}).filter(([local, source]) => {
+    const expected = targetAssets.get(source) ?? owner.blob(source, target.targetRevision);
+    return !consumer.blob(local).equals(expected) || !owner.blob(source, revision).equals(expected);
+  })
     .map(([local]) => local);
   need(!altered.length, `${label} ships stale or altered Design System CSS: ${altered.join(', ')}`);
   if (entry.projectedCss) {
