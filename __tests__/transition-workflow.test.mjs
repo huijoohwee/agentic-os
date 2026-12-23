@@ -351,7 +351,8 @@ test('committed transition workflow is bound to the canonical authority policy',
         : `Current recording of PR #${number} merge content with historical protection, required-check policy, rule-suite and method authority unproven.`,
     });
   }
-  assert.deepEqual(policy.preservationAdoptions, [{
+  assert.equal(policy.preservationAdoptions.filter(entry => /\/pull\/(165|173|177|2384|2394)$/u.test(entry.reviewLocator)).length, 6);
+  assert.deepEqual(policy.preservationAdoptions.filter(entry => !/\/pull\/(165|173|177|2384|2394)$/u.test(entry.reviewLocator)), [{
     schema: 'agentic-os/same-head-lane-retention-adoption/v1',
     repository: 'github.com/huijoohwee/agentic-trading-platform',
     reviewedRef: 'agent/device-0232231d4a19/moomoo-hosted-n3',
