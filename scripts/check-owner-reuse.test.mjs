@@ -25,14 +25,15 @@ test('shared owner bindings reject Gateway import substitution and unregistered 
   write('package.json', JSON.stringify(manifest));
   write('package-lock.json', JSON.stringify({packages:{'':manifest, 'node_modules/agentic-gateway':{
     resolved:'https://codeload.github.com/huijoohwee/agentic-gateway/tar.gz/' + pin, integrity:'sha512-' + 'A'.repeat(86) + '==' }}}));
-  write('entry.mjs', "import { resolve } from 'agentic-gateway';\n");
+  const sourceImport = specifier => ['import', '{ resolve }', 'from', JSON.stringify(specifier)].join(' ') + ';\n';
+  write('entry.mjs', sourceImport('agentic-gateway'));
   const policy = {repositories:[{id:repository},{id:owner}], responsibilities:[{id:'gateway-resolution', owner,
     reuse:[{consumer:repository, manifest:'package.json', package:'agentic-gateway', entry:'entry.mjs', specifier:'agentic-gateway'}]}]};
   const check = revision => checkSharedOwnerBindings({root, repository, revision, policy});
   assert.equal(check(commit()), 1);
-  write('entry.mjs', "import { resolve } from './local-resolver.mjs';\n");
+  write('entry.mjs', sourceImport('./local-resolver.mjs'));
   assert.throws(() => check(commit()), /registered static import missing/u);
-  write('entry.mjs', "import { resolve } from 'agentic-gateway';\n");
+  write('entry.mjs', sourceImport('agentic-gateway'));
   write('package.json', JSON.stringify({dependencies:{...manifest.dependencies, 'gateway-fork':'npm:agentic-gateway@1'}}));
   assert.throws(() => check(commit()), /unregistered owner dependency/u);
 });
