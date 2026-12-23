@@ -5,6 +5,8 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
+import { checkChangedDesignStyles } from '../lib/design-token-overrides.mjs';
+import { checkSharedOwnerBindings } from './check-fleet-reuse.mjs';
 
 const policyFile = new URL('../catalog/owner-reuse.json', import.meta.url);
 const readPolicy = () => JSON.parse(readFileSync(policyFile));
@@ -243,6 +245,17 @@ export function audit(root, repo, baseline, revision, policy = readPolicy(), opt
     throw Error('Unknown repository or unapproved consumer baseline');
   }
   const previous = tree(root, baseline), candidate = tree(root, revision), errors = [];
+  if (options.sharedOwnerGate) {
+    const repository = 'github.com/huijoohwee/' + repo;
+    const base = resolveCoherenceBase(root, baseline, options);
+    try {
+      checkChangedDesignStyles({repository, root, revision, base, ownerAssets: policy.assets,
+        git: (cwd, args) => Buffer.from(git(cwd, args))});
+      checkSharedOwnerBindings({root, repository, revision});
+    } catch (error) {
+      errors.push('shared-owner-gate: ' + error.message);
+    }
+  }
   const byHash = new Map();
   for (const [owner,path,...hashes] of policy.assets) for (const hash of hashes) {
     if (!byHash.has(hash)) byHash.set(hash, new Set());
@@ -301,7 +314,8 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   const {values} = parseArgs({options:{...Object.fromEntries(['build','root','repo','base','revision'].map(key => [key,{type:'string'}])), coherence:{type:'boolean'}}});
   if (values.build) writeFileSync(policyFile, serialize(catalog(values.build, readPolicy())));
   else {
-    const result = audit(values.root ?? '.', values.repo, values.base, values.revision, readPolicy(), { strictCoherence: values.coherence === true });
+    const result = audit(values.root ?? '.', values.repo, values.base, values.revision, readPolicy(), {
+      strictCoherence: values.coherence === true, sharedOwnerGate: true });
     console.log(JSON.stringify(result));
     if (result.errors.length) process.exitCode = 1;
   }
