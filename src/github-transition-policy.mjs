@@ -190,7 +190,8 @@ function preservationAdoption(source) {
   for (const key of ['predecessorHead', 'successorHead', 'merge']) oid(source[key], key);
   for (const key of ['predecessorRef', 'successorRef']) ref(`refs/heads/${source[key]}`, key);
   const replacedPaths = list(source.replacedPaths, path, 'preservation replaced paths');
-  if (!replacedPaths.length || source.predecessorRef === source.successorRef) fail('preservation adoption has no distinct retained successor');
+  if ((!replacedPaths.length && source.predecessorHead !== source.successorHead)
+    || source.predecessorRef === source.successorRef) fail('preservation adoption has no distinct retained successor');
   return { ...source, repository: target, reviewLocator: review(source.reviewLocator, target), replacedPaths };
 }
 export function selectPreservationAdoption(policyValue, receiptOrEntry) {
