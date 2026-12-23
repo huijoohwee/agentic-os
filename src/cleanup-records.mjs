@@ -353,10 +353,19 @@ function preservationRecord(value, receipt, allowCurrent = false) {
     if (protectedReceipt && (transition?.repository !== `github.com/${review.repository}` || transition.reviewLocator !== review.url || transition.immutableRevision !== review.merge)) fail('protected retirement receipt does not join the selected review');
   }
   if (current) typedFields(retention, discarded ? 'retainedIndexBytesDigest retainedHeadBytesDigest' : 'retainedIndexInventoryDigest recoveryInventoryDigest', digest);
-  exact(state, ['root', 'policyRoot', 'policyRevision', 'policyRepository', 'workflow', 'predecessorHead', 'successorHead', 'peerRegistrationDigest', 'cacheDigest', ...(receipt ? ['planDigest', 'planIssuedAt'] : [])], 'preservation state');
+  exact(state, ['root', 'policyRoot', 'policyRevision', 'policyRepository', 'workflow', 'predecessorHead', 'successorHead', 'peerRegistrationDigest', 'cacheDigest', ...(Object.hasOwn(state, 'canonicalUntrackedInventory') ? ['canonicalUntrackedInventory'] : []), ...(receipt ? ['planDigest', 'planIssuedAt'] : [])], 'preservation state');
   typedFields(state, 'root policyRoot', absolute);
   typedFields(state, 'policyRevision predecessorHead successorHead', revision);
   typedFields(state, 'peerRegistrationDigest cacheDigest', digest);
+  if (Object.hasOwn(state, 'canonicalUntrackedInventory')) {
+    const inventory = state.canonicalUntrackedInventory;
+    exact(inventory, ['schema', 'headRevision', 'branch', 'entries', 'bytes', 'inventoryDigest'], 'canonical untracked inventory');
+    digest(inventory.inventoryDigest, 'canonical untracked inventory digest');
+    if (inventory.schema !== 'agentic-os/canonical-untracked-inventory/v1' || inventory.headRevision !== source.canonicalRevision
+      || inventory.branch !== 'main' || !Number.isSafeInteger(inventory.entries) || inventory.entries < 1 || inventory.entries > 1024
+      || !Number.isSafeInteger(inventory.bytes) || inventory.bytes < 0 || inventory.bytes > 16 * 1024 ** 2)
+      fail('canonical untracked inventory is invalid');
+  }
   if (receipt) {
     digest(state.planDigest, 'preservation planDigest'); instant(state.planIssuedAt, 'preservation planIssuedAt');
     if (Date.parse(state.planIssuedAt) > Date.parse(source.issuedAt)) fail('preservation issuance chronology is invalid');
