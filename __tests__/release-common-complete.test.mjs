@@ -347,6 +347,25 @@ test('retire-empty-active quarantines one clean zero-candidate lane with a nativ
   assert.equal(observed.closeout.missionState, 'source_complete');
 });
 
+test('retire-empty-active preserves unrelated canonical drafts and rejects tracked edits', (t) => {
+  const subject = emptyActiveFixture(t);
+  const drafts = join(subject.root, '.local-plans');
+  mkdirSync(drafts);
+  const draft = join(drafts, 'draft.md');
+  writeFileSync(draft, 'keep this draft\n');
+  const tracked = join(subject.root, 'base.txt');
+  writeFileSync(tracked, 'changed canonical source\n');
+  const blocked = retireEmptyActive(subject);
+  assert.equal(blocked.status, 1);
+  assert.match(blocked.stderr, /blocked-empty-active-lane-retirement-canonical/u);
+  assert.equal(existsSync(subject.lane), true);
+  writeFileSync(tracked, 'base\n');
+  const result = retireEmptyActive(subject);
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(existsSync(subject.lane), false);
+  assert.equal(readFileSync(draft, 'utf8'), 'keep this draft\n');
+});
+
 test('retire-empty-active accepts a recorded head that exactly equals its admitted base', (t) => {
   const subject = emptyActiveFixture(t);
   put({ ref: subject.ref, device: 'test-device', scope: 'empty-active', state: 'active',
