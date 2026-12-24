@@ -88,3 +88,18 @@ test('one candidate batches OS and owner projections using the pinned Git blobs'
   assert.throws(() => planConsumerPin({ ...input, isOwnerAncestor: () => false }), /does not advance/u);
   assert.throws(() => planConsumerPin({ ...input, readOwnerBlob: () => previous }), /pinned Git blob/u);
 });
+
+test('package-only consumers can advance without a reusable workflow action', () => {
+  const current = 'a'.repeat(40), target = 'b'.repeat(40);
+  const spec = 'https://codeload.github.com/huijoohwee/agentic-os/tar.gz/' + current;
+  const input = {
+    manifest: { devDependencies: { 'agentic-os': spec } },
+    lock: { packages: { '': { devDependencies: { 'agentic-os': spec } },
+      'node_modules/agentic-os': { resolved: spec, integrity: 'sha512-test' } } },
+    workflows: { ci: 'run: npm ci' }, catalog: { pins: {}, assets: [] }, target,
+  };
+  assert.equal(planConsumerPin(input).changed, true);
+  assert.throws(() => planConsumerPin({ ...input, workflows: {
+    ci: 'uses: huijoohwee/agentic-os/.github/actions/fleet-reuse@' + current,
+  } }), /action pins must agree/u);
+});
