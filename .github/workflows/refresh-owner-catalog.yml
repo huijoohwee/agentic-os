@@ -67,7 +67,7 @@ jobs:
       - name: Acquire the existing publisher for the owner repository
         if: steps.prepare.outputs.changed == 'true' || inputs.verify_publisher == true
         id: publisher
-        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682b # v3.5.0
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
         with:
           client-id: ${{ vars.AOS_FLEET_PIN_APP_CLIENT_ID }}
           private-key: ${{ secrets.AOS_FLEET_PIN_APP_PRIVATE_KEY }}
