@@ -4,8 +4,10 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 const snapshotPath = 'sheets/invocation-catalog.json';
+const projectionPath = '.agentic-os/owner-projections.json';
 const paths = new Set([
   snapshotPath,
+  projectionPath,
   'sheets/dist/artifact-manifest.json',
   'sheets/dist/floating-panel.mjs',
   'sheets/dist/sw.js',
@@ -23,6 +25,38 @@ function verifyPaths(files) {
   if (!files.includes(snapshotPath) || files.some(file => !paths.has(file))) {
     throw new Error('Expected only registered Sheets invocation projection paths');
   }
+}
+
+// The Sheets build copies these modules verbatim. Enroll only copies proven
+// against both the consumer source and the selected owner catalog.
+export function sheetCopyEnrollments(records, assets, copies) {
+  const updated = { ...records };
+  for (const { path, source, blob, sourceBlob } of copies) {
+    const asset = assets.find(row => row[0] === 'agentic-sheets' && row[1] === source);
+    if (!asset || blob !== sourceBlob || sourceBlob !== asset[2]) continue;
+    const row = { owner: 'agentic-sheets', source };
+    if (updated[path] && JSON.stringify(updated[path]) !== JSON.stringify(row))
+      throw new Error(`Conflicting Sheets projection: ${path}`);
+    updated[path] = row;
+  }
+  return updated;
+}
+
+function enrollSheetCopies(root) {
+  const records = readJson(root, projectionPath);
+  const catalog = readJson(root, 'node_modules/agentic-os/catalog/owner-reuse.json');
+  const tracked = new Set(gitPaths(git(root, ['ls-files', '-z', '--', 'sheets'])));
+  const blob = path => {
+    const bytes = readFileSync(join(root, path));
+    return createHash('sha1').update(`blob ${bytes.length}\0`).update(bytes).digest('hex');
+  };
+  const copies = [...tracked].filter(path => /^sheets\/dist\/[\w-]+\.mjs$/u.test(path))
+    .map(path => ({ path, source: 'sheets/' + path.split('/').at(-1) }))
+    .filter(({ source }) => tracked.has(source))
+    .map(row => ({ ...row, blob: blob(row.path), sourceBlob: blob(row.source) }));
+  const updated = sheetCopyEnrollments(records, catalog.assets, copies);
+  if (JSON.stringify(updated) !== JSON.stringify(records))
+    writeFileSync(join(root, projectionPath), JSON.stringify(updated, null, 2) + '\n');
 }
 
 export function makeSheetsProjection(root, revision) {
@@ -45,6 +79,7 @@ export function makeSheetsProjection(root, revision) {
   }));
   writeFileSync(join(root, snapshotPath), JSON.stringify(snapshot, null, 2) + '\n');
   run(root, 'npm', ['run', 'build:sheets']);
+  enrollSheetCopies(root);
   verifyPaths(gitPaths(git(root, ['diff', '--name-only', '-z'])));
   if (git(root, ['ls-files', '--others', '--exclude-standard']).length
     || git(root, ['diff', '--summary']).length) {
