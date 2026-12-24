@@ -93,6 +93,8 @@ merely because an agent uses them. Shared ownership follows responsibility, not 
 Keep one editable source per concern, beside its implementation owner in that repository's existing
 directory convention. Shared authoring rules stay at [their owner][documentation]; this page routes them.
 
+The shared geographic plan and evidence live with [agentic-geo](https://github.com/huijoohwee/agentic-geo/tree/main/docs). Graph retains its [Mapping Stack](https://github.com/huijoohwee/agentic-graph/blob/main/docs/documents/agentic-graph-mapping-stack-prd-tad-adr-mvp-gtm.md) and [Local POI Directory](https://github.com/huijoohwee/agentic-graph/blob/main/docs/documents/agentic-graph-local-poi-directory-prd-tad-adr-mvp-gtm.md) product plans. The Joohwee entries in the immutable snapshot below identify historical source locations.
+
 For PRD/TAD/ADR/MVP/GTM, update the existing plan at a stable filename. Join all five roles by continuity
 ID and exact revision, including companions. Follow the owner's naming/templates; do not relocate plans
 merely to standardize folders. Lifecycle plans belong to OS; product plans belong to their product owner.
