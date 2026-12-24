@@ -14,8 +14,9 @@ const designMatrix = JSON.parse(readFileSync(new URL('../catalog/design-consumer
 const oid = /^[a-f\d]{40}$/;
 const bound = 16 * 1024 * 1024;
 const git = (cwd, args) => execFileSync('git', ['--no-replace-objects', ...args],
-  { cwd, encoding: 'utf8', maxBuffer: bound, timeout: 60000, env: { ...process.env, GIT_NO_LAZY_FETCH: '1' } });
-const sources = {
+  { cwd, encoding: 'utf8', maxBuffer: bound, timeout: 60000,
+    env: { ...process.env, GIT_NO_LAZY_FETCH: process.env.AOS_CATALOG_BUILD === '1' ? '0' : '1' } });
+export const sources = {
   'agentic-gateway': /^(?:(?:resolver|references|provider-profiles|presets)\.mjs|(?:transfer|connectors)\/[^/]+\.(?:mjs|json|py)|catalog\/PROMPT-PRESETS\.md)$/,
   'agentic-design-system': /^(?:site\/(?:[^/]+\.(?:js|mjs|css|json)|(?:tokens|vendor)\/[^/]+\.(?:json|css))|packages\/react-[^/]+\/src\/.+\.tsx?)$/,
   'agentic-sheets': /^sheets\/[^/]+\.(?:mjs|css|json)$/,
@@ -52,29 +53,35 @@ export function referenceAsset(root, {owner, path, revision, digest}, pin) {
   const current = pin ? git(root, ['rev-parse', pin + ':' + path]).trim() : cited;
   return [owner, path, current, ...(cited === current ? [] : [cited])];
 }
-function catalog(workspace, {pins, baselines, references}) {
+export function ownerAssets(root, owner, rev) {
+  const select = sources[owner];
+  if (!select || !oid.test(rev)) throw Error('Unknown owner or revision');
+  const files = tree(root, rev);
+  const paths = [...files.keys()].filter(path => select.test(path) && regular(files.get(path)) && !/\.(?:test|spec)\./.test(path)).sort();
+  if (!paths.length) return [];
+  const history = git(root, ['log', '--format=', '--raw', '--no-abbrev', '--no-renames', rev, '--', ...paths]);
+  const versions = new Map(paths.map(path => [path, new Set([files.get(path).hash])]));
+  for (const line of history.split('\n')) {
+    const match = /^:\d+ 100(?:644|755) [a-f\d]{40} ([a-f\d]{40}) [AMT]\t(.+)$/.exec(line);
+    if (match && versions.has(match[2])) versions.get(match[2]).add(match[1]);
+  }
+  return [...versions].map(([path, hashes]) => [owner, path, files.get(path).hash, ...[...hashes].filter(hash => hash !== files.get(path).hash).sort()]);
+}
+export function catalog(workspace, {pins, baselines, references}) {
   const gateway = join(workspace, 'agentic-gateway'), revision = pins['agentic-gateway'];
   const index = read(gateway, revision, 'references/index.json');
   if (createHash('sha256').update(index).digest('hex') !== JSON.parse(read(gateway, revision, 'references/pin.json')).indexDigest) throw Error('Gateway index digest mismatch');
   const refs = selectEnrolledReferences(JSON.parse(index).entries, references);
   const assets = [];
-  for (const [owner, select] of Object.entries(sources)) {
+  for (const owner of Object.keys(sources)) {
     const root = join(workspace, owner), rev = pins[owner];
     git(root, ['merge-base', '--is-ancestor', rev, 'refs/remotes/origin/main']);
-    const files = tree(root, rev);
-    const paths = [...files.keys()].filter(path => select.test(path) && regular(files.get(path)) && !/\.(?:test|spec)\./.test(path)).sort();
-    const history = git(root, ['log', '--format=', '--raw', '--no-abbrev', '--no-renames', rev, '--', ...paths]);
-    const versions = new Map(paths.map(path => [path, new Set([files.get(path).hash])]));
-    for (const line of history.split('\n')) {
-      const match = /^:\d+ 100(?:644|755) [a-f\d]{40} ([a-f\d]{40}) [AMT]\t(.+)$/.exec(line);
-      if (match && versions.has(match[2])) versions.get(match[2]).add(match[1]);
-    }
-    for (const [path, hashes] of versions) assets.push([owner, path, files.get(path).hash, ...[...hashes].filter(hash => hash !== files.get(path).hash).sort()]);
+    assets.push(...ownerAssets(root, owner, rev));
   }
   for (const ref of refs) assets.push(referenceAsset(join(workspace, ref.owner), ref, pins[ref.owner]));
   return { baselines, pins, references: refs.map(({id, owner, path}) => ({id, owner, path})), assets };
 }
-function serialize(policy) {
+export function serialize(policy) {
   return JSON.stringify({baselines: policy.baselines, pins: policy.pins, references: policy.references}, null, 2).slice(0, -2) +
     ',\n  "assets": [\n' + policy.assets.map(row => '    ' + JSON.stringify(row)).join(',\n') + '\n  ]\n}\n';
 }
