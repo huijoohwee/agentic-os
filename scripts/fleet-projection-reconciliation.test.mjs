@@ -5,6 +5,21 @@ import { planOwnerProjections, planProjectionImports, reconcileProjectionReceipt
 import { sheetCopyEnrollments } from './prepare-sheets-pin-projection.mjs';
 import { enrolledPackageDrift, findPublisherCandidate, planEnrolledPackages, reconcileCommerceAssets, reconcilePlanningSnapshot, selectChangedConsumers } from './publish-consumer-pin.mjs';
 import { readFileSync } from 'node:fs';
+import { reconcileBaseBrowserArtifact } from './reconcile-consumer-artifact.mjs';
+
+test('Base rebuilds only its tracked browser outputs with its native generator', () => {
+  const plan = { files: [] }, calls = [];
+  const output = 'packages/views-react/dist/browser-data-view.js';
+  reconcileBaseBrowserArtifact('/consumer', plan, (exe, args) => {
+    calls.push([exe, ...args]);
+    return args[0] === 'diff' ? output + '\n' : '';
+  });
+  assert.deepEqual(plan.files, [output]);
+  assert.deepEqual(calls.slice(0, 2), [
+    ['npm', 'ci', '--ignore-scripts', '--no-audit', '--no-fund'],
+    ['node', 'scripts/build-browser-data-view.mjs', '--write'],
+  ]);
+});
 
 test('workspace pins follow the root lock and reject divergent declarations', () => {
   const change = { name: 'design', spec: 'github:old', next: 'github:new' };
