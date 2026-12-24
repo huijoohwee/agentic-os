@@ -1,9 +1,10 @@
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { dirname } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { planProjectionImports, promoteConsumerPin, protectedRevision } from './promote-consumer-pin.mjs';
+import { planOwnerProjections, planProjectionImports, promoteConsumerPin, protectedRevision } from './promote-consumer-pin.mjs';
 import { changedOwnerInputs, ownerPackageRevision } from './consumer-pin-inputs.mjs';
 import { applySheetsProjection, makeSheetsProjection } from './prepare-sheets-pin-projection.mjs';
 
@@ -224,46 +225,42 @@ export function planEnrolledPackages(manifest, lock, catalog, isAncestor) {
   return changes;
 }
 
-function reconcileEnrolledPackages(root, catalog, plan) {
+export function reconcileEnrolledPackages(root, catalog, plan) {
   const manifestText = readFileSync(`${root}/package.json`, 'utf8');
-  const manifest = JSON.parse(manifestText);
   const lockText = readFileSync(`${root}/package-lock.json`, 'utf8');
-  const before = JSON.parse(lockText);
-  const changes = planEnrolledPackages(manifest, before, catalog, ownerAncestry(root, catalog));
+  const lock = JSON.parse(lockText);
+  const changes = planEnrolledPackages(JSON.parse(manifestText), lock, catalog, ownerAncestry(root, catalog));
   if (!changes.length) return [];
+  const temp = mkdtempSync(`${tmpdir()}/enrolled-package-lock-`);
   let updated = manifestText;
-  for (const { spec, next } of changes) {
-    const token = JSON.stringify(spec);
-    if (updated.split(token).length !== 2) throw new Error('Ambiguous enrolled package specification');
-    updated = updated.replace(token, JSON.stringify(next));
-  }
-  writeFileSync(`${root}/package.json`, updated);
-  const run = (executable, args) => execFileSync(executable, args, {
-    cwd: root, timeout: 300_000, maxBuffer: 8 * 1024 * 1024,
-  });
-  run('npm', ['install', '--package-lock-only', '--ignore-scripts', '--no-audit', '--no-fund']);
-  const after = JSON.parse(readFileSync(`${root}/package-lock.json`, 'utf8'));
-  if (!lockText.trim().includes('\n')) {
-    const resolved = JSON.parse(readFileSync(`${root}/package-lock.json`, 'utf8'));
-    const eol = lockText.endsWith('\r\n') ? '\r\n' : lockText.endsWith('\n') ? '\n' : '';
-    writeFileSync(`${root}/package-lock.json`, JSON.stringify(resolved) + eol);
-  }
-  const nextManifest = JSON.parse(readFileSync(`${root}/package.json`, 'utf8'));
-  for (const { name, section, next, target } of changes) {
-    if (nextManifest[section]?.[name] !== next || after.packages?.['']?.[section]?.[name] !== next
-      || !after.packages?.[`node_modules/${name}`]?.resolved?.endsWith('#' + target))
-      throw new Error(`Enrolled package lock did not resolve: ${name}`);
-    for (const lock of [before, after]) {
-      delete lock.packages[`node_modules/${name}`];
-      delete lock.packages[''][section][name];
+  try {
+    writeFileSync(`${temp}/package.json`, '{"private":true}\n');
+    execFileSync('npm', ['install', '--package-lock-only', '--ignore-scripts', '--no-audit', '--no-fund',
+      '--save-exact', ...changes.map(change => change.next)], { cwd: temp, timeout: 300_000, maxBuffer: 8 * 1024 * 1024 });
+    const resolved = JSON.parse(readFileSync(`${temp}/package-lock.json`, 'utf8')).packages;
+    if (Object.keys(resolved).length !== changes.length + 1) throw new Error('Enrolled packages require a wider lock resolution');
+    for (const { name, section, spec, next, target } of changes) {
+      const key = 'node_modules/' + name, entry = resolved[key], previous = lock.packages[key];
+      if (!entry?.resolved?.endsWith('#' + target) || !entry.integrity?.startsWith('sha512-')
+        || Object.keys(entry.dependencies ?? {}).length || Object.keys(entry.optionalDependencies ?? {}).length
+        || Object.keys(entry.peerDependencies ?? {}).some(peer => !entry.peerDependenciesMeta?.[peer]?.optional))
+        throw new Error('Enrolled package requires a wider lock resolution: ' + name);
+      const token = JSON.stringify(spec);
+      if (updated.split(token).length !== 2) throw new Error('Ambiguous enrolled package specification');
+      updated = updated.replace(token, JSON.stringify(next));
+      lock.packages[''][section][name] = next;
+      for (const flag of ['dev', 'optional', 'devOptional', 'peer']) if (flag in previous) entry[flag] = previous[flag];
+      lock.packages[key] = entry;
     }
-  }
-  if (JSON.stringify(before) !== JSON.stringify(after)) throw new Error('Package update changed unrelated lock entries');
+    const compact = !lockText.trim().includes('\n');
+    const eol = lockText.endsWith('\r\n') ? '\r\n' : lockText.endsWith('\n') ? '\n' : '';
+    writeFileSync(`${root}/package.json`, updated);
+    writeFileSync(`${root}/package-lock.json`, JSON.stringify(lock, null, compact ? undefined : 2) + eol);
+  } finally { rmSync(temp, { recursive: true, force: true }); }
   for (const file of ['package.json', 'package-lock.json']) if (!plan.files.includes(file)) plan.files.push(file);
   return changes.map(change => change.name);
 }
 
-// Commerce owns a native projection of both Geo exports and their pin receipt.
 function reconcileCommerceGeo(root, plan) {
   const run = (executable, args) => execFileSync(executable, args, {
     cwd: root, timeout: 300_000, maxBuffer: 8 * 1024 * 1024,
@@ -318,6 +315,35 @@ export function reconcileCommerceAssets(root, plan, run = command) {
   }
 }
 
+function reconcileCommerceDesignSystem(root, plan, catalog) {
+  const path = 'config/design-system-static-release.json';
+  const prior = JSON.parse(readFileSync(`${root}/${path}`, 'utf8')).source?.revision;
+  const target = catalog.pins['agentic-design-system'];
+  if (prior === target) return;
+  if (!sha.test(prior ?? '') || !sha.test(target ?? '') || !ownerAncestry(root, catalog)('agentic-design-system', prior, target))
+    throw new Error('Commerce static release is not an owner advance');
+  const temp = mkdtempSync(`${tmpdir()}/commerce-design-owner-`);
+  try {
+    const source = `${temp}/source`;
+    command(root, 'git', 'clone', '--quiet', '--no-checkout', 'https://github.com/huijoohwee/agentic-design-system.git', source);
+    command(source, 'git', 'checkout', '--quiet', '--detach', target);
+    command(root, 'node', 'scripts/design-system-release.mjs', 'sync-source', source, target);
+    const changed = [command(root, 'git', 'diff', '--name-only'),
+      command(root, 'git', 'ls-files', '--others', '--exclude-standard')].flatMap(list => list.split('\n').filter(Boolean));
+    const pins = new Set(['config/design-system-static-release.json', 'config/shared-ui-profile.pin.json',
+      'config/floating-panel.pin.json', 'config/collection-layout.pin.json', 'config/dashboard-renderer.pin.json', 'config/toolbar.pin.json',
+      'src/generated/design-typography.json']);
+    for (const file of changed) {
+      if (plan.files.includes(file)) continue;
+      if (!pins.has(file) && !/^public\/(agentic-design-system|local-first)\//u.test(file))
+        throw new Error(`Unexpected Commerce design release path: ${file}`);
+      plan.files.push(file);
+    }
+    if (JSON.parse(readFileSync(`${root}/${path}`, 'utf8')).source?.revision !== target)
+      throw new Error('Commerce static release did not advance to the selected owner');
+  } finally { rmSync(temp, { recursive: true, force: true }); }
+}
+
 export function prepareConsumer(root, name, revision, projectSheets = false) {
   requireTarget(name);
   const repository = `huijoohwee/${name}`;
@@ -330,6 +356,8 @@ export function prepareConsumer(root, name, revision, projectSheets = false) {
     || git('remote', 'get-url', 'origin').toLowerCase().replace(/\.git$/u, '') !== `https://github.com/${repository}`) {
     throw new Error('Consumer checkout does not match current protected main');
   }
+  const ownerCatalog = JSON.parse(readFileSync(catalog));
+  const readOwnerBlob = ownerBlobReader(root, ownerCatalog);
   if (name === 'agentic-graph') {
     const prepared = JSON.parse(command(root, 'node', 'scripts/promote-agentic-canvas-os-revision.mjs',
       '--prepare-central', revision));
@@ -344,16 +372,32 @@ export function prepareConsumer(root, name, revision, projectSheets = false) {
     if (prepared.target !== revision || prepared.base !== base) {
       throw new Error('Graph adapter returned a different target or base');
     }
-    if (prepared.changed === false && prepared.status === 'current') return prepared;
-    if (prepared.changed !== true
-      || !Array.isArray(prepared.files) || JSON.stringify([...prepared.files].sort()) !== JSON.stringify(expected)) {
+    if (!(prepared.changed === false && prepared.status === 'current') && (prepared.changed !== true
+      || !Array.isArray(prepared.files) || JSON.stringify([...prepared.files].sort()) !== JSON.stringify(expected))) {
       throw new Error('Graph adapter returned a different reserved file set');
     }
-    git('add', '--all', '--', ...expected);
+    const plan = { files: prepared.changed ? [...expected] : [] };
+    const projectionPath = '.agentic-os/owner-projections.json';
+    const original = readFileSync(`${root}/${projectionPath}`, 'utf8');
+    const projections = JSON.parse(original);
+    const { projected, projectionWrites } = planOwnerProjections({ projections, catalog: ownerCatalog, readOwnerBlob,
+      isOwnerAncestor: ownerAncestry(root, ownerCatalog), blob: file => git('rev-parse', '--verify', `HEAD:${file}`) });
+    for (const [file, bytes] of Object.entries(projectionWrites)) {
+      writeFileSync(`${root}/${file}`, bytes);
+      plan.files.push(file);
+    }
+    if (JSON.stringify(projected) !== JSON.stringify(projections)) {
+      writeFileSync(`${root}/${projectionPath}`, JSON.stringify(projected, null, 2) + '\n');
+      plan.files.push(projectionPath);
+    }
+    reconcileEnrolledPackages(root, ownerCatalog, plan);
+    if (!plan.files.length) return prepared;
+    const files = [...new Set(plan.files)].sort();
+    git('add', '--all', '--', ...files);
     if (git('diff', '--name-only') || git('ls-files', '--others', '--exclude-standard')) {
       throw new Error('Unexpected unstaged changes after preparing Graph pin');
     }
-    if (JSON.stringify(git('diff', '--cached', '--name-only').split('\n').sort()) !== JSON.stringify(expected)) {
+    if (JSON.stringify(git('diff', '--cached', '--name-only').split('\n').sort()) !== JSON.stringify(files)) {
       throw new Error('Graph staged paths differ from the reserved pin projection');
     }
     git('diff', '--cached', '--check');
@@ -366,8 +410,6 @@ export function prepareConsumer(root, name, revision, projectSheets = false) {
   if (profile.repository?.toLowerCase() !== `github.com/${repository}` || !profile.requiredChecks?.length) {
     throw new Error('Consumer release profile does not match its repository and required checks');
   }
-  const ownerCatalog = JSON.parse(readFileSync(catalog));
-  const readOwnerBlob = ownerBlobReader(root, ownerCatalog);
   let plan = promoteConsumerPin(root, {
     target: revision,
     catalog: ownerCatalog,
@@ -397,6 +439,7 @@ export function prepareConsumer(root, name, revision, projectSheets = false) {
   }
   const packages = reconcileEnrolledPackages(root, ownerCatalog, plan);
   if (name === 'agentic-commerce-os') {
+    if (packages.includes('agentic-design-system')) reconcileCommerceDesignSystem(root, plan, ownerCatalog);
     if (packages.includes('agentic-geo')) reconcileCommerceGeo(root, plan);
     reconcileCommercePlanning(root, plan);
     reconcileCommerceAssets(root, plan);

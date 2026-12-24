@@ -50,6 +50,31 @@ export function planProjectionImports({ projections, catalog, readProjection, ha
   return { projections: updated, writes };
 }
 
+export function planOwnerProjections({ projections, catalog, blob, readOwnerBlob, isOwnerAncestor }) {
+  const projectionWrites = {};
+  const projected = Object.fromEntries(Object.entries(projections).map(([file, row]) => {
+    if (!row.pin) return [file, row];
+    const pin = catalog.pins[row.owner];
+    const owner = catalog.assets.find(asset => asset[0] === row.owner && asset[1] === row.source);
+    if (!SHA.test(pin ?? '') || !owner)
+      fail(`Refresh ${file} from its enrolled owner before the pin can advance`);
+    if (isOwnerAncestor && row.pin !== pin && (!SHA.test(row.pin) || !isOwnerAncestor(row.owner, row.pin, pin)))
+      fail(`Owner projection revision does not advance from its prior pin: ${file}`);
+    const local = blob(file);
+    if (local !== owner[2]) {
+      if (!readOwnerBlob || !SHA.test(row.pin) || row.pin === pin)
+        fail(`Refresh ${file} from its enrolled owner before the pin can advance`);
+      const previous = readOwnerBlob(row.owner, row.pin, row.source);
+      const next = readOwnerBlob(row.owner, pin, row.source);
+      if (gitBlob(previous) !== local || gitBlob(next) !== owner[2])
+        fail(`Owner projection differs from its pinned Git blob: ${file}`);
+      projectionWrites[file] = next;
+    }
+    return [file, { ...row, pin }];
+  }));
+  return { projected, projectionWrites };
+}
+
 export function planConsumerPin({ manifest, lock, workflows, projections = {}, sourcePins = null, catalog, blob, target,
   isProtectedAncestor = null, readOwnerBlob = null, isOwnerAncestor = null }) {
   if (!SHA.test(target)) fail('Expected a full upstream revision');
@@ -75,27 +100,7 @@ export function planConsumerPin({ manifest, lock, workflows, projections = {}, s
     if (matches.length !== 1 || matches[0][2] !== ownerPin) fail('Expected one explicit Agentic OS source pin');
     sourcePinText = sourcePins.replace(keyAndPin, (_, prefix, prior, suffix) => prefix + target + suffix);
   }
-  const projectionWrites = {};
-  const projected = Object.fromEntries(Object.entries(projections).map(([file, row]) => {
-    if (!row.pin) return [file, row];
-    const pin = catalog.pins[row.owner];
-    const owner = catalog.assets.find(asset => asset[0] === row.owner && asset[1] === row.source);
-    if (!SHA.test(pin ?? '') || !owner)
-      fail(`Refresh ${file} from its enrolled owner before the pin can advance`);
-    if (isOwnerAncestor && row.pin !== pin && (!SHA.test(row.pin) || !isOwnerAncestor(row.owner, row.pin, pin)))
-      fail(`Owner projection revision does not advance from its prior pin: ${file}`);
-    const local = blob(file);
-    if (local !== owner[2]) {
-      if (!readOwnerBlob || !SHA.test(row.pin) || row.pin === pin)
-        fail(`Refresh ${file} from its enrolled owner before the pin can advance`);
-      const previous = readOwnerBlob(row.owner, row.pin, row.source);
-      const next = readOwnerBlob(row.owner, pin, row.source);
-      if (gitBlob(previous) !== local || gitBlob(next) !== owner[2])
-        fail(`Owner projection differs from its pinned Git blob: ${file}`);
-      projectionWrites[file] = next;
-    }
-    return [file, { ...row, pin }];
-  }));
+  const { projected, projectionWrites } = planOwnerProjections({ projections, catalog, blob, readOwnerBlob, isOwnerAncestor });
   return { changed: true, target, current, projected, sourcePinText, projectionWrites,
     workflows: Object.fromEntries(Object.entries(workflows).map(([file, value]) => [
       file, value.replace(ACTION, (_, prefix) => prefix + target),
