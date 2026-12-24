@@ -3,7 +3,40 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { planProjectionImports } from './promote-consumer-pin.mjs';
 import { sheetCopyEnrollments } from './prepare-sheets-pin-projection.mjs';
-import { findPublisherCandidate, reconcilePlanningSnapshot } from './publish-consumer-pin.mjs';
+import { enrolledPackageDrift, findPublisherCandidate, planEnrolledPackages, reconcileCommerceAssets, reconcilePlanningSnapshot, selectChangedConsumers } from './publish-consumer-pin.mjs';
+import { readFileSync } from 'node:fs';
+
+test('direct owner drift selects consumers even when their OS pin is current', () => {
+  const catalog = JSON.parse(readFileSync(new URL('../catalog/owner-reuse.json', import.meta.url)));
+  const target = 'c'.repeat(40), prior = 'a'.repeat(40);
+  const manifest = { devDependencies: {
+    'agentic-os': 'https://codeload.github.com/huijoohwee/agentic-os/tar.gz/' + target,
+    'agentic-design-system': 'github:huijoohwee/agentic-design-system#' + prior,
+  } };
+  assert.equal(enrolledPackageDrift(manifest, catalog), true);
+  const decisions = selectChangedConsumers(['consumer'], '', target, operation => {
+    assert.equal(operation, 'manifest');
+    return manifest;
+  });
+  assert.deepEqual(decisions, [{ name: 'consumer', reason: 'enrolled-package-drift', prepare: true }]);
+});
+
+test('enrolled Git packages advance together with matching lock entries and owner ancestry', () => {
+  const prior = 'a'.repeat(40), target = 'b'.repeat(40);
+  const names = ['agentic-geo', 'agentic-design-system'];
+  const spec = name => `github:huijoohwee/${name}#${prior}`;
+  const manifest = { dependencies: { [names[0]]: spec(names[0]) },
+    devDependencies: { [names[1]]: spec(names[1]) } };
+  const lock = { packages: { '': manifest, ...Object.fromEntries(names.map(name =>
+    [`node_modules/${name}`, { resolved: `git+ssh://git@github.com/huijoohwee/${name}.git#${prior}` }])) } };
+  const catalog = { pins: Object.fromEntries(names.map(name => [name, target])) };
+  const changes = planEnrolledPackages(manifest, lock, catalog, () => true);
+  assert.deepEqual(changes.map(row => row.name), names);
+  assert.ok(changes.every(row => row.next.endsWith('#' + target)));
+  assert.throws(() => planEnrolledPackages(manifest, lock, catalog, () => false), /not an owner advance/u);
+  assert.throws(() => planEnrolledPackages(manifest, { packages: {} }, catalog, () => true), /Invalid enrolled/u);
+  assert.deepEqual(planEnrolledPackages(manifest, lock, { pins: Object.fromEntries(names.map(name => [name, prior])) }, () => false), []);
+});
 
 test('enroll only Sheets copies matching the selected owner source', () => {
   const assets = [['agentic-sheets', 'sheets/csv.mjs', 'abc']];
@@ -57,4 +90,19 @@ test('planning receipts follow the same verified owner projections', () => {
   assert.equal(result['agentic-sheets'], target);
   assert.deepEqual(result.pins[0], { ...snapshot.pins[0], revision: target, sha256: digest(after) });
   assert.throws(() => reconcilePlanningSnapshot(snapshot, projections, () => after, () => after), /does not match/);
+});
+
+test('Commerce owns offline inventory reconciliation for projected modules', () => {
+  const plan = { files: ['public/local-first/csv.mjs'] };
+  const calls = [];
+  reconcileCommerceAssets('/consumer', plan, (_root, executable, ...args) => {
+    calls.push([executable, ...args]);
+    return executable === 'node' ? '["src/local-first/worker.ts"]' : '';
+  });
+  assert.deepEqual(calls, [
+    ['node', 'scripts/local-first-release/reconcile-owner-assets.mjs', '--write', 'public/local-first/csv.mjs'],
+    ['git', 'ls-files', '--error-unmatch', '--', 'src/local-first/worker.ts'],
+  ]);
+  assert.deepEqual(plan.files, ['public/local-first/csv.mjs', 'src/local-first/worker.ts']);
+  assert.throws(() => reconcileCommerceAssets('/consumer', plan, () => '["src/../other"]'), /Invalid/u);
 });

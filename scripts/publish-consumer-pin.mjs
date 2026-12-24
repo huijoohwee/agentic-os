@@ -121,17 +121,22 @@ function ownerAncestry(root, ownerCatalog) {
 export function selectChangedConsumers(names, root, target, observe) {
   const comparisons = new Map();
   const decisions = [];
+  const ownerCatalog = JSON.parse(readFileSync(catalog));
   for (const name of names) {
-    let prior = null;
+    let prior = null, manifest;
     try {
-      const content = observe('manifest', name);
-      prior = ownerPackageRevision(content);
+      manifest = observe('manifest', name);
+      prior = ownerPackageRevision(manifest);
     } catch {
       decisions.push({ name, reason: 'unreadable-manifest', prepare: true });
       continue;
     }
     if (!prior) {
       decisions.push({ name, reason: 'unknown-pin', prepare: true });
+      continue;
+    }
+    if (enrolledPackageDrift(manifest, ownerCatalog)) {
+      decisions.push({ name, reason: 'enrolled-package-drift', prepare: true });
       continue;
     }
     if (prior === target) {
@@ -154,6 +159,13 @@ export function selectChangedConsumers(names, root, target, observe) {
       prepare: changes === null || changes.length > 0 });
   }
   return decisions;
+}
+
+export function enrolledPackageDrift(manifest, catalog) {
+  return ['dependencies', 'devDependencies'].some(section =>
+    Object.entries(manifest[section] ?? {}).some(([name, spec]) =>
+      name !== 'agentic-os' && Object.hasOwn(catalog.pins, name) && typeof spec === 'string'
+      && spec.startsWith('github:') && spec !== `github:huijoohwee/${name}#${catalog.pins[name]}`));
 }
 
 function fleetObservation(root, target, operation, value) {
@@ -192,34 +204,70 @@ export function reconcileReleaseFingerprints(text, files, previousBytes, prepare
   return updated;
 }
 
-// Commerce owns a native projection of both Geo exports and their pin receipt.
-function reconcileCommerceGeo(root, catalog, plan) {
-  const manifest = JSON.parse(readFileSync(`${root}/package.json`, 'utf8'));
-  const spec = manifest.dependencies?.['agentic-geo'];
-  const match = /^github:huijoohwee\/agentic-geo#([a-f0-9]{40})$/u.exec(spec ?? '');
-  const target = catalog.pins['agentic-geo'];
-  if (!match || !sha.test(target ?? '')) throw new Error('Commerce Geo pin is missing');
-  if (match[1] === target) return;
-  if (!ownerAncestry(root, catalog)('agentic-geo', match[1], target))
-    throw new Error('Commerce Geo pin is not an owner advance');
-  const before = JSON.parse(readFileSync(`${root}/package-lock.json`, 'utf8'));
+// Advance exact Git dependencies enrolled in the same owner catalog as the OS pin.
+export function planEnrolledPackages(manifest, lock, catalog, isAncestor) {
+  const changes = [];
+  for (const section of ['dependencies', 'devDependencies']) {
+    for (const [name, spec] of Object.entries(manifest[section] ?? {})) {
+      if (name === 'agentic-os' || !Object.hasOwn(catalog.pins, name) || !String(spec).startsWith('github:')) continue;
+      const prefix = `github:huijoohwee/${name}#`;
+      const prior = spec.startsWith(prefix) ? spec.slice(prefix.length) : '';
+      const target = catalog.pins[name];
+      if (!sha.test(prior) || !sha.test(target ?? '') || lock.packages?.['']?.[section]?.[name] !== spec
+        || !lock.packages?.[`node_modules/${name}`]?.resolved?.endsWith('#' + prior))
+        throw new Error(`Invalid enrolled package pin: ${name}`);
+      if (prior === target) continue;
+      if (!isAncestor(name, prior, target)) throw new Error(`Package pin is not an owner advance: ${name}`);
+      changes.push({ name, section, spec, next: prefix + target, prior, target });
+    }
+  }
+  return changes;
+}
+
+function reconcileEnrolledPackages(root, catalog, plan) {
+  const manifestText = readFileSync(`${root}/package.json`, 'utf8');
+  const manifest = JSON.parse(manifestText);
+  const lockText = readFileSync(`${root}/package-lock.json`, 'utf8');
+  const before = JSON.parse(lockText);
+  const changes = planEnrolledPackages(manifest, before, catalog, ownerAncestry(root, catalog));
+  if (!changes.length) return [];
+  let updated = manifestText;
+  for (const { spec, next } of changes) {
+    const token = JSON.stringify(spec);
+    if (updated.split(token).length !== 2) throw new Error('Ambiguous enrolled package specification');
+    updated = updated.replace(token, JSON.stringify(next));
+  }
+  writeFileSync(`${root}/package.json`, updated);
   const run = (executable, args) => execFileSync(executable, args, {
     cwd: root, timeout: 300_000, maxBuffer: 8 * 1024 * 1024,
   });
-  run('npm', ['install', '--package-lock-only', '--ignore-scripts', '--no-audit', '--no-fund',
-    '--save-exact', `github:huijoohwee/agentic-geo#${target}`]);
+  run('npm', ['install', '--package-lock-only', '--ignore-scripts', '--no-audit', '--no-fund']);
   const after = JSON.parse(readFileSync(`${root}/package-lock.json`, 'utf8'));
-  const nextSpec = `github:huijoohwee/agentic-geo#${target}`;
-  const nextManifest = JSON.parse(readFileSync(`${root}/package.json`, 'utf8'));
-  if (nextManifest.dependencies?.['agentic-geo'] !== nextSpec
-    || after.packages?.['']?.dependencies?.['agentic-geo'] !== nextSpec
-    || !after.packages?.['node_modules/agentic-geo']?.resolved?.endsWith(`#${target}`))
-    throw new Error('Commerce Geo lock did not resolve to the selected revision');
-  for (const lock of [before, after]) {
-    delete lock.packages['node_modules/agentic-geo'];
-    delete lock.packages[''].dependencies['agentic-geo'];
+  if (!lockText.trim().includes('\n')) {
+    const resolved = JSON.parse(readFileSync(`${root}/package-lock.json`, 'utf8'));
+    const eol = lockText.endsWith('\r\n') ? '\r\n' : lockText.endsWith('\n') ? '\n' : '';
+    writeFileSync(`${root}/package-lock.json`, JSON.stringify(resolved) + eol);
   }
-  if (JSON.stringify(before) !== JSON.stringify(after)) throw new Error('Commerce Geo update changed unrelated lock entries');
+  const nextManifest = JSON.parse(readFileSync(`${root}/package.json`, 'utf8'));
+  for (const { name, section, next, target } of changes) {
+    if (nextManifest[section]?.[name] !== next || after.packages?.['']?.[section]?.[name] !== next
+      || !after.packages?.[`node_modules/${name}`]?.resolved?.endsWith('#' + target))
+      throw new Error(`Enrolled package lock did not resolve: ${name}`);
+    for (const lock of [before, after]) {
+      delete lock.packages[`node_modules/${name}`];
+      delete lock.packages[''][section][name];
+    }
+  }
+  if (JSON.stringify(before) !== JSON.stringify(after)) throw new Error('Package update changed unrelated lock entries');
+  for (const file of ['package.json', 'package-lock.json']) if (!plan.files.includes(file)) plan.files.push(file);
+  return changes.map(change => change.name);
+}
+
+// Commerce owns a native projection of both Geo exports and their pin receipt.
+function reconcileCommerceGeo(root, plan) {
+  const run = (executable, args) => execFileSync(executable, args, {
+    cwd: root, timeout: 300_000, maxBuffer: 8 * 1024 * 1024,
+  });
   run('npm', ['ci', '--ignore-scripts', '--no-audit', '--no-fund']);
   run('node', ['scripts/agentic-geo-projection.mjs', '--write']);
   for (const file of ['package.json', 'package-lock.json', 'config/agentic-geo-core.pin.json',
@@ -254,6 +302,19 @@ function reconcileCommercePlanning(root, plan) {
   if (text !== original) {
     writeFileSync(`${root}/${path}`, text);
     plan.files.push(path);
+  }
+}
+
+export function reconcileCommerceAssets(root, plan, run = command) {
+  if (!plan.files.some(file => /^public\/local-first\/[a-z][a-z0-9.-]*\.mjs$/u.test(file))) return;
+  const hook = 'scripts/local-first-release/reconcile-owner-assets.mjs';
+  const files = JSON.parse(run(root, 'node', hook, '--write', ...plan.files));
+  if (!Array.isArray(files) || new Set(files).size !== files.length
+    || files.some(file => typeof file !== 'string' || !/^(scripts|src|public)\/[a-zA-Z0-9_./-]+$/u.test(file)
+      || file.split('/').includes('..'))) throw new Error('Invalid Commerce asset reconciliation result');
+  for (const file of files) {
+    run(root, 'git', 'ls-files', '--error-unmatch', '--', file);
+    if (!plan.files.includes(file)) plan.files.push(file);
   }
 }
 
@@ -307,14 +368,18 @@ export function prepareConsumer(root, name, revision, projectSheets = false) {
   }
   const ownerCatalog = JSON.parse(readFileSync(catalog));
   const readOwnerBlob = ownerBlobReader(root, ownerCatalog);
-  const plan = promoteConsumerPin(root, {
+  let plan = promoteConsumerPin(root, {
     target: revision,
     catalog: ownerCatalog,
     readOwnerBlob,
     isOwnerAncestor: ownerAncestry(root, ownerCatalog),
     isProtectedAncestor: prior => proveOwnerAncestor(realpathSync(new URL('..', import.meta.url)), prior, revision),
   });
-  if (!plan.changed) return { changed: false, status: 'current' };
+  if (!plan.changed) {
+    const manifest = JSON.parse(readFileSync(`${root}/package.json`));
+    if (!enrolledPackageDrift(manifest, ownerCatalog)) return { changed: false, status: 'current' };
+    plan = { ...plan, changed: true, files: [] };
+  }
   const projectionPath = '.agentic-os/owner-projections.json';
   if (existsSync(`${root}/${projectionPath}`)) {
     const projections = JSON.parse(readFileSync(`${root}/${projectionPath}`, 'utf8'));
@@ -330,9 +395,11 @@ export function prepareConsumer(root, name, revision, projectSheets = false) {
       if (!plan.files.includes(projectionPath)) plan.files.push(projectionPath);
     }
   }
+  const packages = reconcileEnrolledPackages(root, ownerCatalog, plan);
   if (name === 'agentic-commerce-os') {
-    reconcileCommerceGeo(root, ownerCatalog, plan);
+    if (packages.includes('agentic-geo')) reconcileCommerceGeo(root, plan);
     reconcileCommercePlanning(root, plan);
+    reconcileCommerceAssets(root, plan);
   }
   if (name === 'gamexr') {
     const path = 'docs/drone/evidence/source-snapshot.json';
