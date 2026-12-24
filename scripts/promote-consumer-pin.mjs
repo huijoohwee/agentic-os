@@ -17,6 +17,91 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const fail = message => { throw new Error(message); };
 const gitBlob = bytes => createHash('sha1').update(`blob ${bytes.length}\0`).update(bytes).digest('hex');
 
+// Keep workspace declarations and their lock entries aligned with the root package.
+export function reconcileWorkspacePins(lock, changes, readManifest) {
+  const writes = new Map();
+  for (const [directory, workspace] of Object.entries(lock.packages ?? {})) {
+    if (!directory || directory.split('/').includes('node_modules')) continue;
+    const matches = [];
+    for (const section of ['dependencies', 'devDependencies', 'optionalDependencies']) {
+      for (const change of changes) {
+        const spec = workspace[section]?.[change.name];
+        if (spec === undefined) continue;
+        if (spec !== change.spec && spec !== change.next) fail(`Unexpected workspace pin: ${directory}/${change.name}`);
+        matches.push({ section, change, spec });
+      }
+    }
+    if (!matches.length) continue;
+    const file = directory + '/package.json';
+    let source = readManifest(file);
+    const manifest = JSON.parse(source);
+    for (const { section, change, spec } of matches) {
+      if (manifest[section]?.[change.name] !== spec) fail(`Workspace manifest and lock disagree: ${file}`);
+      if (spec !== change.next) {
+        const token = JSON.stringify(spec);
+        if (source.split(token).length !== 2) fail(`Ambiguous workspace pin: ${file}`);
+        source = source.replace(token, JSON.stringify(change.next));
+        workspace[section][change.name] = change.next;
+      }
+      const nested = lock.packages[`${directory}/node_modules/${change.name}`];
+      if (nested) fail(`Nested workspace resolution requires a wider lock update: ${file}/${change.name}`);
+    }
+    writes.set(file, source);
+  }
+  return writes;
+}
+
+// Advance existing projection receipts using the same verified files as the owner projection.
+export function reconcileProjectionReceipts({ projections, changes, files, readReceipt, previous, prepared, readOwnerBlob, isOwnerAncestor }) {
+  const writes = new Map();
+  const digest = bytes => createHash('sha256').update(bytes).digest('hex');
+  for (const file of files) {
+    const text = readReceipt(file), receipt = JSON.parse(text);
+    const profile = receipt.profile;
+    const source = profile?.projectionPath ?? receipt.path ?? receipt.sourcePath;
+    const owner = profile?.owner ?? receipt.owner;
+    const change = changes.find(row => owner === `github.com/huijoohwee/${row.name}`);
+    if (!change || !source) continue;
+    const find = path => Object.entries(projections).find(([, row]) => row.owner === change.name && row.source === path);
+    const projection = find(source);
+    const paired = file.replace(/\.pin\.json$/u, profile ? '.css' : '.json');
+    const local = projection?.[0] ?? paired;
+    const revision = profile ? profile.registryRevision : receipt.revision ?? receipt.sourceRevision;
+    const hash = profile ? profile.projectionSha256 : receipt.sha256 ?? receipt.sourceSha256;
+    const prefix = profile || receipt.sourceSha256 ? 'sha256:' : '';
+    if (!projection && receipt.schema !== 'agentic-design-system/consumer-pin/v1') continue;
+    if ((revision !== change.prior && (!SHA.test(revision ?? '') || !isOwnerAncestor?.(change.name, revision, change.target)))
+      || hash !== prefix + digest(previous(local)))
+      fail(`Projection receipt does not match its prior pin: ${file}`);
+    if (!projection && digest(prepared(local)) !== digest(readOwnerBlob(change.name, change.target, source)))
+      fail(`Projection requires native regeneration: ${file}`);
+    if (profile) {
+      if (!profile.sourcePath || profile.sourceSha256 !== 'sha256:' + digest(readOwnerBlob(change.name, change.target, profile.sourcePath)))
+        fail(`Profile source changed and requires native regeneration: ${file}`);
+      profile.registryRevision = change.target;
+      profile.projectionSha256 = prefix + digest(prepared(local));
+      if (profile.runtimePath) {
+        if (profile.runtimeSha256 !== prefix + digest(previous(profile.runtimePath))
+          || digest(previous(profile.runtimePath)) !== digest(prepared(profile.runtimePath)))
+          fail(`Runtime profile requires native regeneration: ${file}`);
+      }
+    } else if (receipt.sourceRevision) {
+      receipt.sourceRevision = change.target;
+      receipt.sourceSha256 = prefix + digest(prepared(local));
+    } else {
+      receipt.revision = change.target;
+      receipt.sha256 = digest(prepared(projection[0]));
+      if (receipt.runtimePath) {
+        const runtime = find(receipt.runtimePath);
+        if (!runtime || receipt.iconsSha256 !== digest(previous(runtime[0]))) fail(`Runtime receipt mismatch: ${file}`);
+        receipt.iconsSha256 = digest(prepared(runtime[0]));
+      }
+    }
+    writes.set(file, JSON.stringify(receipt, null, 2) + '\n');
+  }
+  return writes;
+}
+
 // Include missing relative modules from the same pinned owner as their importer.
 export function planProjectionImports({ projections, catalog, readProjection, hasPath, readOwnerBlob }) {
   const updated = { ...projections }, writes = {};

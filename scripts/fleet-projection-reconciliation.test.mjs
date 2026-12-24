@@ -1,10 +1,50 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { planOwnerProjections, planProjectionImports } from './promote-consumer-pin.mjs';
+import { planOwnerProjections, planProjectionImports, reconcileProjectionReceipts, reconcileWorkspacePins } from './promote-consumer-pin.mjs';
 import { sheetCopyEnrollments } from './prepare-sheets-pin-projection.mjs';
 import { enrolledPackageDrift, findPublisherCandidate, planEnrolledPackages, reconcileCommerceAssets, reconcilePlanningSnapshot, selectChangedConsumers } from './publish-consumer-pin.mjs';
 import { readFileSync } from 'node:fs';
+
+test('workspace pins follow the root lock and reject divergent declarations', () => {
+  const change = { name: 'design', spec: 'github:old', next: 'github:new' };
+  const manifest = JSON.stringify({ devDependencies: { design: change.spec } });
+  const lock = { packages: { '': {}, canvas: { devDependencies: { design: change.spec } } } };
+  const writes = reconcileWorkspacePins(lock, [change], () => manifest);
+  assert.equal(JSON.parse(writes.get('canvas/package.json')).devDependencies.design, change.next);
+  assert.equal(lock.packages.canvas.devDependencies.design, change.next);
+  assert.throws(() => reconcileWorkspacePins({ packages: { canvas: { devDependencies: { design: change.spec } } } },
+    [change], () => '{"devDependencies":{"design":"other"}}'), /disagree/u);
+});
+
+test('projection receipts advance with their verified source bytes', () => {
+  const digest = bytes => createHash('sha256').update(bytes).digest('hex');
+  const old = Buffer.from('old'), next = Buffer.from('next');
+  const prior = 'a'.repeat(40), target = 'b'.repeat(40);
+  const receipt = { owner: 'github.com/huijoohwee/design', revision: prior, path: 'site/panel.css', sha256: digest(old) };
+  const input = { projections: { 'panel.css': { owner: 'design', source: 'site/panel.css', pin: target } },
+    changes: [{ name: 'design', prior, target }], files: ['panel.pin.json'], readReceipt: () => JSON.stringify(receipt),
+    previous: () => old, prepared: () => next };
+  const result = JSON.parse(reconcileProjectionReceipts(input).get('panel.pin.json'));
+  assert.equal(result.revision, target);
+  assert.equal(result.sha256, digest(next));
+  assert.throws(() => reconcileProjectionReceipts({ ...input, previous: () => next }), /does not match/u);
+});
+
+test('profile receipts advance independently verified older revisions', () => {
+  const digest = bytes => 'sha256:' + createHash('sha256').update(bytes).digest('hex');
+  const bytes = Buffer.from('profile'), prior = 'a'.repeat(40), target = 'b'.repeat(40), older = 'c'.repeat(40);
+  const receipt = { schema: 'agentic-design-system/consumer-pin/v1', profile: {
+    owner: 'github.com/huijoohwee/design', registryRevision: older, sourcePath: 'site/profile.json',
+    sourceSha256: digest(bytes), projectionPath: 'site/profile.css', projectionSha256: digest(bytes),
+  } };
+  const input = { projections: {}, changes: [{ name: 'design', prior, target }], files: ['profile.pin.json'],
+    readReceipt: () => JSON.stringify(receipt), previous: () => bytes, prepared: () => bytes,
+    readOwnerBlob: () => bytes, isOwnerAncestor: () => true };
+  assert.equal(JSON.parse(reconcileProjectionReceipts(input).get('profile.pin.json')).profile.registryRevision, target);
+  assert.throws(() => reconcileProjectionReceipts({ ...input, isOwnerAncestor: () => false }), /does not match/u);
+  assert.throws(() => reconcileProjectionReceipts({ ...input, readOwnerBlob: () => Buffer.from('changed') }), /regeneration/u);
+});
 
 test('owner projections advance their receipts and verify both source blobs', () => {
   const hash = bytes => createHash('sha1').update(`blob ${bytes.length}\0`).update(bytes).digest('hex');
