@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { promoteConsumerPin, protectedRevision } from './promote-consumer-pin.mjs';
+import { changedOwnerInputs, ownerPackageRevision } from './consumer-pin-inputs.mjs';
 import { applySheetsProjection, makeSheetsProjection } from './prepare-sheets-pin-projection.mjs';
 
 const owner = 'huijoohwee/agentic-os';
@@ -81,6 +82,99 @@ function proveOwnerAncestor(root, prior, revision) {
   }
 }
 
+function ownerBlobReader(root, ownerCatalog) {
+  const cache = new Map();
+  return (name, revision, path) => {
+    if (!Object.hasOwn(ownerCatalog.pins, name) || !/^[a-z0-9][a-z0-9-]*$/u.test(name)
+      || !sha.test(revision ?? '') || !/^[a-zA-Z0-9_./-]+$/u.test(path ?? '')
+      || path.split('/').some(part => !part || part === '.' || part === '..')) {
+      throw new Error('Expected an enrolled owner, exact revision and repository path');
+    }
+    const key = `${name}/${revision}/${path}`;
+    if (!cache.has(key)) {
+      const entry = api(root, `repos/huijoohwee/${name}/contents/${path}?ref=${revision}`);
+      if (entry.type !== 'file' || entry.encoding !== 'base64' || entry.size > 500_000)
+        throw new Error(`Owner projection is not a bounded Git file: ${key}`);
+      cache.set(key, Buffer.from(entry.content, 'base64'));
+    }
+    return cache.get(key);
+  };
+}
+
+function ownerAncestry(root, ownerCatalog) {
+  const cache = new Map();
+  return (name, prior, target) => {
+    if (!Object.hasOwn(ownerCatalog.pins, name) || !/^[a-z0-9][a-z0-9-]*$/u.test(name)
+      || ![prior, target].every(value => sha.test(value))) return false;
+    const key = `${name}/${prior}...${target}`;
+    if (!cache.has(key)) {
+      const comparison = api(root, `repos/huijoohwee/${name}/compare/${prior}...${target}`);
+      cache.set(key, comparison.status === 'ahead' && comparison.merge_base_commit?.sha === prior);
+    }
+    return cache.get(key);
+  };
+}
+
+// Inspect each distinct prior revision once. The checkout contains the selected
+// owner tree, and older trees are fetched only when they are actually needed.
+export function selectChangedConsumers(names, root, target, observe) {
+  const comparisons = new Map();
+  const decisions = [];
+  for (const name of names) {
+    let prior = null;
+    try {
+      const content = observe('manifest', name);
+      prior = ownerPackageRevision(content);
+    } catch {
+      decisions.push({ name, reason: 'unreadable-manifest', prepare: true });
+      continue;
+    }
+    if (!prior) {
+      decisions.push({ name, reason: 'unknown-pin', prepare: true });
+      continue;
+    }
+    if (prior === target) {
+      decisions.push({ name, reason: 'current', prepare: false });
+      continue;
+    }
+    if (!comparisons.has(prior)) {
+      let changes = null;
+      try {
+        observe('ensure-tree', prior);
+        changes = changedOwnerInputs(root, prior, target);
+        if (changes?.length === 0 && !observe('ancestor', prior)) changes = null;
+      } catch {
+        changes = null;
+      }
+      comparisons.set(prior, changes);
+    }
+    const changes = comparisons.get(prior);
+    decisions.push({ name, reason: changes === null ? 'unproven-inputs' : changes.length ? 'changed-inputs' : 'unchanged-inputs',
+      prepare: changes === null || changes.length > 0 });
+  }
+  return decisions;
+}
+
+function fleetObservation(root, target, operation, value) {
+  if (operation === 'manifest') {
+    const result = api(root, `repos/huijoohwee/${value}/contents/package.json?ref=main`);
+    return JSON.parse(Buffer.from(result.content, 'base64').toString('utf8'));
+  }
+  if (operation === 'ensure-tree') {
+    try {
+      command(root, 'git', 'rev-parse', '--verify', `${value}^{commit}`);
+    } catch {
+      command(root, 'git', 'fetch', '--no-tags', '--depth=1', `https://github.com/${owner}.git`, value);
+    }
+    return;
+  }
+  if (operation === 'ancestor') {
+    const comparison = api(root, `repos/${owner}/compare/${value}...${target}`);
+    return comparison.status === 'ahead' && comparison.merge_base_commit?.sha === value;
+  }
+  throw new Error('Unknown fleet observation');
+}
+
 export function reconcileReleaseFingerprints(text, files, previousBytes, preparedBytes) {
   const inventory = JSON.parse(text).files;
   const digest = bytes => createHash('sha256').update(bytes).digest('hex');
@@ -145,9 +239,12 @@ export function prepareConsumer(root, name, revision, projectSheets = false) {
   if (profile.repository?.toLowerCase() !== `github.com/${repository}` || !profile.requiredChecks?.length) {
     throw new Error('Consumer release profile does not match its repository and required checks');
   }
+  const ownerCatalog = JSON.parse(readFileSync(catalog));
   const plan = promoteConsumerPin(root, {
     target: revision,
-    catalog: JSON.parse(readFileSync(catalog)),
+    catalog: ownerCatalog,
+    readOwnerBlob: ownerBlobReader(root, ownerCatalog),
+    isOwnerAncestor: ownerAncestry(root, ownerCatalog),
     isProtectedAncestor: prior => proveOwnerAncestor(realpathSync(new URL('..', import.meta.url)), prior, revision),
   });
   if (!plan.changed) return { changed: false, status: 'current' };
@@ -247,7 +344,12 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const [mode, name, ...args] = process.argv.slice(2);
   const root = process.cwd();
   if (mode === 'fleet') {
-    if (mainRevision(root, owner) !== process.env.GITHUB_SHA) throw new Error('Fleet workflow must run on exact protected main');
+    const main = mainRevision(root, owner);
+    if (main !== (process.env.AOS_FLEET_EVENT_REVISION ?? process.env.GITHUB_SHA)) {
+      console.log('Owner main moved; a newer push or scheduled reconciliation will handle it');
+      output({ revision: main, repositories: '[]', hasTargets: 'false' });
+      process.exit(0);
+    }
     const { target } = protectedRevision(root);
     const enrolled = String(process.env.AOS_FLEET_PIN_REPOSITORIES ?? '').split(/[,\s]+/u).filter(Boolean);
     if (!enrolled.length || new Set(enrolled).size !== enrolled.length) {
@@ -255,8 +357,14 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     }
     for (const repository of enrolled) requireTarget(repository);
     if (name && !enrolled.includes(name)) throw new Error('Requested repository is outside the App enrollment');
-    const repositories = name ? [name] : enrolled;
-    output({ revision: target, repositories: JSON.stringify(repositories) });
+    const requested = name ? [name] : enrolled;
+    const full = process.env.AOS_FLEET_FULL_RECONCILE === 'true';
+    if (command(root, 'git', 'rev-parse', 'HEAD') !== target) throw new Error('Fleet checkout differs from protected owner revision');
+    const decisions = full ? requested.map(repository => ({ name: repository, prepare: true, reason: 'full-reconciliation' }))
+      : selectChangedConsumers(requested, root, target, (operation, value) => fleetObservation(root, target, operation, value));
+    const repositories = decisions.filter(row => row.prepare).map(row => row.name);
+    console.log(JSON.stringify({ target, decisions }));
+    output({ revision: target, repositories: JSON.stringify(repositories), hasTargets: String(repositories.length > 0) });
   } else if (mode === 'project-sheets') {
     const result = prepareConsumer(root, 'agentic-sheets', name, true);
     output(result);
