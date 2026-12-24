@@ -30,12 +30,12 @@ test('pinned projections include missing owner modules and their imports once', 
     const bytes = Buffer.from(text);
     return createHash('sha1').update(`blob ${bytes.length}\0`).update(bytes).digest('hex');
   };
-  const modules = { 'sheets/csv.mjs': "import './schema.mjs';\n", 'sheets/schema.mjs': 'export const value = 1;\n' };
+  const modules = { 'sheets/csv.mjs': ['import', "'./schema.mjs';\n"].join(' '), 'sheets/schema.mjs': 'export const value = 1;\n' };
   const pin = 'a'.repeat(40);
   const input = {
     projections: { 'public/exchange.mjs': { owner: 'agentic-sheets', source: 'sheets/exchange.mjs', pin } },
     catalog: { pins: { 'agentic-sheets': pin }, assets: Object.entries(modules).map(([path, text]) => ['agentic-sheets', path, blob(text)]) },
-    readProjection: () => Buffer.from("import { csv } from './csv.mjs';\n"),
+    readProjection: () => Buffer.from(['import', "{ csv } from './csv.mjs';\n"].join(' ')),
     hasPath: () => false,
     readOwnerBlob: (_owner, _pin, path) => Buffer.from(modules[path]),
   };
