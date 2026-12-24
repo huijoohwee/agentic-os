@@ -1,7 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { planProjectionImports } from './promote-consumer-pin.mjs';
 import { sheetCopyEnrollments } from './prepare-sheets-pin-projection.mjs';
-import { findPublisherCandidate } from './publish-consumer-pin.mjs';
+import { findPublisherCandidate, reconcilePlanningSnapshot } from './publish-consumer-pin.mjs';
 
 test('enroll only Sheets copies matching the selected owner source', () => {
   const assets = [['agentic-sheets', 'sheets/csv.mjs', 'abc']];
@@ -21,4 +23,38 @@ test('pin candidates recognize both existing and tree-qualified branches', () =>
     pull.head.ref = `agent/pin-aaaaaaaaaaaa-bbbbbbbbbbbb${suffix}/agentic-os-pin`;
     assert.equal(findPublisherCandidate([pull], 'owner/repo', 'publisher'), pull);
   }
+});
+
+test('pinned projections include missing owner modules and their imports once', () => {
+  const blob = text => {
+    const bytes = Buffer.from(text);
+    return createHash('sha1').update(`blob ${bytes.length}\0`).update(bytes).digest('hex');
+  };
+  const modules = { 'sheets/csv.mjs': ['import', "'./schema.mjs';\n"].join(' '), 'sheets/schema.mjs': 'export const value = 1;\n' };
+  const pin = 'a'.repeat(40);
+  const input = {
+    projections: { 'public/exchange.mjs': { owner: 'agentic-sheets', source: 'sheets/exchange.mjs', pin } },
+    catalog: { pins: { 'agentic-sheets': pin }, assets: Object.entries(modules).map(([path, text]) => ['agentic-sheets', path, blob(text)]) },
+    readProjection: () => Buffer.from(['import', "{ csv } from './csv.mjs';\n"].join(' ')),
+    hasPath: () => false,
+    readOwnerBlob: (_owner, _pin, path) => Buffer.from(modules[path]),
+  };
+  const result = planProjectionImports(input);
+  assert.deepEqual(Object.keys(result.writes), ['public/csv.mjs', 'public/schema.mjs']);
+  assert.equal(result.projections['public/csv.mjs'].source, 'sheets/csv.mjs');
+  assert.throws(() => planProjectionImports({ ...input, readOwnerBlob: () => Buffer.from('different') }), /differs from catalog/);
+  assert.throws(() => planProjectionImports({ ...input, catalog: { ...input.catalog, assets: [] } }), /Unregistered/);
+});
+
+test('planning receipts follow the same verified owner projections', () => {
+  const digest = bytes => createHash('sha256').update(bytes).digest('hex');
+  const before = Buffer.from('previous'), after = Buffer.from('next');
+  const prior = 'a'.repeat(40), target = 'b'.repeat(40);
+  const snapshot = { 'agentic-sheets': prior, pins: [{ owner: 'agentic-sheets', revision: prior,
+    path: 'sheets/formula.mjs', asset: 'formula.mjs', sha256: digest(before) }] };
+  const projections = { 'public/local-first/formula.mjs': { owner: 'agentic-sheets', source: 'sheets/formula.mjs', pin: target } };
+  const result = reconcilePlanningSnapshot(snapshot, projections, () => before, () => after);
+  assert.equal(result['agentic-sheets'], target);
+  assert.deepEqual(result.pins[0], { ...snapshot.pins[0], revision: target, sha256: digest(after) });
+  assert.throws(() => reconcilePlanningSnapshot(snapshot, projections, () => after, () => after), /does not match/);
 });
