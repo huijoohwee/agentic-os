@@ -23,7 +23,7 @@
   "pins": {
     "agentic-os": "c483321502bbe993a9453d27baa1407455a8bc19",
     "agentic-gateway": "46f09473e4b01d1f8b5c85f347dc6d9797238939",
-    "agentic-design-system": "6af83a4e676c1ad492c2aeea5fa28381a014fd00",
+    "agentic-design-system": "1b3125ccd786c15d9adbc9f17ea7be1461e326d9",
     "agentic-sheets": "f67a5a14d67473fbfe627205b40f74775acfd7f6",
     "agentic-base": "7b8fd5d01c3dac603267785e650d07299c5ecf3a",
     "agentic-geo": "e1c929811a374078f52de059472f2d273845caa6"
@@ -393,7 +393,7 @@
     ["agentic-design-system","packages/react-rich-text/src/index.tsx","bc032df994ed7b4ae2cc3f3de362ffb8f7e16565"],
     ["agentic-design-system","packages/react-viewer/src/document-blocks.tsx","795c9c8b44d55e96b9c13c2df5e67ad1e0ca734a","1716c982fc7d8e47ff31e5fe10b519fe2b7f2ccb"],
     ["agentic-design-system","packages/react-viewer/src/index.tsx","7fb0817e76a928a9bb053c4e46c8ded01d58268d","0e1b81e21d3b930d836a25db883f86b93d0ed086","4f48a74935a1ea0965bd10efdbf38d57dbeeb456"],
-    ["agentic-design-system","site/annotation-targets.js","0d5d752317b011a4aa0e0121b2d4b15e20d02036","5be01032d56dbffd8cd6b17644268dace66e6138","ee948fb1ae686eeb79041241ffbc51f697ac268e","f8d7061766a2946280c351c2fc1c704b57df39c3"],
+    ["agentic-design-system","site/annotation-targets.js","a4869a6ab450235b80545e27e9af709505583ba2","0d5d752317b011a4aa0e0121b2d4b15e20d02036","5be01032d56dbffd8cd6b17644268dace66e6138","ee948fb1ae686eeb79041241ffbc51f697ac268e","f8d7061766a2946280c351c2fc1c704b57df39c3"],
     ["agentic-design-system","site/app.js","1c1d77ec530eb494d9897133e8c7ac62f1d39ef9","03558f92e43cf8ce4c50e8218e76f3b0bd5a9f54","0b37395d64667f0f6eea6d63e9d8a4be60c42bb7","266a5310d61b4dc4fbe1a073438aaaa44da09931","2b46130c4b984df55283ed7ea19b0f14bfa35f53","36e5abf64860a406abb36722b7ca8ad0b99f4a15","3c0c7fc803bd310ab29c6c48899eb2fccaebc60e","432a117b8fc207522661f27790df2f3b2b8d67ff","4ffabda79b1cdf2a2dbaa7f4c582e42bd3e685a8","5a8206cf18697c6077a2c4ff99616ffdf2fec861","815062d58d29abd13b089801904a60b3bb2635f6","844eb8d883416b04895e801b58c0fb1d44ccceed","916f88ea00d2ac091f2f1f19e15988af0503c328","9fba81e571dfce41f847fabb23e544e200d4e0a0","abe286619b7e522a9ec9b72cd601234b1912411e","b745f28e56ea179cac8f6a84a6418dd247111d2c","b8c9ee9c7dd836c95393853e3ae0ff007a943b38","bce501f4d275d1dc6e4e27fbf3f9bb4daee63e16","e49dc9c945d02e67a7a6905c96e54c99ee0956a3"],
     ["agentic-design-system","site/bottom-sheet.js","280f00c8823adb496e092ddf6290a5852cd344af","9afa0a6bfefc3263ae9a5e54b0456af4ef0314b8"],
     ["agentic-design-system","site/calendar.css","73f628502b372a235083a915088826b47ff8e008","2829a918182257081328ab7c808c4a25b6413760"],
