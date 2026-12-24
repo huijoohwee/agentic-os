@@ -8,6 +8,7 @@ import { planOwnerProjections, planProjectionImports, promoteConsumerPin, protec
   reconcileProjectionReceipts, reconcileWorkspacePins } from './promote-consumer-pin.mjs';
 import { changedOwnerInputs, ownerPackageRevision } from './consumer-pin-inputs.mjs';
 import { applySheetsProjection, makeSheetsProjection } from './prepare-sheets-pin-projection.mjs';
+import { reconcileBaseBrowserArtifact } from './reconcile-consumer-artifact.mjs';
 
 const owner = 'huijoohwee/agentic-os';
 const fleet = new URL('../catalog/fleet-ownership.json', import.meta.url);
@@ -454,6 +455,7 @@ export function prepareConsumer(root, name, revision, projectSheets = false) {
     }
   }
   const packages = reconcileEnrolledPackages(root, ownerCatalog, plan);
+  if (name === 'agentic-base' && packages.includes('agentic-design-system')) reconcileBaseBrowserArtifact(root, plan);
   if (name === 'agentic-commerce-os') {
     if (packages.includes('agentic-design-system')) reconcileCommerceDesignSystem(root, plan, ownerCatalog);
     if (packages.includes('agentic-geo')) reconcileCommerceGeo(root, plan);
