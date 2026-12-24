@@ -12,7 +12,7 @@ import { draftPlanRebindAllowed, matchesAllocationCheckpointSuccessor, readmissi
 import { isBoundLane } from '../src/guard-main.mjs';
 import { assertOpenReviewUpdate } from '../src/github-provider.mjs';
 import { integrationProof } from '../src/patch-identity.mjs';
-import { provision, assertProvisionable, assertDisjointReservation, committedLanePaths, lanePath, parseWritePaths } from '../src/worktree.mjs';
+import { provision, assertProvisionable, assertDisjointReservation, cleanSameHeadSuccessor, committedLanePaths, lanePath, parseWritePaths } from '../src/worktree.mjs';
 import { recoverLaneRecordFromMission } from '../src/start-lock-recovery.mjs';
 import { assertProfileCurrent } from './agentic-os-auxiliary.mjs';
 import { assertStartCheckout } from '../src/git-repository.mjs';
@@ -509,7 +509,8 @@ function planLaneRebindCore({ cwd = process.cwd(), ref, mode, ...request }) {
   writePaths.forEach(validateRebindPath);
   if (displaced && observedPaths.some(path => !covered(path, reserved)))
     throw rebindBlock('reservation', 'path repair cannot expand the existing reservation');
-  try { if (!displaced) assertDisjointReservation({ cwd: root, ref, writePaths, protectedRef: record.base, records: store.load(root).lanes }); }
+  const records = store.load(root).lanes, sameHeadSuccessor = publishedRestore ? cleanSameHeadSuccessor({ predecessor: record, head, writePaths, records, cwd: root }) : null;
+  try { if (!displaced) assertDisjointReservation({ cwd: root, ref, writePaths, protectedRef: record.base, records, ...(sameHeadSuccessor ? { predecessorRef: sameHeadSuccessor.ref } : {}) }); }
   catch (error) { throw rebindBlock('path-overlap', error.message); }
   const remote = record.base.match(/^refs\/remotes\/([^/]+)\//u)?.[1],
     transport = publishedRestore && remote ? remoteTransport(remote, root) : null,
@@ -521,7 +522,7 @@ function planLaneRebindCore({ cwd = process.cwd(), ref, mode, ...request }) {
     previousRecordSha256: rebindDigest(record), previousHead: record.head ?? null, head,
     protectedRef: record.base, protectedHead, baseSha: record.baseSha, remoteHead,
     refsSha256: refInventoryDigest(root), writePathsBefore: [...(record.writePaths ?? [])],
-    writePathsAfter: writePaths, addedPaths: writePaths.filter(path => !(record.writePaths ?? []).includes(path)),
+    writePathsAfter: writePaths, addedPaths: writePaths.filter(path => !(record.writePaths ?? []).includes(path)), sameHeadSuccessor,
     dirty, restoredDirtyState: mode === 'restore' ? 'unobservable-at-missing-path' : 'exact-local-inventory',
     updatedRecord: { ...record, head, worktree: targetPath, writePaths, ...(mode === 'restore' ? { recovery: { schema: 'agentic-os/lane-recovery/v1', dirtyState: 'unobservable-at-missing-path' } } : {}) } };
   return { ...body, digest: rebindDigest(body) };

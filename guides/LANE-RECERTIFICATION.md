@@ -71,6 +71,11 @@ receipt reports `restoredDirtyState: exact-local-inventory`; it does not invent 
 START reuses exact mission recovery when its evidence exists; otherwise it names this rebind
 owner. After rebind, continue the same lane and its reserved work through LAND and END.
 
+A published review lane may be restored beside one active successor only when the successor has a
+valid handoff to that exact published ref and head, shares its base, reserves every restored path,
+and is the sole clean, mounted same-head successor. The plan binds that successor identity. Dirty,
+mismatched, multiple, or unrelated overlapping lanes continue to block restore.
+
 ## Limits and closeout
 
 Each plan or apply reads one local changed-path range (maximum 1,024 paths) and makes one exact live

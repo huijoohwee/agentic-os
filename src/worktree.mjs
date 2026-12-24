@@ -4,7 +4,7 @@ import { basename, dirname, join } from 'node:path';
 import { acquireOperationLock, currentBranch, decodeNulFields, finishOperationLock, git, gitLines, headSha, isAncestor, observeGit, observeGitLines, refExists, remoteRefShas, remoteTransport, commonDir, untrackedPaths, worktrees, worktreeCleanupRisks } from './git.mjs';
 import { isLaneRef, laneDirName, laneRef, parseLaneRef } from './lane-id.mjs';
 import { canonicalCheckoutRoot, assertCheckoutPlacement } from './canonical-resources.mjs';
-import { successorRecordPlan, transition } from './lane-state.mjs';
+import { successorLineage, successorRecordPlan, transition } from './lane-state.mjs';
 import { assertPreservedSuccessorJoins } from './patch-identity.mjs';
 import { governanceDigest } from './governance.mjs';
 import * as laneRecords from './lane-records.mjs';
@@ -232,6 +232,23 @@ function assertDisjointReservationExcept({ cwd, ref, writePaths, protectedRef, r
   return writePaths;
 }
 export const assertDisjointReservation = (input) => assertDisjointReservationExcept(input);
+export function cleanSameHeadSuccessor({ predecessor, head, writePaths, records, cwd = process.cwd() }) {
+  const candidates = Object.values(records).filter(row => {
+    const link = successorLineage(row);
+    return link && link !== false && row.state === 'active' && row.ref !== predecessor.ref
+      && row.base === predecessor.base && row.baseSha === predecessor.baseSha && row.head === head
+      && link.predecessorRef === predecessor.ref && link.predecessorHead === head
+      && writePaths.every(path => row.writePaths?.some(scope => path === scope || path.startsWith(`${scope}/`)));
+  });
+  if (candidates.length !== 1) return null;
+  const row = candidates[0], entries = worktrees(cwd).filter(entry => entry.branch === row.ref);
+  if (!isLaneRef(row.ref) || entries.length !== 1 || row.worktree !== entries[0].path || !existsSync(row.worktree)
+    || entries[0].head !== head || entries[0].locked || entries[0].prunable
+    || currentBranch(row.worktree) !== row.ref || headSha('HEAD', row.worktree) !== head
+    || headSha(`refs/heads/${row.ref}`, cwd) !== head
+    || observeGit(['status', '--porcelain', '--untracked-files=all', '--ignored=traditional'], { cwd: row.worktree }) !== '') return null;
+  return { ref: row.ref, head, worktree: row.worktree, writePaths: row.writePaths };
+}
 const successorError = (reason, message, detail = {}) => Object.assign(new Error(message),
   { reason, ...detail });
 function successorBinding(predecessor, successor, tip, publishedHead, cwd) {
