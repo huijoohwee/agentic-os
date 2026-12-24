@@ -11,7 +11,7 @@ const fleet = new URL('../catalog/fleet-ownership.json', import.meta.url);
 const catalog = new URL('../catalog/owner-reuse.json', import.meta.url);
 const sha = /^[a-f0-9]{40}$/u;
 const slug = /^[a-z0-9][a-z0-9.-]*$/u;
-const branchPattern = /^agent\/pin-([a-f0-9]{12})-([a-f0-9]{12})\/agentic-os-pin$/u;
+const branchPattern = /^agent\/pin-([a-f0-9]{12})-([a-f0-9]{12})(?:-([a-f0-9]{12}))?\/agentic-os-pin$/u;
 const scope = 'agentic-os-pin';
 const policyPath = '.agentic-os.json';
 const localPublishers = new Set([
@@ -191,6 +191,42 @@ export function reconcileReleaseFingerprints(text, files, previousBytes, prepare
   return updated;
 }
 
+// Commerce owns a native projection of both Geo exports and their pin receipt.
+function reconcileCommerceGeo(root, catalog, plan) {
+  const manifest = JSON.parse(readFileSync(`${root}/package.json`, 'utf8'));
+  const spec = manifest.dependencies?.['agentic-geo'];
+  const match = /^github:huijoohwee\/agentic-geo#([a-f0-9]{40})$/u.exec(spec ?? '');
+  const target = catalog.pins['agentic-geo'];
+  if (!match || !sha.test(target ?? '')) throw new Error('Commerce Geo pin is missing');
+  if (match[1] === target) return;
+  if (!ownerAncestry(root, catalog)('agentic-geo', match[1], target))
+    throw new Error('Commerce Geo pin is not an owner advance');
+  const before = JSON.parse(readFileSync(`${root}/package-lock.json`, 'utf8'));
+  const run = (executable, args) => execFileSync(executable, args, {
+    cwd: root, timeout: 300_000, maxBuffer: 8 * 1024 * 1024,
+  });
+  run('npm', ['install', '--package-lock-only', '--ignore-scripts', '--no-audit', '--no-fund',
+    '--save-exact', `github:huijoohwee/agentic-geo#${target}`]);
+  const after = JSON.parse(readFileSync(`${root}/package-lock.json`, 'utf8'));
+  const nextSpec = `github:huijoohwee/agentic-geo#${target}`;
+  const nextManifest = JSON.parse(readFileSync(`${root}/package.json`, 'utf8'));
+  if (nextManifest.dependencies?.['agentic-geo'] !== nextSpec
+    || after.packages?.['']?.dependencies?.['agentic-geo'] !== nextSpec
+    || !after.packages?.['node_modules/agentic-geo']?.resolved?.endsWith(`#${target}`))
+    throw new Error('Commerce Geo lock did not resolve to the selected revision');
+  for (const lock of [before, after]) {
+    delete lock.packages['node_modules/agentic-geo'];
+    delete lock.packages[''].dependencies['agentic-geo'];
+  }
+  if (JSON.stringify(before) !== JSON.stringify(after)) throw new Error('Commerce Geo update changed unrelated lock entries');
+  run('npm', ['ci', '--ignore-scripts', '--no-audit', '--no-fund']);
+  run('node', ['scripts/agentic-geo-projection.mjs', '--write']);
+  for (const file of ['package.json', 'package-lock.json', 'config/agentic-geo-core.pin.json',
+    'public/local-first/agentic-geo-core.mjs', 'public/local-first/geo-svg-view.mjs']) {
+    if (!plan.files.includes(file)) plan.files.push(file);
+  }
+}
+
 export function prepareConsumer(root, name, revision, projectSheets = false) {
   requireTarget(name);
   const repository = `huijoohwee/${name}`;
@@ -248,6 +284,7 @@ export function prepareConsumer(root, name, revision, projectSheets = false) {
     isProtectedAncestor: prior => proveOwnerAncestor(realpathSync(new URL('..', import.meta.url)), prior, revision),
   });
   if (!plan.changed) return { changed: false, status: 'current' };
+  if (name === 'agentic-commerce-os') reconcileCommerceGeo(root, ownerCatalog, plan);
   if (name === 'gamexr') {
     const path = 'docs/drone/evidence/source-snapshot.json';
     const text = readFileSync(`${root}/${path}`, 'utf8');
@@ -292,8 +329,7 @@ function preservePreviousCandidate(root, ownerRoot, endpoint, pull, target, base
     || pull.title !== oldTitle || parents.length !== 1 || !parents[0].sha.startsWith(oldBase)) {
     throw new Error(`Fleet pin #${pull.number} is not a single generated commit`);
   }
-  if (target.startsWith(oldTarget) && base === parents[0].sha) {
-    if (commit.commit.tree.sha !== tree) throw new Error('Existing fleet pin candidate differs from the prepared tree');
+  if (target.startsWith(oldTarget) && base === parents[0].sha && commit.commit.tree.sha === tree) {
     return true;
   }
   command(root, 'git', 'merge-base', '--is-ancestor', parents[0].sha, base);
@@ -327,7 +363,7 @@ export function publishConsumer(root, ownerRoot, name, app, target, base, tree) 
     return previous.html_url;
   }
   if (mainRevision(root, repository) !== base) throw new Error('Consumer main advanced while acquiring publication scope');
-  const branch = `agent/pin-${target.slice(0, 12)}-${base.slice(0, 12)}/${scope}`;
+  const branch = `agent/pin-${target.slice(0, 12)}-${base.slice(0, 12)}-${tree.slice(0, 12)}/${scope}`;
   const title = `Promote Agentic OS ${target.slice(0, 12)}`;
   git('switch', '--create', branch);
   git('-c', `user.name=${app}[bot]`, '-c', `user.email=${app}[bot]@users.noreply.github.com`, 'commit', '-m', title);
