@@ -28,7 +28,7 @@ export function planConsumerPin({ manifest, lock, workflows, projections = {}, s
   const actionBindings = Object.values(workflows).flatMap(value => [...value.matchAll(ACTION)]);
   const hasOwnerAction = actionBindings.some(([, prefix]) => prefix.endsWith('/owner-reuse@'));
   const divergent = [...new Set(actionBindings.map(([, , revision]) => revision).filter(revision => revision !== current))];
-  if (!hasOwnerAction || (divergent.length
+  if ((actionBindings.length && !hasOwnerAction) || (divergent.length
     && (!isProtectedAncestor || ![current, ...divergent].every(isProtectedAncestor)))) {
     fail('Current owner action pins must agree with the runtime or prove protected owner ancestry');
   }
