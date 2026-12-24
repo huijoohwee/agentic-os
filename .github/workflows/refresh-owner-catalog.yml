@@ -8,6 +8,8 @@ on:
       - scripts/refresh-owner-catalog.mjs
       - scripts/refresh-owner-catalog.test.mjs
       - scripts/publish-owner-catalog.mjs
+      - scripts/local-owner-publisher.mjs
+      - scripts/local-owner-publisher.test.mjs
       - catalog/owner-reuse.json
   schedule:
     - cron: '17 3 * * *'
@@ -39,7 +41,7 @@ jobs:
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
           node-version: 22
-      - run: node --test scripts/refresh-owner-catalog.test.mjs scripts/check-owner-reuse.test.mjs
+      - run: node --test scripts/refresh-owner-catalog.test.mjs scripts/check-owner-reuse.test.mjs scripts/local-owner-publisher.test.mjs
   refresh:
     if: github.event_name != 'pull_request' && github.repository == 'huijoohwee/agentic-os' && vars.AOS_FLEET_PIN_APP_CLIENT_ID != ''
     runs-on: ubuntu-latest

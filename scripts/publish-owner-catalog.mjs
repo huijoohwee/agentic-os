@@ -125,7 +125,7 @@ function preserveCandidate(root, pull, base, tree) {
     || !commit.parents[0].sha.startsWith(match[1]) || !commit.commit.tree.sha.startsWith(match[2]))
     throw Error('Existing catalog candidate is not a single generated commit');
   if (commit.parents[0].sha === base && commit.commit.tree.sha === tree) {
-    command(root, 'gh', 'pr', 'merge', String(pull.number), '--repo', repository, '--auto', '--squash', '--match-head-commit', pull.head.sha);
+    armMerge(root, String(pull.number), pull.head.sha);
     return pull.html_url;
   }
   command(root, 'git', 'merge-base', '--is-ancestor', commit.parents[0].sha, base);
@@ -137,9 +137,22 @@ function preserveCandidate(root, pull, base, tree) {
   return null;
 }
 
-function publish(root, app, prepared) {
+function armMerge(root, pull, head) {
+  try {
+    command(root, 'gh', 'pr', 'merge', pull, '--repo', repository, '--auto', '--squash', '--match-head-commit', head);
+  } catch (error) {
+    const current = JSON.parse(command(root, 'gh', 'pr', 'view', pull, '--repo', repository,
+      '--json', 'headRefOid,state,autoMergeRequest'));
+    if (current.headRefOid !== head || (current.state !== 'MERGED' && !current.autoMergeRequest)) throw error;
+  }
+}
+
+function publish(root, actor, prepared, local = false) {
   const { base, tree, targets } = prepared;
-  if (!/^[a-z0-9][a-z0-9.-]*$/u.test(app) || ![base, tree].every(x => oid.test(x))) throw Error('Invalid publication identity');
+  const identity = local ? api(root, 'user') : null;
+  if (local && identity.login !== actor) throw Error('Local publisher identity changed');
+  if (!/^[a-z0-9][a-z0-9.-]*$/iu.test(actor) || ![base, tree].every(x => oid.test(x))) throw Error('Invalid publication identity');
+  const author = local ? actor : `${actor}[bot]`;
   const current = main(root, repository);
   if (!current.settings.allow_auto_merge || !current.settings.allow_squash_merge || current.revision !== base
     || command(root, 'git', 'rev-parse', 'HEAD') !== base || command(root, 'git', 'write-tree') !== tree)
@@ -150,7 +163,7 @@ function publish(root, app, prepared) {
   const pulls = JSON.parse(command(root, 'gh', 'api', '--paginate', '--slurp',
     `repos/${repository}/pulls?state=open&base=main&per_page=100`)).flat()
     .filter(pr => pr.head.ref.startsWith(branchPrefix));
-  if (pulls.length > 1 || pulls.some(pr => pr.user.login !== `${app}[bot]` || pr.head.repo.full_name !== repository))
+  if (pulls.length > 1 || pulls.some(pr => pr.user.login !== author || pr.head.repo.full_name !== repository))
     throw Error('Owner catalog publication namespace is already occupied');
   if (pulls.length) {
     const existing = preserveCandidate(root, pulls[0], base, tree);
@@ -158,15 +171,16 @@ function publish(root, app, prepared) {
   }
   const branch = branchPrefix + base.slice(0, 12) + '-' + tree.slice(0, 12);
   command(root, 'git', 'switch', '-c', branch);
-  command(root, 'git', '-c', `user.name=${app}[bot]`, '-c', `user.email=${app}[bot]@users.noreply.github.com`,
+  const email = local ? `${identity.id}+${actor}@users.noreply.github.com` : `${author}@users.noreply.github.com`;
+  command(root, 'git', '-c', `user.name=${author}`, '-c', `user.email=${email}`,
     'commit', '-m', 'Refresh enrolled owner catalog');
   const head = command(root, 'git', 'rev-parse', 'HEAD');
-  command(root, 'gh', 'auth', 'setup-git', '--hostname', 'github.com');
+  if (!local) command(root, 'gh', 'auth', 'setup-git', '--hostname', 'github.com');
   command(root, 'git', 'push', 'origin', `HEAD:refs/heads/${branch}`);
-  const body = `---\naction: /change\nscope: "#owner.catalog.refresh"\nactor: "@${app}"\nbase_sha: "${base}"\n---\n\nRefresh enrolled owner catalog from exact protected Git revisions.\n`;
+  const body = `---\naction: /change\nscope: "#owner.catalog.refresh"\nactor: "@${actor}"\nbase_sha: "${base}"\n---\n\nRefresh enrolled owner catalog from exact protected Git revisions.\n`;
   const pr = command(root, 'gh', 'pr', 'create', '--repo', repository, '--base', 'main', '--head', branch,
     '--title', title, '--body', body);
-  command(root, 'gh', 'pr', 'merge', pr, '--repo', repository, '--auto', '--squash', '--match-head-commit', head);
+  armMerge(root, pr, head);
   return { pr, head };
 }
 
@@ -178,5 +192,9 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
     output({ changed: String(result.changed) });
     console.log(JSON.stringify(result));
   } else if (mode === 'publish' && file && app) console.log(JSON.stringify(publish(root, app, JSON.parse(readFileSync(file)))));
+  else if (mode === 'publish-local' && file && !app) {
+    const { login } = api(root, 'user');
+    console.log(JSON.stringify(publish(root, login, JSON.parse(readFileSync(file)), true)));
+  }
   else throw Error('Expected prepare <receipt> or publish <receipt> <app>');
 }

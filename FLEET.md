@@ -32,6 +32,18 @@ allocation check; [DOCUMENTS.md](DOCUMENTS.md) remains the workspace navigation 
 no live device roster, task rows or lock state. Graph's `FLEET.md` is its external export ledger and
 remains a separate product concern.
 
+## Owner catalog publication
+
+The hosted owner-catalog workflow remains the primary publisher. When its owner publication step
+fails, the user-level macOS launch agent runs the same catalog preparation and protected PR publisher
+from a temporary Git clone. It uses the existing Git and GitHub CLI identity. It leaves active
+hosted runs and existing candidates to their current publisher. Other failures require review.
+
+From the clean, synced canonical checkout, run `node scripts/local-owner-publisher.mjs install`.
+Use `check` to inspect the hosted decision, `status` to inspect the launch agent, or `run` for a
+bounded manual invocation. The launch agent checks every six hours while the user session is active.
+The hosted workflow remains the default on other devices.
+
 <a id="intent-and-acceptance"></a>
 
 ## PRD: intent and acceptance
