@@ -1,10 +1,25 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { planProjectionImports } from './promote-consumer-pin.mjs';
+import { planOwnerProjections, planProjectionImports } from './promote-consumer-pin.mjs';
 import { sheetCopyEnrollments } from './prepare-sheets-pin-projection.mjs';
 import { enrolledPackageDrift, findPublisherCandidate, planEnrolledPackages, reconcileCommerceAssets, reconcilePlanningSnapshot, selectChangedConsumers } from './publish-consumer-pin.mjs';
 import { readFileSync } from 'node:fs';
+
+test('owner projections advance their receipts and verify both source blobs', () => {
+  const hash = bytes => createHash('sha1').update(`blob ${bytes.length}\0`).update(bytes).digest('hex');
+  const before = Buffer.from('old'), after = Buffer.from('new');
+  const prior = 'a'.repeat(40), target = 'b'.repeat(40);
+  const input = { projections: { 'ui/profile.css': { owner: 'design', source: 'site/profile.css', pin: prior } },
+    catalog: { pins: { design: target }, assets: [['design', 'site/profile.css', hash(after)]] },
+    blob: () => hash(before), readOwnerBlob: (_owner, revision) => revision === prior ? before : after,
+    isOwnerAncestor: () => true };
+  const result = planOwnerProjections(input);
+  assert.equal(result.projected['ui/profile.css'].pin, target);
+  assert.deepEqual(result.projectionWrites['ui/profile.css'], after);
+  assert.throws(() => planOwnerProjections({ ...input, isOwnerAncestor: () => false }), /does not advance/u);
+  assert.throws(() => planOwnerProjections({ ...input, readOwnerBlob: () => after }), /differs/u);
+});
 
 test('direct owner drift selects consumers even when their OS pin is current', () => {
   const catalog = JSON.parse(readFileSync(new URL('../catalog/owner-reuse.json', import.meta.url)));
