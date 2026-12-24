@@ -2,7 +2,7 @@
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { lstatSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
-import { resolve, relative, isAbsolute } from 'node:path';
+import { resolve, relative, isAbsolute, posix } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 const OWNER = 'huijoohwee/agentic-os';
@@ -16,6 +16,39 @@ const exactPin = spec => typeof spec === 'string' && (
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const fail = message => { throw new Error(message); };
 const gitBlob = bytes => createHash('sha1').update(`blob ${bytes.length}\0`).update(bytes).digest('hex');
+
+// Include missing relative modules from the same pinned owner as their importer.
+export function planProjectionImports({ projections, catalog, readProjection, hasPath, readOwnerBlob }) {
+  const updated = { ...projections }, writes = {};
+  const queue = Object.entries(projections).filter(([file, row]) => row.pin && file.endsWith('.mjs'));
+  for (let i = 0; i < queue.length; i++) {
+    const [file, row] = queue[i];
+    if (row.pin !== catalog.pins[row.owner]) fail(`Projection pin differs from owner catalog: ${file}`);
+    const bytes = writes[file] ?? readProjection(file);
+    const imports = bytes.toString('utf8').matchAll(/(?:^|\n)\s*(?:import|export)\s+(?:[^;\n]*?\s+from\s*)?['"](\.{1,2}\/[^'"\n]+\.mjs)['"]/gu);
+    for (const [, specifier] of imports) {
+      const destination = posix.normalize(posix.join(posix.dirname(file), specifier));
+      const source = posix.normalize(posix.join(posix.dirname(row.source), specifier));
+      if ([destination, source].some(path => path.startsWith('../') || path.startsWith('/')))
+        fail(`Projection import escapes its root: ${file}`);
+      if (hasPath(destination)) continue;
+      if (writes[destination]) {
+        if (updated[destination].owner !== row.owner || updated[destination].source !== source)
+          fail(`Conflicting projection import: ${destination}`);
+        continue;
+      }
+      if (updated[destination]) fail(`Missing registered projection: ${destination}`);
+      const asset = catalog.assets.find(entry => entry[0] === row.owner && entry[1] === source);
+      if (!asset) fail(`Unregistered owner import: ${source}`);
+      const content = readOwnerBlob(row.owner, row.pin, source);
+      if (gitBlob(content) !== asset[2]) fail(`Owner import differs from catalog: ${source}`);
+      updated[destination] = { owner: row.owner, source, pin: row.pin };
+      writes[destination] = content;
+      queue.push([destination, updated[destination]]);
+    }
+  }
+  return { projections: updated, writes };
+}
 
 export function planConsumerPin({ manifest, lock, workflows, projections = {}, sourcePins = null, catalog, blob, target,
   isProtectedAncestor = null, readOwnerBlob = null, isOwnerAncestor = null }) {

@@ -1,8 +1,9 @@
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { readFileSync, realpathSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
+import { dirname } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { promoteConsumerPin, protectedRevision } from './promote-consumer-pin.mjs';
+import { planProjectionImports, promoteConsumerPin, protectedRevision } from './promote-consumer-pin.mjs';
 import { changedOwnerInputs, ownerPackageRevision } from './consumer-pin-inputs.mjs';
 import { applySheetsProjection, makeSheetsProjection } from './prepare-sheets-pin-projection.mjs';
 
@@ -227,6 +228,35 @@ function reconcileCommerceGeo(root, catalog, plan) {
   }
 }
 
+export function reconcilePlanningSnapshot(snapshot, projections, previousBytes, preparedBytes) {
+  const digest = bytes => createHash('sha256').update(bytes).digest('hex');
+  const pins = snapshot.pins.map(pin => {
+    const file = `public/local-first/${pin.asset}`;
+    const projection = projections[file];
+    if (!projection?.pin || projection.owner !== pin.owner || projection.source !== pin.path
+      || snapshot[pin.owner] !== pin.revision || digest(previousBytes(file)) !== pin.sha256)
+      throw new Error(`Planning projection does not match its owner receipt: ${file}`);
+    return { ...pin, revision: projection.pin, sha256: digest(preparedBytes(file)) };
+  });
+  const revisions = Object.fromEntries(pins.map(pin => [pin.owner, pin.revision]));
+  if (pins.some(pin => revisions[pin.owner] !== pin.revision)) throw new Error('Planning owner revisions disagree');
+  return { ...snapshot, ...revisions, pins };
+}
+
+function reconcileCommercePlanning(root, plan) {
+  const path = 'config/planning-sources.pin.json';
+  const original = readFileSync(`${root}/${path}`, 'utf8');
+  const projections = JSON.parse(readFileSync(`${root}/.agentic-os/owner-projections.json`, 'utf8'));
+  const updated = reconcilePlanningSnapshot(JSON.parse(original), projections,
+    file => execFileSync('git', ['show', `HEAD:${file}`], { cwd: root, maxBuffer: 500_000, timeout: 5000 }),
+    file => readFileSync(`${root}/${file}`));
+  const text = JSON.stringify(updated, null, 2) + '\n';
+  if (text !== original) {
+    writeFileSync(`${root}/${path}`, text);
+    plan.files.push(path);
+  }
+}
+
 export function prepareConsumer(root, name, revision, projectSheets = false) {
   requireTarget(name);
   const repository = `huijoohwee/${name}`;
@@ -276,15 +306,34 @@ export function prepareConsumer(root, name, revision, projectSheets = false) {
     throw new Error('Consumer release profile does not match its repository and required checks');
   }
   const ownerCatalog = JSON.parse(readFileSync(catalog));
+  const readOwnerBlob = ownerBlobReader(root, ownerCatalog);
   const plan = promoteConsumerPin(root, {
     target: revision,
     catalog: ownerCatalog,
-    readOwnerBlob: ownerBlobReader(root, ownerCatalog),
+    readOwnerBlob,
     isOwnerAncestor: ownerAncestry(root, ownerCatalog),
     isProtectedAncestor: prior => proveOwnerAncestor(realpathSync(new URL('..', import.meta.url)), prior, revision),
   });
   if (!plan.changed) return { changed: false, status: 'current' };
-  if (name === 'agentic-commerce-os') reconcileCommerceGeo(root, ownerCatalog, plan);
+  const projectionPath = '.agentic-os/owner-projections.json';
+  if (existsSync(`${root}/${projectionPath}`)) {
+    const projections = JSON.parse(readFileSync(`${root}/${projectionPath}`, 'utf8'));
+    const imports = planProjectionImports({ projections, catalog: ownerCatalog, readOwnerBlob,
+      readProjection: file => readFileSync(`${root}/${file}`), hasPath: file => existsSync(`${root}/${file}`) });
+    for (const [file, bytes] of Object.entries(imports.writes)) {
+      mkdirSync(dirname(`${root}/${file}`), { recursive: true });
+      writeFileSync(`${root}/${file}`, bytes, { flag: 'wx' });
+      plan.files.push(file);
+    }
+    if (Object.keys(imports.writes).length) {
+      writeFileSync(`${root}/${projectionPath}`, JSON.stringify(imports.projections, null, 2) + '\n');
+      if (!plan.files.includes(projectionPath)) plan.files.push(projectionPath);
+    }
+  }
+  if (name === 'agentic-commerce-os') {
+    reconcileCommerceGeo(root, ownerCatalog, plan);
+    reconcileCommercePlanning(root, plan);
+  }
   if (name === 'gamexr') {
     const path = 'docs/drone/evidence/source-snapshot.json';
     const text = readFileSync(`${root}/${path}`, 'utf8');

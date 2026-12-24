@@ -4,6 +4,7 @@ on:
   pull_request:
     paths:
       - scripts/publish-consumer-pin.mjs
+      - scripts/promote-consumer-pin.mjs
       - scripts/prepare-sheets-pin-projection.mjs
       - scripts/fleet-projection-reconciliation.test.mjs
       - .github/workflows/promote-consumer-pins.yml
