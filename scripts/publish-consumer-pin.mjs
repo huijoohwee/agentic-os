@@ -4,7 +4,8 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync,
 import { tmpdir } from 'node:os';
 import { dirname } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { planOwnerProjections, planProjectionImports, promoteConsumerPin, protectedRevision } from './promote-consumer-pin.mjs';
+import { planOwnerProjections, planProjectionImports, promoteConsumerPin, protectedRevision,
+  reconcileProjectionReceipts, reconcileWorkspacePins } from './promote-consumer-pin.mjs';
 import { changedOwnerInputs, ownerPackageRevision } from './consumer-pin-inputs.mjs';
 import { applySheetsProjection, makeSheetsProjection } from './prepare-sheets-pin-projection.mjs';
 
@@ -251,6 +252,21 @@ export function reconcileEnrolledPackages(root, catalog, plan) {
       lock.packages[''][section][name] = next;
       for (const flag of ['dev', 'optional', 'devOptional', 'peer']) if (flag in previous) entry[flag] = previous[flag];
       lock.packages[key] = entry;
+    }
+    const tracked = file => command(root, 'git', 'ls-files', '--error-unmatch', '--', file);
+    const read = file => readFileSync(`${root}/${file}`, 'utf8');
+    const workspaces = reconcileWorkspacePins(lock, changes, file => { tracked(file); return read(file); });
+    const projectionPath = '.agentic-os/owner-projections.json';
+    const receipts = existsSync(`${root}/${projectionPath}`) ? reconcileProjectionReceipts({
+      projections: JSON.parse(read(projectionPath)), changes,
+      files: command(root, 'git', 'ls-files', '--', '*.pin.json').split('\n').filter(Boolean), readReceipt: read,
+      previous: file => execFileSync('git', ['show', `HEAD:${file}`], { cwd: root, maxBuffer: 8 * 1024 * 1024 }),
+      prepared: file => readFileSync(`${root}/${file}`), readOwnerBlob: ownerBlobReader(root, catalog),
+      isOwnerAncestor: ownerAncestry(root, catalog),
+    }) : new Map();
+    for (const [file, value] of [...workspaces, ...receipts]) {
+      writeFileSync(`${root}/${file}`, value);
+      if (!plan.files.includes(file)) plan.files.push(file);
     }
     const compact = !lockText.trim().includes('\n');
     const eol = lockText.endsWith('\r\n') ? '\r\n' : lockText.endsWith('\n') ? '\n' : '';
