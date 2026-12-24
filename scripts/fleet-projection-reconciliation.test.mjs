@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { planProjectionImports } from './promote-consumer-pin.mjs';
 import { sheetCopyEnrollments } from './prepare-sheets-pin-projection.mjs';
-import { enrolledPackageDrift, findPublisherCandidate, planEnrolledPackages, reconcilePlanningSnapshot, selectChangedConsumers } from './publish-consumer-pin.mjs';
+import { enrolledPackageDrift, findPublisherCandidate, planEnrolledPackages, reconcileCommerceAssets, reconcilePlanningSnapshot, selectChangedConsumers } from './publish-consumer-pin.mjs';
 import { readFileSync } from 'node:fs';
 
 test('direct owner drift selects consumers even when their OS pin is current', () => {
@@ -90,4 +90,19 @@ test('planning receipts follow the same verified owner projections', () => {
   assert.equal(result['agentic-sheets'], target);
   assert.deepEqual(result.pins[0], { ...snapshot.pins[0], revision: target, sha256: digest(after) });
   assert.throws(() => reconcilePlanningSnapshot(snapshot, projections, () => after, () => after), /does not match/);
+});
+
+test('Commerce owns offline inventory reconciliation for projected modules', () => {
+  const plan = { files: ['public/local-first/csv.mjs'] };
+  const calls = [];
+  reconcileCommerceAssets('/consumer', plan, (_root, executable, ...args) => {
+    calls.push([executable, ...args]);
+    return executable === 'node' ? '["src/local-first/worker.ts"]' : '';
+  });
+  assert.deepEqual(calls, [
+    ['node', 'scripts/local-first-release/reconcile-owner-assets.mjs', '--write', 'public/local-first/csv.mjs'],
+    ['git', 'ls-files', '--error-unmatch', '--', 'src/local-first/worker.ts'],
+  ]);
+  assert.deepEqual(plan.files, ['public/local-first/csv.mjs', 'src/local-first/worker.ts']);
+  assert.throws(() => reconcileCommerceAssets('/consumer', plan, () => '["src/../other"]'), /Invalid/u);
 });

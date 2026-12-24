@@ -305,6 +305,19 @@ function reconcileCommercePlanning(root, plan) {
   }
 }
 
+export function reconcileCommerceAssets(root, plan, run = command) {
+  if (!plan.files.some(file => /^public\/local-first\/[a-z][a-z0-9.-]*\.mjs$/u.test(file))) return;
+  const hook = 'scripts/local-first-release/reconcile-owner-assets.mjs';
+  const files = JSON.parse(run(root, 'node', hook, '--write', ...plan.files));
+  if (!Array.isArray(files) || new Set(files).size !== files.length
+    || files.some(file => typeof file !== 'string' || !/^(scripts|src|public)\/[a-zA-Z0-9_./-]+$/u.test(file)
+      || file.split('/').includes('..'))) throw new Error('Invalid Commerce asset reconciliation result');
+  for (const file of files) {
+    run(root, 'git', 'ls-files', '--error-unmatch', '--', file);
+    if (!plan.files.includes(file)) plan.files.push(file);
+  }
+}
+
 export function prepareConsumer(root, name, revision, projectSheets = false) {
   requireTarget(name);
   const repository = `huijoohwee/${name}`;
@@ -386,6 +399,7 @@ export function prepareConsumer(root, name, revision, projectSheets = false) {
   if (name === 'agentic-commerce-os') {
     if (packages.includes('agentic-geo')) reconcileCommerceGeo(root, plan);
     reconcileCommercePlanning(root, plan);
+    reconcileCommerceAssets(root, plan);
   }
   if (name === 'gamexr') {
     const path = 'docs/drone/evidence/source-snapshot.json';
