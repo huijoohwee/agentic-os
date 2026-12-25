@@ -49,6 +49,17 @@ test('verifies installed bytes and detects a changed or missing file', async () 
   } finally { await fs.rm(f.root, { recursive: true, force: true }); }
 });
 
+test('checks files across bounded read chunks', async () => {
+  const f = await fixture();
+  try {
+    const body = 'a'.repeat(64 * 1024) + 'tail';
+    const file = await f.add('example', body); await f.save();
+    assert.equal((await verifyInstalledDependencies(f.root, { cache: f.cache })).verified, 1);
+    await fs.writeFile(file, body.slice(0, -1) + 'x');
+    await assert.rejects(verifyInstalledDependencies(f.root, { cache: f.cache }), /changed node_modules\/example/);
+  } finally { await fs.rm(f.root, { recursive: true, force: true }); }
+});
+
 test('accepts an install output copied from a declared locked dependency and rejects other bytes', async () => {
   const f = await fixture();
   try {

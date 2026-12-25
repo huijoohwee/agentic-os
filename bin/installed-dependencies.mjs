@@ -1,13 +1,34 @@
 /** Verify installed npm package files against the lockfile's integrity-bound archives. */
 import { createHash } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
-import { promises as fs, realpathSync } from 'node:fs';
+import { promises as fs, realpathSync, createReadStream } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { dirname, join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const fail = text => { throw new Error(`installed dependencies: ${text}`); };
 const githubRepository = value => /^(?:github:|(?:git\+)?(?:https:\/\/|ssh:\/\/git@|git@)github\.com[:/])([^/#]+\/[^/#]+?)(?:\.git)?#/i.exec(value)?.[1].toLowerCase();
+
+async function hashFile(path, algorithm) {
+  const hash = createHash(algorithm);
+  for await (const chunk of createReadStream(path, { highWaterMark: 64 * 1024 })) hash.update(chunk);
+  return hash.digest();
+}
+
+async function compareFiles(expected, actual, a, b) {
+  let left, right;
+  try {
+    left = await fs.open(expected, 'r'); right = await fs.open(actual, 'r');
+    let position = 0;
+    for (;;) {
+      const first = await left.read(a, 0, a.length, position);
+      const second = await right.read(b, 0, b.length, position);
+      if (first.bytesRead !== second.bytesRead || !a.subarray(0, first.bytesRead).equals(b.subarray(0, second.bytesRead))) return false;
+      if (!first.bytesRead) return true;
+      position += first.bytesRead;
+    }
+  } finally { await left?.close(); await right?.close(); }
+}
 
 async function clearTemporary(path) {
   const stat = await fs.lstat(path).catch(error => error.code === 'ENOENT' ? null : Promise.reject(error));
@@ -96,6 +117,7 @@ export async function verifyInstalledDependencies(root, options = {}) {
   }
   let verified = 0, optionalMissing = 0, workspaceLinks = 0;
   const archivedFiles = new Map(), generated = [];
+  const leftBuffer = Buffer.allocUnsafe(64 * 1024), rightBuffer = Buffer.allocUnsafe(64 * 1024);
   const temp = await fs.mkdtemp(join(tmpdir(), 'agentic-installed-dependencies-'));
   try {
     for (const [location, item] of Object.entries(lock.packages)) {
@@ -117,8 +139,8 @@ export async function verifyInstalledDependencies(root, options = {}) {
       const [algorithm, encoded] = integrity.split('-'), digest = Buffer.from(encoded, 'base64');
       if (digest.toString('base64') !== encoded) fail(`invalid integrity for ${location}`);
       const hex = digest.toString('hex'), archive = join(cache, '_cacache/content-v2', algorithm, hex.slice(0, 2), hex.slice(2, 4), hex.slice(4));
-      const bytes = await fs.readFile(archive).catch(() => fail(`cached archive unavailable for ${location}; run npm ci`));
-      if (bytes.length > 128_000_000 || !createHash(algorithm).update(bytes).digest().equals(digest)) fail(`archive integrity mismatch for ${location}`);
+      const size = await fs.stat(archive).then(stat => stat.size).catch(() => fail(`cached archive unavailable for ${location}; run npm ci`));
+      if (size > 128_000_000 || !(await hashFile(archive, algorithm)).equals(digest)) fail(`archive integrity mismatch for ${location}`);
       const listing = spawnSync('tar', ['-tzf', archive], { encoding: 'utf8', maxBuffer: 16_000_000, timeout: 30000 });
       if (listing.status !== 0) fail(`cannot list ${location}`);
       const names = listing.stdout.split('\n').filter(Boolean);
@@ -157,17 +179,20 @@ export async function verifyInstalledDependencies(root, options = {}) {
       }
       for (const relative of files) {
         const expected = join(output, relative), actual = join(installed, installedName(relative));
-        let left, right;
-        try { left = await fs.readFile(expected); right = await fs.readFile(actual); } catch { fail(`missing ${location}/${relative}; run npm ci`); }
-        const digest = createHash('sha256').update(left).digest('hex');
-        const prior = archivedFiles.get(digest) ?? []; prior.push({ location, relative }); archivedFiles.set(digest, prior);
-        if (!left.equals(right)) {
+        let matches;
+        try { matches = await compareFiles(expected, actual, leftBuffer, rightBuffer); } catch { fail(`missing ${location}/${relative}; run npm ci`); }
+        if ((packageName.startsWith('@esbuild/') && ['bin/esbuild', 'esbuild.exe'].includes(relative))
+          || (packageName.startsWith('@cloudflare/workerd-') && ['bin/workerd', 'bin/workerd.exe'].includes(relative))) {
+          const digest = (await hashFile(expected, 'sha256')).toString('hex');
+          const prior = archivedFiles.get(digest) ?? []; prior.push({ location, relative }); archivedFiles.set(digest, prior);
+        }
+        if (!matches) {
           const output = item.hasInstallScript && platformOutput(packageName, relative);
           if (!output) fail(`changed ${location}/${relative}; run npm ci`);
           const version = item.optionalDependencies?.[output.dependency];
           const source = resolveDependency(lock.packages, location, output.dependency);
           if (!source || !version || lock.packages[source]?.version !== version || item.version !== version) fail(`missing exact platform dependency for ${location}`);
-          generated.push({ location, relative, hash: createHash('sha256').update(right).digest('hex'), source, sourceFile: output.file });
+          generated.push({ location, relative, hash: (await hashFile(actual, 'sha256')).toString('hex'), source, sourceFile: output.file });
         }
       }
       verified++;
