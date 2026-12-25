@@ -21,6 +21,13 @@
       "baseProfileDigest": "3fb899838dd0edc316e88fdf202500009ff444b675ee67bcabc53e8aa5585f43",
       "candidateProfileDigest": "38d5b82a327ab372b3fa3a0452f9048ee1343c272342fe86381fb4a8ccdac759",
       "reason": "Enable recoverable quarantine for completed worktree projections and registrations while retaining branches, refs and objects."
+    },
+    {
+      "repository": "github.com/huijoohwee/agentic-data",
+      "baseRevision": "b921154c328c65b6afc893201859f288b2281b9d",
+      "baseProfileDigest": "03d7c63ea207cf582f8cd4905ba168eb7eb13ef798aefdaadce97f547bf74991",
+      "candidateProfileDigest": "c1ff97db9f8dc2feada1157c5594b62df14af206a09ced9708e5ae7487d77d2e",
+      "reason": "Declare the hosted data check and remove clean completed worktrees while retaining branches, refs, and objects."
     }
   ]
 }
