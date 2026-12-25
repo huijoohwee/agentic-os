@@ -2,7 +2,7 @@
 
 Run `node node_modules/agentic-os/bin/installed-dependencies.mjs` from the npm workspace root before starting a consumer runtime. The check reads the workspace manifests and npm v3 lockfile, verifies the cached package archives against their recorded integrity, and compares installed files with the archived package contents. Workspace links are checked against their declared targets. Missing optional packages are allowed.
 
-Archive hashing and package-file comparison use bounded 64 KiB reads. Verification is proportional to the installed package contents and can take significant time in large workspaces.
+Archive hashing and package-file comparison use bounded 64 KiB reads. Large installations are checked by at most four workers, with generated binary evidence reconciled after all workers finish. Verification is proportional to the installed package contents and can take significant time in large workspaces.
 
 Full Git revisions declared with a `#` fragment or a GitHub codeload `tar.gz` URL must match the resolved lock entry. Other dependency specifications are checked through their lockfile archive integrity.
 
