@@ -1,12 +1,22 @@
 /** Verify installed npm package files against the lockfile's integrity-bound archives. */
 import { createHash } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
-import { promises as fs } from 'node:fs';
+import { promises as fs, realpathSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { dirname, join, resolve, sep } from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { fileURLToPath } from 'node:url';
 
 const fail = text => { throw new Error(`installed dependencies: ${text}`); };
+
+async function clearTemporary(path) {
+  const stat = await fs.lstat(path).catch(error => error.code === 'ENOENT' ? null : Promise.reject(error));
+  if (!stat) return;
+  if (stat.isDirectory() && !stat.isSymbolicLink()) {
+    await fs.chmod(path, 0o700);
+    for (const name of await fs.readdir(path)) await clearTemporary(join(path, name));
+    await fs.rmdir(path);
+  } else await fs.unlink(path);
+}
 
 function resolveDependency(packages, location, name) {
   let directory = location;
@@ -19,6 +29,17 @@ function resolveDependency(packages, location, name) {
   }
   const candidate = `node_modules/${name}`;
   return Object.hasOwn(packages, candidate) ? candidate : null;
+}
+
+function platformOutput(name, relative) {
+  if (name === 'esbuild' && relative === 'bin/esbuild')
+    return { dependency: `@esbuild/${process.platform}-${process.arch}`, file: process.platform === 'win32' ? 'esbuild.exe' : 'bin/esbuild' };
+  if (name === 'workerd' && relative === 'bin/workerd') {
+    const os = { darwin: 'darwin', linux: 'linux', win32: 'windows' }[process.platform];
+    const cpu = process.arch === 'x64' ? '64' : process.arch;
+    return os ? { dependency: `@cloudflare/workerd-${os}-${cpu}`, file: process.platform === 'win32' ? 'bin/workerd.exe' : 'bin/workerd' } : null;
+  }
+  return null;
 }
 
 export async function verifyInstalledDependencies(root, options = {}) {
@@ -89,12 +110,16 @@ export async function verifyInstalledDependencies(root, options = {}) {
       const types = spawnSync('tar', ['-tvzf', archive], { encoding: 'utf8', maxBuffer: 32_000_000, timeout: 30000 });
       if (types.status !== 0 || types.stdout.split('\n').some(line => line && !['-', 'd'].includes(line[0]))) fail(`archive has unsupported entries for ${location}`);
       const prefix = names[0]?.split('/')[0];
-      if (!prefix || names.some(name => !name.startsWith(prefix + '/') || name.split('/').includes('..'))) fail(`invalid archive paths for ${location}`);
+      if (!prefix || names.some(name => (name !== prefix && !name.startsWith(prefix + '/')) || name.split('/').includes('..'))) fail(`invalid archive paths for ${location}`);
       const output = join(temp, prefix);
-      await fs.rm(output, { recursive: true, force: true });
+      await clearTemporary(output);
       const unpack = spawnSync('tar', ['-xzf', archive, '-C', temp], { encoding: 'utf8', timeout: 30000 });
       if (unpack.status !== 0) fail(`cannot extract ${location}`);
-      let files = names.filter(name => !name.endsWith('/')).map(name => name.slice(prefix.length + 1));
+      const permissions = spawnSync('chmod', ['-R', 'u+rwX', output], { encoding: 'utf8', timeout: 30000 });
+      if (permissions.status !== 0) fail(`cannot inspect extracted ${location}`);
+      const paths = names.filter(name => name !== prefix && !name.endsWith('/')).map(name => name.slice(prefix.length + 1));
+      const files = [];
+      for (const relative of paths) if ((await fs.lstat(join(output, relative))).isFile()) files.push(relative);
       let packageName;
       try { packageName = JSON.parse(await fs.readFile(join(output, 'package.json'), 'utf8')).name; } catch { fail(`invalid package manifest for ${location}`); }
       const installedName = relative => {
@@ -122,12 +147,12 @@ export async function verifyInstalledDependencies(root, options = {}) {
         const digest = createHash('sha256').update(left).digest('hex');
         const prior = archivedFiles.get(digest) ?? []; prior.push({ location, relative }); archivedFiles.set(digest, prior);
         if (!left.equals(right)) {
-          if (!item.hasInstallScript || packageName !== 'esbuild' || relative !== 'bin/esbuild') fail(`changed ${location}/${relative}; run npm ci`);
-          const platformName = `@esbuild/${process.platform}-${process.arch}`;
-          const version = item.optionalDependencies?.[platformName];
-          const source = resolveDependency(lock.packages, location, platformName);
-          if (!source || !version || lock.packages[source]?.version !== version || item.version !== version) fail(`missing exact esbuild platform dependency for ${location}`);
-          generated.push({ location, relative, hash: createHash('sha256').update(right).digest('hex'), source, sourceFile: process.platform === 'win32' ? 'esbuild.exe' : 'bin/esbuild' });
+          const output = item.hasInstallScript && platformOutput(packageName, relative);
+          if (!output) fail(`changed ${location}/${relative}; run npm ci`);
+          const version = item.optionalDependencies?.[output.dependency];
+          const source = resolveDependency(lock.packages, location, output.dependency);
+          if (!source || !version || lock.packages[source]?.version !== version || item.version !== version) fail(`missing exact platform dependency for ${location}`);
+          generated.push({ location, relative, hash: createHash('sha256').update(right).digest('hex'), source, sourceFile: output.file });
         }
       }
       verified++;
@@ -136,11 +161,11 @@ export async function verifyInstalledDependencies(root, options = {}) {
       const source = (archivedFiles.get(file.hash) ?? []).find(row => row.location === file.source && row.relative === file.sourceFile);
       if (!source) fail(`install-generated ${file.location}/${file.relative} has no matching locked dependency file`);
     }
-  } finally { await fs.rm(temp, { recursive: true, force: true }); }
+  } finally { await clearTemporary(temp); }
   return { verified, optionalMissing, workspaceLinks, generatedVerified: generated.length };
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
+if (process.argv[1] && realpathSync(resolve(process.argv[1])) === fileURLToPath(import.meta.url)) {
   verifyInstalledDependencies(process.cwd()).then(result => console.log(JSON.stringify(result)), error => {
     console.error(error.message); process.exitCode = 1;
   });

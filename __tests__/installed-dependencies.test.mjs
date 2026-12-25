@@ -94,3 +94,32 @@ test('rejects unpinned packages and unexpected installed files', async () => {
     await assert.rejects(verifyInstalledDependencies(f.root, { cache: f.cache }), /unlocked package/);
   } finally { await fs.rm(f.root, { recursive: true, force: true }); }
 });
+
+test('the command runs through a symlinked tool installation', async () => {
+  const { spawnSync } = await import('node:child_process');
+  const f = await fixture();
+  try {
+    const file = await f.add('example', 'expected'); await f.save();
+    const command = join(f.root, 'verify.mjs');
+    await fs.symlink(new URL('../bin/installed-dependencies.mjs', import.meta.url).pathname, command);
+    const run = () => spawnSync(process.execPath, [command], { cwd: f.root, encoding: 'utf8', env: { ...process.env, npm_config_cache: f.cache } });
+    assert.equal(run().status, 0);
+    await fs.writeFile(file, 'stale');
+    const result = run();
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, /changed node_modules\/example/);
+  } finally { await fs.rm(f.root, { recursive: true, force: true }); }
+});
+
+test('verifies the workerd optimized executable against the locked platform package', async () => {
+  const f = await fixture();
+  try {
+    const os = { darwin: 'darwin', linux: 'linux', win32: 'windows' }[process.platform];
+    if (!os) return;
+    const platform = `@cloudflare/workerd-${os}-${process.arch === 'x64' ? '64' : process.arch}`;
+    const file = await f.add('workerd', 'launcher', { version: '1.0.0', hasInstallScript: true, optionalDependencies: { [platform]: '1.0.0' } }, 'bin/workerd');
+    await f.add(platform, 'binary', { version: '1.0.0' }, process.platform === 'win32' ? 'bin/workerd.exe' : 'bin/workerd'); await f.save();
+    await fs.writeFile(file, 'binary');
+    assert.equal((await verifyInstalledDependencies(f.root, { cache: f.cache })).generatedVerified, 1);
+  } finally { await fs.rm(f.root, { recursive: true, force: true }); }
+});
