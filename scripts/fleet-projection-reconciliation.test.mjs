@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { planOwnerProjections, planProjectionImports, reconcileProjectionReceipts, reconcileWorkspacePins } from './promote-consumer-pin.mjs';
 import { sheetCopyEnrollments } from './prepare-sheets-pin-projection.mjs';
-import { enrolledPackageDrift, findPublisherCandidate, planEnrolledPackages, reconcileCommerceAssets, reconcilePlanningSnapshot, selectChangedConsumers } from './publish-consumer-pin.mjs';
+import { COMMERCE_NATIVE_RECEIPTS, enrolledPackageDrift, findPublisherCandidate, genericReceipts, planEnrolledPackages, reconcileCommerceAssets, reconcilePlanningSnapshot, selectChangedConsumers } from './publish-consumer-pin.mjs';
 import { readFileSync } from 'node:fs';
 import { reconcileBaseBrowserArtifact } from './reconcile-consumer-artifact.mjs';
 
@@ -59,6 +59,22 @@ test('profile receipts advance independently verified older revisions', () => {
   assert.equal(JSON.parse(reconcileProjectionReceipts(input).get('profile.pin.json')).profile.registryRevision, target);
   assert.throws(() => reconcileProjectionReceipts({ ...input, isOwnerAncestor: () => false }), /does not match/u);
   assert.throws(() => reconcileProjectionReceipts({ ...input, readOwnerBlob: () => Buffer.from('changed') }), /regeneration/u);
+});
+
+test('a receipt with its own writer never reaches the shared step', () => {
+  const digest = bytes => 'sha256:' + createHash('sha256').update(bytes).digest('hex');
+  const bytes = Buffer.from('profile'), prior = 'a'.repeat(40), target = 'b'.repeat(40);
+  const receipt = { schema: 'agentic-design-system/consumer-pin/v1', profile: {
+    owner: 'github.com/huijoohwee/design', registryRevision: prior, sourcePath: 'site/profile.json',
+    sourceSha256: digest(bytes), projectionPath: 'site/profile.css', projectionSha256: digest(bytes) } };
+  const listed = [...COMMERCE_NATIVE_RECEIPTS, 'config/toolbar.pin.json', ''];
+  // Commerce keeps this CSS in public/local-first, so reading it beside the receipt fails.
+  const reconcile = files => reconcileProjectionReceipts({ projections: {}, changes: [{ name: 'design', prior, target }], files,
+    readReceipt: file => file.includes('toolbar') ? '{}' : JSON.stringify(receipt), prepared: () => bytes,
+    previous: file => { throw new Error(`missing ${file}`); }, readOwnerBlob: () => bytes, isOwnerAncestor: () => true });
+  assert.throws(() => reconcile(genericReceipts(listed, [])), /missing config\/shared-ui-profile\.css/u);
+  assert.equal(reconcile(genericReceipts(listed, COMMERCE_NATIVE_RECEIPTS)).size, 0);
+  assert.deepEqual(genericReceipts(listed, COMMERCE_NATIVE_RECEIPTS), ['config/toolbar.pin.json']);
 });
 
 test('owner projections advance their receipts and verify both source blobs', () => {

@@ -207,6 +207,10 @@ export function reconcileReleaseFingerprints(text, files, previousBytes, prepare
   return updated;
 }
 
+// Commerce's sync-source writes this receipt and keeps its CSS in another folder, so the shared step must not guess at it.
+export const COMMERCE_NATIVE_RECEIPTS = Object.freeze(['config/shared-ui-profile.pin.json']);
+export const genericReceipts = (files, native) => files.filter(file => file && !native.includes(file));
+
 // Advance exact Git dependencies enrolled in the same owner catalog as the OS pin.
 export function planEnrolledPackages(manifest, lock, catalog, isAncestor) {
   const changes = [];
@@ -227,7 +231,7 @@ export function planEnrolledPackages(manifest, lock, catalog, isAncestor) {
   return changes;
 }
 
-export function reconcileEnrolledPackages(root, catalog, plan) {
+export function reconcileEnrolledPackages(root, catalog, plan, nativeReceipts = []) {
   const manifestText = readFileSync(`${root}/package.json`, 'utf8');
   const lockText = readFileSync(`${root}/package-lock.json`, 'utf8');
   const lock = JSON.parse(lockText);
@@ -260,7 +264,7 @@ export function reconcileEnrolledPackages(root, catalog, plan) {
     const projectionPath = '.agentic-os/owner-projections.json';
     const receipts = existsSync(`${root}/${projectionPath}`) ? reconcileProjectionReceipts({
       projections: JSON.parse(read(projectionPath)), changes,
-      files: command(root, 'git', 'ls-files', '--', '*.pin.json').split('\n').filter(Boolean), readReceipt: read,
+      files: genericReceipts(command(root, 'git', 'ls-files', '--', '*.pin.json').split('\n'), nativeReceipts), readReceipt: read,
       previous: file => execFileSync('git', ['show', `HEAD:${file}`], { cwd: root, maxBuffer: 8 * 1024 * 1024 }),
       prepared: file => readFileSync(`${root}/${file}`), readOwnerBlob: ownerBlobReader(root, catalog),
       isOwnerAncestor: ownerAncestry(root, catalog),
@@ -356,7 +360,9 @@ function reconcileCommerceDesignSystem(root, plan, catalog) {
         throw new Error(`Unexpected Commerce design release path: ${file}`);
       plan.files.push(file);
     }
-    if (JSON.parse(readFileSync(`${root}/${path}`, 'utf8')).source?.revision !== target)
+    const release = JSON.parse(readFileSync(`${root}/${path}`, 'utf8'));
+    const [receipt] = COMMERCE_NATIVE_RECEIPTS.map(file => JSON.parse(readFileSync(`${root}/${file}`, 'utf8')));
+    if (release.source?.revision !== target || JSON.stringify(receipt.profile) !== JSON.stringify(release.profilePins?.sharedUi))
       throw new Error('Commerce static release did not advance to the selected owner');
   } finally { rmSync(temp, { recursive: true, force: true }); }
 }
@@ -454,7 +460,7 @@ export function prepareConsumer(root, name, revision, projectSheets = false) {
       if (!plan.files.includes(projectionPath)) plan.files.push(projectionPath);
     }
   }
-  const packages = reconcileEnrolledPackages(root, ownerCatalog, plan);
+  const packages = reconcileEnrolledPackages(root, ownerCatalog, plan, name === 'agentic-commerce-os' ? COMMERCE_NATIVE_RECEIPTS : []);
   if (name === 'agentic-base' && packages.includes('agentic-design-system')) reconcileBaseBrowserArtifact(root, plan);
   if (name === 'agentic-commerce-os') {
     if (packages.includes('agentic-design-system')) reconcileCommerceDesignSystem(root, plan, ownerCatalog);
