@@ -52,6 +52,22 @@ export function reconcileWorkspacePins(lock, changes, readManifest) {
   return writes;
 }
 
+// A profile receipt may also list single owner files, each with its own digest and revision.
+function advanceListedAssets(receipt, change, file, { find, digest, previous, prepared, readOwnerBlob, advances }) {
+  for (const [key, asset] of Object.entries(receipt)) {
+    if (key === 'profile' || !asset?.sourcePath || !asset.sha256 || !asset.registryRevision) continue;
+    const local = find(asset.sourcePath)?.[0];
+    if (!advances(asset.registryRevision) || (local && asset.sha256 !== 'sha256:' + digest(previous(local))))
+      fail(`Listed owner file does not match its prior pin: ${file}/${key}`);
+    const next = 'sha256:' + digest(readOwnerBlob(change.name, change.target, asset.sourcePath));
+    // Without a registered copy the bytes cannot be refreshed here, so only an unchanged file may advance.
+    if (next !== (local ? 'sha256:' + digest(prepared(local)) : asset.sha256))
+      fail(`Listed owner file requires native regeneration: ${file}/${key}`);
+    asset.sha256 = next;
+    asset.registryRevision = change.target;
+  }
+}
+
 // Advance existing projection receipts using the same verified files as the owner projection.
 export function reconcileProjectionReceipts({ projections, changes, files, readReceipt, previous, prepared, readOwnerBlob, isOwnerAncestor }) {
   const writes = new Map();
@@ -71,7 +87,9 @@ export function reconcileProjectionReceipts({ projections, changes, files, readR
     const hash = profile ? profile.projectionSha256 : receipt.sha256 ?? receipt.sourceSha256;
     const prefix = profile || receipt.sourceSha256 ? 'sha256:' : '';
     if (!projection && receipt.schema !== 'agentic-design-system/consumer-pin/v1') continue;
-    if ((revision !== change.prior && (!SHA.test(revision ?? '') || !isOwnerAncestor?.(change.name, revision, change.target)))
+    const advances = value => value === change.prior
+      || (SHA.test(value ?? '') && Boolean(isOwnerAncestor?.(change.name, value, change.target)));
+    if (!advances(revision)
       || hash !== prefix + digest(previous(local)))
       fail(`Projection receipt does not match its prior pin: ${file}`);
     if (!projection && digest(prepared(local)) !== digest(readOwnerBlob(change.name, change.target, source)))
@@ -86,6 +104,7 @@ export function reconcileProjectionReceipts({ projections, changes, files, readR
           || digest(previous(profile.runtimePath)) !== digest(prepared(profile.runtimePath)))
           fail(`Runtime profile requires native regeneration: ${file}`);
       }
+      advanceListedAssets(receipt, change, file, { find, digest, previous, prepared, readOwnerBlob, advances });
     } else if (receipt.sourceRevision) {
       receipt.sourceRevision = change.target;
       receipt.sourceSha256 = prefix + digest(prepared(local));
