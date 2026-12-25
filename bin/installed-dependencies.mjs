@@ -36,6 +36,28 @@ export async function verifyInstalledDependencies(root, options = {}) {
         fail(`manifest and lockfile differ in ${location || '.'} ${field}; run npm install`);
     }
   }
+  const containers = new Set(['node_modules']);
+  for (const location of Object.keys(lock.packages)) {
+    if (!location) continue;
+    if (location.includes('node_modules/')) {
+      const offset = location.lastIndexOf('node_modules/');
+      containers.add(location.slice(0, offset) + 'node_modules');
+      if (!lock.packages[location].link) containers.add(location + '/node_modules');
+    } else containers.add(location + '/node_modules');
+  }
+  for (const container of containers) {
+    const entries = await fs.readdir(join(root, container), { withFileTypes: true }).catch(error => error.code === 'ENOENT' ? [] : Promise.reject(error));
+    for (const entry of entries) {
+      if (entry.name.startsWith('.')) continue;
+      const parent = `${container}/${entry.name}`;
+      if (entry.name.startsWith('@')) {
+        if (!entry.isDirectory()) fail(`invalid package scope ${parent}`);
+        for (const child of await fs.readdir(join(root, parent))) {
+          if (!Object.hasOwn(lock.packages, `${parent}/${child}`)) fail(`unlocked package ${parent}/${child}; run npm ci`);
+        }
+      } else if (!Object.hasOwn(lock.packages, parent)) fail(`unlocked package ${parent}; run npm ci`);
+    }
+  }
   let verified = 0, optionalMissing = 0, workspaceLinks = 0;
   const archivedFiles = new Map(), generated = [];
   const temp = await fs.mkdtemp(join(tmpdir(), 'agentic-installed-dependencies-'));
@@ -73,15 +95,28 @@ export async function verifyInstalledDependencies(root, options = {}) {
       const unpack = spawnSync('tar', ['-xzf', archive, '-C', temp], { encoding: 'utf8', timeout: 30000 });
       if (unpack.status !== 0) fail(`cannot extract ${location}`);
       let files = names.filter(name => !name.endsWith('/')).map(name => name.slice(prefix.length + 1));
-      if (prefix !== 'package') {
-        const pack = spawnSync('npm', ['pack', '--dry-run', '--json', '--ignore-scripts'], { cwd: output, encoding: 'utf8', timeout: 30000, maxBuffer: 16_000_000 });
-        if (pack.status !== 0) fail(`cannot inspect package contents for ${location}`);
-        try { files = JSON.parse(pack.stdout)[0].files.map(row => row.path); } catch { fail(`invalid package manifest for ${location}`); }
-      }
       let packageName;
       try { packageName = JSON.parse(await fs.readFile(join(output, 'package.json'), 'utf8')).name; } catch { fail(`invalid package manifest for ${location}`); }
+      const installedName = relative => {
+        if (relative === '.gitignore' || relative.endsWith('/.gitignore')) {
+          const renamed = relative.slice(0, -'.gitignore'.length) + '.npmignore';
+          if (!files.includes(renamed)) return renamed;
+        }
+        return relative;
+      };
+      const expectedFiles = new Set(files.map(installedName));
+      const pending = [''];
+      while (pending.length) {
+        const directory = pending.pop();
+        for (const entry of await fs.readdir(join(installed, directory), { withFileTypes: true })) {
+          if (!directory && entry.name === 'node_modules') continue;
+          const relative = directory ? `${directory}/${entry.name}` : entry.name;
+          if (entry.isDirectory()) pending.push(relative);
+          else if (!expectedFiles.has(relative)) fail(`untracked file ${location}/${relative}; run npm ci`);
+        }
+      }
       for (const relative of files) {
-        const expected = join(output, relative), actual = join(installed, relative);
+        const expected = join(output, relative), actual = join(installed, installedName(relative));
         let left, right;
         try { left = await fs.readFile(expected); right = await fs.readFile(actual); } catch { fail(`missing ${location}/${relative}; run npm ci`); }
         const digest = createHash('sha256').update(left).digest('hex');

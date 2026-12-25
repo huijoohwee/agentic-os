@@ -82,3 +82,15 @@ test('rejects an unrelated install script changing a packaged file', async () =>
     await assert.rejects(verifyInstalledDependencies(f.root, { cache: f.cache }), /changed node_modules\/other/);
   } finally { await fs.rm(f.root, { recursive: true, force: true }); }
 });
+
+test('rejects unpinned packages and unexpected installed files', async () => {
+  const f = await fixture();
+  try {
+    await f.add('example', 'expected'); await f.save();
+    await fs.writeFile(join(f.root, 'node_modules/example/extra.js'), 'unexpected');
+    await assert.rejects(verifyInstalledDependencies(f.root, { cache: f.cache }), /untracked file/);
+    await fs.unlink(join(f.root, 'node_modules/example/extra.js'));
+    await fs.mkdir(join(f.root, 'node_modules/unlocked'));
+    await assert.rejects(verifyInstalledDependencies(f.root, { cache: f.cache }), /unlocked package/);
+  } finally { await fs.rm(f.root, { recursive: true, force: true }); }
+});
