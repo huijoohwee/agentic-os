@@ -133,6 +133,7 @@
         "design/floating-panel.css": "site/floating-panel.css",
         "design/panels.css": "site/panels.css",
         "design/panel-section.css": "site/panel-section.css",
+        "design/skills-commands.css": "site/skills-commands.css",
         "design/toolbar.css": "site/toolbar.css",
         "design/shared-ui-profile.css": "site/vendor/shared-ui-profile.css"
       },
