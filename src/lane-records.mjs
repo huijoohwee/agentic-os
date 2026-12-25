@@ -4,7 +4,7 @@ import { lstatSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { TextDecoder } from 'node:util';
 import { readBoundedFile } from './catalog-input.mjs';
-import { acquireDirectoryLock, finishOperationLock } from './file-integrity.mjs';
+import { acquireDirectoryLock, finishOperationLock, gitBlobOid } from './file-integrity.mjs';
 import { commonDir, git } from './git.mjs';
 import { projectLegacyLaneCache, WORKSPACE_CACHE_SCHEMA, encodeWorkspaceLaneCache, decodeWorkspaceLaneCache } from './start-lock-recovery.mjs';
 import { isLaneRef } from './lane-id.mjs';
@@ -262,7 +262,7 @@ function loadSnapshot(cwd) {
     });
   } catch (error) { throw invalid(`ref target is unreadable: ${CACHE_REF}`, error); }
   if (bytes.length > CACHE_LIMITS.bytes) throw invalid('byte budget exceeded');
-  const computed = git(['hash-object', '--stdin'], { cwd, input: bytes });
+  const computed = gitBlobOid(bytes, before);
   if (computed !== before) throw invalid(`ref blob identity mismatch: ${CACHE_REF}`);
   const after = directRefOid(cwd);
   if (after !== before) throw invalid(`ref changed during observation: ${CACHE_REF}`);
