@@ -92,6 +92,7 @@
         "public/local-first/graph-theme.css": "site/graph-theme.css",
         "public/local-first/panel-section.css": "site/panel-section.css",
         "public/local-first/popover-surface.css": "site/popover-surface.css",
+        "public/local-first/skills-commands.css": "site/skills-commands.css",
         "public/local-first/toolbar.css": "site/toolbar.css",
         "public/local-first/shared-ui-profile.css": "site/vendor/shared-ui-profile.css",
         "public/agentic-design-system/collection-layout.css": "site/collection-layout.css",
