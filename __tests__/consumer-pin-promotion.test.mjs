@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { planConsumerPin } from '../scripts/promote-consumer-pin.mjs';
+import { planOwnerLockPin, planConsumerPin } from '../scripts/promote-consumer-pin.mjs';
 
 const current = 'a'.repeat(40), target = 'b'.repeat(40), pin = 'c'.repeat(40), fileHash = 'd'.repeat(40);
 const spec = 'https://codeload.github.com/huijoohwee/agentic-os/tar.gz/' + current;
@@ -123,4 +123,23 @@ test('runtime promotion updates only matching protected release fingerprints', a
   assert.equal(after, before.replace(digest('old pin'), digest('new pin')));
   assert.throws(() => reconcileReleaseFingerprints(before, ['package.json'], () => 'drift', () => 'new pin'),
     /already differs from the protected consumer source/u);
+});
+
+test('owner lock updates preserve unrelated Git package entries', () => {
+  const prior = 'a'.repeat(40), target = 'b'.repeat(40);
+  const spec = 'github:huijoohwee/agentic-os#' + prior;
+  const archive = 'https://codeload.github.com/huijoohwee/agentic-os/tar.gz/';
+  const manifest = JSON.stringify({ devDependencies: { 'agentic-os': spec } });
+  const unrelated = { resolved: 'git+ssh://git@github.com/huijoohwee/design.git#' + prior, integrity: 'sha512-old' };
+  const lock = { packages: { '': JSON.parse(manifest), 'node_modules/agentic-os': {
+    resolved: archive + prior, integrity: 'sha512-old', dev: true }, 'node_modules/design': unrelated } };
+  const entry = { resolved: archive + target, integrity: 'sha512-new' };
+  const resolved = { packages: { '': {}, 'node_modules/agentic-os': entry } };
+  const result = planOwnerLockPin(manifest, JSON.stringify(lock), resolved, target);
+  assert.equal(JSON.parse(result.manifest).devDependencies['agentic-os'], archive + target);
+  assert.deepEqual(JSON.parse(result.lock).packages['node_modules/design'], unrelated);
+  assert.equal(JSON.parse(result.lock).packages['node_modules/agentic-os'].dev, true);
+  assert.throws(() => planOwnerLockPin(manifest, JSON.stringify(lock), {
+    packages: { ...resolved.packages, 'node_modules/extra': {} },
+  }, target), /wider lock resolution/u);
 });
