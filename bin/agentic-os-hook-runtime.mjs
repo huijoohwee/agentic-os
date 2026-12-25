@@ -89,7 +89,7 @@ const FILES = Object.freeze([
   Object.freeze({ path: 'src/lane-id.mjs', mode: 0o644,
     sha256: '766765984aeb4645f84fa1d2790ed2134ff3f2cb33c2888b80655c86eab6e5d7' }),
   Object.freeze({ path: 'src/git-tracked.mjs', mode: 0o644,
-    sha256: '29f916fe04eb05342408d74271b9bccfebfe86ff627bafaae2d32e4b58883091' }),
+    sha256: '66dc35b3e382133f19e6f3b2462a489ebb060d024fe5594b7ed7064147c64a1d' }),
   Object.freeze({ path: 'bin/agentic-os-filter-compare.mjs', mode: 0o644,
     sha256: 'bdaa8cf30f9a9585662fd0cd4734e275011706f1d3795b69016f691418499f09' }),
 ]);

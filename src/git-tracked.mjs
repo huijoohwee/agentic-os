@@ -5,9 +5,8 @@ const localTransport = new AsyncLocalStorage();
 export const withFileTransport = (callback, binding = {}) => localTransport.run(binding, callback);
 import { boundedGitRead, REMOTE_READ_TIMEOUT_MS } from '../bin/agentic-os-git-read.mjs';
 import { createHash } from 'node:crypto';
-import {
-  lstatSync, readdirSync, readlinkSync, realpathSync,
-} from 'node:fs';
+import { closeSync, lstatSync, mkdtempSync, openSync, readdirSync, readlinkSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { isAbsolute, join } from 'node:path';
 import { rawTrackedFilesMatch } from '../bin/agentic-os-filter-compare.mjs';
 export { TRACKED_FILE_LIMITS, rawTrackedFileMatches } from '../bin/agentic-os-filter-compare.mjs';
@@ -117,10 +116,23 @@ function readMemoKey(args, options) {
     return `tree|${head}|${JSON.stringify(args)}`;
   return null;
 }
+const INPUT_TIMEOUT_MS = 60_000, PIPED_INPUT_BYTES = 4096;
+/** Input beyond one pipe write can hang Node forever on macOS, so spool it; one attempt, SIGTERM lets Git drop its locks. */
+function gitWithInput(args, { input, ...options }, timeout) {
+  if (!Number.isInteger(timeout) || timeout < 100 || timeout > INPUT_TIMEOUT_MS) throw new TypeError('invalid Git input deadline');
+  let source = null, directory = Buffer.byteLength(input) > PIPED_INPUT_BYTES ? mkdtempSync(join(tmpdir(), 'agentic-os-git-input-')) : null;
+  try {
+    if (directory) { writeFileSync(join(directory, 'stdin'), input, { flag: 'wx', mode: 0o600 }); source = openSync(join(directory, 'stdin'), 'r'); }
+    return execFileSync('git', args, { ...options, ...(directory ? { stdio: [source, 'pipe', 'pipe'] } : { input }), timeout, killSignal: 'SIGTERM' });
+  } catch (error) {
+    if (error.code === 'ETIMEDOUT') error.stderr = `Git input timed out after ${timeout}ms; a write may have completed`;
+    throw error;
+  } finally { if (source !== null) closeSync(source); if (directory) rmSync(directory, { recursive: true, force: true }); }
+}
 /** Execute a Git mutation with inherited repository redirection removed. */
 export function git(args, { cwd = process.cwd(), allowFail = false, input, env,
   raw = false, binary = false, maxBuffer = 64 * 1024 * 1024, replaceEnv = false,
-  preserveGlobalConfig = false, remoteReadTimeoutMs = REMOTE_READ_TIMEOUT_MS } = {}) {
+  preserveGlobalConfig = false, remoteReadTimeoutMs = REMOTE_READ_TIMEOUT_MS, inputTimeoutMs = INPUT_TIMEOUT_MS } = {}) {
   if (!readOnlyGitInvocation(args)) invalidateGitReadMemo();
   try {
     const options = {
@@ -141,7 +153,7 @@ export function git(args, { cwd = process.cwd(), allowFail = false, input, env,
     }
     const output = args[0] === 'ls-remote'
       ? boundedGitRead(args, options, remoteReadTimeoutMs)
-      : execFileSync('git', args, options);
+      : input === undefined ? execFileSync('git', args, options) : gitWithInput(args, options, inputTimeoutMs);
     return binary || raw ? output : output.trim();
   } catch (error) {
     if (allowFail) return null;
