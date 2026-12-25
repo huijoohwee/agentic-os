@@ -73,6 +73,22 @@ test('accepts an install output copied from a declared locked dependency and rej
   } finally { await fs.rm(f.root, { recursive: true, force: true }); }
 });
 
+test('parallel package checks join generated output evidence across workers', async () => {
+  const f = await fixture();
+  try {
+    const platform = `@esbuild/${process.platform}-${process.arch}`;
+    const file = await f.add('esbuild', 'launcher', { version: '1.0.0', hasInstallScript: true, optionalDependencies: { [platform]: '1.0.0' } }, 'bin/esbuild');
+    await f.add(platform, 'platform-binary', { version: '1.0.0' }, process.platform === 'win32' ? 'esbuild.exe' : 'bin/esbuild');
+    for (let i = 0; i < 70; i++) f.packages[`node_modules/missing-${i}`] = { optional: true };
+    await f.save(); await fs.writeFile(file, 'platform-binary');
+    const result = await verifyInstalledDependencies(f.root, { cache: f.cache });
+    assert.equal(result.generatedVerified, 1);
+    assert.equal(result.optionalMissing, 70);
+    await fs.writeFile(file, 'untrusted-binary');
+    await assert.rejects(verifyInstalledDependencies(f.root, { cache: f.cache }), /install-generated/);
+  } finally { await fs.rm(f.root, { recursive: true, force: true }); }
+});
+
 test('rejects a lockfile mismatch and a missing archive', async () => {
   const f = await fixture();
   try {

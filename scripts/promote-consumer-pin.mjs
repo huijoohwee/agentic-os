@@ -17,6 +17,34 @@ const exactPin = spec => typeof spec === 'string' && (
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const fail = message => { throw new Error(message); };
 const gitBlob = bytes => createHash('sha1').update(`blob ${bytes.length}\0`).update(bytes).digest('hex');
+const INSTALLED_GUARD = 'node node_modules/agentic-os/bin/installed-dependencies.mjs';
+
+// Point each consumer launch hook at the one owner implementation. Exact aliases
+// inherit the target hook, so nested npm launches do not scan twice.
+export function reconcileInstalledDependencyHooks(scripts = {}) {
+  if (scripts['dev:source:check']?.includes('check-dev-source-consistency')) return scripts;
+  const next = { ...scripts };
+  for (const [name, value] of Object.entries(scripts)) {
+    if (typeof value !== 'string') fail(`Invalid consumer script: ${name}`);
+    if (value.includes('installed-dependencies.mjs') && (!name.startsWith('pre') ||
+      (value !== INSTALLED_GUARD && !value.startsWith(INSTALLED_GUARD + ' && '))))
+      fail(`Conflicting installed dependency hook: ${name}`);
+  }
+  let entries = Object.keys(scripts).filter(name => /^(?:dev|start|preview)(?::[a-z0-9-]+)?$/u.test(name));
+  if (!entries.length) entries = ['check', 'test'].filter(name => typeof scripts[name] === 'string');
+  if (!entries.length) entries = ['land', 'end'].filter(name => typeof scripts[name] === 'string');
+  for (const name of entries) {
+    const alias = /^npm run ([a-z0-9:-]+)$/u.exec(scripts[name])?.[1];
+    if (alias && alias !== name && entries.includes(alias)) continue;
+    const hook = `pre${name}`, current = scripts[hook];
+    if (typeof current === 'string' && current.includes('installed-dependencies.mjs') &&
+      current !== INSTALLED_GUARD && !current.startsWith(INSTALLED_GUARD + ' && '))
+      fail(`Conflicting installed dependency hook: ${hook}`);
+    if (current === INSTALLED_GUARD || current?.startsWith(INSTALLED_GUARD + ' && ')) continue;
+    next[hook] = current ? `${INSTALLED_GUARD} && (${current})` : INSTALLED_GUARD;
+  }
+  return next;
+}
 
 // Keep workspace declarations and their lock entries aligned with the root package.
 export function reconcileWorkspacePins(lock, changes, readManifest) {
@@ -253,7 +281,10 @@ export function planOwnerLockPin(manifestText, lockText, resolved, target) {
   lock.packages['node_modules/agentic-os'] = entry;
   const compact = !lockText.trim().includes('\n');
   const eol = lockText.endsWith('\r\n') ? '\r\n' : lockText.endsWith('\n') ? '\n' : '';
-  return { manifest: manifestText.replace(token, JSON.stringify(next)),
+  const updated = JSON.parse(manifestText.replace(token, JSON.stringify(next)));
+  if (updated.scripts) updated.scripts = reconcileInstalledDependencyHooks(updated.scripts);
+  const manifestEol = manifestText.endsWith('\r\n') ? '\r\n' : manifestText.endsWith('\n') ? '\n' : '';
+  return { manifest: JSON.stringify(updated, null, 2).replace(/\n/g, manifestEol || '\n') + manifestEol,
     lock: JSON.stringify(lock, null, compact ? undefined : 2) + eol };
 }
 

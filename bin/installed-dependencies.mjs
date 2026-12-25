@@ -5,6 +5,7 @@ import { promises as fs, realpathSync, createReadStream } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { dirname, join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
 
 const fail = text => { throw new Error(`installed dependencies: ${text}`); };
 const githubRepository = value => /^(?:github:|(?:git\+)?(?:https:\/\/|ssh:\/\/git@|git@)github\.com[:/])([^/#]+\/[^/#]+?)(?:\.git)?#/i.exec(value)?.[1].toLowerCase();
@@ -65,11 +66,15 @@ function platformOutput(name, relative) {
 }
 
 export async function verifyInstalledDependencies(root, options = {}) {
+  return verify(root, options, null);
+}
+
+async function verify(root, options, shard) {
   root = resolve(root);
   const cache = resolve(options.cache ?? process.env.npm_config_cache ?? join(homedir(), '.npm'));
   const lock = JSON.parse(await fs.readFile(join(root, 'package-lock.json'), 'utf8'));
   if (lock.lockfileVersion !== 3 || !lock.packages || !lock.packages['']) fail('npm lockfile v3 is required');
-  for (const [location, entry] of Object.entries(lock.packages)) {
+  if (!shard) for (const [location, entry] of Object.entries(lock.packages)) {
     if (location.includes('node_modules/')) continue;
     if (location.startsWith('/') || location.split('/').includes('..')) fail(`invalid workspace path ${location}`);
     const manifest = JSON.parse(await fs.readFile(join(root, location, 'package.json'), 'utf8'));
@@ -102,7 +107,7 @@ export async function verifyInstalledDependencies(root, options = {}) {
       if (!lock.packages[location].link) containers.add(location + '/node_modules');
     } else containers.add(location + '/node_modules');
   }
-  for (const container of containers) {
+  if (!shard) for (const container of containers) {
     const entries = await fs.readdir(join(root, container), { withFileTypes: true }).catch(error => error.code === 'ENOENT' ? [] : Promise.reject(error));
     for (const entry of entries) {
       if (entry.name.startsWith('.')) continue;
@@ -115,13 +120,41 @@ export async function verifyInstalledDependencies(root, options = {}) {
       } else if (!Object.hasOwn(lock.packages, parent)) fail(`unlocked package ${parent}; run npm ci`);
     }
   }
+  const locations = Object.keys(lock.packages).filter(location => location.includes('node_modules/'));
+  if (!shard && locations.length >= 64) {
+    const count = 4;
+    const run = index => new Promise((accept, reject) => {
+      const worker = new Worker(new URL(import.meta.url), { workerData: { task: 'installed-dependencies', root, cache, index, count } });
+      let reply;
+      worker.once('message', message => { reply = message; });
+      worker.once('error', reject);
+      worker.once('exit', code => {
+        if (code || !reply) reject(new Error(`installed dependencies: worker exited ${code} without a result`));
+        else if (reply.error) reject(new Error(reply.error));
+        else accept(reply.result);
+      });
+    });
+    const settled = await Promise.allSettled(Array.from({ length: count }, (_, index) => run(index)));
+    const failure = settled.find(item => item.status === 'rejected');
+    if (failure) throw failure.reason;
+    const parts = settled.map(item => item.value), archivedFiles = new Map();
+    for (const part of parts) for (const [digest, entries] of part.archivedFiles)
+      archivedFiles.set(digest, [...(archivedFiles.get(digest) ?? []), ...entries]);
+    const generated = parts.flatMap(part => part.generated);
+    verifyGenerated(generated, archivedFiles);
+    return { verified: parts.reduce((sum, part) => sum + part.verified, 0),
+      optionalMissing: parts.reduce((sum, part) => sum + part.optionalMissing, 0),
+      workspaceLinks: parts.reduce((sum, part) => sum + part.workspaceLinks, 0), generatedVerified: generated.length };
+  }
   let verified = 0, optionalMissing = 0, workspaceLinks = 0;
   const archivedFiles = new Map(), generated = [];
   const leftBuffer = Buffer.allocUnsafe(64 * 1024), rightBuffer = Buffer.allocUnsafe(64 * 1024);
   const temp = await fs.mkdtemp(join(tmpdir(), 'agentic-installed-dependencies-'));
   try {
+    let index = 0;
     for (const [location, item] of Object.entries(lock.packages)) {
       if (!location || !location.includes('node_modules/')) continue;
+      if (shard && index++ % shard.count !== shard.index) continue;
       if (location.startsWith('/') || location.split('/').some(part => part === '..' || !part)) fail(`invalid lock path ${location}`);
       const installed = resolve(root, location);
       if (!installed.startsWith(root + sep)) fail(`invalid lock path ${location}`);
@@ -197,15 +230,25 @@ export async function verifyInstalledDependencies(root, options = {}) {
       }
       verified++;
     }
-    for (const file of generated) {
-      const source = (archivedFiles.get(file.hash) ?? []).find(row => row.location === file.source && row.relative === file.sourceFile);
-      if (!source) fail(`install-generated ${file.location}/${file.relative} has no matching locked dependency file`);
-    }
   } finally { await clearTemporary(temp); }
+  if (shard) return { verified, optionalMissing, workspaceLinks, archivedFiles: [...archivedFiles], generated };
+  verifyGenerated(generated, archivedFiles);
   return { verified, optionalMissing, workspaceLinks, generatedVerified: generated.length };
 }
 
-if (process.argv[1] && realpathSync(resolve(process.argv[1])) === fileURLToPath(import.meta.url)) {
+function verifyGenerated(generated, archivedFiles) {
+  for (const file of generated) {
+    const source = (archivedFiles.get(file.hash) ?? []).find(row => row.location === file.source && row.relative === file.sourceFile);
+    if (!source) fail(`install-generated ${file.location}/${file.relative} has no matching locked dependency file`);
+  }
+}
+
+if (!isMainThread && workerData?.task === 'installed-dependencies') {
+  verify(workerData.root, { cache: workerData.cache }, { index: workerData.index, count: workerData.count })
+    .then(result => parentPort.postMessage({ result }), error => parentPort.postMessage({ error: error.message }));
+}
+
+if (isMainThread && process.argv[1] && realpathSync(resolve(process.argv[1])) === fileURLToPath(import.meta.url)) {
   verifyInstalledDependencies(process.cwd()).then(result => console.log(JSON.stringify(result)), error => {
     console.error(error.message); process.exitCode = 1;
   });
