@@ -4,7 +4,10 @@ import { createHash } from 'node:crypto';
 import { planOwnerProjections, planProjectionImports, reconcileProjectionReceipts, reconcileWorkspacePins, reconcileInstalledDependencyHooks, planOwnerLockPin } from './promote-consumer-pin.mjs';
 import { sheetCopyEnrollments } from './prepare-sheets-pin-projection.mjs';
 import { COMMERCE_NATIVE_RECEIPTS, enrolledPackageDrift, findPublisherCandidate, genericReceipts, planEnrolledPackages, reconcileCommerceAssets, reconcilePlanningSnapshot, selectChangedConsumers } from './publish-consumer-pin.mjs';
-import { readFileSync } from 'node:fs';
+import { readFileSync, mkdtempSync, mkdirSync, writeFileSync, rmSync, existsSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { spawnSync } from 'node:child_process';
 import { reconcileBaseBrowserArtifact } from './reconcile-consumer-artifact.mjs';
 
 test('consumer launch hooks reuse one installed dependency verifier without duplicating aliases', () => {
@@ -26,6 +29,26 @@ test('the fleet pin update installs the shared launch guard with the new owner r
   const plan = planOwnerLockPin(JSON.stringify(manifest, null, 2) + '\n', JSON.stringify(lock, null, 2) + '\n', resolved, target);
   assert.equal(JSON.parse(plan.manifest).scripts.predev, 'node node_modules/agentic-os/bin/installed-dependencies.mjs');
   assert.equal(JSON.parse(plan.lock).packages['node_modules/agentic-os'].resolved, base + target);
+});
+
+test('npm launch aliases run the shared guard once and stop when it fails', () => {
+  const root = mkdtempSync(join(tmpdir(), 'agentic-fleet-hook-'));
+  try {
+    const verifier = join(root, 'node_modules/agentic-os/bin/installed-dependencies.mjs');
+    mkdirSync(join(root, 'node_modules/agentic-os/bin'), { recursive: true });
+    const scripts = reconcileInstalledDependencyHooks({ dev: 'node server.mjs', 'dev:alias': 'npm run dev' });
+    writeFileSync(join(root, 'package.json'), JSON.stringify({ private: true, type: 'module', scripts }));
+    writeFileSync(join(root, 'server.mjs'), "import { writeFileSync } from 'node:fs'; writeFileSync('started', 'yes');");
+    writeFileSync(verifier, 'process.exit(19);');
+    const run = () => spawnSync('npm', ['run', 'dev:alias'], { cwd: root, encoding: 'utf8', timeout: 30000 });
+    assert.notEqual(run().status, 0);
+    assert.equal(existsSync(join(root, 'started')), false);
+    writeFileSync(verifier, "import { appendFileSync } from 'node:fs'; appendFileSync('checks', 'x');");
+    const success = run();
+    assert.equal(success.status, 0, success.stderr);
+    assert.equal(readFileSync(join(root, 'checks'), 'utf8'), 'x');
+    assert.equal(readFileSync(join(root, 'started'), 'utf8'), 'yes');
+  } finally { rmSync(root, { recursive: true, force: true }); }
 });
 
 test('Base rebuilds only its tracked browser outputs with its native generator', () => {
