@@ -7,6 +7,7 @@ import { dirname, join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const fail = text => { throw new Error(`installed dependencies: ${text}`); };
+const githubRepository = value => /^(?:github:|(?:git\+)?(?:https:\/\/|ssh:\/\/git@|git@)github\.com[:/])([^/#]+\/[^/#]+?)(?:\.git)?#/i.exec(value)?.[1].toLowerCase();
 
 async function clearTemporary(path) {
   const stat = await fs.lstat(path).catch(error => error.code === 'ENOENT' ? null : Promise.reject(error));
@@ -55,6 +56,20 @@ export async function verifyInstalledDependencies(root, options = {}) {
       const expected = entry[field] ?? {}, declared = manifest[field] ?? {};
       if (Object.keys(expected).length !== Object.keys(declared).length || Object.entries(declared).some(([name, spec]) => expected[name] !== spec))
         fail(`manifest and lockfile differ in ${location || '.'} ${field}; run npm install`);
+      for (const [name, spec] of Object.entries(declared)) {
+        const pinned = typeof spec === 'string' && /(?:#|\/tar\.gz\/)([a-f0-9]{40})$/i.exec(spec);
+        if (!pinned) continue;
+        const source = resolveDependency(lock.packages, location, name);
+        const resolved = source && lock.packages[source]?.resolved;
+        const actual = typeof resolved === 'string' && /(?:#|\/tar\.gz\/)([a-f0-9]{40})$/i.exec(resolved);
+        if (!actual || actual[1].toLowerCase() !== pinned[1].toLowerCase())
+          fail(`resolved revision differs from declared pin for ${location || '.'} ${name}`);
+        const repository = githubRepository(spec);
+        if (repository && githubRepository(resolved) !== repository)
+          fail(`resolved repository differs from declared pin for ${location || '.'} ${name}`);
+        if (spec.startsWith('https://codeload.github.com/') && spec !== resolved)
+          fail(`resolved archive differs from declared pin for ${location || '.'} ${name}`);
+      }
     }
   }
   const containers = new Set(['node_modules']);

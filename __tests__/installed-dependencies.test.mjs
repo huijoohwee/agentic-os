@@ -74,6 +74,25 @@ test('rejects a lockfile mismatch and a missing archive', async () => {
   } finally { await fs.rm(f.root, { recursive: true, force: true }); }
 });
 
+test('binds a declared Git revision to the resolved lock entry', async () => {
+  const f = await fixture();
+  try {
+    const sha = 'a'.repeat(40), other = 'b'.repeat(40);
+    await f.add('example', 'expected', { resolved: `git+ssh://git@github.com/example/repo.git#${sha}` });
+    const declared = { dependencies: { example: `github:example/repo#${sha}` } };
+    await fs.writeFile(join(f.root, 'package.json'), JSON.stringify(declared));
+    const save = () => fs.writeFile(join(f.root, 'package-lock.json'), JSON.stringify({ lockfileVersion: 3, packages: { '': declared, ...f.packages } }));
+    await save();
+    assert.equal((await verifyInstalledDependencies(f.root, { cache: f.cache })).verified, 1);
+    f.packages['node_modules/example'].resolved = `git+ssh://git@github.com/example/repo.git#${other}`;
+    await save();
+    await assert.rejects(verifyInstalledDependencies(f.root, { cache: f.cache }), /resolved revision differs/);
+    f.packages['node_modules/example'].resolved = `git+ssh://git@github.com/other/repo.git#${sha}`;
+    await save();
+    await assert.rejects(verifyInstalledDependencies(f.root, { cache: f.cache }), /resolved repository differs/);
+  } finally { await fs.rm(f.root, { recursive: true, force: true }); }
+});
+
 test('rejects an unrelated install script changing a packaged file', async () => {
   const f = await fixture();
   try {
