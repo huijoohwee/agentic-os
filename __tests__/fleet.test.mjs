@@ -432,7 +432,7 @@ test('fleet-workflow-contract binds START and ADLC to the registered authority',
   assert.deepEqual(devReleaseRepositories().sort(), [...actual.repositories.map(r => r.id), 'github.com/huijoohwee/msme-launch'].sort());
   // The owner-reuse catalog also records audited consumer baselines outside the source fleet.
   assert.deepEqual(Object.keys(JSON.parse(read('catalog/owner-reuse.json')).baselines).sort(),
-    [...actual.repositories.map(r => r.directory), 'singabldr', 'dy-tt', 'msme-launch'].sort());
+    [...actual.repositories.map(r => r.directory), 'singabldr', 'dy-tt', 'agentic-data', 'msme-launch'].sort());
   const pilot = actual.responsibilities.filter(role => role.reuse).map(role => role.id);
   assert.deepEqual(pilot.sort(), ['annotation-targets','base-record-engine','base-record-links','chat-prompt-presets','commerce-control-plane','design-map-panel','gateway-hyperframes','gateway-lark-base-cli','gateway-moomoo-stock-screen','gateway-references','gateway-resolution','gateway-x402-qualification','gateway-x402-wire','geo-local-poi','geo-longitude-core','geo-route-polylines','graph-runtime',
     'hosted-mcp-profiles','invocation-dictionaries','lifecycle-governance','portable-code-review-skill','shared-ui-profile','spatial-shared-core','trading-provider-coverage','trading-skill','workbook-calculation']);
