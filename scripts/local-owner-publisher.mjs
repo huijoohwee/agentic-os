@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir, userInfo } from 'node:os';
 import { delimiter, dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -11,6 +11,7 @@ const support = join(home, 'Library/Application Support/agentic-os/owner-publish
 const plist = join(home, 'Library/LaunchAgents', label + '.plist');
 const domain = `gui/${userInfo().uid}`;
 const script = fileURLToPath(import.meta.url);
+const installedEntry = join(support, 'local-owner-publisher.mjs');
 const run = (exe, args, cwd = process.cwd()) => execFileSync(exe, args, {
   cwd, encoding: 'utf8', timeout: 900_000, maxBuffer: 16 * 1024 * 1024,
   stdio: ['ignore', 'pipe', 'pipe'],
@@ -56,6 +57,7 @@ function publish() {
     const root = join(temp, 'owner'), receipt = join(temp, 'receipt.json');
     run('git', ['clone', '--quiet', '--filter=blob:none', '--single-branch', '--no-tags', '--branch', 'main',
       `https://github.com/${repository}.git`, root]);
+    if (script === installedEntry) installEntry(join(root, 'scripts/local-owner-publisher.mjs'), installedEntry);
     const prepared = JSON.parse(run(process.execPath, ['scripts/publish-owner-catalog.mjs', 'prepare', receipt], root));
     if (!prepared.changed) return { status: 'current', base: prepared.base };
     if (observe() !== 'local-publish') return { status: 'hosted-state-changed' };
@@ -81,6 +83,21 @@ export function launchAgentXml(node, entry, path, log) {
 </dict></plist>\n`;
 }
 
+// Deploy the exact protected source bytes outside the Documents checkout for launchd.
+export function installEntry(source, target) {
+  const bytes = readFileSync(source);
+  try {
+    if (readFileSync(target).equals(bytes)) return false;
+  } catch (error) {
+    if (error.code !== 'ENOENT') throw error;
+  }
+  const staged = target + '.' + process.pid + '.tmp';
+  writeFileSync(staged, bytes, { flag: 'wx' });
+  try { renameSync(staged, target); }
+  finally { rmSync(staged, { force: true }); }
+  return true;
+}
+
 function install() {
   if (process.platform !== 'darwin') throw Error('The user-level scheduler requires macOS');
   const root = resolve(dirname(script), '..');
@@ -91,16 +108,20 @@ function install() {
   const path = [dirname(process.execPath), dirname(run('/usr/bin/which', ['gh'])),
     '/opt/homebrew/bin', '/usr/local/bin', '/usr/bin', '/bin'].filter((v, i, a) => a.indexOf(v) === i).join(delimiter);
   const log = join(home, 'Library/Logs', label + '.log');
-  const content = launchAgentXml(process.execPath, script, path, log);
+  const content = launchAgentXml(process.execPath, installedEntry, path, log);
+  const legacy = launchAgentXml(process.execPath, script, path, log);
   mkdirSync(dirname(plist), { recursive: true });
   mkdirSync(support, { recursive: true });
-  try {
-    const existing = readFileSync(plist, 'utf8');
-    if (existing !== content) throw Error('Existing launch agent differs; inspect it before replacing');
-  } catch (error) {
-    if (error.code !== 'ENOENT') throw error;
-    writeFileSync(plist, content, { flag: 'wx' });
-  }
+  let existing = null;
+  try { existing = readFileSync(plist, 'utf8'); }
+  catch (error) { if (error.code !== 'ENOENT') throw error; }
+  if (existing !== null && existing !== content && existing !== legacy)
+    throw Error('Existing launch agent differs; inspect it before replacing');
+  if (existing === legacy && existing !== content && status().loaded)
+    run('launchctl', ['bootout', domain + '/' + label]);
+  installEntry(script, installedEntry);
+  if (existing === null) writeFileSync(plist, content, { flag: 'wx' });
+  else if (existing !== content) writeFileSync(plist, content);
   if (!status().loaded) run('launchctl', ['bootstrap', domain, plist]);
   return status();
 }
