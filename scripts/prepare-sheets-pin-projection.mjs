@@ -5,7 +5,14 @@ import { join } from 'node:path';
 
 const snapshotPath = 'sheets/invocation-catalog.json';
 const projectionPath = '.agentic-os/owner-projections.json';
+// The Sheets build derives these from its Design System files, so they change together with the design pin.
+const designOutputs = [
+  ...['toolbar', 'floating-panel', 'panel-section', 'collection-layout', 'skills-commands'].map(name => `${name}.css.gz`),
+  'floating-panel.js', 'panel-section.js', 'collection-layout.js', 'skills-commands.js', 'toolbar-icons.js', 'icons.json',
+  'app.mjs', 'app.mjs.gz',
+].map(name => `sheets/dist/${name}`);
 const paths = new Set([
+  ...designOutputs,
   snapshotPath,
   projectionPath,
   'sheets/dist/artifact-manifest.json',
@@ -21,7 +28,7 @@ const git = (root, args, input) => run(root, 'git', args, input);
 const gitPaths = (bytes) => bytes.toString().split('\0').filter(Boolean);
 const readJson = (root, file) => JSON.parse(readFileSync(join(root, file), 'utf8'));
 
-function verifyPaths(files) {
+export function verifyPaths(files) {
   if (!files.includes(snapshotPath) || files.some(file => !paths.has(file))) {
     throw new Error('Expected only registered Sheets invocation projection paths');
   }

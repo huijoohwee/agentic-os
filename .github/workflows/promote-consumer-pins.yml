@@ -7,6 +7,7 @@ on:
       - scripts/promote-consumer-pin.mjs
       - scripts/prepare-sheets-pin-projection.mjs
       - scripts/fleet-projection-reconciliation.test.mjs
+      - scripts/sheets-design-receipts.test.mjs
       - .github/workflows/promote-consumer-pins.yml
   workflow_run:
     workflows: [CI]
@@ -42,7 +43,7 @@ jobs:
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
           node-version: 22
-      - run: node --test scripts/fleet-projection-reconciliation.test.mjs
+      - run: node --test scripts/fleet-projection-reconciliation.test.mjs scripts/sheets-design-receipts.test.mjs
 
   fleet:
     if: >-
