@@ -42,7 +42,8 @@ hosted runs and existing candidates to their current publisher. Other failures r
 From the clean, synced canonical checkout, run `node scripts/local-owner-publisher.mjs install`.
 Use `check` to inspect the hosted decision, `status` to inspect the launch agent, or `run` for a
 bounded manual invocation. The launch agent checks every six hours while the user session is active.
-The hosted workflow remains the default on other devices.
+The installed entry is an exact copy in Application Support, refreshed from protected Git source
+when the fallback runs. The hosted workflow remains the default on other devices.
 
 <a id="intent-and-acceptance"></a>
 
