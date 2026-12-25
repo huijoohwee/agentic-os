@@ -1,7 +1,8 @@
 /** Prepare one consumer pin change using protected upstream evidence. */
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { lstatSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
+import { lstatSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { resolve, relative, isAbsolute, posix } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
@@ -214,6 +215,39 @@ export function protectedRevision(root) {
   return { target: revision, catalog: JSON.parse(Buffer.from(content, 'base64').toString('utf8')) };
 }
 
+// Replace only the owner entry. Resolving the entire consumer can rewrite unrelated Git pins.
+export function planOwnerLockPin(manifestText, lockText, resolved, target) {
+  if (!SHA.test(target)) fail('Expected a full upstream revision');
+  const manifest = JSON.parse(manifestText), lock = JSON.parse(lockText);
+  const prior = manifest.devDependencies?.['agentic-os'], entry = resolved?.packages?.['node_modules/agentic-os'];
+  const previous = lock.packages?.['node_modules/agentic-os'];
+  if (!exactPin(prior) || lock.packages?.['']?.devDependencies?.['agentic-os'] !== prior
+    || !previous?.resolved?.endsWith(exactPin(prior)) || !entry?.resolved || entry.resolved !== ARCHIVE + target
+    || !entry.integrity?.startsWith('sha512-') || Object.keys(resolved.packages).length !== 2
+    || Object.keys(entry.dependencies ?? {}).length || Object.keys(entry.optionalDependencies ?? {}).length
+    || Object.keys(entry.peerDependencies ?? {}).some(name => !entry.peerDependenciesMeta?.[name]?.optional))
+    fail('Owner package requires a wider lock resolution or has an invalid pin');
+  const token = JSON.stringify(prior), next = ARCHIVE + target;
+  if (manifestText.split(token).length !== 2) fail('Ambiguous owner package specification');
+  lock.packages[''].devDependencies['agentic-os'] = next;
+  for (const flag of ['dev', 'optional', 'devOptional', 'peer']) if (flag in previous) entry[flag] = previous[flag];
+  lock.packages['node_modules/agentic-os'] = entry;
+  const compact = !lockText.trim().includes('\n');
+  const eol = lockText.endsWith('\r\n') ? '\r\n' : lockText.endsWith('\n') ? '\n' : '';
+  return { manifest: manifestText.replace(token, JSON.stringify(next)),
+    lock: JSON.stringify(lock, null, compact ? undefined : 2) + eol };
+}
+
+function resolveOwnerLock(target) {
+  const temp = mkdtempSync(resolve(tmpdir(), 'agentic-os-pin-'));
+  try {
+    writeFileSync(resolve(temp, 'package.json'), '{"private":true}\n');
+    run(temp, 'npm', ['install', '--package-lock-only', '--ignore-scripts', '--no-audit', '--no-fund',
+      '--save-dev', '--save-exact', ARCHIVE + target]);
+    return JSON.parse(readFileSync(resolve(temp, 'package-lock.json'), 'utf8'));
+  } finally { rmSync(temp, { recursive: true, force: true }); }
+}
+
 export function promoteConsumerPin(root, release = null) {
   root = realpathSync(root);
   const pathFor = file => {
@@ -249,22 +283,9 @@ export function promoteConsumerPin(root, release = null) {
   if (new Set(plannedFiles).size !== plannedFiles.length) fail('Projection overlaps a reserved consumer file');
   const original = new Map(plannedFiles.map(file => [file, readFileSync(pathFor(file))]));
   try {
-    run(root, 'npm', ['install', '--package-lock-only', '--ignore-scripts', '--no-audit', '--no-fund',
-      '--save-dev', '--save-exact', ARCHIVE + target]);
-    const after = JSON.parse(read('package-lock.json'));
-    for (const key of new Set([...Object.keys(lock.packages), ...Object.keys(after.packages)])) {
-      if (key && key !== 'node_modules/agentic-os' && !same(lock.packages[key], after.packages[key]))
-        fail(`Unexpected lockfile change for ${key}`);
-    }
-    if (exactPin(JSON.parse(read('package.json')).devDependencies?.['agentic-os']) !== target
-      || exactPin(after.packages['']?.devDependencies?.['agentic-os']) !== target
-      || after.packages['node_modules/agentic-os']?.resolved !== ARCHIVE + target
-      || !after.packages['node_modules/agentic-os']?.integrity?.startsWith('sha512-'))
-      fail('Prepared package and lock pins disagree with the selected release');
-    if (!originalLock.trim().includes('\n')) {
-      const eol = originalLock.endsWith('\r\n') ? '\r\n' : originalLock.endsWith('\n') ? '\n' : '';
-      writeFileSync(pathFor('package-lock.json'), JSON.stringify(after) + eol);
-    }
+    const prepared = planOwnerLockPin(read('package.json'), originalLock, resolveOwnerLock(target), target);
+    writeFileSync(pathFor('package.json'), prepared.manifest);
+    writeFileSync(pathFor('package-lock.json'), prepared.lock);
     for (const file of plannedFiles.slice(2)) {
       const value = Object.hasOwn(candidate.projectionWrites, file) ? candidate.projectionWrites[file]
         : file === projectionPath ? JSON.stringify(candidate.projected, null, 2) + '\n'
