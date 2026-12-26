@@ -13,7 +13,7 @@ load_policy: "on-demand"
 
 The Agent Development Lifecycle (ADLC) harness: a provider-neutral, project-agnostic workspace for
 multi-worktree, multi-agent development that lands minimal reviewed diffs on a canonical branch.
-Node.js 22.22+, Git, npm; zero runtime dependencies; FOSS and hard USD 0 cap by default.
+Node.js 22.22+, Git, npm; zero runtime dependencies; FOSS and USD 0 spend by default.
 
 Core operating invariants (owned below): `evaluator != implementer` (no self-graded verdict), bounded
 always-load byte and module caps, disjoint worktree write scopes, actual/null cost fields per
@@ -130,7 +130,8 @@ guide covers hosted fork bootstrap and source revision pins.
 
 `run` is a separate, optional remote invocation. It requires a consumer-configured authenticated
 `AGENTIC_OS_RUN_ENDPOINT`; local setup does not provide one or a local fallback. Keep RUN disabled
-unless the consumer has current provider evidence for a hard $0 cap and denial at quota exhaustion.
+unless the consumer has current provider evidence for a hard $0 cap, denial at quota exhaustion, or
+usage within the [free allowance](guides/COSTS.md#free-allowance).
 
 ```sh
 npm --prefix node_modules/agentic-os run evals

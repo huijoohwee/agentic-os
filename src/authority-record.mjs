@@ -1,4 +1,4 @@
-import { assertAccountAllowance } from '../runtime/json-contract.mjs';
+import { assertEvidenceAllowances, costEvidenceKeys } from '../runtime/json-contract.mjs';
 /** Provider-neutral, externally authenticated authority evidence record. No I/O or clock. */
 import {
   canonicalJson,
@@ -172,6 +172,10 @@ export const EFFECT_COST_POLICY = Object.freeze({ schema: 'agentic-os/effect-cos
   providerHardCapUsd: 0, freeQuotaOnlyEvidenceSufficient: false, paidPlansAllowed: false,
   addOnsAllowed: false, overagesAllowed: false, unknownCostDisposition: 'block',
   unknownQuotaHeadroomDisposition: 'block' });
+// Plans that use the free allowance of a metered plan. Usage past the allowance stays forbidden; the owner margin replaces a provider cap.
+export const FREE_ALLOWANCE_COST_POLICY = Object.freeze({ ...EFFECT_COST_POLICY, schema: 'agentic-os/effect-cost-policy/v3',
+  billableUsageRequiresProviderHardCap: false, providerHardCapUsd: null, freeAllowanceMaxSharePercent: 50 });
+export const effectCostPolicyFor = (evidence) => evidence?.mode === 'free-allowance' ? FREE_ALLOWANCE_COST_POLICY : EFFECT_COST_POLICY;
 export const VERIFIED_EFFECT_COST_EVIDENCE_SCHEMA = 'agentic-os/verified-effect-cost-evidence/v1';
 const COST_EVIDENCE_KEYS = ['schema', 'mode', 'provider', 'billingPlan', 'providerHardCapUsd',
   'quotaExhaustion', 'paidPlanActive', 'addOnsActive', 'overagesEnabled', 'autoUpgradeEnabled',
@@ -179,6 +183,13 @@ const COST_EVIDENCE_KEYS = ['schema', 'mode', 'provider', 'billingPlan', 'provid
 const VERIFIED_COST_KEYS = ['schema', 'status', 'provider', 'mode', 'billingPlan', 'providerHardCapUsd',
   'quotaExhaustion', 'paidPlanActive', 'addOnsActive', 'overagesEnabled', 'autoUpgradeEnabled',
   'evidenceDigest', 'scopeDigest', 'verifiedAt', 'expiresAt'];
+const COST_MODES = ['non-billable', 'free-fail-closed', 'free-allowance', 'provider-hard-cap'];
+// Only a metered plan may report overages, and it must report them: the provider bills past the allowance.
+const meteredShapeIsValid = (source) => {
+  const metered = source.mode === 'free-allowance';
+  return metered === (source.billingPlan === 'metered') && metered === (source.quotaExhaustion === 'bill')
+    && source.overagesEnabled === metered;
+};
 const EFFECT = /^[a-z][a-z0-9-]{0,127}$/u;
 const costText = (value, label) => {
   if (/[\u0000-\u001f\u007f]/u.test(text(value, label))) fail(`${label} must be a bounded non-empty string`);
@@ -206,9 +217,9 @@ export function effectCostScopeDigest(value) {
 export function normalizeEffectCostEvidence(value, scopeDigest) {
   if (!value || typeof value !== 'object' || Array.isArray(value)) fail('effect cost evidence is required');
   const source = snapshot(value);
-  exactKeys(source, source.billingPlan === 'free' ? [...COST_EVIDENCE_KEYS, 'accountAllowance'] : COST_EVIDENCE_KEYS, 'effect cost evidence');
+  exactKeys(source, costEvidenceKeys(source.billingPlan, COST_EVIDENCE_KEYS), 'effect cost evidence');
   if (source.schema !== 'agentic-os/effect-cost-evidence/v1'
-    || !['non-billable', 'free-fail-closed', 'provider-hard-cap'].includes(source.mode))
+    || !COST_MODES.includes(source.mode))
     fail('effect cost evidence schema or mode is invalid');
   const verifiedAt = instant(costText(source.verifiedAt, 'effect cost evidence verifiedAt'), 'effect cost evidence verifiedAt');
   const expiresAt = instant(costText(source.expiresAt, 'effect cost evidence expiresAt'), 'effect cost evidence expiresAt');
@@ -216,44 +227,46 @@ export function normalizeEffectCostEvidence(value, scopeDigest) {
   if (Date.parse(expiresAt) <= Date.parse(verifiedAt) || cap !== null && cap !== 0
     || (source.mode === 'provider-hard-cap') !== (cap === 0)
     || source.mode === 'free-fail-closed' && (source.billingPlan !== 'free' || source.quotaExhaustion !== 'deny')
+    || !meteredShapeIsValid(source)
     || source.mode === 'non-billable' && (source.billingPlan !== 'none' || source.quotaExhaustion !== 'not-applicable')
     || source.mode === 'provider-hard-cap' && (!['free', 'none'].includes(source.billingPlan) || source.quotaExhaustion !== 'not-applicable')
-    || source.paidPlanActive !== false || source.addOnsActive !== false
-    || source.overagesEnabled !== false || source.autoUpgradeEnabled !== false)
+    || source.paidPlanActive !== false || source.addOnsActive !== false || source.autoUpgradeEnabled !== false)
     fail('effect cost evidence does not prove a zero-cost, no-overage disposition');
   const proofScope = digest(source.scopeDigest, 'effect cost evidence scopeDigest');
   if (proofScope !== scopeDigest) fail('effect cost evidence does not bind the exact effect scope');
   return frozen({ schema: source.schema, mode: source.mode,
     provider: costText(source.provider, 'effect cost evidence provider'), billingPlan: source.billingPlan,
-    ...(source.billingPlan === 'free' ? { accountAllowance: assertAccountAllowance(source.accountAllowance) } : {}),
+    ...assertEvidenceAllowances(source),
     providerHardCapUsd: cap, quotaExhaustion: source.quotaExhaustion, paidPlanActive: false,
-    addOnsActive: false, overagesEnabled: false, autoUpgradeEnabled: false,
+    addOnsActive: false, overagesEnabled: source.overagesEnabled, autoUpgradeEnabled: false,
     evidenceRef: costText(source.evidenceRef, 'effect cost evidence evidenceRef'),
     evidenceDigest: digest(source.evidenceDigest, 'effect cost evidence evidenceDigest'),
     scopeDigest: proofScope, verifiedAt, expiresAt });
 }
 export function validateEffectCostEvidenceVerification(value) {
   const source = snapshot(value);
-  exactKeys(source, source.billingPlan === 'free' ? [...VERIFIED_COST_KEYS, 'accountAllowance'] : VERIFIED_COST_KEYS, 'verified effect cost evidence');
+  exactKeys(source, costEvidenceKeys(source.billingPlan, VERIFIED_COST_KEYS), 'verified effect cost evidence');
   const verifiedAt = instant(costText(source.verifiedAt, 'verified cost evidence verifiedAt'), 'verified cost evidence verifiedAt');
   const expiresAt = instant(costText(source.expiresAt, 'verified cost evidence expiresAt'), 'verified cost evidence expiresAt');
   if (source.schema !== VERIFIED_EFFECT_COST_EVIDENCE_SCHEMA || source.status !== 'verified-zero-cost'
-    || !['non-billable', 'free-fail-closed', 'provider-hard-cap'].includes(source.mode)
-    || !['free', 'none'].includes(source.billingPlan)
+    || !COST_MODES.includes(source.mode)
+    || !['free', 'metered', 'none'].includes(source.billingPlan) || !meteredShapeIsValid(source)
     || source.providerHardCapUsd !== null && source.providerHardCapUsd !== 0
     || (source.mode === 'provider-hard-cap') !== (source.providerHardCapUsd === 0)
     || (source.mode === 'free-fail-closed') !== (source.billingPlan === 'free' && source.quotaExhaustion === 'deny')
     || source.mode === 'non-billable' && (source.billingPlan !== 'none' || source.quotaExhaustion !== 'not-applicable')
     || source.mode === 'provider-hard-cap' && source.quotaExhaustion !== 'not-applicable'
-    || source.paidPlanActive !== false || source.addOnsActive !== false
-    || source.overagesEnabled !== false || source.autoUpgradeEnabled !== false
+    || source.paidPlanActive !== false || source.addOnsActive !== false || source.autoUpgradeEnabled !== false
     || Date.parse(expiresAt) <= Date.parse(verifiedAt)) fail('verified cost evidence shape is invalid');
-  if (source.billingPlan === 'free') assertAccountAllowance(source.accountAllowance);
+  assertEvidenceAllowances(source);
   return frozen({ ...source, provider: costText(source.provider, 'verified cost evidence provider'),
     verifiedAt, expiresAt, evidenceDigest: digest(source.evidenceDigest, 'verified cost evidence evidenceDigest'),
     scopeDigest: digest(source.scopeDigest, 'verified cost evidence scopeDigest') });
 }
+// Usage may move between the plan and its verification; the validator has already applied the margin to the newer figures.
+const meterTerms = (list) => canonicalJson((list ?? []).map(({ used, reserved, ...terms }) => terms).sort((a, b) => a.unit < b.unit ? -1 : 1));
 const costEvidenceMatches = (verification, evidence) =>
+  meterTerms(verification.freeAllowances) === meterTerms(evidence.freeAllowances) &&
   canonicalJson(verification.accountAllowance ?? null) === canonicalJson(evidence.accountAllowance ?? null)
   && ['provider', 'mode', 'billingPlan', 'providerHardCapUsd',
   'quotaExhaustion', 'paidPlanActive', 'addOnsActive', 'overagesEnabled', 'autoUpgradeEnabled', 'evidenceDigest',

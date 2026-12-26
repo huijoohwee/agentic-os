@@ -60,7 +60,7 @@
       "actuals": { "status": "unreported", "receiptRefs": [] },
       "forecast": { "status": "unknown", "scenarioRefs": [] },
       "finding": "owner-tco-includes-paid-variant",
-      "nextAction": "Exclude paid variants. Admit billable usage only with a provider-enforced hard $0 cap; free quota or below-quota snapshots alone are insufficient."
+      "nextAction": "Exclude paid variants. Admit usage with a provider-enforced hard $0 cap, denial at the quota, or the free-allowance rule in guides/COSTS.md; free quota or below-quota snapshots alone are insufficient."
     }
   ]
 }
