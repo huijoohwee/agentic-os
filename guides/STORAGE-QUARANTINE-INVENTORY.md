@@ -27,7 +27,7 @@ gtm_revision: "1.12.0"
 
 # Exact quarantine inventory
 
-The current five-role join is [`STORAGE-001@1.12.0`](STORAGE.md). The dated observations below retain their recorded revisions.
+The current five-role join is [`STORAGE-001@1.13.0`](STORAGE.md). The dated observations below retain their recorded revisions.
 
 [Storage](STORAGE.md) owns the common report and all effects. This on-demand recipe helps
 prioritize exact quarantine records without walking or opening their projection data.
