@@ -35,14 +35,6 @@ A per-scenario quadruple of contract, controller, adapter, and evidence module m
 A module pattern states its per-scenario multiplier and projected module delta.
 New behavior belongs in the state table or an existing responsibility owner.
 
-2026-12-12: +231 src/+27 CLI for exact local diff; no hosted model or dependency.
-2026-12-14: +1 module/+225 CLI max for local task writes; no deps or remote write.
-2026-12-15: +323 src/+4 CLI lines for the optional local MLX advisory adapter; no dependency.
-2026-12-16: +1 lazy bin module; no dependency or runtime delta.
-2026-12-17: +36 cleanup-owner lines for unpublished archive-ref quarantine.
-No module, dependency, or runtime delta.
-module_count, per_file, runtime, and always_load caps remain unchanged.
-
 ## Reading the failure
 
 Checkers report path, value, and cap. Caps change only with reviewed scope.
