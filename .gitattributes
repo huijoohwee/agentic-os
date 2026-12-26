@@ -1,2 +1,4 @@
 guides/SYSTEM-PROMPT-RUNTIME.md text eol=lf
 guides/prd-tad-adr-mvp-gtm-whatsapp-connector.md export-ignore
+__tests__ export-ignore
+__tests__/** export-ignore
