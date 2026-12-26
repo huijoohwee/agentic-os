@@ -1,3 +1,4 @@
+import { assertAccountAllowance } from '../runtime/json-contract.mjs';
 /** Provider-neutral, externally authenticated authority evidence record. No I/O or clock. */
 import {
   canonicalJson,
@@ -205,7 +206,7 @@ export function effectCostScopeDigest(value) {
 export function normalizeEffectCostEvidence(value, scopeDigest) {
   if (!value || typeof value !== 'object' || Array.isArray(value)) fail('effect cost evidence is required');
   const source = snapshot(value);
-  exactKeys(source, COST_EVIDENCE_KEYS, 'effect cost evidence');
+  exactKeys(source, source.billingPlan === 'free' ? [...COST_EVIDENCE_KEYS, 'accountAllowance'] : COST_EVIDENCE_KEYS, 'effect cost evidence');
   if (source.schema !== 'agentic-os/effect-cost-evidence/v1'
     || !['non-billable', 'free-fail-closed', 'provider-hard-cap'].includes(source.mode))
     fail('effect cost evidence schema or mode is invalid');
@@ -224,6 +225,7 @@ export function normalizeEffectCostEvidence(value, scopeDigest) {
   if (proofScope !== scopeDigest) fail('effect cost evidence does not bind the exact effect scope');
   return frozen({ schema: source.schema, mode: source.mode,
     provider: costText(source.provider, 'effect cost evidence provider'), billingPlan: source.billingPlan,
+    ...(source.billingPlan === 'free' ? { accountAllowance: assertAccountAllowance(source.accountAllowance) } : {}),
     providerHardCapUsd: cap, quotaExhaustion: source.quotaExhaustion, paidPlanActive: false,
     addOnsActive: false, overagesEnabled: false, autoUpgradeEnabled: false,
     evidenceRef: costText(source.evidenceRef, 'effect cost evidence evidenceRef'),
@@ -232,7 +234,7 @@ export function normalizeEffectCostEvidence(value, scopeDigest) {
 }
 export function validateEffectCostEvidenceVerification(value) {
   const source = snapshot(value);
-  exactKeys(source, VERIFIED_COST_KEYS, 'verified effect cost evidence');
+  exactKeys(source, source.billingPlan === 'free' ? [...VERIFIED_COST_KEYS, 'accountAllowance'] : VERIFIED_COST_KEYS, 'verified effect cost evidence');
   const verifiedAt = instant(costText(source.verifiedAt, 'verified cost evidence verifiedAt'), 'verified cost evidence verifiedAt');
   const expiresAt = instant(costText(source.expiresAt, 'verified cost evidence expiresAt'), 'verified cost evidence expiresAt');
   if (source.schema !== VERIFIED_EFFECT_COST_EVIDENCE_SCHEMA || source.status !== 'verified-zero-cost'
@@ -246,11 +248,14 @@ export function validateEffectCostEvidenceVerification(value) {
     || source.paidPlanActive !== false || source.addOnsActive !== false
     || source.overagesEnabled !== false || source.autoUpgradeEnabled !== false
     || Date.parse(expiresAt) <= Date.parse(verifiedAt)) fail('verified cost evidence shape is invalid');
+  if (source.billingPlan === 'free') assertAccountAllowance(source.accountAllowance);
   return frozen({ ...source, provider: costText(source.provider, 'verified cost evidence provider'),
     verifiedAt, expiresAt, evidenceDigest: digest(source.evidenceDigest, 'verified cost evidence evidenceDigest'),
     scopeDigest: digest(source.scopeDigest, 'verified cost evidence scopeDigest') });
 }
-const costEvidenceMatches = (verification, evidence) => ['provider', 'mode', 'billingPlan', 'providerHardCapUsd',
+const costEvidenceMatches = (verification, evidence) =>
+  canonicalJson(verification.accountAllowance ?? null) === canonicalJson(evidence.accountAllowance ?? null)
+  && ['provider', 'mode', 'billingPlan', 'providerHardCapUsd',
   'quotaExhaustion', 'paidPlanActive', 'addOnsActive', 'overagesEnabled', 'autoUpgradeEnabled', 'evidenceDigest',
   'scopeDigest'].every((field) => verification[field] === evidence[field]);
 export function validateStoredEffectCostEvidence(plan, request, value, transitionedAt) {
