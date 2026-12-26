@@ -7,8 +7,8 @@ import { createAgentRuntimeComposition } from "../agents/agent-runtime-compositi
 import { createModelProviderRuntime } from "./model-providers.js";
 import { createOpenAiResponsesAgentAdapter } from "./openai-responses-agent-adapter.js";
 
-const MANAGER_URI = "workspace:/__tests__/agents/fixtures/live-provider-manager.json";
-const SPECIALIST_URI = "workspace:/__tests__/agents/fixtures/live-provider-specialist.json";
+const MANAGER_URI = "workspace:/runtime/adapters/live-provider-manager.json";
+const SPECIALIST_URI = "workspace:/runtime/adapters/live-provider-specialist.json";
 const PROVIDER_ID = "openai-live-proof";
 const PROVIDER_REVISION = "responses-v1";
 const TRANSPORT_ID = "responses-complete";
@@ -126,8 +126,8 @@ export async function runLiveAgentProviderProof({
   config,
   approvalId,
   fetchImpl,
-  managerSourceUrl = new URL("../../__tests__/agents/fixtures/live-provider-manager.json", import.meta.url),
-  specialistSourceUrl = new URL("../../__tests__/agents/fixtures/live-provider-specialist.json", import.meta.url),
+  managerSourceUrl = new URL("./live-provider-manager.json", import.meta.url),
+  specialistSourceUrl = new URL("./live-provider-specialist.json", import.meta.url),
 } = {}) {
   assertConfig(config);
   const safeApprovalId = assertApprovalId(approvalId);

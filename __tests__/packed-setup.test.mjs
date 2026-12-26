@@ -298,6 +298,8 @@ test('packed setup is canonical, durable, integrity-bound, and no-clobber', asyn
     'install', '--ignore-scripts', '--no-package-lock', '--no-audit', '--no-fund', '--offline', '--save-exact', archive,
   ], { cwd: repository, stdio: 'pipe' });
   const installedRoot = join(repository, 'node_modules', 'agentic-os');
+  // Consumers install the Git archive, which carries no owner tests; evals must pass without them.
+  rmSync(join(installedRoot, '__tests__'), { recursive: true });
   execFileSync('git', ['init', '--quiet', '--initial-branch=main'], { cwd: installedRoot });
   execFileSync('git', ['config', 'user.name', 'Packed Consumer Fixture'], { cwd: installedRoot });
   execFileSync('git', ['config', 'user.email', 'packed@example.invalid'], { cwd: installedRoot });

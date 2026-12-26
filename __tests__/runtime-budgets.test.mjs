@@ -348,7 +348,8 @@ test('required CI continuously evaluates the root-owned ADLC contract', () => {
   assert.equal(validateCommandArguments('release-common', [...endArgs, '--ref=agent/test/lane', '--stopped']), null);
   assert.equal(packageDocument.scripts['check:ci'], 'node bin/agentic-os-test-ci.mjs');
   assert.equal(packageDocument.scripts.evals,
-    'npm run readiness:check && npm run docs:check && npm run modules:check && npm run csp:check && npm run published-surface');
+    'npm run docs:check && npm run modules:check && npm run csp:check && npm run evals:source');
+  assert.match(packageDocument.scripts['evals:source'], /readiness:check && npm run published-surface/u);
   const workflow = readFileSync(join(root, '.github/workflows/ci.yml'), 'utf8');
   assert.equal(ciBudgetsJobIsExact(workflow), true);
   assert.deepEqual(workflowMergeGroupChecks(workflow), ['test', 'budgets']);
