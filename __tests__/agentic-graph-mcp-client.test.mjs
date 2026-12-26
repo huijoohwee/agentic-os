@@ -53,6 +53,7 @@ async function verifyTestZeroCost(scope) {
     mode: "free-fail-closed",
     provider: scope.provider,
     scopeDigest: scope.scopeDigest,
+    accountAllowance: { scope: 'account', accountId: 'fixture', cap: 'provider-deny', unit: 'calls', limit: 10, used: 2, reserved: 1, requested: 1 },
     billingPlan: "free",
     providerHardCapUsd: null,
     quotaExhaustion: "deny",

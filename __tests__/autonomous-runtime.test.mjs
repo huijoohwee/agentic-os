@@ -19,6 +19,7 @@ const verifyProviderCostEvidence = async (scope) => ({
   status: "verified-zero-cost",
   provider: scope.provider,
   mode: "provider-hard-cap",
+  accountAllowance: { scope: 'account', accountId: 'fixture', cap: 'provider-deny', unit: 'calls', limit: 10, used: 2, reserved: 1, requested: 1 },
   billingPlan: "free",
   providerHardCapUsd: 0,
   quotaExhaustion: "not-applicable",

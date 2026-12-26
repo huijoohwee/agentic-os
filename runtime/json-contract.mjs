@@ -64,6 +64,21 @@ export async function sha256JsonDigest(value) {
   const subtle = globalThis.crypto?.subtle; if (!subtle) throw new TypeError('WebCrypto SHA-256 is unavailable.');
   return Array.from(new Uint8Array(await subtle.digest('SHA-256', new TextEncoder().encode(JSON.stringify(canonicalizeJson(value))))), b => b.toString(16).padStart(2, '0')).join('');
 }
+// A trusted verifier must include all workloads in the same billing account.
+// reserved excludes this request. The provider must independently refuse excess.
+export function assertAccountAllowance(value) {
+  const a = canonicalizeJson(value, 'account allowance');
+  const keys = 'accountId,cap,limit,requested,reserved,scope,unit,used';
+  const count = n => Number.isSafeInteger(n) && n >= 0;
+  if (!a || Object.keys(a).sort().join(',') !== keys || a.scope !== 'account'
+    || ![a.accountId, a.unit].every(v => typeof v === 'string' && /^[^\s\x00-\x1f]{1,256}$/u.test(v))
+    || a.cap !== 'provider-deny' || ![a.limit, a.used, a.reserved, a.requested].every(count)
+    || !a.requested || a.requested > a.limit - a.used - a.reserved) {
+    throw new TypeError('Account-wide free tier allowance is missing, unsafe or exhausted.');
+  }
+  return a;
+}
+
 const COST_SCOPE = 'agentic-os/provider-cost-call-scope/v1', COST_REQUEST = 'agentic-os/provider-cost-verification-request/v1';
 const COST_KEYS = 'addOnsActive,autoUpgradeEnabled,billingPlan,evidenceDigest,expiresAt,mode,overagesEnabled,paidPlanActive,provider,providerHardCapUsd,quotaExhaustion,schema,scopeDigest,status,verifiedAt';
 export async function verifyProviderCostEvidenceBeforeCall({ provider, effect, resource, request, verifyProviderCostEvidence, now = () => Date.now() } = {}) {
@@ -75,9 +90,10 @@ export async function verifyProviderCostEvidenceBeforeCall({ provider, effect, r
   const capMode = proof.mode === 'provider-hard-cap' && proof.providerHardCapUsd === 0 && ['free', 'none'].includes(proof.billingPlan) && proof.quotaExhaustion === 'not-applicable';
   const freeMode = proof.mode === 'free-fail-closed' && proof.providerHardCapUsd === null && proof.billingPlan === 'free' && proof.quotaExhaustion === 'deny';
   const localMode = proof.mode === 'non-billable' && proof.providerHardCapUsd === null && proof.billingPlan === 'none' && proof.quotaExhaustion === 'not-applicable';
-  if (Object.keys(proof).sort().join(',') !== COST_KEYS || proof.schema !== 'agentic-os/verified-effect-cost-evidence/v1' || proof.status !== 'verified-zero-cost' || !/^[a-f0-9]{64}$/u.test(proof.evidenceDigest ?? '') || !(capMode || freeMode || localMode) || ['paidPlanActive', 'addOnsActive', 'overagesEnabled', 'autoUpgradeEnabled'].some(k => proof[k] !== false)) throw new TypeError('Provider cost evidence is not verified zero cost.');
+  if (Object.keys(proof).sort().join(',') !== (proof.billingPlan === 'free' ? 'accountAllowance,' + COST_KEYS : COST_KEYS) || proof.schema !== 'agentic-os/verified-effect-cost-evidence/v1' || proof.status !== 'verified-zero-cost' || !/^[a-f0-9]{64}$/u.test(proof.evidenceDigest ?? '') || !(capMode || freeMode || localMode) || ['paidPlanActive', 'addOnsActive', 'overagesEnabled', 'autoUpgradeEnabled'].some(k => proof[k] !== false)) throw new TypeError('Provider cost evidence is not verified zero cost.');
   const verifiedAt = Date.parse(proof.verifiedAt), expiresAt = Date.parse(proof.expiresAt);
   if (!Number.isSafeInteger(after) || after < before || proof.provider !== scope.provider || proof.scopeDigest !== scopeDigest || !Number.isFinite(verifiedAt) || new Date(verifiedAt).toISOString() !== proof.verifiedAt || !Number.isFinite(expiresAt) || new Date(expiresAt).toISOString() !== proof.expiresAt || verifiedAt < before || verifiedAt > after || expiresAt <= after) throw new TypeError('Provider cost evidence does not cover this exact call.');
+  if (proof.billingPlan === 'free') assertAccountAllowance(proof.accountAllowance);
   return proof;
 }
 export async function readBoundedJsonResponse(response, maxBytes = 256 * 1024) {

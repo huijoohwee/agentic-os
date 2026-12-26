@@ -17,14 +17,21 @@ export type ProviderCostVerificationRequest = Readonly<{
   provider: string; effect: string; resource: string; requestDigest: string;
   scopeDigest: string; observedAt: string;
 }>;
+export type AccountAllowance = Readonly<{
+  accountId: string; scope: 'account'; cap: 'provider-deny'; unit: string;
+  limit: number; used: number; reserved: number; requested: number;
+}>;
 export type VerifiedZeroCostEvidence = Readonly<{
   schema: 'agentic-os/verified-effect-cost-evidence/v1'; status: 'verified-zero-cost';
   provider: string; mode: 'non-billable' | 'free-fail-closed' | 'provider-hard-cap';
-  billingPlan: 'free' | 'none'; providerHardCapUsd: 0 | null;
+  providerHardCapUsd: 0 | null;
   quotaExhaustion: 'deny' | 'not-applicable'; paidPlanActive: false;
   addOnsActive: false; overagesEnabled: false; autoUpgradeEnabled: false;
   evidenceDigest: string; scopeDigest: string; verifiedAt: string; expiresAt: string;
-}>;
+} & (
+  | { billingPlan: 'free'; accountAllowance: AccountAllowance }
+  | { billingPlan: 'none'; accountAllowance?: never }
+)>;
 export const RUN_INPUT_BYTES: 200000;
 export function validateRunInput(operation: RunOperation, input: unknown): Record<string, unknown>;
 export function dispatchRunOperation(runtime: unknown, operation: RunOperation, input: unknown,
