@@ -7,10 +7,10 @@ import { cleanupRecordExact as exact, cleanupRecordDigest as digest, cleanupReco
   createWorktreeCleanupContinuation, deriveCleanupOwnerStateDigest,
   validateWorktreeCleanupContinuation, validateWorktreeCleanupPlan, validateRetentionDispositionReceipt,
   worktreeCleanupPlanByteDigest } from './cleanup-records.mjs';
-import { EFFECT_COST_POLICY, VERIFIED_EFFECT_COST_EVIDENCE_SCHEMA, effectCostScopeDigest,
+import { EFFECT_COST_POLICY, FREE_ALLOWANCE_COST_POLICY, effectCostPolicyFor, VERIFIED_EFFECT_COST_EVIDENCE_SCHEMA, effectCostScopeDigest,
   normalizeEffectCostEvidence, validateEffectCostEvidenceVerification, validateStoredEffectCostEvidence,
   verifyEffectCostEvidence } from './authority-record.mjs';
-export { EFFECT_COST_POLICY, VERIFIED_EFFECT_COST_EVIDENCE_SCHEMA, effectCostScopeDigest,
+export { EFFECT_COST_POLICY, FREE_ALLOWANCE_COST_POLICY, VERIFIED_EFFECT_COST_EVIDENCE_SCHEMA, effectCostScopeDigest,
   validateEffectCostEvidenceVerification, verifyEffectCostEvidence } from './authority-record.mjs';
 export const EFFECT_PLAN_SCHEMA = 'agentic-os/effect-plan/v4';
 export const AUTHENTICATED_TRANSITION_SCHEMA =
@@ -73,7 +73,7 @@ export function createEffectPlan(input) {
   const source = snapshot(input);
   exact(source, PLAN_KEYS, 'effect plan input', false);
   if (source.schema !== undefined && source.schema !== EFFECT_PLAN_SCHEMA
-    || source.costPolicy !== undefined && canonicalJson(source.costPolicy) !== canonicalJson(EFFECT_COST_POLICY)) fail('effect plan schema or zero-cost policy is invalid');
+    || source.costPolicy !== undefined && canonicalJson(source.costPolicy) !== canonicalJson(effectCostPolicyFor(source.costEvidence))) fail('effect plan schema or zero-cost policy is invalid');
   const allowedEffects = strings(source.allowedEffects, 'allowedEffects', { nonempty: true });
   const forbiddenEffects = strings(source.forbiddenEffects, 'forbiddenEffects');
   if (allowedEffects.some((entry) => forbiddenEffects.includes(entry))) fail('allowedEffects and forbiddenEffects must be disjoint');
@@ -89,7 +89,7 @@ export function createEffectPlan(input) {
   };
   if (!EFFECT.test(payload.effectClass)) fail('effectClass must be a canonical effect name');
   payload.costEvidence = normalizeEffectCostEvidence(source.costEvidence, effectCostScopeDigest(payload));
-  payload.costPolicy = EFFECT_COST_POLICY;
+  payload.costPolicy = effectCostPolicyFor(payload.costEvidence);
   const planDigest = governanceDigest(payload);
   if (source.planDigest !== undefined && digest(source.planDigest, 'planDigest') !== planDigest) fail('planDigest does not match effect plan');
   return freeze({ ...payload, planDigest });

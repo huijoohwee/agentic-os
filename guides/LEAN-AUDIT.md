@@ -31,8 +31,8 @@ The always-load contract is [SYSTEM-PROMPT-RUNTIME](./SYSTEM-PROMPT-RUNTIME.md).
   limits; re-scope and refresh evidence when inputs or heads drift.
 - Load only the owner sources, code, checks, and receipts that answer the audit question. Keep
   optional analysis on demand.
-- Respect the hard USD 0 budget. Use FOSS and existing local capabilities; do not use paid plans,
-  add-ons, or overages. Block an external effect if a verified hard $0 cap is unavailable.
+- Respect the USD 0 budget. Use FOSS and existing local capabilities; do not use paid plans,
+  add-ons, or overages. Block an external effect without the cost proof in [COSTS](COSTS.md#free-allowance).
 - For a wait, record the blocker and recheck condition. Do not estimate an external wait.
 
 ## Compare and decide

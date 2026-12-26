@@ -15,7 +15,7 @@ import {
 } from '../src/completion.mjs';
 import { createCostVerifiedTransitionReceipt as createAuthenticatedTransitionOperationReceipt,
   createTestEffectPlan as createEffectPlan, verifyTestEffectCost } from './lib/effect-cost-fixtures.mjs';
-import { createEffectPlan as createRawEffectPlan } from '../src/completion.mjs';
+import { createEffectPlan as createRawEffectPlan, verifyEffectCostEvidence } from '../src/completion.mjs';
 
 const hash = (character) => character.repeat(64);
 const NOW = Date.parse('2026-09-02T00:40:00.000Z');
@@ -257,4 +257,29 @@ test('mixed no-deploy dispositions bind exact excluded paths to committed eviden
   const unsupportedBody = { ...setBody, dispositions: [unsupported] };
   assert.throws(() => validateDeliveryDispositionSet({ ...unsupportedBody, receiptDigest: governanceDigest(unsupportedBody) }, expected),
     error => error.reason === 'blocked-delivery-disposition-disposition-scope');
+});
+
+test('a metered plan carries its own cost policy and accepts newer usage inside the margin', async () => {
+  const base = plan(), { accountAllowance, ...old } = base.costEvidence;
+  const meter = (unit, used, extra = {}) => ({ scope: 'account', accountId: 'a'.repeat(32), cap: 'owner-margin', unit, limit: 100, used,
+    reserved: 0, requested: 1, ...extra });
+  const evidence = { ...old, mode: 'free-allowance', billingPlan: 'metered', providerHardCapUsd: null, quotaExhaustion: 'bill', overagesEnabled: true,
+    freeAllowances: [meter('a', 10), meter('b', 20)], verifiedAt: '2026-09-02T00:00:00.000Z', expiresAt: '2026-09-02T01:00:00.000Z' };
+  const { costPolicy, planDigest, ...source } = base;
+  const bound = createRawEffectPlan({ ...source, costEvidence: evidence });
+  assert.deepEqual(bound.costPolicy, { ...EFFECT_COST_POLICY, schema: 'agentic-os/effect-cost-policy/v3',
+    billableUsageRequiresProviderHardCap: false, providerHardCapUsd: null, freeAllowanceMaxSharePercent: 50 });
+  assert.deepEqual(validateEffectPlanBytes(encodeEffectPlan(bound)), bound);
+  assert.throws(() => createRawEffectPlan({ ...source, costEvidence: evidence, costPolicy: EFFECT_COST_POLICY }), /policy is invalid/u);
+
+  const request = { observedAt: '2026-09-02T00:00:00.000Z', expiresAt: '2026-09-02T00:50:00.000Z' }, at = Date.parse('2026-09-02T00:30:00.000Z');
+  const { schema, evidenceRef, ...common } = bound.costEvidence;
+  const verify = patch => verifyEffectCostEvidence(bound, request, { now: () => at, verifyCostEvidence: () => ({ ...common,
+    schema: 'agentic-os/verified-effect-cost-evidence/v1', status: 'verified-zero-cost', verifiedAt: new Date(at).toISOString(), ...patch }) });
+  await verify({});
+  await verify({ freeAllowances: [meter('b', 22, { reserved: 3 }), meter('a', 49)] });
+  for (const freeAllowances of [[meter('a', 50), meter('b', 20)], [meter('a', 10)], [meter('a', 10), meter('c', 20)],
+    [meter('a', 10, { limit: 1000 }), meter('b', 20)], [meter('a', 10, { requested: 2 }), meter('b', 20)],
+    ['a', 'b'].map(unit => meter(unit, 10, { accountId: 'b'.repeat(32) }))]) await assert.rejects(verify({ freeAllowances }));
+  await assert.rejects(verify({ evidenceDigest: hash(bound.costEvidence.evidenceDigest[0] === '0' ? '1' : '0') }));
 });

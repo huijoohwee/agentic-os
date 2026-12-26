@@ -63,8 +63,22 @@ export function assertAccountAllowance(value) {
   return a;
 }
 
+// A metered plan bills past its allowance, so each account meter, used by this effect or not, stays within half of it for an hour at most.
+export function assertFreeAllowances(value) {
+  const list = canonicalizeJson(value, 'free allowances');
+  if (!Array.isArray(list) || !list.length || list.length > 16 || new Set(list.map(a => a?.unit)).size !== list.length || new Set(list.map(a => a?.accountId)).size !== 1
+    || list.some(a => a?.cap !== 'owner-margin' || !/^[a-z0-9][a-z0-9/._-]*$/u.test(a.unit) || !Number.isSafeInteger(a.limit) || a.limit < 2 || !Number.isSafeInteger(a.requested) || a.requested < 0)) throw new TypeError('Free allowances must list each meter of one account with an owner margin.');
+  for (const a of list) assertAccountAllowance({ ...a, cap: 'provider-deny', limit: Math.floor(a.limit / 2) + (a.requested ? 0 : 1), requested: a.requested || 1 });
+  return list;
+}
 const COST_SCOPE = 'agentic-os/provider-cost-call-scope/v1', COST_REQUEST = 'agentic-os/provider-cost-verification-request/v1';
 const COST_KEYS = 'addOnsActive,autoUpgradeEnabled,billingPlan,evidenceDigest,expiresAt,mode,overagesEnabled,paidPlanActive,provider,providerHardCapUsd,quotaExhaustion,schema,scopeDigest,status,verifiedAt';
+export const costEvidenceKeys = (plan, keys) => [...keys, ...(plan === 'free' ? ['accountAllowance'] : plan === 'metered' ? ['freeAllowances'] : [])];
+export function assertEvidenceAllowances({ billingPlan, verifiedAt, expiresAt, accountAllowance, freeAllowances }) {
+  if (billingPlan === 'free') return { accountAllowance: assertAccountAllowance(accountAllowance) };
+  if (billingPlan === 'metered' && !(Date.parse(expiresAt) - Date.parse(verifiedAt) <= 3_600_000)) throw new TypeError('Free allowance evidence must expire within an hour.');
+  return billingPlan === 'metered' ? { freeAllowances: assertFreeAllowances(freeAllowances) } : {};
+}
 export async function verifyProviderCostEvidenceBeforeCall({ provider, effect, resource, request, verifyProviderCostEvidence, now = () => Date.now() } = {}) {
   if ([provider, effect, resource].some(v => typeof v !== 'string' || !v.trim() || v.length > 4096) || !/^[a-z][a-z0-9-]{0,127}$/u.test(effect.trim()) || typeof verifyProviderCostEvidence !== 'function') throw new TypeError('A trusted provider cost evidence verifier is required.');
   const scope = { provider: provider.trim(), effect: effect.trim(), resource: resource.trim(), requestDigest: await sha256JsonDigest(request) };
@@ -73,11 +87,12 @@ export async function verifyProviderCostEvidenceBeforeCall({ provider, effect, r
   const proof = normalizeJson(await verifyProviderCostEvidence(Object.freeze({ schema: COST_REQUEST, ...scope, scopeDigest, observedAt: new Date(before).toISOString() })), 'provider cost evidence'), after = now();
   const capMode = proof.mode === 'provider-hard-cap' && proof.providerHardCapUsd === 0 && ['free', 'none'].includes(proof.billingPlan) && proof.quotaExhaustion === 'not-applicable';
   const freeMode = proof.mode === 'free-fail-closed' && proof.providerHardCapUsd === null && proof.billingPlan === 'free' && proof.quotaExhaustion === 'deny';
+  const allowanceMode = proof.mode === 'free-allowance' && proof.providerHardCapUsd === null && proof.billingPlan === 'metered' && proof.quotaExhaustion === 'bill';
   const localMode = proof.mode === 'non-billable' && proof.providerHardCapUsd === null && proof.billingPlan === 'none' && proof.quotaExhaustion === 'not-applicable';
-  if (Object.keys(proof).sort().join(',') !== (proof.billingPlan === 'free' ? 'accountAllowance,' + COST_KEYS : COST_KEYS) || proof.schema !== 'agentic-os/verified-effect-cost-evidence/v1' || proof.status !== 'verified-zero-cost' || !/^[a-f0-9]{64}$/u.test(proof.evidenceDigest ?? '') || !(capMode || freeMode || localMode) || ['paidPlanActive', 'addOnsActive', 'overagesEnabled', 'autoUpgradeEnabled'].some(k => proof[k] !== false)) throw new TypeError('Provider cost evidence is not verified zero cost.');
+  if (Object.keys(proof).sort().join(',') !== costEvidenceKeys(proof.billingPlan, COST_KEYS.split(',')).sort().join(',') || proof.schema !== 'agentic-os/verified-effect-cost-evidence/v1' || proof.status !== 'verified-zero-cost' || !/^[a-f0-9]{64}$/u.test(proof.evidenceDigest ?? '') || !(capMode || freeMode || allowanceMode || localMode) || proof.overagesEnabled !== allowanceMode || ['paidPlanActive', 'addOnsActive', 'autoUpgradeEnabled'].some(k => proof[k] !== false)) throw new TypeError('Provider cost evidence is not verified zero cost.');
   const verifiedAt = Date.parse(proof.verifiedAt), expiresAt = Date.parse(proof.expiresAt);
   if (!Number.isSafeInteger(after) || after < before || proof.provider !== scope.provider || proof.scopeDigest !== scopeDigest || !Number.isFinite(verifiedAt) || new Date(verifiedAt).toISOString() !== proof.verifiedAt || !Number.isFinite(expiresAt) || new Date(expiresAt).toISOString() !== proof.expiresAt || verifiedAt < before || verifiedAt > after || expiresAt <= after) throw new TypeError('Provider cost evidence does not cover this exact call.');
-  if (proof.billingPlan === 'free') assertAccountAllowance(proof.accountAllowance);
+  assertEvidenceAllowances(proof);
   return proof;
 }
 export async function readBoundedJsonResponse(response, maxBytes = 256 * 1024) {

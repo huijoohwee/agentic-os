@@ -1,6 +1,6 @@
 SSOT=guides/SYSTEM-PROMPT-RUNTIME.md.
-$0; FOSS; no paid/add-ons/overages; deny quota
-Provider hard cap $0; quota≠proof; unknown cost/headroom blocks.
+$0 spend; FOSS; no paid/add-ons/overages
+Cap $0/quota deny or ≤50% free allowance; unknown cost/headroom blocks
 Mobile browser+edge/device/local/offline MVP
 D=docs/RUN START+ADLC/canonical START→registered lane
 Universal/neutral/agnostic/interoperability/headless/modular/multi-device; MCP/WebMCP+/@#

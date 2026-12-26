@@ -50,7 +50,7 @@ export const BUDGET = Object.freeze({
   binModules: 117,
   binLines: 26512, // 2026-12-18: +51 existing END/abandonment lines for explicitly closed reviews; no modules or dependencies added.
   runtimeModules: 98,
-  runtimeLines: 23389,
+  runtimeLines: 23404, // 2026-12-26 user-authorized FREE-ALLOWANCE: +15 lines in the existing cost owner accept a metered plan inside half its free allowance; no module or dependency.
 });
 
 /** Suffix families whose presence means the state table is being bypassed. */

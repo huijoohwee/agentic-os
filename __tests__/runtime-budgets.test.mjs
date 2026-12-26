@@ -59,7 +59,7 @@ test('this repository is inside its own documentation budget', (t) => {
   const root = fileURLToPath(new URL('..', import.meta.url));
   const { found, total } = docViolations();
   assert.deepEqual(found, [], `doc budget violations: ${JSON.stringify(found, null, 2)}`);
-  assert.equal(total, 34957, 'update this exact cost to expose every always-load byte delta');
+  assert.equal(total, 34977, 'update this exact cost to expose every always-load byte delta');
   assert.ok(total <= DOC_BUDGET.alwaysLoadBytes);
   assert.equal(alwaysLoadFiles(root).includes(join(root, 'guides/AUTONOMOUS-GOAL-PURSUIT.md')), false);
   const fixture = mkdtempSync(join(tmpdir(), 'agentic-os-lazy-load-'));
@@ -178,7 +178,7 @@ test('the portable runtime system prompt is exact and within its native byte con
   assert.equal(bytes.includes(0x0d), false);
   assert.equal(bytes.at(-1), 0x0a);
   assert.equal(createHash('sha256').update(bytes).digest('hex'),
-    '8902f507356b9cc99283be9501ede626c02258022f2d3a126a7ecdc671b20fea');
+    '1fbc57cf5a82638b6c21c16e57a567f8ba59a71fd955f1fcb1e2856fa28c0842');
 });
 
 test('ADLC binds lean time-to-production, budgets, and diff-only integration at every runtime boundary', () => {
@@ -186,8 +186,8 @@ test('ADLC binds lean time-to-production, budgets, and diff-only integration at 
   const compact = (path) => readFileSync(join(root, path), 'utf8').replace(/\s+/gu, ' ').trim();
   const requirements = new Map([
     ['docs/adlc-runtime-rules.md', [
-      'USD 0 per effect and budget. Verify FOSS licenses. No paid plans, upgrades, add-ons or overages.',
-      'Verify a hard $0 cap or deny at quota with current provider proof. Allowances, snapshots and alerts fail.',
+      'Spend USD 0 per effect and budget. Verify FOSS licenses. No paid plans, upgrades, add-ons or overages.',
+      'Prove a hard $0 cap, deny at quota, or [free allowance](../guides/COSTS.md#free-allowance): every account meter ≤50%.',
       'Unknown cost or headroom blocks. Record actual cost or null per effect.',
       '[START](START-WORKFLOW.md) from canonical. Edit disjoint reserved paths only in the lane.',
       'Bind a Mission for material or coordinated work. Routine work stays standalone.',
@@ -220,6 +220,7 @@ test('ADLC binds lean time-to-production, budgets, and diff-only integration at 
       'An effect plan binds the provider, billing mode, evidence digest, exact effect scope and evidence expiry.',
       'Its trusted provider adapter must verify that evidence immediately before effect authority runs and return a current zero-cost verification receipt that covers the complete authorization window.',
       'A below-quota usage view, budget alert, or owner-entered claim is not that receipt.',
+      'Used, reserved and requested amounts together stay at or below **50%** of each limit.',
     ]],
     ['docs/START-WORKFLOW.md', [
       'npm run lane -- <scope> --write=<paths> [--plan=<PRD-path>]',
@@ -249,9 +250,8 @@ test('ADLC binds lean time-to-production, budgets, and diff-only integration at 
     ]],
     ['guides/SYSTEM-PROMPT-RUNTIME.md', [
       'SSOT=guides/SYSTEM-PROMPT-RUNTIME.md.',
-      '$0; FOSS; no paid/add-ons/overages; deny quota',
-      'Provider hard cap $0;',
-      'quota≠proof; unknown cost/headroom blocks.',
+      '$0 spend; FOSS; no paid/add-ons/overages',
+      'Cap $0/quota deny or ≤50% free allowance; unknown cost/headroom blocks',
       'No guesses/detours/duplicate checks',
       'fix owner; reuse/remove; contract-only shims.',
       'Sprint: ETA+time/byte/module caps;',

@@ -37,6 +37,7 @@ test('every roadmap feature joins one owner cost scope without duplicate attribu
   assert.equal(index.incrementalPaidSpendCapUsd, 0);
   const storageScope = index.scopes.find(scope => scope.id === 'graph-storage-sync');
   assert.match(storageScope.nextAction, /provider-enforced hard \$0 cap/u);
+  assert.match(storageScope.nextAction, /free-allowance rule in guides\/COSTS\.md/u);
   assert.match(storageScope.nextAction, /free quota or below-quota snapshots alone are insufficient/u);
   assert.ok(index.scopes.length > 0 && index.scopes.length <= 256);
   for (const ref of [index.guideline, index.financialContract]) {

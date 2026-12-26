@@ -28,7 +28,7 @@ Defer lower-value always-load text.
 | CLI modules in `bin/` | 117 | `bin/agentic-os-module-budget.mjs` |
 | Authored lines in `bin/` | 26,512 | `bin/agentic-os-module-budget.mjs` |
 | Runtime modules in `runtime/` | 98 | `bin/agentic-os-module-budget.mjs` |
-| Authored lines in `runtime/` | 23,389 | `bin/agentic-os-module-budget.mjs` |
+| Authored lines in `runtime/` | 23,404 | `bin/agentic-os-module-budget.mjs` |
 | Lines in one module | 450 | `bin/agentic-os-module-budget.mjs` |
 
 A per-scenario quadruple of contract, controller, adapter, and evidence module multiplies linearly per scenario.

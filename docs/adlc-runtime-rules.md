@@ -36,8 +36,8 @@ lifecycle_status: active
 
 ## Limits
 
-- USD 0 per effect and budget. Verify FOSS licenses. No paid plans, upgrades, add-ons or overages.
-- Verify a hard $0 cap or deny at quota with current provider proof. Allowances, snapshots and alerts fail.
+- Spend USD 0 per effect and budget. Verify FOSS licenses. No paid plans, upgrades, add-ons or overages.
+- Prove a hard $0 cap, deny at quota, or [free allowance](../guides/COSTS.md#free-allowance): every account meter ≤50%.
 - Unknown cost or headroom blocks. Record actual cost or null per effect.
 - Prompt ≤1,000 UTF-8 bytes, LF. Code points secondary, tokens advisory.
 - Declare always-load byte changes. Replace, defer or reject.

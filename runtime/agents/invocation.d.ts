@@ -21,16 +21,16 @@ export type AccountAllowance = Readonly<{
   accountId: string; scope: 'account'; cap: 'provider-deny'; unit: string;
   limit: number; used: number; reserved: number; requested: number;
 }>;
+/** A meter that bills past `limit`. Used, reserved and requested amounts together stay at or below half of it. */
+export type FreeAllowance = Readonly<Omit<AccountAllowance, 'cap'> & { cap: 'owner-margin' }>;
 export type VerifiedZeroCostEvidence = Readonly<{
   schema: 'agentic-os/verified-effect-cost-evidence/v1'; status: 'verified-zero-cost';
-  provider: string; mode: 'non-billable' | 'free-fail-closed' | 'provider-hard-cap';
-  providerHardCapUsd: 0 | null;
-  quotaExhaustion: 'deny' | 'not-applicable'; paidPlanActive: false;
-  addOnsActive: false; overagesEnabled: false; autoUpgradeEnabled: false;
+  provider: string; providerHardCapUsd: 0 | null; paidPlanActive: false; addOnsActive: false; autoUpgradeEnabled: false;
   evidenceDigest: string; scopeDigest: string; verifiedAt: string; expiresAt: string;
 } & (
-  | { billingPlan: 'free'; accountAllowance: AccountAllowance }
-  | { billingPlan: 'none'; accountAllowance?: never }
+  | { mode: 'free-fail-closed' | 'provider-hard-cap'; billingPlan: 'free'; quotaExhaustion: 'deny' | 'not-applicable'; overagesEnabled: false; accountAllowance: AccountAllowance; freeAllowances?: never }
+  | { mode: 'free-allowance'; billingPlan: 'metered'; quotaExhaustion: 'bill'; overagesEnabled: true; freeAllowances: readonly FreeAllowance[]; accountAllowance?: never }
+  | { mode: 'non-billable' | 'provider-hard-cap'; billingPlan: 'none'; quotaExhaustion: 'not-applicable'; overagesEnabled: false; accountAllowance?: never; freeAllowances?: never }
 )>;
 export const RUN_INPUT_BYTES: 200000;
 export function validateRunInput(operation: RunOperation, input: unknown): Record<string, unknown>;

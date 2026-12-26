@@ -1,8 +1,8 @@
 ---
 title: "Reference Implementation — Portfolio Cost Index"
 doc_type: "Cost Index"
-version: "1.1.3"
-date: "2026-10-26"
+version: "1.2.0"
+date: "2026-12-26"
 lang: "en-US"
 owner: "agentic-os"
 load_policy: "on-demand"
@@ -40,24 +40,40 @@ its authoring ledger records source reads and checks but leaves active minutes, 
 unmetered. The OS workflow adapter can carry resource observations, including explicit nulls; its
 presence is not an actual-cost receipt. The storage TCO source compares optional paid variants; they
 are outside this index's zero incremental paid-spend constraint. A free path is admissible only
-when it has no billable usage, the provider enforces a hard USD 0 spend cap, or a complete race-safe
-free-quota allocation reserves each effect within included limits.
-A free allowance or below-quota usage snapshot alone does not prove zero cost. The gate must use
-exact current terms, reserve before
-the call and deny at an owner allocation that accounts for every consumer sharing the provider
-allowance. A usage snapshot, alert, per-bucket reading or isolated owner's ledger is not account-wide
-enforcement. Unknown consumers or total usage make headroom unknown and block the effect. Never
+when it has no billable usage, the provider enforces a hard USD 0 spend cap or denies use at the
+quota, or the account stays within the [free allowance](#free-allowance) of a metered plan.
+A free allowance or below-quota usage snapshot alone does not prove zero cost. Never
 label quota compliance as a provider spend cap. No row proves a payment, global R2 headroom or a
 complete financial model.
+
+### Free allowance
+
+A metered plan has no fixed fee and bills only past a free allowance, such as Cloudflare R2. It is
+allowed while spend stays at USD 0. The provider would bill rather than stop, so the owner keeps a
+margin instead:
+
+- List every meter of the plan, with the provider's current limit and the whole account's usage.
+  The code cannot know the meters of a plan, so the trusted adapter answers for a complete list.
+- Used, reserved and requested amounts together stay at or below **50%** of each limit.
+- Usage is measured, not estimated. The evidence expires within an hour, so an effect plan and its
+  authorization window must end within an hour of the measurement.
+- Verification measures again. Usage may have moved; the meters, limits, requested amounts and
+  `evidenceDigest` may not. Compute that digest from the plan's terms, not from its usage.
+- The evidence states that the plan can bill: `mode: free-allowance`, `billingPlan: metered`,
+  `quotaExhaustion: bill` and `overagesEnabled: true`. Its effect plan carries cost policy v3.
+- Plans with a fixed fee, paid add-ons, trials and automatic upgrades stay blocked.
+
+A per-bucket or per-application reading, an alert or an old snapshot does not show account usage.
+Unknown usage on any meter blocks the effect. The margin lowers the risk of a bill. It is not a cap:
+other workloads on the account can still use the rest of the allowance after the check.
 
 This rule applies to storage, compute, telemetry, CI and deployment effects across every repository
 and worktree. Cloudflare R2's current Standard Free allowance is 10 GB-month of storage, 1 million
 Class A operations and 10 million Class B operations per month; Infrequent Access is excluded and
 has retrieval fees. Storage uses the average of daily peak usage over a 30-day period, with billing
 units rounded up. Check the provider's [current R2 terms](https://developers.cloudflare.com/r2/pricing/)
-before an effect. Apply these limits to total account usage across all covered buckets and callers,
-not one bucket or application. An owner-scoped guard proves only its reserved share; unaccounted
-account consumers block the effect. See also Cloudflare's [usage-based billing](https://developers.cloudflare.com/billing/understand/usage-based-billing/).
+before an effect. Apply half of these limits to total account usage across all buckets and callers,
+not one bucket or application. See also Cloudflare's [usage-based billing](https://developers.cloudflare.com/billing/understand/usage-based-billing/).
 
 For scale, 108.8 MB held in Standard for 30 days is about 0.11 GB-month, within the 10 GB-month
 storage allowance; storage alone adds no charge at that usage. Confirm total account storage and
@@ -85,16 +101,14 @@ records to this public catalog.
 
 The paid-spend ceiling is **USD 0 incremental** under the [ADLC policy][adlc]. It is a constraint,
 not an observed expense. Track free-quota limit, usage, reset and allocated headroom by owner and
-period. A provider hard USD 0 cap or a complete race-safe free-quota allocation can guard an effect;
-the latter must reserve before each call, deny on exhaustion and include all account consumers.
-Unknown cost, consumer coverage or headroom blocks; stop, reduce scope or use a nonbillable
+period. A provider hard USD 0 cap, denial at the quota or the [free allowance](#free-allowance) rule
+can guard an effect; the last two include all account consumers. Unknown cost, consumer coverage or headroom blocks; stop, reduce scope or use a nonbillable
 local/offline fallback. Budget reporting never authorizes a paid plan, add-on or overage.
 
 An effect plan binds the provider, billing mode, evidence digest, exact effect scope and evidence
 expiry. Its trusted provider adapter must verify that evidence immediately before effect authority
 runs and return a current zero-cost verification receipt that covers the complete authorization
-window. For free quota, that receipt binds current terms, the complete owner allocation and a
-pre-call reservation slot.
+window. For free quota or a free allowance, that receipt binds current terms and account-wide usage.
 A below-quota usage view, budget alert, or owner-entered claim is not that receipt.
 
 Built-in runtime model, skill-proposal and remote MCP calls use this rule per provider request: the
