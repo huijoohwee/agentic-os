@@ -47,6 +47,16 @@ test('Git trees distinguish unshipped changes, shipped changes and missing objec
   const removed = commit();
   assert.deepEqual(changedOwnerInputs(root, runtime, removed), ['runtime/main.mjs']);
   assert.equal(changedOwnerInputs(root, 'f'.repeat(40), removed), null);
+  put('runtime/plan.md', 'one');
+  const shipped = commit();
+  put('.gitattributes', 'runtime/plan.md export-ignore\n');
+  const excluded = commit();
+  assert.deepEqual(changedOwnerInputs(root, shipped, excluded), ['.gitattributes']);
+  put('runtime/plan.md', 'two');
+  const edited = commit();
+  assert.deepEqual(changedOwnerInputs(root, excluded, edited), []);
+  put('.gitattributes', '');
+  assert.deepEqual(changedOwnerInputs(root, excluded, commit()), ['.gitattributes', 'runtime/plan.md']);
   const calls = [];
   const decisions = selectChangedConsumers(['one', 'two', 'current', 'unknown'], root, notes, (operation, value) => {
     calls.push([operation, value]);

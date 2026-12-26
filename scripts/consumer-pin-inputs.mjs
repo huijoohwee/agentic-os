@@ -47,8 +47,9 @@ export function changedOwnerInputs(root, prior, target) {
     const names = [prior, target].flatMap(revision => git(root, ['ls-tree', '--name-only', revision]).split('\n'));
     const paths = ownerInputPaths(manifest, names);
     if (!paths) return null;
-    const changed = git(root, ['diff', '--no-renames', '--name-only', '-z', prior, target, '--',
-      ...paths.map(path => ':(literal)' + path)]);
+    // Consumers install the Git archive, so export-ignored files never reach them.
+    const changed = git(root, ['--attr-source=' + target, 'diff', '--no-renames', '--name-only', '-z', prior, target, '--',
+      ...paths.map(path => ':(literal)' + path), ':(exclude,attr:export-ignore)']);
     return changed ? changed.split('\0').filter(Boolean) : [];
   } catch {
     // Missing objects or an unsupported source layout require full preparation.
