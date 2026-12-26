@@ -11,10 +11,8 @@ Definitions, model selection, guardrails, skill proposals, deferred tool discove
 function execution and sandbox contracts retain their injected execution owners.
 Imports perform no provider calls, container starts or background work.
 
-The original eight owner test files now live in OS and are available through
-`agentic-os/tests/agents/<test-name>`. Their 55 tests passed at the source revision
-and after relocation. Consumer test entry points can forward to these explicit
-subpaths after pinning the protected package; they need no duplicate test bodies.
+The original owner test files now live in OS, run only in OS and are not consumer entry points.
+Consumers test their own integration and need no forwarding entry points.
 
 New skill proposals identify the OS package subpath as their implementation owner.
 Existing proposal identities and stored historical provenance require their current

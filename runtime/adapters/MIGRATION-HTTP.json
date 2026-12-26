@@ -138,7 +138,7 @@
       "sourceBlob": "52301ad773b924dca7c9384ab80aa9d63eb2c224",
       "sourceSha256": "e0ef61d497eca25544dd3534a58e0f26d1d2beb59204c57222fab7d47e620c7c",
       "destination": "runtime/adapters/live-agent-provider-proof.js",
-      "sha256": "94b747297496df01b82b06a8dd7b2eb7d334342cef91e18a4225ddcebddfa764"
+      "sha256": "dcbe4cfc6d51828bf2096f77dda2601969531a9482710f561e603a3e0125d35a"
     },
     {
       "source": "src/fail-soft-fan-out.js",
