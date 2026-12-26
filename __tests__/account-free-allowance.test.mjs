@@ -1,7 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { assertAccountAllowance, verifyProviderCostEvidenceBeforeCall } from '../runtime/json-contract.mjs';
-import { assertCloudflareFreeAccount } from '../runtime/adapters/cloudflare-config.js';
 import { normalizeEffectCostEvidence, validateEffectCostEvidenceVerification } from '../src/authority-record.mjs';
 
 const accountId = 'a'.repeat(32);
@@ -31,16 +30,4 @@ test('free calls and planned effects require account headroom including other re
     assert.throws(() => validateEffectCostEvidenceVerification({ ...proof, accountAllowance }));
     await assert.rejects(call({ ...proof, accountAllowance }));
   }
-});
-
-test('a paid sibling product blocks even with zero current charges', () => {
-  const free = { state: 'Provisioned', price: 0, rate_plan: { id: 'free', public_name: 'Workers Free' } };
-  const input = { accountId, allowance, subscriptions: [free] };
-  assertCloudflareFreeAccount(input);
-  for (const other of [null, {}, { ...free, state: 'Trial' }, { ...free, price: 1 },
-    { ...free, state: 'Paid', rate_plan: { id: 'r2', public_name: 'R2 Paid' } }]) {
-    assert.throws(() => assertCloudflareFreeAccount({ ...input, subscriptions: [free, other] }));
-  }
-  assert.throws(() => assertCloudflareFreeAccount({ ...input, accountId: 'b'.repeat(32) }));
-  assert.throws(() => assertCloudflareFreeAccount({ ...input, resultInfo: { page: 1, total_count: 2 } }));
 });

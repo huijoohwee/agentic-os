@@ -1,5 +1,3 @@
-import { assertAccountAllowance } from '../json-contract.mjs';
-
 /** Native headless configuration; deployment identity stays with the consumer. */
 export function createCloudflareAgentConfig({ name, main, authSessionNamespace, canvasRoomNamespace } = {}) {
   if (typeof name !== 'string' || !/^[a-z0-9][a-z0-9-]{0,62}$/.test(name)
@@ -30,26 +28,4 @@ export function createCloudflareAgentConfig({ name, main, authSessionNamespace, 
     vars: { AGENT_TOOLKIT_TELEMETRY_ENABLED: 'true' },
     secrets: { required: ['AGENT_API_JWT_SECRET', 'AGENT_REVIEW_JWT_SECRET'] },
   };
-}
-
-// The caller authenticates the account snapshot and fetches the live subscription
-// inventory. Usage models describe scripts and cannot establish billing status.
-export function assertCloudflareFreeAccount({ accountId, subscriptions, allowance, resultInfo }) {
-  const checked = assertAccountAllowance(allowance);
-  if (checked.accountId !== accountId || !/^[0-9a-f]{32}$/.test(accountId)
-    || !Array.isArray(subscriptions) || subscriptions.length === 0 || (resultInfo != null &&
-      (resultInfo.total_count !== subscriptions.length || resultInfo.page !== 1
-        || resultInfo.total_pages > 1 || resultInfo.cursors?.after))) {
-    throw new Error('Incomplete Cloudflare account inventory or account mismatch');
-  }
-  for (const sub of subscriptions) {
-    // Reject paid products even at zero current spend, trials and unknown plans.
-    const name = sub?.rate_plan?.public_name;
-    if (sub?.state !== 'Provisioned' || sub.price !== 0
-      || !['Workers Free', 'Free Plan', 'Free Website'].includes(name)
-      || !sub.rate_plan.id || sub.rate_plan.is_contract === true) {
-      throw new Error('Cloudflare account has a paid or unverified subscription');
-    }
-  }
-  return checked;
 }
