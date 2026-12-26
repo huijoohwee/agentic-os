@@ -87,6 +87,7 @@ jobs:
     outputs:
       base: ${{ steps.project.outputs.base }}
       patch: ${{ steps.project.outputs.patch }}
+      base-revision: ${{ steps.project.outputs.baseRevision }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -148,6 +149,7 @@ jobs:
           REVISION: ${{ needs.fleet.outputs.revision }}
           AOS_SHEETS_PATCH: ${{ matrix.repository == 'agentic-sheets' && needs.sheets-projection.outputs.patch || '' }}
           AOS_SHEETS_PATCH_BASE: ${{ matrix.repository == 'agentic-sheets' && needs.sheets-projection.outputs.base || '' }}
+          AOS_SHEETS_BASE_REVISION: ${{ matrix.repository == 'agentic-sheets' && needs.sheets-projection.outputs.base-revision || '' }}
         run: node ../owner/scripts/publish-consumer-pin.mjs prepare "$CONSUMER" "$REVISION"
       - name: Mint one repository-scoped installation token
         if: steps.candidate.outputs.changed == 'true'

@@ -2,6 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { gunzipSync, gzipSync } from 'node:zlib';
 
 const snapshotPath = 'sheets/invocation-catalog.json';
 const projectionPath = '.agentic-os/owner-projections.json';
@@ -9,7 +10,7 @@ const projectionPath = '.agentic-os/owner-projections.json';
 const designOutputs = [
   ...['toolbar', 'floating-panel', 'panel-section', 'collection-layout', 'skills-commands'].map(name => `${name}.css.gz`),
   'floating-panel.js', 'panel-section.js', 'collection-layout.js', 'skills-commands.js', 'toolbar-icons.js', 'icons.json',
-  'app.mjs', 'app.mjs.gz',
+  'app.mjs', 'app.mjs.gz', 'browser-data-view.css', 'browser-data-view.css.gz',
 ].map(name => `sheets/dist/${name}`);
 const paths = new Set([
   ...designOutputs,
@@ -20,6 +21,8 @@ const paths = new Set([
   'sheets/dist/sw.js',
 ]);
 const maxPatchBytes = 96_000;
+const baseViews = 'design/base-views';
+const baseNames = ['browser-data-view.js', 'browser-data-view.css'];
 
 const run = (cwd, executable, args, input) => execFileSync(executable, args, {
   cwd, timeout: 120_000, maxBuffer: 4 * 1024 * 1024, input,
@@ -27,6 +30,37 @@ const run = (cwd, executable, args, input) => execFileSync(executable, args, {
 const git = (root, args, input) => run(root, 'git', args, input);
 const gitPaths = (bytes) => bytes.toString().split('\0').filter(Boolean);
 const readJson = (root, file) => JSON.parse(readFileSync(join(root, file), 'utf8'));
+
+// The Sheets build requires its Base bundle to embed the profiles it uses itself. The bundle is too
+// large for the patch, so both jobs write it from one Base commit that `base` has checked.
+export function refreshBaseViews(root, plan, { design, readOwnerBlob, base }) {
+  const embedded = Buffer.concat([readFileSync(join(root, 'design/shared-ui-profile.css')),
+    readOwnerBlob('agentic-design-system', design, 'site/vendor/base-profile.css')]);
+  const embeds = css => css.subarray(0, embedded.length).equals(embedded);
+  if (embeds(gunzipSync(readFileSync(join(root, baseViews, 'browser-data-view.css.gz'))))) return { ready: true };
+  const revision = base();
+  if (!revision) return { ready: false };
+  const pin = readJson(root, `${baseViews}/pin.json`);
+  const bundle = baseNames.map(name => [name, readOwnerBlob('agentic-base', revision, pin.source + name)]);
+  if (!embeds(bundle[1][1])) return { ready: false };
+  const write = (file, bytes) => {
+    writeFileSync(join(root, file), bytes);
+    if (!plan.files.includes(file)) plan.files.push(file);
+  };
+  for (const [name, raw] of bundle) {
+    const packed = Buffer.from(gzipSync(raw, { level: 9 }));
+    packed[9] = 255; // The Sheets build fixes the gzip OS byte so every platform writes the same file.
+    pin.files[name] = createHash('sha256').update(raw).digest('hex');
+    write(`${baseViews}/${name}.gz`, packed);
+    if (name.endsWith('.js')) {
+      write(`sheets/dist/${name}`, raw);
+      write(`sheets/dist/${name}.gz`, packed);
+    }
+  }
+  pin.revision = revision;
+  write(`${baseViews}/pin.json`, JSON.stringify(pin, null, 2) + '\n');
+  return { ready: true, baseRevision: revision };
+}
 
 export function verifyPaths(files) {
   if (!files.includes(snapshotPath) || files.some(file => !paths.has(file))) {
