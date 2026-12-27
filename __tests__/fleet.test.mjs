@@ -434,8 +434,9 @@ test('fleet-workflow-contract binds START and ADLC to the registered authority',
   assert.deepEqual(Object.keys(JSON.parse(read('catalog/owner-reuse.json')).baselines).sort(),
     [...actual.repositories.map(r => r.directory), 'singabldr', 'dy-tt', 'agentic-data', 'msme-launch'].sort());
   const pilot = actual.responsibilities.filter(role => role.reuse).map(role => role.id);
-  assert.deepEqual(pilot.sort(), ['annotation-targets','base-record-engine','base-record-links','chat-prompt-presets','commerce-control-plane','design-map-panel','gateway-hyperframes','gateway-lark-base-cli','gateway-moomoo-stock-screen','gateway-references','gateway-resolution','gateway-x402-qualification','gateway-x402-wire','geo-local-poi','geo-longitude-core','geo-route-polylines','graph-runtime',
-    'hosted-mcp-profiles','invocation-dictionaries','lifecycle-governance','portable-code-review-skill','shared-ui-profile','spatial-shared-core','trading-provider-coverage','trading-skill','workbook-calculation']);
+  assert.deepEqual(pilot.sort(), [
+    'annotation-targets','base-record-engine','base-record-links','build-prd-core-skill','build-prd-product-skill','chat-prompt-presets','commerce-control-plane','design-map-panel','gateway-hyperframes','gateway-lark-base-cli','gateway-moomoo-stock-screen','gateway-references','gateway-resolution','gateway-x402-qualification','gateway-x402-wire',
+    'geo-local-poi','geo-longitude-core','geo-route-polylines','graph-runtime','hosted-mcp-profiles','invocation-dictionaries','lifecycle-governance','portable-code-review-skill','shared-ui-profile','spatial-shared-core','trading-provider-coverage','trading-skill','web-app-skill','workbook-calculation']);
   // An empty check list proves no adoption: each audited product enrolls every owner it pins.
   const enrolled = name => new Set(actual.responsibilities.flatMap(role => [role.reuse ?? []].flat()
     .filter(proof => proof.consumer === 'github.com/huijoohwee/agentic-' + name).map(() => role.owner.split('/').at(-1))));
@@ -519,7 +520,7 @@ test('registered reuse accepts pinned offline inputs and rejects altered consume
   const checker = fileURLToPath(new URL('../scripts/check-fleet-reuse.mjs', import.meta.url));
   const qualify = (...args) => spawnSync(process.execPath, [checker, '--qualify', '--root=' + os,
     '--owner-root=' + gateway, ...args], {encoding:'utf8'});
-  const fixturePolicy = {...actual, responsibilities: actual.responsibilities.filter(role => role.id !== 'portable-code-review-skill')};
+  const fixturePolicy = {...actual, responsibilities: actual.responsibilities.filter(role => !role.reuse?.some(reuse => reuse.pin?.startsWith('catalog/portable-skill-pins/')))};
   const receipt = await qualifyFleet({root:os, repository:osRole.reuse.consumer, revision:clean,
     ownerRoot:gateway, policy:fixturePolicy});
   assert.deepEqual(receipt.accepted, [docRole.id, osRole.id]);
