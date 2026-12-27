@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { cpSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { tmpdir } from 'node:os';
 import { join, relative, resolve } from 'node:path';
@@ -12,7 +12,8 @@ import { loadCatalog, readPortableAgent } from '../bin/agentic-os-invocation.mjs
 import { validateCommandArguments } from '../bin/agentic-os-argv.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
-const skills = ['canvas', 'code-review', 'customizations', 'esp-idf', 'lifecycle', 'orchestration', 'software-forensics', 'trading'];
+const sharedSkills = ['build-prd-core', 'build-prd-product', 'code-review', 'web-app'];
+const skills = ['canvas', 'customizations', 'esp-idf', 'lifecycle', 'orchestration', 'software-forensics', 'trading', ...sharedSkills];
 const forbiddenTermsPattern = new RegExp(
   ['https?:', '//'].join('') + '|' + ['', 'Users', ''].join('/') + '|\\b' + ['TO', 'DO'].join('') + '\\b|\\b' + ['np', 'x'].join('') + '\\b',
   'iu',
@@ -199,13 +200,18 @@ test('customizations and orchestration skills enforce neutral progressive-disclo
 });
 
 test('the offline package export and standalone skill resolve without repository or SDK dependencies', t => {
-  const sourcePin = JSON.parse(readFileSync(join(root, 'catalog/portable-skill-pins/code-review.json'), 'utf8'));
-  assert.equal(sourcePin.repository, 'github.com/huijoohwee/agentic-skills');
-  assert.equal(sourcePin.path, 'skills/code-review/SKILL.md');
-  assert.equal(sourcePin.compatibilityPath, 'skills/code-review/portable/SKILL.md');
-  assert.equal(sourcePin.revision, '5f41392ac6f64741e87b445ff78765ac6b794a40');
-  assert.equal(sourcePin.sha256, '29adc9082762cad484eb314c8f64ff6990eec4fcb4301ebdd7fc70558e33b21e');
-  assert.match(execFileSync(process.execPath, [join(root, 'scripts/project-portable-skill.mjs'), '--check'], { encoding: 'utf8' }), /Verified pinned code-review projection offline/u);
+  const pins = Object.fromEntries(readdirSync(join(root, 'catalog/portable-skill-pins')).map(name =>
+    [name.replace(/\.json$/u, ''), JSON.parse(readFileSync(join(root, 'catalog/portable-skill-pins', name), 'utf8'))]));
+  assert.deepEqual(Object.keys(pins).sort(), sharedSkills);
+  for (const [id, pin] of Object.entries(pins)) {
+    assert.equal(pin.repository, 'github.com/huijoohwee/agentic-skills');
+    assert.equal(pin.path, `skills/${id}/SKILL.md`);
+    assert.equal(pin.compatibilityPath, `skills/${id}/portable/SKILL.md`);
+  }
+  assert.equal(pins['code-review'].revision, 'a1c6ffb327e533e56443fa7c4788a4ccb2ac87ff');
+  assert.equal(pins['code-review'].sha256, '29adc9082762cad484eb314c8f64ff6990eec4fcb4301ebdd7fc70558e33b21e');
+  assert.match(execFileSync(process.execPath, [join(root, 'scripts/project-portable-skill.mjs'), '--check'], { encoding: 'utf8' }),
+    /^Verified offline: build-prd-core, build-prd-product, code-review, web-app\./u);
   const directory = mkdtempSync(join(tmpdir(), 'agentic-os-skill-consumer-'));
   t.after(() => rmSync(directory, { recursive: true, force: true }));
   const run = (command, args, cwd = directory) => execFileSync(command, args, {
@@ -223,8 +229,8 @@ test('the offline package export and standalone skill resolve without repository
 
   const standalones = [];
   for (const skill of skills) {
-    const entry = skill === 'code-review'
-      ? 'skills/code-review/portable/SKILL.md'
+    const entry = sharedSkills.includes(skill)
+      ? `skills/${skill}/portable/SKILL.md`
       : `skills/${skill}/SKILL.md`;
     const resolved = run(process.execPath, ['--input-type=module', '-e',
       `console.log(import.meta.resolve("agentic-os/${entry}"))`]).trim();
@@ -242,7 +248,7 @@ test('the offline package export and standalone skill resolve without repository
   const defaultDiscovery = JSON.parse(run(process.execPath, [cli, '/skill.discover']));
   assert.equal(defaultDiscovery.ok, true);
   assert.equal(defaultDiscovery.authority, false);
-  assert.deepEqual(defaultDiscovery.descriptors.map(descriptor => descriptor.id), ['code-review', 'trading']);
+  assert.deepEqual(defaultDiscovery.descriptors.map(descriptor => descriptor.id), [...sharedSkills, 'trading'].sort());
   assert.ok(defaultDiscovery.descriptors.every(descriptor => !Object.hasOwn(descriptor, 'content')));
   const discovered = invoke('discover', 'trading');
   const loaded = invoke('load', 'trading');
@@ -274,30 +280,30 @@ test('the offline package export and standalone skill resolve without repository
     ['EV-01', 'EV-02', 'EV-03', 'EV-04']);
   assert.ok(loaded.costRecords.every(record => record.promptTokens === 0 && record.completionTokens === 0 && record.estimatedCostUsd === 0));
 
-  const codeReviewMetadata = invoke('discover', 'code-review');
-  const codeReview = invoke('load', 'code-review');
-  const pin = JSON.parse(readFileSync(join(installed, 'catalog/portable-skill-pins/code-review.json'), 'utf8'));
-  assert.equal(codeReviewMetadata.content, undefined);
-  assert.equal(codeReviewMetadata.descriptor.owner, pin.repository);
-  assert.equal(codeReviewMetadata.descriptor.revision, pin.revision);
-  assert.equal(codeReviewMetadata.descriptor.digest, 'sha256:' + pin.sha256);
-  assert.deepEqual(codeReview.descriptor, codeReviewMetadata.descriptor);
-  assert.equal(createHash('sha256').update(codeReview.content).digest('hex'), pin.sha256);
-  assert.ok(codeReview.content.includes('Findings are advisory;'));
-  assert.ok(codeReview.costRecords.every(record => record.promptTokens === 0 && record.completionTokens === 0 && record.estimatedCostUsd === 0));
-
   const unavailable = code => error => error.status === 1 && JSON.parse(error.stdout).code === code;
   assert.throws(() => invoke('load', '../other'), unavailable('skill-unavailable'));
-  const pinPath = join(installed, 'catalog/portable-skill-pins/code-review.json');
-  const pinBytes = readFileSync(pinPath);
-  writeFileSync(pinPath, JSON.stringify({ ...pin, revision: 'f'.repeat(40) }));
-  assert.throws(() => invoke('load', 'code-review'), unavailable('skill-pin-mismatch'));
-  writeFileSync(pinPath, pinBytes);
-  const codeReviewFile = join(installed, 'skills/code-review/portable/SKILL.md');
-  writeFileSync(codeReviewFile, 'changed');
-  assert.throws(() => invoke('load', 'code-review'), unavailable('skill-digest-mismatch'));
-  rmSync(codeReviewFile);
-  assert.throws(() => invoke('load', 'code-review'), unavailable('skill-source-unavailable'));
+  for (const id of sharedSkills) {
+    const pin = pins[id], metadata = invoke('discover', id), shared = invoke('load', id);
+    assert.equal(metadata.content, undefined);
+    assert.equal(metadata.descriptor.owner, pin.repository);
+    assert.equal(metadata.descriptor.revision, pin.revision);
+    assert.equal(metadata.descriptor.digest, 'sha256:' + pin.sha256);
+    assert.deepEqual(shared.descriptor, metadata.descriptor);
+    assert.equal(createHash('sha256').update(shared.content).digest('hex'), pin.sha256);
+    const declared = shared.content.match(/^description: (.+)$/mu)[1];
+    assert.equal(declared.startsWith('"') ? JSON.parse(declared) : declared, shared.descriptor.description);
+    assert.ok(shared.costRecords.every(record => record.promptTokens === 0 && record.completionTokens === 0 && record.estimatedCostUsd === 0));
+
+    const pinPath = join(installed, `catalog/portable-skill-pins/${id}.json`), pinBytes = readFileSync(pinPath);
+    writeFileSync(pinPath, JSON.stringify({ ...pin, revision: 'f'.repeat(40) }));
+    assert.throws(() => invoke('load', id), unavailable('skill-pin-mismatch'));
+    writeFileSync(pinPath, pinBytes);
+    const file = join(installed, pin.compatibilityPath);
+    writeFileSync(file, 'changed');
+    assert.throws(() => invoke('load', id), unavailable('skill-digest-mismatch'));
+    rmSync(file);
+    assert.throws(() => invoke('load', id), unavailable('skill-source-unavailable'));
+  }
   const sourceFile = join(installed, 'skills/trading/SKILL.md');
   writeFileSync(sourceFile, 'changed');
   assert.throws(() => invoke('load', 'trading'), unavailable('skill-digest-mismatch'));
