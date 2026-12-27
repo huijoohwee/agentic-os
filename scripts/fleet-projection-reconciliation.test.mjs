@@ -2,12 +2,13 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { planOwnerProjections, planProjectionImports, reconcileProjectionReceipts, reconcileWorkspacePins, reconcileInstalledDependencyHooks, planOwnerLockPin } from './promote-consumer-pin.mjs';
-import { sheetCopyEnrollments } from './prepare-sheets-pin-projection.mjs';
+import { refreshBaseViews, selectBaseRevision, sheetCopyEnrollments, verifyPaths } from './prepare-sheets-pin-projection.mjs';
 import { COMMERCE_NATIVE_RECEIPTS, enrolledPackageDrift, findPublisherCandidate, genericReceipts, planEnrolledPackages, reconcileCommerceAssets, reconcilePlanningSnapshot, selectChangedConsumers } from './publish-consumer-pin.mjs';
 import { readFileSync, mkdtempSync, mkdirSync, writeFileSync, rmSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
+import { gunzipSync, gzipSync } from 'node:zlib';
 import { reconcileBaseBrowserArtifact } from './reconcile-consumer-artifact.mjs';
 
 test('consumer launch hooks reuse one installed dependency verifier without duplicating aliases', () => {
@@ -63,6 +64,68 @@ test('Base rebuilds only its tracked browser outputs with its native generator',
     ['npm', 'ci', '--ignore-scripts', '--no-audit', '--no-fund'],
     ['node', 'scripts/build-browser-data-view.mjs', '--write'],
   ]);
+});
+
+function sheetsWithBase(profile, bundled, ownerCss) {
+  const root = mkdtempSync(join(tmpdir(), 'agentic-sheets-base-'));
+  for (const dir of ['design/base-views', 'sheets/dist']) mkdirSync(join(root, dir), { recursive: true });
+  const read = file => readFileSync(join(root, file));
+  writeFileSync(join(root, 'design/shared-ui-profile.css'), profile);
+  writeFileSync(join(root, 'design/base-views/browser-data-view.css.gz'), gzipSync(bundled));
+  writeFileSync(join(root, 'design/base-views/pin.json'), JSON.stringify({ repository: 'github.com/huijoohwee/agentic-base',
+    revision: 'a'.repeat(40), source: 'packages/views-react/dist/', files: {} }));
+  const owner = { 'site/vendor/base-profile.css': '|base|', 'packages/views-react/dist/browser-data-view.css': ownerCss,
+    'packages/views-react/dist/browser-data-view.js': 'new js' };
+  const plan = { files: [] };
+  const refresh = base => refreshBaseViews(root, plan, { design: 'd'.repeat(40), base,
+    readOwnerBlob: (_name, _revision, path) => Buffer.from(owner[path]) });
+  return { root, plan, read, refresh };
+}
+
+test('a Sheets profile change brings the matching Base bundle', () => {
+  const next = 'b'.repeat(40);
+  const { root, plan, read, refresh } = sheetsWithBase('new', 'old|base|css', 'new|base|css');
+  try {
+    assert.deepEqual(refresh(() => next), { ready: true, baseRevision: next });
+    assert.deepEqual(plan.files, ['design/base-views/browser-data-view.js.gz', 'sheets/dist/browser-data-view.js',
+      'sheets/dist/browser-data-view.js.gz', 'design/base-views/browser-data-view.css.gz', 'design/base-views/pin.json']);
+    assert.equal(gunzipSync(read('design/base-views/browser-data-view.css.gz')).toString(), 'new|base|css');
+    assert.equal(read('sheets/dist/browser-data-view.js').toString(), 'new js');
+    assert.equal(read('design/base-views/browser-data-view.js.gz')[9], 255);
+    const pin = JSON.parse(read('design/base-views/pin.json'));
+    assert.equal(pin.revision, next);
+    assert.equal(pin.files['browser-data-view.js'], createHash('sha256').update('new js').digest('hex'));
+    for (const file of plan.files)
+      assert.throws(() => verifyPaths(['sheets/invocation-catalog.json', file]), /Expected only registered/u);
+  } finally { rmSync(root, { recursive: true, force: true }); }
+});
+
+test('Sheets waits without edits until Base embeds the new profile', () => {
+  const { root, plan, read, refresh } = sheetsWithBase('new', 'old|base|css', 'old|base|css');
+  try {
+    const before = read('design/base-views/pin.json');
+    assert.deepEqual(refresh(() => 'b'.repeat(40)), { ready: false });
+    assert.deepEqual(refresh(() => null), { ready: false });
+    assert.deepEqual(plan.files, []);
+    assert.deepEqual(read('design/base-views/pin.json'), before);
+  } finally { rmSync(root, { recursive: true, force: true }); }
+});
+
+test('Sheets keeps its Base bundle when the profiles did not change', () => {
+  const { root, plan, refresh } = sheetsWithBase('same', 'same|base|css', 'same|base|newer');
+  try {
+    assert.deepEqual(refresh(() => assert.fail('Base must not be read')), { ready: true });
+    assert.deepEqual(plan.files, []);
+  } finally { rmSync(root, { recursive: true, force: true }); }
+});
+
+test('the promote job uses only the Base commit chosen by the projection job', () => {
+  const older = 'a'.repeat(40), current = 'b'.repeat(40), main = () => current;
+  assert.equal(selectBaseRevision(main, () => false, true), current);
+  assert.equal(selectBaseRevision(main, () => true, false, older), older);
+  assert.equal(selectBaseRevision(main, () => false, false, current), current);
+  assert.equal(selectBaseRevision(main, () => true, false, ''), null);
+  assert.throws(() => selectBaseRevision(main, () => false, false, older), /not on protected Base main/u);
 });
 
 test('workspace pins follow the root lock and reject divergent declarations', () => {

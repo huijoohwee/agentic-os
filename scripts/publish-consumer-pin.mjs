@@ -4,10 +4,9 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync,
 import { tmpdir } from 'node:os';
 import { dirname } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { planOwnerProjections, planProjectionImports, promoteConsumerPin, protectedRevision,
-  reconcileProjectionReceipts, reconcileWorkspacePins } from './promote-consumer-pin.mjs';
+import { planOwnerProjections, planProjectionImports, promoteConsumerPin, protectedRevision, reconcileProjectionReceipts, reconcileWorkspacePins } from './promote-consumer-pin.mjs';
 import { changedOwnerInputs, ownerPackageRevision } from './consumer-pin-inputs.mjs';
-import { applySheetsProjection, makeSheetsProjection } from './prepare-sheets-pin-projection.mjs';
+import { applySheetsProjection, makeSheetsProjection, sheetsBaseViews, waitForBase } from './prepare-sheets-pin-projection.mjs';
 import { reconcileBaseBrowserArtifact } from './reconcile-consumer-artifact.mjs';
 
 const owner = 'huijoohwee/agentic-os';
@@ -462,6 +461,7 @@ export function prepareConsumer(root, name, revision, projectSheets = false) {
   }
   const packages = reconcileEnrolledPackages(root, ownerCatalog, plan, name === 'agentic-commerce-os' ? COMMERCE_NATIVE_RECEIPTS : []);
   if (name === 'agentic-base' && packages.includes('agentic-design-system')) reconcileBaseBrowserArtifact(root, plan);
+  const views = name === 'agentic-sheets' ? sheetsBaseViews(root, plan, ownerCatalog, { readOwnerBlob, mainRevision, ownerAncestry, projectSheets }) : { ready: true }; if (!views.ready) return waitForBase();
   if (name === 'agentic-commerce-os') {
     if (packages.includes('agentic-design-system')) reconcileCommerceDesignSystem(root, plan, ownerCatalog);
     if (packages.includes('agentic-geo')) reconcileCommerceGeo(root, plan);
@@ -480,7 +480,7 @@ export function prepareConsumer(root, name, revision, projectSheets = false) {
     }
   }
   git('add', '--', ...plan.files);
-  if (projectSheets) return { changed: true, base, patch: makeSheetsProjection(root, revision) };
+  if (projectSheets) return { changed: true, base, baseRevision: views.baseRevision ?? '', patch: makeSheetsProjection(root, revision) };
   if (name === 'agentic-sheets') {
     applySheetsProjection(root, process.env.AOS_SHEETS_PATCH, base, process.env.AOS_SHEETS_PATCH_BASE);
   }
