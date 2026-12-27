@@ -62,6 +62,26 @@ export function refreshBaseViews(root, plan, { design, readOwnerBlob, base }) {
   return { ready: true, baseRevision: revision };
 }
 
+// The projection job selects Base main; the promote job must reuse that exact commit.
+export function selectBaseRevision(main, isAncestor, projecting, projected) {
+  if (projecting) return main();
+  if (!projected) return null;
+  const current = main();
+  if (projected !== current && !isAncestor('agentic-base', projected, current)) throw new Error('Sheets Base bundle is not on protected Base main');
+  return projected;
+}
+
+export function sheetsBaseViews(root, plan, catalog, { readOwnerBlob, mainRevision, ownerAncestry, projectSheets }) {
+  return refreshBaseViews(root, plan, { design: catalog.pins['agentic-design-system'], readOwnerBlob,
+    base: () => selectBaseRevision(() => mainRevision(root, 'huijoohwee/agentic-base'), ownerAncestry(root, catalog),
+      projectSheets, process.env.AOS_SHEETS_BASE_REVISION) });
+}
+
+export function waitForBase() {
+  console.log('agentic-sheets waits: agentic-base main does not embed the selected Design System profile yet. A later run retries after the agentic-base pin PR merges.');
+  return { changed: false, status: 'waiting-for-agentic-base' };
+}
+
 export function verifyPaths(files) {
   if (!files.includes(snapshotPath) || files.some(file => !paths.has(file))) {
     throw new Error('Expected only registered Sheets invocation projection paths');

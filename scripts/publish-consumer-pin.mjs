@@ -4,10 +4,9 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync,
 import { tmpdir } from 'node:os';
 import { dirname } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { planOwnerProjections, planProjectionImports, promoteConsumerPin, protectedRevision,
-  reconcileProjectionReceipts, reconcileWorkspacePins } from './promote-consumer-pin.mjs';
+import { planOwnerProjections, planProjectionImports, promoteConsumerPin, protectedRevision, reconcileProjectionReceipts, reconcileWorkspacePins } from './promote-consumer-pin.mjs';
 import { changedOwnerInputs, ownerPackageRevision } from './consumer-pin-inputs.mjs';
-import { applySheetsProjection, makeSheetsProjection, refreshBaseViews } from './prepare-sheets-pin-projection.mjs';
+import { applySheetsProjection, makeSheetsProjection, sheetsBaseViews, waitForBase } from './prepare-sheets-pin-projection.mjs';
 import { reconcileBaseBrowserArtifact } from './reconcile-consumer-artifact.mjs';
 
 const owner = 'huijoohwee/agentic-os';
@@ -282,15 +281,6 @@ export function reconcileEnrolledPackages(root, catalog, plan, nativeReceipts = 
   return changes.map(change => change.name);
 }
 
-// The projection job selects Base main; the promote job must reuse that exact commit.
-export function selectBaseRevision(main, isAncestor, projecting, projected) {
-  if (projecting) return main();
-  if (!projected) return null;
-  const current = main();
-  if (projected !== current && !isAncestor('agentic-base', projected, current)) throw new Error('Sheets Base bundle is not on protected Base main');
-  return projected;
-}
-
 function reconcileCommerceGeo(root, plan) {
   const run = (executable, args) => execFileSync(executable, args, {
     cwd: root, timeout: 300_000, maxBuffer: 8 * 1024 * 1024,
@@ -471,17 +461,7 @@ export function prepareConsumer(root, name, revision, projectSheets = false) {
   }
   const packages = reconcileEnrolledPackages(root, ownerCatalog, plan, name === 'agentic-commerce-os' ? COMMERCE_NATIVE_RECEIPTS : []);
   if (name === 'agentic-base' && packages.includes('agentic-design-system')) reconcileBaseBrowserArtifact(root, plan);
-  let baseRevision;
-  if (name === 'agentic-sheets') {
-    const views = refreshBaseViews(root, plan, { design: ownerCatalog.pins['agentic-design-system'], readOwnerBlob,
-      base: () => selectBaseRevision(() => mainRevision(root, 'huijoohwee/agentic-base'), ownerAncestry(root, ownerCatalog),
-        projectSheets, process.env.AOS_SHEETS_BASE_REVISION) });
-    if (!views.ready) {
-      console.log('agentic-sheets waits: agentic-base main does not embed the selected Design System profile yet. A later run retries after the agentic-base pin PR merges.');
-      return { changed: false, status: 'waiting-for-agentic-base' };
-    }
-    baseRevision = views.baseRevision ?? '';
-  }
+  const views = name === 'agentic-sheets' ? sheetsBaseViews(root, plan, ownerCatalog, { readOwnerBlob, mainRevision, ownerAncestry, projectSheets }) : { ready: true }; if (!views.ready) return waitForBase();
   if (name === 'agentic-commerce-os') {
     if (packages.includes('agentic-design-system')) reconcileCommerceDesignSystem(root, plan, ownerCatalog);
     if (packages.includes('agentic-geo')) reconcileCommerceGeo(root, plan);
@@ -500,7 +480,7 @@ export function prepareConsumer(root, name, revision, projectSheets = false) {
     }
   }
   git('add', '--', ...plan.files);
-  if (projectSheets) return { changed: true, base, baseRevision, patch: makeSheetsProjection(root, revision) };
+  if (projectSheets) return { changed: true, base, baseRevision: views.baseRevision ?? '', patch: makeSheetsProjection(root, revision) };
   if (name === 'agentic-sheets') {
     applySheetsProjection(root, process.env.AOS_SHEETS_PATCH, base, process.env.AOS_SHEETS_PATCH_BASE);
   }
