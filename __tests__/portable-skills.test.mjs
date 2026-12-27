@@ -208,7 +208,7 @@ test('the offline package export and standalone skill resolve without repository
     assert.equal(pin.path, `skills/${id}/SKILL.md`);
     assert.equal(pin.compatibilityPath, `skills/${id}/portable/SKILL.md`);
   }
-  assert.equal(pins['code-review'].revision, '5f41392ac6f64741e87b445ff78765ac6b794a40');
+  assert.equal(pins['code-review'].revision, 'a1c6ffb327e533e56443fa7c4788a4ccb2ac87ff');
   assert.equal(pins['code-review'].sha256, '29adc9082762cad484eb314c8f64ff6990eec4fcb4301ebdd7fc70558e33b21e');
   assert.match(execFileSync(process.execPath, [join(root, 'scripts/project-portable-skill.mjs'), '--check'], { encoding: 'utf8' }),
     /^Verified offline: build-prd-core, build-prd-product, code-review, web-app\./u);

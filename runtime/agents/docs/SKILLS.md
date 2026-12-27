@@ -179,7 +179,7 @@ selected; shared skill content has no runtime network fetch and grants no author
   — revision `a1c6ffb327e533e56443fa7c4788a4ccb2ac87ff`; SHA-256 `ad928ec5eb745a0dcf830b825e7cb070fa7d911231482eafdba0a8cd5e265494`.
   — local body `skills/build-prd-product/portable/SKILL.md`, loaded on demand; no fetch or authority.
 - `code-review` — owner source `github.com/huijoohwee/agentic-skills:skills/code-review/SKILL.md`
-  — revision `5f41392ac6f64741e87b445ff78765ac6b794a40`; SHA-256 `29adc9082762cad484eb314c8f64ff6990eec4fcb4301ebdd7fc70558e33b21e`.
+  — revision `a1c6ffb327e533e56443fa7c4788a4ccb2ac87ff`; SHA-256 `29adc9082762cad484eb314c8f64ff6990eec4fcb4301ebdd7fc70558e33b21e`.
   — local body `skills/code-review/portable/SKILL.md`, loaded on demand; no fetch or authority.
 - `web-app` — owner source `github.com/huijoohwee/agentic-skills:skills/web-app/SKILL.md`
   — revision `a1c6ffb327e533e56443fa7c4788a4ccb2ac87ff`; SHA-256 `775fc412f5d3d1cc45300fb30311222aad988a7033f9c0fc0a6338800d1ab1c4`.
