@@ -359,3 +359,32 @@ test('registered styles reject inherited shared token declarations', t => {
   assert.throws(() => checkChangedDesignStyles({ ...options, revision: repo.head }),
     /redeclares centrally owned --agentic-row-height in styles\.css/u);
 });
+
+test('UsageNotes rejects consumer renderers and visual forks even outside registered stylesheets', t => {
+  const git = (root, args) => execFileSync('git', ['-C', root, ...args]);
+  const check = (files, repository = 'github.com/huijoohwee/product', ownerAssets = []) => {
+    const repo = dcRepo(t, files);
+    checkChangedDesignStyles({ repository, root: repo.path, revision: repo.head, base: repo.head,
+      git, ownerAssets, matrix: { designSystemOwner: 'github.com/huijoohwee/agentic-design-system',
+        consumers: [{ repository: 'github.com/huijoohwee/agentic-commerce-os', kind: 'vendored-pin',
+          deliveredCss: { 'public/agentic-design-system/registry.css': 'site/registry.css' } }] } });
+  };
+  check({ 'entry.tsx': "import { UsageNotes } from 'agentic-design-system/react/usage-notes'; const ui = <UsageNotes name='x' content='y' />",
+    'native.js': "import { createUsageNotes } from 'agentic-design-system/usage-notes'; cell.append(createUsageNotes(options))",
+    'host.css': "@import 'agentic-design-system/usage-notes.css'; .host { display: block }" });
+  for (const [file, source] of Object.entries({
+    'fork.jsx': 'export function UsageNotes() { return null }',
+    'copy.js': 'const createUsageNotes = () => {}',
+    'style.css': '.host .agentic-usage-notes-card > p { margin: 10px }',
+    'legacy.scss': '.registry-fold { display: none }',
+    'shell.tsx': '<UsageNotes name="x" className="variant" />',
+    'host.vue': '<button class="agentic-usage-notes-trigger" />',
+  })) assert.throws(() => check({ [file]: source }), /UsageNotes/u);
+  const projection = { 'public/agentic-design-system/usage-notes.js': 'export function createUsageNotes() {}',
+    'public/agentic-design-system/registry.css': '.registry {}' };
+  const commerce = 'github.com/huijoohwee/agentic-commerce-os';
+  assert.throws(() => check(projection, commerce), /unverified UsageNotes/u);
+  const oid = execFileSync('git', ['hash-object', '--stdin'], { input: Object.values(projection)[0], encoding: 'utf8' }).trim();
+  const css = execFileSync('git', ['hash-object', '--stdin'], { input: '.registry {}', encoding: 'utf8' }).trim();
+  check(projection, commerce, [['agentic-design-system', 'site/usage-notes.js', oid], ['agentic-design-system', 'site/registry.css', css]]);
+});
