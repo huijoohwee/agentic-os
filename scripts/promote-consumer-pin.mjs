@@ -96,6 +96,28 @@ function advanceListedAssets(receipt, change, file, { find, digest, previous, pr
   }
 }
 
+// Consumers record a few profile sizes as plain numbers under their own names. A number can only be stale
+// if a token that held it changed, so list what the changed and removed tokens could have supplied.
+function profileTokens(bytes) {
+  const { schema, tokens } = JSON.parse(bytes);
+  const values = new Map(tokens.map(({ cssVar, type, value }) => [cssVar, { type, value }]));
+  if (schema !== 'agentic-design-system/shared-ui-profile/v1' || !values.size || values.size !== tokens.length
+    || [...values].some(([name, { type, value }]) => ![name, type, value].every(item => typeof item === 'string')))
+    throw new Error('Unsupported shared profile');
+  return values;
+}
+function metricsSurvive(metrics, before, after) {
+  const recorded = Object.values(metrics ?? {}), next = profileTokens(after);
+  if (!recorded.length) return true;
+  for (const [name, { type, value }] of profileTokens(before)) {
+    if (next.get(name)?.value === value || ['themed-color', 'font-family'].includes(type)) continue;
+    if (type === 'reference') return false;
+    const held = [...value.matchAll(/(-?\d*\.?\d+)(rem|em)?/gu)].flatMap(([, number, unit]) => unit ? [Number(number), number * 16] : [Number(number)]);
+    if (held.some(number => recorded.includes(number))) return false;
+  }
+  return true;
+}
+
 // Advance existing projection receipts using the same verified files as the owner projection.
 export function reconcileProjectionReceipts({ projections, changes, files, readReceipt, previous, prepared, readOwnerBlob, isOwnerAncestor }) {
   const writes = new Map();
@@ -123,8 +145,23 @@ export function reconcileProjectionReceipts({ projections, changes, files, readR
     if (!projection && digest(prepared(local)) !== digest(readOwnerBlob(change.name, change.target, source)))
       fail(`Projection requires native regeneration: ${file}`);
     if (profile) {
-      if (!profile.sourcePath || profile.sourceSha256 !== 'sha256:' + digest(readOwnerBlob(change.name, change.target, profile.sourcePath)))
-        fail(`Profile source changed and requires native regeneration: ${file}`);
+      const next = profile.sourcePath && readOwnerBlob(change.name, change.target, profile.sourcePath);
+      if (!next || profile.sourceSha256 !== prefix + digest(next)) {
+        let refreshed = false;
+        try {
+          const before = readOwnerBlob(change.name, revision, profile.sourcePath);
+          refreshed = profile.sourceSha256 === prefix + digest(before) && metricsSurvive(receipt.metrics, before, next);
+        } catch { /* An unreadable or unsupported profile cannot prove the recorded metrics. */ }
+        if (!refreshed) fail(`Profile source changed and requires native regeneration: ${file}`);
+        // Some consumers record the revision named in the generated CSS, others the owner pin. Keep that choice.
+        const generated = bytes => String(bytes).match(/Generated from [a-z-]+@([a-f0-9]{40}); profile sha256 ([a-f0-9]{64})/u);
+        if (profile.sourceRevision === generated(previous(local))?.[1]) {
+          const named = generated(prepared(local));
+          if (named?.[2] !== digest(next)) fail(`Profile source changed and requires native regeneration: ${file}`);
+          profile.sourceRevision = named[1];
+        } else profile.sourceRevision = change.target;
+        profile.sourceSha256 = prefix + digest(next);
+      }
       profile.registryRevision = change.target;
       profile.projectionSha256 = prefix + digest(prepared(local));
       if (profile.runtimePath) {
