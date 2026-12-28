@@ -6,8 +6,8 @@ import { fileURLToPath } from 'node:url';
 import { readBoundedFile, snapshotCatalogInput } from '../src/catalog-input.mjs';
 import { PREFIX_KINDS, parseInvocationToken } from '../src/invocation.mjs';
 import { readPackagedSkill, readSharedSkillPin, skillDescriptors, validateSharedSkillDescriptors } from '../lib/portable-skill.mjs';
-import { readPortableAgent as readAgent, validateSharedAgentDescriptors } from '../lib/portable-agent.mjs';
-import { memoryArguments } from './agentic-os-argv.mjs';
+import { agentDescriptors, readPackagedAgent, readSharedAgentPin, validateSharedAgentDescriptors } from '../lib/portable-agent.mjs';
+import { memoryArguments, portableQueryTerms } from './agentic-os-argv.mjs';
 
 export { PREFIX_KINDS } from '../src/invocation.mjs';
 
@@ -26,7 +26,7 @@ function deepFreeze(value) {
 }
 
 export const ENTRY_CONTRACTS = deepFreeze({
-  ...Object.fromEntries(['skill', 'agent'].flatMap(kind => ['discover', 'load'].map(operation => [`/${kind}.${operation}`, { kind: 'command', action: kind, argv: [operation], semantic: 'read-only', accepts: [kind], requires: operation === 'load' ? [kind] : [] }]))),
+  ...Object.fromEntries(['skill', 'agent'].flatMap(kind => ['discover', 'load'].map(operation => [`/${kind}.${operation}`, { kind: 'command', action: kind, argv: [operation], semantic: 'read-only', accepts: operation === 'discover' ? [kind, 'query'] : [kind], requires: operation === 'load' ? [kind] : [] }]))),
   '/design.check': { kind: 'command', action: 'design-check', argv: [], semantic: 'read-only', accepts: ['input'], requires: ['input'] },
   '/setup': { kind: 'command', action: 'setup', argv: [], semantic: 'mutating', accepts: [], requires: [] },
   '/doctor': { kind: 'command', action: 'doctor', argv: [], semantic: 'read-only', accepts: [], requires: [] },
@@ -47,7 +47,7 @@ export const ENTRY_CONTRACTS = deepFreeze({
     [`/run.${operation}`, { kind: 'command', action: 'run', argv: [operation], semantic: ['status', 'query', 'trace', 'compare'].includes(operation) ? 'read-only' : 'mutating', accepts: ['input'], requires: ['input'] }])),
   '/memory.search': { kind: 'command', action: 'memory', argv: ['search'], semantic: 'read-only', accepts: ['agent', 'memory-store', 'operator', 'input'], requires: ['agent', 'memory-store', 'operator', 'input'] },
   ...Object.fromEntries(['memory-search', 'truth', 'vcc'].map(name => [`#${name}`, { kind: 'semantic', value: 'read-only' }])),
-  ...Object.fromEntries(['agent', 'memory-store', 'operator', 'device', 'input', 'skill'].map(name => [`@${name}:`, { kind: 'binding', name, mode: 'option' }])),
+  ...Object.fromEntries(['agent', 'memory-store', 'operator', 'device', 'input', 'skill', 'query'].map(name => [`@${name}:`, { kind: 'binding', name, mode: 'option' }])),
   '#read-only': { kind: 'semantic', value: 'read-only' },
   '#mutating': { kind: 'semantic', value: 'mutating' },
   '@scope:': { kind: 'binding', name: 'scope', mode: 'positional' },
@@ -71,24 +71,62 @@ export function loadCatalog(path = CATALOG_PATH) {
   try { text = UTF8.decode(bytes); } catch { throw new TypeError('invocation catalog must be UTF-8'); }
   return JSON.parse(text);
 }
-/** Select packaged metadata first; read one selected body only for an explicit load. */
-export function readPortableSkill(operation, id) {
-  const catalog = loadCatalog(); if (!validateCatalog(catalog).ok) return { ok: false, code: 'catalog-invalid' };
-  if (!['discover', 'load'].includes(operation)) return { ok: false, code: 'skill-operation-unsupported' };
+function portableEntries(catalog) {
   const entry = catalog.entries.find(value => value.token === '@skill:');
-  const descriptors = [...skillDescriptors(entry), ...(entry.localDescriptors ?? [])].sort((left, right) => left.id.localeCompare(right.id));
-  const common = { ok: true, authority: false, costRecords: [zeroCost('/skill.' + operation)] };
-  if (operation === 'discover' && id === null) return { ...common, descriptors };
-  const descriptor = descriptors.find(skill => id === skill.id); if (!descriptor) return { ok: false, code: 'skill-unavailable' };
-  const result = { ...common, descriptor }; if (operation === 'discover') return result;
-  if (descriptor.owner !== 'agentic-os' && !readSharedSkillPin(descriptor)) return { ok: false, code: 'skill-pin-mismatch' };
-  try {
-    const bytes = readPackagedSkill(descriptor);
-    if ('sha256:' + createHash('sha256').update(bytes).digest('hex') !== descriptor.digest) return { ok: false, code: 'skill-digest-mismatch' };
-    return { ...result, content: UTF8.decode(bytes) };
-  } catch { return { ok: false, code: 'skill-source-unavailable' }; }
+  const skills = [...skillDescriptors(entry), ...(entry.localDescriptors ?? [])];
+  return {
+    skill: skills.sort((a, b) => a.id.localeCompare(b.id)),
+    agent: agentDescriptors(catalog.entries.find(value => value.token === '@agent:')),
+  };
 }
-export const readPortableAgent = (operation, id) => readAgent(operation, id, loadCatalog(), validateCatalog);
+
+// Match all terms against the packaged metadata only. Exact ID wins, then matches in the ID.
+function searchPortable(descriptors, terms) {
+  const ranked = [];
+  for (const descriptor of descriptors) {
+    const { id, description } = descriptor;
+    const fields = [id, description.toLowerCase()];
+    if (!terms.every(term => fields.some(field => field.includes(term)))) continue;
+    const score = id === terms.join('-') ? Infinity : terms.filter(term => id.includes(term)).length;
+    ranked.push({ descriptor, score });
+  }
+  return ranked.sort((a, b) => b.score - a.score).map(row => row.descriptor);
+}
+
+function readPortable(kind, operation, id, query) {
+  if (!['discover', 'load'].includes(operation)) return { ok: false, code: kind + '-operation-unsupported' };
+  const terms = query === null ? null : portableQueryTerms(query);
+  if (query !== null && (!terms || id !== null || operation !== 'discover'))
+    return { ok: false, code: 'portable-query-invalid' };
+  const catalog = loadCatalog();
+  if (!validateCatalog(catalog).ok) return { ok: false, code: 'catalog-invalid' };
+  const entries = portableEntries(catalog);
+  const matches = terms ? searchPortable(entries[kind], terms)
+    : id === null ? entries[kind] : entries[kind].filter(item => item.id === id);
+  const common = { ok: true, authority: false, costRecords: [zeroCost('/' + kind + '.' + operation)] };
+  if (id !== null && !matches.length) return { ok: false, code: kind + '-unavailable' };
+  if (operation === 'discover') {
+    const selected = new Set(matches.map(item => item.id));
+    const dependencies = entries.agent.flatMap(agent => agent.skills
+      .filter(skill => selected.has(kind === 'skill' ? skill : agent.id))
+      .map(skill => ({ agent: agent.id, skill })));
+    return { ...common, scope: 'packaged', grants: [], dependencies,
+      ...(id === null ? { descriptors: matches } : { descriptor: matches[0] }) };
+  }
+  if (id === null) return { ok: false, code: kind + '-unavailable' };
+  const descriptor = matches[0];
+  const pin = kind === 'agent' ? readSharedAgentPin : readSharedSkillPin;
+  if (descriptor.owner !== 'agentic-os' && !pin(descriptor)) return { ok: false, code: kind + '-pin-mismatch' };
+  try {
+    const bytes = kind === 'agent' ? readPackagedAgent(descriptor) : readPackagedSkill(descriptor);
+    if ('sha256:' + createHash('sha256').update(bytes).digest('hex') !== descriptor.digest)
+      return { ok: false, code: kind + '-digest-mismatch' };
+    return { ...common, descriptor, content: UTF8.decode(bytes) };
+  } catch { return { ok: false, code: kind + '-source-unavailable' }; }
+}
+
+export const readPortableSkill = (operation, id = null, query = null) => readPortable('skill', operation, id, query);
+export const readPortableAgent = (operation, id = null, query = null) => readPortable('agent', operation, id, query);
 
 function parseToken(token, declaration = false) {
   const parsed = parseInvocationToken(token);
@@ -174,6 +212,16 @@ export function validateCatalog(input) {
   }
   for (const token of Object.keys(ENTRY_CONTRACTS)) {
     if (!seen.has(token)) findings.push({ code: 'entry-missing', token });
+  }
+  if (!findings.length) {
+    const entries = portableEntries(catalog);
+    const owners = new Map(entries.skill.map(skill => [skill.id, skill.owner]));
+    for (const agent of entries.agent) {
+      for (const skill of agent.skills) {
+        if (owners.get(skill) !== agent.owner)
+          findings.push({ code: 'agent-skill-unavailable', agent: agent.id, skill });
+      }
+    }
   }
   return { ok: findings.length === 0, findings };
 }

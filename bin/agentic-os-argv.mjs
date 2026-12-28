@@ -58,10 +58,24 @@ function progressiveArguments(argv, directoryRequired = false) {
   if (!directoryRequired && option(argv, 'worktrees') === null && option(argv, 'ref') === null) return 'complete-adlc requires --ref or --worktrees';
   return flag(argv, 'cleanup') ? flag(argv, 'stopped') ? null : '--cleanup requires --stopped' : flag(argv, 'stopped') ? '--stopped is only valid with --cleanup' : null;
 }
+export const PORTABLE_QUERY_LIMIT = 128;
+export function portableQueryTerms(query) {
+  if (typeof query !== 'string' || query.length > PORTABLE_QUERY_LIMIT || /[\x00-\x1f\x7f]/u.test(query)) return null;
+  const terms = [...new Set(query.toLowerCase().match(/[\p{L}\p{N}]+/gu))];
+  return terms.length && terms.length <= 12 ? terms : null;
+}
+
 export function validateCommandArguments(command, argv) {
   switch (command) {
-    case 'skill': case 'agent': return ['discover', 'load'].includes(argv[0])
-      ? exact(argv, { min: 1, max: 1, options: [command], requiredOptions: argv[0] === 'load' ? [command] : [] }) : `${command} requires discover or load`;
+    case 'skill': case 'agent': {
+      if (argv[0] === 'load') return exact(argv, { min: 1, options: [command], requiredOptions: [command] });
+      if (argv[0] !== 'discover') return `${command} requires discover or load`;
+      const error = exact(argv, { min: 1, options: [command, 'query'] });
+      const query = option(argv, 'query');
+      if (error || query === null) return error;
+      if (option(argv, command) !== null) return 'choose either an exact ID or a query';
+      return portableQueryTerms(query) ? null : `query requires 1 to 12 terms in at most ${PORTABLE_QUERY_LIMIT} characters`;
+    }
     case 'design-check': return exact(argv, { options: ['input'], requiredOptions: ['input'] });
     case 'run': return ['start', 'status', 'cancel', 'retry'].includes(argv[0])
       ? exact(argv, { min: 1, options: ['input'], requiredOptions: ['input'] }) : 'run requires start, status, cancel or retry';
@@ -304,6 +318,7 @@ export function cmdHelp({ advanced = false } = {}) {
       '    npm run release:common -- publish   low-level exact-head publication',
       '',
       '  Other commands:',
+      '    skill or agent  discover [--query=<terms>] or load --skill=<id> / --agent=<id> offline',
       '    capabilities, profile, pin, and setup  repository discovery and configuration',
       '    workspace and memory  optional shared-state observation, sync, and local lookup',
       '    context and source-evidence  bounded source reads and immutable evidence bundles',

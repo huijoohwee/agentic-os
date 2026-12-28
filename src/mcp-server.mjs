@@ -2,7 +2,7 @@
 
 import { loadCatalog, validateCatalog } from '../bin/agentic-os-invocation.mjs';
 import { readFileSync } from 'node:fs';
-import { CAPABILITY_COMMAND, capabilityArguments, laneArguments, memoryArguments } from '../bin/agentic-os-argv.mjs';
+import { CAPABILITY_COMMAND, capabilityArguments, laneArguments, memoryArguments, PORTABLE_QUERY_LIMIT, validateCommandArguments } from '../bin/agentic-os-argv.mjs';
 import { isLaneRef } from './lane-id.mjs';
 import { MAX_TASK_CHECKOUTS } from './canonical-resources.mjs';
 
@@ -76,6 +76,16 @@ const RUN_TOOLS = invocationCatalog.entries.filter(entry => entry.action === 'ru
   annotations: { readOnlyHint: entry.semantic === 'read-only', destructiveHint: false,
     idempotentHint: entry.token !== '/run.retry', openWorldHint: true },
 }));
+const portableEntries = invocationCatalog.entries.filter(entry => ['skill', 'agent'].includes(entry.action));
+const portableId = { type: 'string', pattern: '^[a-z][a-z0-9-]{0,62}$' };
+const PORTABLE_TOOLS = portableEntries.map(entry => ({
+  name: entry.token.slice(1), description: entry.summary, outputSchema: CLI_OUTPUT,
+  inputSchema: { type: 'object', additionalProperties: false, maxProperties: 1,
+    properties: Object.fromEntries(entry.accepts.map(key => [key, key === 'query'
+      ? { type: 'string', minLength: 1, maxLength: PORTABLE_QUERY_LIMIT } : portableId])),
+    ...(entry.requires?.length ? { required: entry.requires } : {}) },
+  annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+}));
 const WORKFLOW_TOOLS = invocationCatalog.entries.filter(entry => entry.action === 'workflow').map(entry => ({
   name: entry.token.slice(1), description: entry.summary, inputSchema: entry.token === '/workflow.targets' ? EMPTY_INPUT
     : { ...CHECKS_INPUT, properties: { input: { ...CHECKS_INPUT.properties.input, description: entry.token === '/workflow.trace' ? 'Local trace input JSON with repository-relative path, optional package script and native validation observation.' : 'Exact local lifecycle manifest path; collection retains digest-bound native receipts.' }, ...(entry.token === '/workflow.export' ? { offset: { type: 'integer', minimum: 0, multipleOf: 32 }, format: { type: 'string', enum: ['json','sse'] } } : {}) } }, outputSchema: CLI_OUTPUT,
@@ -87,6 +97,7 @@ export const TOOLS = deepFreeze([
     annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false } },
   ...WORKFLOW_TOOLS,
   ...RUN_TOOLS,
+  ...PORTABLE_TOOLS,
   { ...CAPABILITY_COMMAND, outputSchema: CLI_OUTPUT },
   { name: 'memory', description: 'Retrieve pinned enrolled shared memory or propose one reviewed learning record. Search/read/capture are local-only; no refresh, source write or authority. Results are historical context.',
     inputSchema: memorySchema, outputSchema: CLI_OUTPUT,
@@ -202,6 +213,20 @@ export function toolArguments(name, args) {
   if (RUN_TOOLS.some(tool => tool.name === name)) {
     if (!plainObject(args)) invalidParams('run operation requires a JSON object');
     return ['run', name.slice(4), '--input=-'];
+  }
+  const portable = portableEntries.find(entry => entry.token === '/' + name);
+  if (portable) {
+    const value = args === undefined ? {} : args;
+    if (!plainObject(value) || !onlyKeys(value, portable.accepts)) invalidParams('Unsupported portable arguments');
+    const argv = [...portable.argv];
+    for (const [key, text] of Object.entries(value)) {
+      if (typeof text !== 'string' || (key !== 'query' && !new RegExp(portableId.pattern, 'u').test(text)))
+        invalidParams('Expected a search query or an exact portable ID');
+      argv.push(`--${key}=${text}`);
+    }
+    const error = validateCommandArguments(portable.action, argv);
+    if (error) invalidParams(error);
+    return [portable.action, ...argv];
   }
   if (name === 'capabilities') return capabilityArguments(args, invalidParams);
   if (name === 'memory') return memoryArguments(args, memorySchema, invalidParams);
