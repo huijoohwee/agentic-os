@@ -33,6 +33,9 @@ lockfile and owner-action pins. An enrolled projection can advance its metadata 
 the owner catalog. Otherwise regenerate it through its owner before retrying. Graph's preparation
 adapter advances its runtime docs, authority, and CI bindings together with its package pin.
 
+Install a new pin with `npm ci`. Releases share one package version, so a plain `npm install` can record
+the new revision and leave the previous files in `node_modules`.
+
 The protected Agentic OS fleet workflow reads the active repository registry and checks the owner push
 before selecting a pin. It prepares each candidate before minting an installation token limited to that
 repository. The publisher matches the consumer's protected check names to its release profile and
@@ -42,6 +45,8 @@ Configure the private publisher with `AOS_FLEET_PIN_APP_CLIENT_ID` and `AOS_FLEE
 Use selected installation repositories, list the same repositories in `AOS_FLEET_PIN_REPOSITORIES`,
 and grant Contents, Pull requests, and Workflows write access.
 Enable squash and auto-merge on each admitted repository. Provider check and review requirements remain in force.
+Confirm a new repository in the installation's own repository list. A single-repository run whose pin is already
+current passes without requesting a token, so it does not prove App access. The first published pin does.
 The fleet publisher defers to repositories that own a native pin workflow.
 Graph uses the fleet publisher as its sole publisher. Add Graph to the repository list after
 its local schedule is retired, then verify a Graph-only run of the fleet workflow.
