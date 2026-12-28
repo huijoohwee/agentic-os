@@ -24,9 +24,9 @@ export const READINESS_PROOF = Object.freeze({
 
 const clone = (value) => structuredClone(value);
 
-test('the packaged catalog has 41 unique entries behind count and digest fences', () => {
+test('the packaged catalog has 42 unique entries behind count and digest fences', () => {
   const catalog = loadCatalog();
-  assert.equal(catalog.entryCount, 41);
+  assert.equal(catalog.entryCount, 42);
   assert.equal(catalog.digest, catalogDigest(catalog.entries));
   assert.deepEqual(validateCatalog(catalog), { ok: true, findings: [] });
   const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url)));

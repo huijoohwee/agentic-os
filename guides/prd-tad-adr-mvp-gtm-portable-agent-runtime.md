@@ -1,15 +1,15 @@
 ---
 title: "Portable agent definition consumer"
 doc_type: "PRD-TAD-ADR-MVP-GTM"
-version: "0.1.0"
-prd_revision: "0.1.0"
-tad_revision: "0.1.0"
-adr_revision: "0.1.0"
-mvp_revision: "0.1.0"
-gtm_revision: "0.1.0"
+version: "0.2.0"
+prd_revision: "0.2.0"
+tad_revision: "0.2.0"
+adr_revision: "0.2.0"
+mvp_revision: "0.2.0"
+gtm_revision: "0.2.0"
 continuity_id: "AGENTIC-OS-PORTABLE-AGENT-RUNTIME-001"
 owner: "agentic-os"
-date: "2026-12-16"
+date: "2026-12-28"
 lane: "authoring"
 local_rung: "spec-complete"
 delivered_rung: "undocumented"
@@ -37,6 +37,7 @@ market or production deployment is claimed by this increment.
 | PA-02 | Discovery returns metadata without loading role text; explicit load verifies the pin and digest. | Existing portable-agent contracts cover discover, load, mismatch, missing file, and digest refusal. |
 | PA-03 | Loading reads only the bounded local package; it makes no runtime network request. | Existing resolver contracts and affected checks pass. |
 | PA-04 | Local review may use the portable role with the existing review procedure and remains advisory. | Existing review contracts preserve `authorizesEffects: false` and result semantics. |
+| PA-06 | Search by task and inspect role dependencies offline. | CLI and read-only MCP agree on matches and links. Unknown or foreign skill IDs fail catalog validation. |
 | PA-05 | A consumer pin advances only after the source is on protected `main` and its source checks pass. | Record the exact source revision, `check`, and `test` proof in the closeout. |
 
 Success is the exact pin and packaged digest passing their contracts. Adoption, review quality,
@@ -63,6 +64,22 @@ Discovery reads bounded metadata. Loading requires the exact pin, verifies the S
 local file, and fails closed on mismatch or unavailable content. The role text is on-demand. Existing
 host code retains all execution and effect authority. No new package or network dependency is added.
 
+### Find and inspect local guidance
+
+Use `agentic-os skill discover --query="review code"` or
+`agentic-os /skill.discover '#read-only' '@query:review code'`. All terms must match
+the ID or description. An exact ID ranks first. Queries allow 12 distinct terms within
+128 characters. An empty result covers only the packaged catalog.
+
+Use `agentic-os /agent.discover '@agent:code-reviewer'` to inspect the role and its
+declared skills. The same dependency pairs appear for an exact skill lookup. Metadata
+grants no access and does not attest to the presence or integrity of a body.
+
+The read-only MCP profile exposes the same four routes. Discovery accepts an optional
+`query` or one exact `skill` or `agent` ID for the corresponding route. Loading accepts
+only the exact ID. For example, call `skill.load` with `{"skill":"code-review"}`.
+The host verifies that body alone and leaves related instructions unloaded.
+
 ### Verification and recovery
 
 Use the existing portable-skill, portable-agent, model-provider, and local-review contracts through
@@ -84,8 +101,8 @@ source contract or if the current package size limit becomes insufficient.
 ## MVP
 
 The smallest useful slice is one `code-reviewer` definition exposed through the native invocation
-catalog, exact pin, local resolver, and existing advisory review path. The existing test suite owns
-validation; this record adds no test suite or runtime module.
+catalog, exact pin, local resolver, and existing advisory review path. The portable discovery tests exercise
+matching, link validation and read-only MCP dispatch through the same CLI.
 
 At this revision, the consumer change is a reviewed source candidate. Protected integration and
 delivery are separate gates. No production or external-user result is claimed.

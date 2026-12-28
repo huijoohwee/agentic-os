@@ -344,7 +344,7 @@ export async function main(allowedCommands = null) {
   if (command === 'release-common' && argv[0] === 'help') return cmdReleaseCommonHelp({ advanced: flag(argv.slice(1), 'advanced') });
   if (command === 'release-common' && ['--help', '-h'].includes(argv[0])) return cmdReleaseCommonHelp();
   if (command === 'skill' || command === 'agent') {
-    const result = (command === 'skill' ? readPortableSkill : readPortableAgent)(argv[0], option(argv, command));
+    const result = (command === 'skill' ? readPortableSkill : readPortableAgent)(argv[0], option(argv, command), option(argv, 'query'));
     out(JSON.stringify(result));
     return result.ok ? 0 : 1;
   }
