@@ -115,6 +115,10 @@ function prepare(root) {
   } finally { rmSync(workspace, { recursive: true, force: true }); }
 }
 
+// Service notices from GitHub Apps are not discussion. A person's comment, any review or an unread comment is.
+export const hasDiscussion = (pull, comments, reviews) => Boolean(pull.review_comments || reviews.length
+  || comments.length !== pull.comments || comments.some(comment => comment.user?.type !== 'Bot'));
+
 function preserveCandidate(root, pull, base, tree) {
   const match = branchPattern.exec(pull.head.ref);
   const endpoint = `repos/${repository}/pulls/${pull.number}`;
@@ -131,7 +135,8 @@ function preserveCandidate(root, pull, base, tree) {
   command(root, 'git', 'merge-base', '--is-ancestor', commit.parents[0].sha, base);
   const current = api(root, endpoint);
   if (current.state !== 'open' || current.head.sha !== pull.head.sha || current.body !== pull.body
-    || current.comments || current.review_comments || api(root, `${endpoint}/reviews`).length)
+    || hasDiscussion(current, api(root, `repos/${repository}/issues/${pull.number}/comments?per_page=100`),
+      api(root, `${endpoint}/reviews`)))
     throw Error('Existing catalog candidate has changed or has discussion');
   command(root, 'gh', 'pr', 'close', String(pull.number), '--repo', repository);
   return null;

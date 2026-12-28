@@ -1,12 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { ownerAssets } from './check-owner-reuse.mjs';
-import { planLocalProjections, refreshOwnerCatalog } from './refresh-owner-catalog.mjs';
-import { discoverOwners, relevantOwnerPaths } from './publish-owner-catalog.mjs';
+import { planLocalProjections, planPresetPins, refreshOwnerCatalog } from './refresh-owner-catalog.mjs';
+import { discoverOwners, hasDiscussion, relevantOwnerPaths } from './publish-owner-catalog.mjs';
 
 test('advance only relevant protected owner inputs and retain their Git history', t => {
   const workspace = mkdtempSync(join(tmpdir(), 'owner-refresh-'));
@@ -47,6 +48,43 @@ test('advance only relevant protected owner inputs and retain their Git history'
   const writes = planLocalProjections(workspace, consumer, policy, result.policy);
   assert.equal(writes['src/core.mjs'].toString(), 'export const v = 2;\n');
   assert.equal(JSON.parse(writes['.agentic-os/owner-projections.json'])['src/core.mjs'].pin, next);
+  assert.deepEqual(Object.keys(writes).sort(), ['.agentic-os/owner-projections.json', 'src/core.mjs']);
+  const link = rev => `[gateway]: https://github.com/huijoohwee/agentic-geo/blob/${rev}/references/README.md\n`;
+  mkdirSync(join(consumer, 'catalog'));
+  writeFileSync(join(consumer, 'catalog/prompt-preset-source.json'), JSON.stringify({
+    repository: 'github.com/huijoohwee/agentic-geo', revision: prior, sha256: 'e'.repeat(64), compatibilityPath: 'src/core.mjs' }));
+  writeFileSync(join(consumer, 'DOCUMENTS.md'), link(prior));
+  execFileSync('git', ['add', '-A'], { cwd: consumer });
+  execFileSync('git', ['-c', 'user.name=fixture', '-c', 'user.email=fixture@example.invalid', 'commit', '-qm', 'pins'], { cwd: consumer });
+  const linked = planLocalProjections(workspace, consumer, policy, result.policy);
+  assert.equal(JSON.parse(linked['catalog/prompt-preset-source.json']).revision, next);
+  assert.equal(linked['DOCUMENTS.md'].toString(), link(next));
+});
+
+test('preset pins move together and refuse an unexpected record or link', () => {
+  const [old, next] = ['a'.repeat(40), 'b'.repeat(40)], path = 'runtime/agents/docs/PROMPT-PRESETS.md';
+  const pin = JSON.stringify({ repository: 'github.com/huijoohwee/agentic-gateway', revision: old, sha256: 'c'.repeat(64), compatibilityPath: path });
+  const snapshot = `https://github.com/huijoohwee/agentic-gateway/blob/${old}/docs/plan.md\n`;
+  const link = rev => `[gateway]: https://github.com/huijoohwee/agentic-gateway/blob/${rev}/references/README.md\n`;
+  const plan = (index, target = path, owner = 'agentic-gateway') => planPresetPins(pin, index, owner, target, next, Buffer.from('presets\n'));
+  const writes = plan(link(old) + snapshot);
+  assert.deepEqual(JSON.parse(writes['catalog/prompt-preset-source.json']), { ...JSON.parse(pin), revision: next,
+    sha256: createHash('sha256').update('presets\n').digest('hex') });
+  assert.equal(writes['DOCUMENTS.md'].toString(), link(next) + snapshot);
+  assert.deepEqual(plan('', 'other.md'), {});
+  assert.throws(() => plan(link('d'.repeat(40))), /one linked pin/u);
+  assert.throws(() => plan(link(old), path, 'agentic-geo'), /Invalid preset pin/u);
+});
+
+test('app notices do not block a stale candidate, but discussion does', () => {
+  const app = { user: { type: 'Bot' } }, person = { user: { type: 'User' } };
+  assert.equal(hasDiscussion({ comments: 0, review_comments: 0 }, [], []), false);
+  assert.equal(hasDiscussion({ comments: 1, review_comments: 0 }, [app], []), false);
+  assert.equal(hasDiscussion({ comments: 2, review_comments: 0 }, [app, person], []), true);
+  assert.equal(hasDiscussion({ comments: 1, review_comments: 0 }, [{ user: null }], []), true);
+  assert.equal(hasDiscussion({ comments: 101, review_comments: 0 }, Array(100).fill(app), []), true);
+  assert.equal(hasDiscussion({ comments: 0, review_comments: 1 }, [], []), true);
+  assert.equal(hasDiscussion({ comments: 0, review_comments: 0 }, [], [app]), true);
 });
 
 test('discovery avoids unchanged owners and fails on divergent history or missing checks', () => {
