@@ -26,8 +26,16 @@ export const sources = {
 // Generated copies whose manifest seals every file to one exact source revision. Their owner files change only
 // when the source repository is published again, so they can trail the enrolled pin.
 const sealedMirrors = {
-  huijoohwee: { directory: 'content/agentic-commerce-os', manifest: 'commerce-content-mirror.json',
-    schema: 'commerce.local-first-content-mirror/v1', repository: 'github.com/huijoohwee/agentic-commerce-os' },
+  huijoohwee: [
+    { directory: 'content/agentic-commerce-os', manifest: 'commerce-content-mirror.json',
+      schema: 'commerce.local-first-content-mirror/v1', repository: 'github.com/huijoohwee/agentic-commerce-os',
+      identity: ({ manifestDigest, ...body }, digest) => ({ repository: body.repository, revision: body.sourceRevision,
+        valid: oid.test(body.sourceTree) && digest(JSON.stringify(body)) === manifestDigest }) },
+    // This release publishes the Gateway reference index, so only its index page may cite owner sources directly.
+    { directory: 'content/agentic-gateway', manifest: 'release.json', referenceIndex: 'index.html',
+      schema: 'agentic-gateway/static-pages-release/v1', repository: 'huijoohwee/agentic-gateway',
+      identity: body => ({ ...body.source, valid: body.basePath === '/agentic-gateway/' && body.fileCount === body.files?.length }) },
+  ],
 };
 function tree(cwd, rev) {
   const rows = new Map();
@@ -46,10 +54,9 @@ function sealedFiles(mirror, candidate, blob) {
   if (!present.length) return new Set();
   if (!regular(candidate.get(manifestPath))) throw Error('missing manifest');
   const digest = bytes => createHash('sha256').update(bytes).digest('hex');
-  const { manifestDigest, ...body } = JSON.parse(blob(manifestPath));
-  if (body.schema !== mirror.schema || body.repository !== mirror.repository || !oid.test(body.sourceRevision)
-    || !oid.test(body.sourceTree) || !Array.isArray(body.files) || digest(JSON.stringify(body)) !== manifestDigest)
-    throw Error('invalid manifest identity or digest');
+  const body = JSON.parse(blob(manifestPath)), source = mirror.identity(body, digest);
+  if (body.schema !== mirror.schema || source.repository !== mirror.repository || !oid.test(source.revision)
+    || !Array.isArray(body.files) || !source.valid) throw Error('invalid manifest identity or digest');
   const files = new Map(body.files.map(row => [prefix + row.path, row]));
   if (files.size !== body.files.length || files.has(manifestPath) || present.length !== files.size + 1
     || present.some(path => path !== manifestPath && !files.has(path))) throw Error('inventory differs from its manifest');
@@ -323,10 +330,13 @@ export function audit(root, repo, baseline, revision, policy = readPolicy(), opt
       } catch (error) { errors.push(path + ': ' + error.message); }
     }
   }
-  let sealed = new Set();
-  if (Object.hasOwn(sealedMirrors, repo)) {
-    try { sealed = sealedFiles(sealedMirrors[repo], candidate, blob); }
-    catch (error) { errors.push(sealedMirrors[repo].directory + ': broken mirror seal: ' + error.message); }
+  const sealed = new Set(), referenceIndexes = new Set();
+  for (const mirror of Object.hasOwn(sealedMirrors, repo) ? sealedMirrors[repo] : []) {
+    try {
+      const files = sealedFiles(mirror, candidate, blob), index = mirror.directory + '/' + mirror.referenceIndex;
+      for (const path of files) sealed.add(path);
+      if (files.has(index)) referenceIndexes.add(index);
+    } catch (error) { errors.push(mirror.directory + ': broken mirror seal: ' + error.message); }
   }
   const manifest = '.agentic-os/owner-projections.json', enrolled = new Set();
   if (candidate.has(manifest)) {
@@ -366,7 +376,7 @@ export function audit(root, repo, baseline, revision, policy = readPolicy(), opt
   const changed = baseline === revision ? undefined : [...candidate.keys()].filter(path => previous.get(path)?.hash !== candidate.get(path).hash);
   const existing = directReferences(root, baseline, repo, policy, changed);
   const current = baseline === revision ? existing : directReferences(root, revision, repo, policy, changed);
-  for (const [key, count] of current) if (count > (existing.get(key) ?? 0)) errors.push(key.replace('\0', ': ') + ' must resolve through Gateway references');
+  for (const [key, count] of current) if (count > (existing.get(key) ?? 0) && !referenceIndexes.has(key.split('\0')[0])) errors.push(key.replace('\0', ': ') + ' must resolve through Gateway references');
   checkPackages(root, revision, candidate, errors);
   const coherenceBase = resolveCoherenceBase(root, baseline, options);
   const coherenceFiles = coherenceBase === baseline ? previous : (coherenceBase === revision ? candidate : tree(root, coherenceBase));
