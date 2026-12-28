@@ -16,10 +16,11 @@ const read = (root, rev, path) => execFileSync('git', ['--no-replace-objects', '
 });
 const gitBlob = bytes => createHash('sha1').update(`blob ${bytes.length}\0`).update(bytes).digest('hex');
 
-// Fleet reuse requires every Gateway pin in this repository to name one revision. The preset record and the
-// Gateway index link therefore move in the same commit as the preset projection.
+// Fleet reuse requires every Gateway pin in this repository to name one revision, and the packaged document
+// manifest records the exact preset bytes. All three records move in the same commit as the preset projection.
 const presetPin = 'catalog/prompt-preset-source.json', documentIndex = 'DOCUMENTS.md';
-export function planPresetPins(pinText, indexText, owner, path, revision, bytes) {
+const documentManifest = 'runtime/agents/MIGRATION-DOCS.json';
+export function planPresetPins(pinText, indexText, manifestText, owner, path, revision, bytes) {
   const pin = JSON.parse(pinText);
   if (pin.compatibilityPath !== path) return {};
   const once = (text, from, to) => {
@@ -29,9 +30,12 @@ export function planPresetPins(pinText, indexText, owner, path, revision, bytes)
   const link = value => `[gateway]: https://${pin.repository}/blob/${value}/`;
   if (pin.repository !== `github.com/huijoohwee/${owner}` || !oid.test(pin.revision) || !oid.test(revision))
     throw Error('Invalid preset pin');
+  if (JSON.parse(manifestText).files.find(entry => entry.destination === path)?.sha256 !== pin.sha256)
+    throw Error('Document manifest differs from the preset pin');
   return {
     [presetPin]: Buffer.from(once(once(pinText, pin.revision, revision), pin.sha256, digest(bytes))),
     [documentIndex]: Buffer.from(once(indexText, link(pin.revision), link(revision))),
+    [documentManifest]: Buffer.from(once(manifestText, pin.sha256, digest(bytes))),
   };
 }
 
@@ -56,7 +60,7 @@ export function planLocalProjections(workspace, root, previous, next) {
     if (!local.equals(bytes)) {
       writes[path] = bytes;
       if (git(root, ['ls-tree', 'HEAD', '--', presetPin])) Object.assign(writes, planPresetPins(
-        read(root, 'HEAD', presetPin).toString(), read(root, 'HEAD', documentIndex).toString(), row.owner, path, pin, bytes));
+        ...[presetPin, documentIndex, documentManifest].map(file => read(root, 'HEAD', file).toString()), row.owner, path, pin, bytes));
     }
     records[path] = { ...row, pin };
     changed = true;
