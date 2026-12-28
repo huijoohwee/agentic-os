@@ -257,7 +257,6 @@
     {"repository":"github.com/huijoohwee/agentic-graph","path":"docs/agentic-graph-acos-topology-decision.md","sha256":"1214cba45a7d5d4fe2a56766851f61424453300cadee88370a05c39e1fe95c8a"},
     {"repository":"github.com/huijoohwee/agentic-graph","path":"docs/documents/agentic-graph-agentic-commerce-platform-prd-tad-adr-mvp-gtm.md","sha256":"4688da5b3d6e26e6e7f4089b04123304bd50783923ec8181782d850f9970e85f"},
     {"repository":"github.com/huijoohwee/agentic-graph","path":"docs/documents/agentic-graph-agentic-travel-agencies-prd-tad-adr-mvp-gtm.md","sha256":"3a8542ec4869ab0dd66ce25cc10cca49003c701591a06912192e00de4b5f1f92"},
-    {"repository":"github.com/huijoohwee/agentic-graph","path":"docs/documents/prd-tad-adr-mvp-gtm-agentic-graph.md","sha256":"cdb2e2cee55e16f99b230c6044b5fe16ce1be575a5f59d88ea17e226e115a838"},
     {"repository":"github.com/huijoohwee/gamexr","path":"docs/drone/history/prd-tad-adr-mvp-gtm-gamexr-esp32-drone-control-v0.1.0.md","sha256":"fc68aa6ce590869e20aaa6980347d6e1d10ef992dfed9146ba58babf0a549b54"}
   ]
 }
