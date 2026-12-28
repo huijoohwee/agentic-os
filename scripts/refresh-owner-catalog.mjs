@@ -16,6 +16,25 @@ const read = (root, rev, path) => execFileSync('git', ['--no-replace-objects', '
 });
 const gitBlob = bytes => createHash('sha1').update(`blob ${bytes.length}\0`).update(bytes).digest('hex');
 
+// Fleet reuse requires every Gateway pin in this repository to name one revision. The preset record and the
+// Gateway index link therefore move in the same commit as the preset projection.
+const presetPin = 'catalog/prompt-preset-source.json', documentIndex = 'DOCUMENTS.md';
+export function planPresetPins(pinText, indexText, owner, path, revision, bytes) {
+  const pin = JSON.parse(pinText);
+  if (pin.compatibilityPath !== path) return {};
+  const once = (text, from, to) => {
+    if (text.split(from).length !== 2) throw Error(`Expected one linked pin: ${from}`);
+    return text.replace(from, () => to);
+  };
+  const link = value => `[gateway]: https://${pin.repository}/blob/${value}/`;
+  if (pin.repository !== `github.com/huijoohwee/${owner}` || !oid.test(pin.revision) || !oid.test(revision))
+    throw Error('Invalid preset pin');
+  return {
+    [presetPin]: Buffer.from(once(once(pinText, pin.revision, revision), pin.sha256, digest(bytes))),
+    [documentIndex]: Buffer.from(once(indexText, link(pin.revision), link(revision))),
+  };
+}
+
 // Advance the publisher repository's own declared projections in the same tree.
 export function planLocalProjections(workspace, root, previous, next) {
   const manifest = '.agentic-os/owner-projections.json';
@@ -34,7 +53,11 @@ export function planLocalProjections(workspace, root, previous, next) {
     const local = read(root, 'HEAD', path);
     const bytes = read(join(workspace, row.owner), pin, row.source);
     if (gitBlob(local) !== before[2] || gitBlob(bytes) !== after[2]) throw Error(`Projection blob mismatch: ${path}`);
-    if (!local.equals(bytes)) writes[path] = bytes;
+    if (!local.equals(bytes)) {
+      writes[path] = bytes;
+      if (git(root, ['ls-tree', 'HEAD', '--', presetPin])) Object.assign(writes, planPresetPins(
+        read(root, 'HEAD', presetPin).toString(), read(root, 'HEAD', documentIndex).toString(), row.owner, path, pin, bytes));
+    }
     records[path] = { ...row, pin };
     changed = true;
   }
