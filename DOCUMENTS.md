@@ -64,7 +64,7 @@ Planning is centralized in private `huijoohwee/.workspace/.todo`: the TODO contr
 Kanban owns current task state. The website and Canvas retain migration routes, not writable copies.
 The planning owner validates imported record hashes and the board projection.
 
-[gateway]: https://github.com/huijoohwee/agentic-gateway/blob/faab27a5bae87e72faaa2165e4804fb0a22e7e23/references/README.md
+[gateway]: https://github.com/huijoohwee/agentic-gateway/blob/1a4b3d2869c0dca57a2023e65489a2b678953d8f/references/README.md
 [todo]: https://github.com/huijoohwee/.workspace/blob/main/.todo/docs/TODO.md
 [kanban]: https://github.com/huijoohwee/.workspace/blob/main/.todo/docs/kanban.md
 
