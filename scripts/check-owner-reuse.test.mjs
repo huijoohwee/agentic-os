@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { execFileSync } from 'node:child_process';
@@ -95,6 +95,69 @@ test('committed candidates reject direct routes, new copies, projection drift an
   assert.match(inspect(owner, commit()).join('\n'), /does not match/);
 });
 
+
+test('a sealed mirror keeps published owner versions and rejects every broken seal', t => {
+  const root = mkdtempSync(join(tmpdir(), 'owner-reuse-sealed-'));
+  t.after(() => rmSync(root, {recursive:true, force:true}));
+  const git = (...args) => execFileSync('git', args, {cwd:root, encoding:'utf8'}).trim();
+  const commit = () => {
+    git('add', '-A');
+    git('-c','user.name=fixture','-c','user.email=fixture@example.invalid','commit','-qm','fixture','--allow-empty');
+    return git('rev-parse','HEAD');
+  };
+  const directory = 'content/agentic-commerce-os', manifest = directory + '/commerce-content-mirror.json';
+  const sha256 = value => createHash('sha256').update(value).digest('hex');
+  const write = (path, data) => writeFileSync(join(root, path), data);
+  const seal = (contents, changes = {}) => {
+    rmSync(join(root, directory), {recursive:true, force:true});
+    mkdirSync(join(root, directory), {recursive:true});
+    const files = Object.entries(contents).map(([path, text]) => {
+      write(directory + '/' + path, text);
+      return {path, bytes: Buffer.byteLength(text), sha256: sha256(text)};
+    });
+    const body = {schema:'commerce.local-first-content-mirror/v1', repository:'github.com/huijoohwee/agentic-commerce-os',
+      sourceRevision:'a'.repeat(40), sourceTree:'b'.repeat(40), files, ...changes};
+    write(manifest, JSON.stringify({...body, manifestDigest: sha256(JSON.stringify(body))}));
+  };
+  git('init', '-q');
+  write('readme.md', 'consumer\n');
+  const baseline = commit(), previous = 'export const version = 1;\n', current = 'export const version = 2;\n';
+  const blob = text => execFileSync('git', ['hash-object','--stdin'], {cwd:root, input:text, encoding:'utf8'}).trim();
+  const policy = {pins:{'agentic-geo':'c'.repeat(40)}, references:[],
+    assets:[['agentic-geo','src/core.mjs',blob(current),blob(previous)]]};
+  const check = (repo = 'huijoohwee') => audit(root, repo, baseline, commit(), policy).errors.join('\n');
+  const mirror = {'core.mjs':previous, 'page.js':'authored by Commerce\n'};
+
+  seal(mirror);
+  assert.equal(check(), '', 'an older published owner version stays valid inside the seal');
+  assert.match(check('product'), /core\.mjs: reuse the owner package/, 'only the registered consumer has a sealed mirror');
+  write('copy.mjs', previous);
+  assert.match(check(), /^copy\.mjs: reuse the owner package/, 'the seal covers no file outside its directory');
+  rmSync(join(root, 'copy.mjs'));
+
+  for (const [reason, breakSeal] of [
+    [/altered file/, () => write(directory + '/page.js', 'edited by hand\n')],
+    [/inventory differs/, () => write(directory + '/extra.js', 'extra\n')],
+    [/inventory differs/, () => rmSync(join(root, directory, 'page.js'))],
+    [/missing manifest/, () => rmSync(join(root, manifest))],
+    [/altered file/, () => { rmSync(join(root, directory, 'page.js')); symlinkSync('core.mjs', join(root, directory, 'page.js')); }],
+    [/invalid manifest/, () => write(manifest, readFileSync(join(root, manifest), 'utf8').replace('a'.repeat(40), 'd'.repeat(40)))],
+    [/invalid manifest/, () => seal(mirror, {repository:'github.com/huijoohwee/another-source'})],
+  ]) {
+    seal(mirror);
+    breakSeal();
+    const errors = check();
+    assert.match(errors, /broken mirror seal/);
+    assert.match(errors, reason);
+    assert.match(errors, /core\.mjs: reuse the owner package/, 'a broken seal protects no file');
+  }
+
+  // A resealed edit to a former owner copy is not a published version, so the seal cannot excuse it.
+  seal(mirror);
+  const sealedBase = commit();
+  seal({...mirror, 'core.mjs':'export const version = "forked";\n'});
+  assert.match(audit(root, 'huijoohwee', sealedBase, commit(), policy).errors.join('\n'), /core\.mjs: reuse the owner package/);
+});
 
 test('refresh retains explicitly enrolled references and rejects remapping', () => {
   const first = { id: 'a', owner: 'owner', path: 'a.md' };

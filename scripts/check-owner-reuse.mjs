@@ -23,6 +23,12 @@ export const sources = {
   'agentic-base': /^(?:src\/.*\.mjs|packages\/views-react\/src\/.+\.(?:ts|tsx|mjs))$/,
   'agentic-geo': /^src\/(?:core|views|directory-view|svg-view)\.mjs$/,
 };
+// Generated copies whose manifest seals every file to one exact source revision. Their owner files change only
+// when the source repository is published again, so they can trail the enrolled pin.
+const sealedMirrors = {
+  huijoohwee: { directory: 'content/agentic-commerce-os', manifest: 'commerce-content-mirror.json',
+    schema: 'commerce.local-first-content-mirror/v1', repository: 'github.com/huijoohwee/agentic-commerce-os' },
+};
 function tree(cwd, rev) {
   const rows = new Map();
   for (const record of git(cwd, ['ls-tree', '-rz', rev]).split('\0')) {
@@ -33,6 +39,26 @@ function tree(cwd, rev) {
   return rows;
 }
 const regular = entry => ['100644', '100755'].includes(entry?.mode);
+// Return the files of an intact seal. A missing, extra, irregular or altered file breaks the whole seal.
+function sealedFiles(mirror, candidate, blob) {
+  const prefix = mirror.directory + '/', manifestPath = prefix + mirror.manifest;
+  const present = [...candidate.keys()].filter(path => path.startsWith(prefix));
+  if (!present.length) return new Set();
+  if (!regular(candidate.get(manifestPath))) throw Error('missing manifest');
+  const digest = bytes => createHash('sha256').update(bytes).digest('hex');
+  const { manifestDigest, ...body } = JSON.parse(blob(manifestPath));
+  if (body.schema !== mirror.schema || body.repository !== mirror.repository || !oid.test(body.sourceRevision)
+    || !oid.test(body.sourceTree) || !Array.isArray(body.files) || digest(JSON.stringify(body)) !== manifestDigest)
+    throw Error('invalid manifest identity or digest');
+  const files = new Map(body.files.map(row => [prefix + row.path, row]));
+  if (files.size !== body.files.length || files.has(manifestPath) || present.length !== files.size + 1
+    || present.some(path => path !== manifestPath && !files.has(path))) throw Error('inventory differs from its manifest');
+  for (const [path, row] of files) {
+    if (!regular(candidate.get(path)) || blob(path).length !== row.bytes || digest(blob(path)) !== row.sha256)
+      throw Error('altered file ' + path);
+  }
+  return new Set(files.keys());
+}
 const read = (root, rev, path) => git(root, ['show', rev + ':' + path]);
 export function selectEnrolledReferences(index, enrolled) {
   const seen = new Set();
@@ -297,6 +323,11 @@ export function audit(root, repo, baseline, revision, policy = readPolicy(), opt
       } catch (error) { errors.push(path + ': ' + error.message); }
     }
   }
+  let sealed = new Set();
+  if (Object.hasOwn(sealedMirrors, repo)) {
+    try { sealed = sealedFiles(sealedMirrors[repo], candidate, blob); }
+    catch (error) { errors.push(sealedMirrors[repo].directory + ': broken mirror seal: ' + error.message); }
+  }
   const manifest = '.agentic-os/owner-projections.json', enrolled = new Set();
   if (candidate.has(manifest)) {
     if (!regular(candidate.get(manifest))) throw Error('Invalid owner projection manifest');
@@ -323,6 +354,8 @@ export function audit(root, repo, baseline, revision, policy = readPolicy(), opt
     if (now?.has(repo + '/' + path) || was?.has(repo + '/' + path)) continue;
     if (now) copies++;
     if (enrolled.has(path)) continue;
+    // The seal explains an older version, never unknown bytes: the file must still be an exact owner version.
+    if (now && sealed.has(path)) continue;
     if (current.hash === before?.hash && current.mode === before?.mode) continue;
     if (now || was) {
       if (!regular(current) || !now || !was || ![...now].some(key => was.has(key))) {
