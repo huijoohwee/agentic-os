@@ -54,11 +54,16 @@ test('advance only relevant protected owner inputs and retain their Git history'
   writeFileSync(join(consumer, 'catalog/prompt-preset-source.json'), JSON.stringify({
     repository: 'github.com/huijoohwee/agentic-geo', revision: prior, sha256: 'e'.repeat(64), compatibilityPath: 'src/core.mjs' }));
   writeFileSync(join(consumer, 'DOCUMENTS.md'), link(prior));
+  mkdirSync(join(consumer, 'runtime/agents'), { recursive: true });
+  writeFileSync(join(consumer, 'runtime/agents/MIGRATION-DOCS.json'), JSON.stringify({ files: [
+    { destination: 'src/core.mjs', sha256: 'e'.repeat(64) }] }));
   execFileSync('git', ['add', '-A'], { cwd: consumer });
   execFileSync('git', ['-c', 'user.name=fixture', '-c', 'user.email=fixture@example.invalid', 'commit', '-qm', 'pins'], { cwd: consumer });
   const linked = planLocalProjections(workspace, consumer, policy, result.policy);
   assert.equal(JSON.parse(linked['catalog/prompt-preset-source.json']).revision, next);
   assert.equal(linked['DOCUMENTS.md'].toString(), link(next));
+  assert.equal(JSON.parse(linked['runtime/agents/MIGRATION-DOCS.json']).files[0].sha256,
+    createHash('sha256').update('export const v = 2;\n').digest('hex'));
 });
 
 test('preset pins move together and refuse an unexpected record or link', () => {
@@ -66,12 +71,16 @@ test('preset pins move together and refuse an unexpected record or link', () => 
   const pin = JSON.stringify({ repository: 'github.com/huijoohwee/agentic-gateway', revision: old, sha256: 'c'.repeat(64), compatibilityPath: path });
   const snapshot = `https://github.com/huijoohwee/agentic-gateway/blob/${old}/docs/plan.md\n`;
   const link = rev => `[gateway]: https://github.com/huijoohwee/agentic-gateway/blob/${rev}/references/README.md\n`;
-  const plan = (index, target = path, owner = 'agentic-gateway') => planPresetPins(pin, index, owner, target, next, Buffer.from('presets\n'));
+  const manifest = sha256 => JSON.stringify({ files: [{ destination: path, sourceSha256: 'f'.repeat(64), sha256 }] });
+  const plan = (index, target = path, owner = 'agentic-gateway', docs = manifest('c'.repeat(64))) =>
+    planPresetPins(pin, index, docs, owner, target, next, Buffer.from('presets\n'));
   const writes = plan(link(old) + snapshot);
   assert.deepEqual(JSON.parse(writes['catalog/prompt-preset-source.json']), { ...JSON.parse(pin), revision: next,
     sha256: createHash('sha256').update('presets\n').digest('hex') });
   assert.equal(writes['DOCUMENTS.md'].toString(), link(next) + snapshot);
+  assert.equal(writes['runtime/agents/MIGRATION-DOCS.json'].toString(), manifest(createHash('sha256').update('presets\n').digest('hex')));
   assert.deepEqual(plan('', 'other.md'), {});
+  assert.throws(() => plan(link(old), path, 'agentic-gateway', manifest('9'.repeat(64))), /manifest differs/u);
   assert.throws(() => plan(link('d'.repeat(40))), /one linked pin/u);
   assert.throws(() => plan(link(old), path, 'agentic-geo'), /Invalid preset pin/u);
 });
