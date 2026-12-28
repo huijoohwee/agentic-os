@@ -43,7 +43,7 @@ prompt_presets:
     label: "Sketch on Canvas"
     slash_command: "/canvas-sketch-prompt-preset"
     runtime_command: "/canvas.project"
-    description: "Draw editable figures, freehand paths and named diagrams from Chat."
+    description: "Draw editable figures, paths and diagrams. Choose Image to Sketch to review local raster traces before applying them."
     activation: "source-backed-canvas"
     invocation_modes: ["native-chat-response", "mcp-invocation"]
     chat_route: "active native shared runtime"
