@@ -17,7 +17,8 @@ const digest = (bytes) => createHash('sha256').update(bytes).digest('hex');
 
 // Release identities use immutable fixture bytes for modules changed after this baseline.
 function filesAtBaseline(selected, revision = null) {
-  const fixtures = revision === 'ca562fc' ? {
+  const pinned = revision === 'ca562fc' || revision === '88804fe';
+  const fixtures = revision === '88804fe' ? { 'src/git-tracked.mjs': 'hook-runtime-ca562fc-git-tracked.mjs' } : pinned ? {
     'src/governance.mjs': 'hook-runtime-ca562fc-governance.mjs',
     'src/git-tracked.mjs': 'hook-runtime-ca562fc-git-tracked.mjs',
     'src/guard-main.mjs': 'hook-runtime-ca562fc-guard-main.mjs',
@@ -25,12 +26,37 @@ function filesAtBaseline(selected, revision = null) {
   return selected.files.map(file => {
     const fixture = fixtures[file.path];
     if (!fixture) return file;
-    const fixturePath = revision === 'ca562fc'
+    const fixturePath = pinned
       ? './fixtures/' + fixture + '.gz.b64' : './fixtures/' + fixture + '-before-adoption.mjs.gz.b64';
     const encoded = readFileSync(new URL(fixturePath, import.meta.url), 'utf8');
     const bytes = gunzipSync(Buffer.from(encoded, 'base64'));
     return { ...file, bytes, sha256: digest(bytes) };
   });
+}
+
+// 88804fe added the local file transport to the ca562fc Git adapter. These literals never track the current source.
+function withLocalTransport(source) {
+  return [
+    ["import { boundedGitRead, REMOTE_READ_TIMEOUT_MS }", `import { AsyncLocalStorage } from 'node:async_hooks';
+const localTransport = new AsyncLocalStorage();
+export const withFileTransport = (callback, binding = {}) => localTransport.run(binding, callback);
+`],
+    ["\n  'GIT_AUTHOR_NAME',", " 'GIT_SSL_CAINFO', 'GIT_SSL_CAPATH',"],
+    ["    const output = args[0] === 'ls-remote'", `    const local = localTransport.getStore();
+    if (local) {
+      Object.assign(options.env, { GIT_ALLOW_PROTOCOL: 'file', GIT_NO_LAZY_FETCH: '1' });
+      const separator = args.indexOf('--');
+      if (local.url && separator > 0 && args.slice(0, separator).some(arg => ['fetch', 'push', 'ls-remote'].includes(arg))) {
+        if (args[separator + 1] !== local.url) throw new Error('local remote changed during operation');
+        args = [...args];
+        args[separator + 1] = local.directory;
+      }
+    }
+`],
+  ].reduce((text, [anchor, added]) => {
+    assert.equal(text.split(anchor).length, 2);
+    return text.replace(anchor, added + anchor);
+  }, source);
 }
 
 test('known canonical predecessors are explicitly release-pinned', () => {
@@ -45,13 +71,14 @@ for (const [revision, expectedId] of [
   ['b2966d8', 'v1-5394680b1c7070717e9c79c1aeb59bcb4f2b458a66d71f15c10304d451179f02'],
   ['6815d87', 'v1-d5962b7c388091bc7a1bfae3ba66524a193fb5e2b98df230da9c8261de9126c8'],
   ['ca562fc', 'v1-a7b50a5c2f3357a7d98af03d3fdf59bda5235b2b73aedf8850600367580a2bb5'],
+  ['88804fe', 'v1-dfc1920539e891b01d939f7f6ecd1f9bd81efb84cac3e674c2f66ee3b299587f'],
 ]) test(`the protected ${revision} runtime can migrate to the current hook runtime`, (t) => {
   const root = mkdtempSync(join(tmpdir(), `agentic-os-${revision}-hook-migration-`));
   t.after(() => rmSync(root, { recursive: true, force: true }));
   execFileSync('git', ['init', '--quiet'], { cwd: root });
   const selected = describeHookRuntime(root, { sourceRoot: ROOT });
-  // These two fixtures predate the cleanup default. Only b2966d8 predates the lock identity fix.
-  const rewind = revision === 'ca562fc' ? {} : {
+  // The first two releases predate the cleanup default. Only b2966d8 predates the lock identity fix.
+  const rewind = revision === 'ca562fc' ? {} : revision === '88804fe' ? { 'src/git-tracked.mjs': withLocalTransport } : {
     'src/governance.mjs': (source) => source
       .replace(/^export const DEFAULT_CLEANUP = .*\n/mu, '')
       .replace('function cleanup(value = DEFAULT_CLEANUP)', 'function cleanup(value = RETAIN_ALL_CLEANUP)'),
