@@ -1,7 +1,7 @@
 {
   "repository": "github.com/huijoohwee/agentic-gateway",
-  "revision": "faab27a5bae87e72faaa2165e4804fb0a22e7e23",
+  "revision": "310066634d8e6969f56262029e9669f34bbe7b39",
   "path": "catalog/PROMPT-PRESETS.md",
-  "sha256": "a3627969b9bd46da79f7c03b78c8ca0635ac7c8655c3874151a67dbce959fa3f",
+  "sha256": "45677f60b37e623d0c3855291ba02f3f88aa427bbb197853aefd68c762b7a5b8",
   "compatibilityPath": "runtime/agents/docs/PROMPT-PRESETS.md"
 }
