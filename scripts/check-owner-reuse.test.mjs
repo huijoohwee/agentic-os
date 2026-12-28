@@ -159,6 +159,66 @@ test('a sealed mirror keeps published owner versions and rejects every broken se
   assert.match(audit(root, 'huijoohwee', sealedBase, commit(), policy).errors.join('\n'), /core\.mjs: reuse the owner package/);
 });
 
+test('a sealed Gateway release may index owner sources only from its index page', t => {
+  const root = mkdtempSync(join(tmpdir(), 'owner-reuse-gateway-'));
+  t.after(() => rmSync(root, {recursive:true, force:true}));
+  const git = (...args) => execFileSync('git', args, {cwd:root, encoding:'utf8'}).trim();
+  const commit = () => {
+    git('add', '-A');
+    git('-c','user.name=fixture','-c','user.email=fixture@example.invalid','commit','-qm','fixture','--allow-empty');
+    return git('rev-parse','HEAD');
+  };
+  const directory = 'content/agentic-gateway', manifest = directory + '/release.json';
+  const write = (path, data) => writeFileSync(join(root, path), data);
+  const seal = (contents, changes = {}) => {
+    rmSync(join(root, directory), {recursive:true, force:true});
+    mkdirSync(join(root, directory), {recursive:true});
+    const files = Object.entries(contents).map(([path, text]) => {
+      write(directory + '/' + path, text);
+      return {path, bytes: Buffer.byteLength(text), sha256: createHash('sha256').update(text).digest('hex')};
+    });
+    write(manifest, JSON.stringify({schema:'agentic-gateway/static-pages-release/v1',
+      source:{repository:'huijoohwee/agentic-gateway', revision:'a'.repeat(40)}, basePath:'/agentic-gateway/',
+      fileCount:files.length, payloadBytes:0, files, ...changes}));
+  };
+  git('init', '-q');
+  write('readme.md', 'consumer\n');
+  const baseline = commit(), owned = 'export const resolve = 1;\n';
+  const hash = execFileSync('git', ['hash-object','--stdin'], {cwd:root, input:owned, encoding:'utf8'}).trim();
+  const link = 'https://github.com/huijoohwee/agentic-os/blob/' + 'b'.repeat(40) + '/guides/rules.md\n';
+  const policy = {pins:{}, references:[{owner:'agentic-os', path:'guides/rules.md'}],
+    assets:[['agentic-gateway','resolver.mjs',hash]]};
+  const check = (repo = 'huijoohwee') => audit(root, repo, baseline, commit(), policy).errors.join('\n');
+  const release = {'index.html':link, 'resolver.mjs':owned};
+
+  seal(release);
+  assert.equal(check(), '');
+  assert.match(check('product'), /index\.html: .*must resolve through Gateway references/, 'other consumers gain no exemption');
+  seal({...release, 'page.html':link});
+  assert.match(check(), /^content\/agentic-gateway\/page\.html: .*Gateway references$/, 'only the index page may cite sources');
+  seal(release);
+  write('copy.html', link);
+  assert.match(check(), /^copy\.html: .*Gateway references$/);
+  rmSync(join(root, 'copy.html'));
+
+  for (const [reason, breakSeal] of [
+    [/altered file/, () => write(directory + '/index.html', link + link)],
+    [/inventory differs/, () => write(directory + '/extra.js', 'extra\n')],
+    [/missing manifest/, () => rmSync(join(root, manifest))],
+    [/invalid manifest/, () => seal(release, {source:{repository:'huijoohwee/another', revision:'a'.repeat(40)}})],
+    [/invalid manifest/, () => seal(release, {source:{repository:'huijoohwee/agentic-gateway', revision:'main'}})],
+    [/invalid manifest/, () => seal(release, {fileCount:9})],
+  ]) {
+    seal(release);
+    breakSeal();
+    const errors = check();
+    assert.match(errors, /broken mirror seal/);
+    assert.match(errors, reason);
+    assert.match(errors, /index\.html: .*Gateway references/, 'a broken seal exempts no link');
+    assert.match(errors, /resolver\.mjs: reuse the owner package/);
+  }
+});
+
 test('refresh retains explicitly enrolled references and rejects remapping', () => {
   const first = { id: 'a', owner: 'owner', path: 'a.md' };
   const other = { id: 'b', owner: 'owner', path: 'b.md' };
