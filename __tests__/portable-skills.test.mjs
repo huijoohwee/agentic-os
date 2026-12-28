@@ -353,3 +353,13 @@ test('portable agent projection is exact, packaged, indexed, and selected only o
   assert.equal(discovered.descriptors[0].id, 'code-reviewer');
   assert.equal(discovered.content, undefined);
 });
+
+test('canvas skill routes sketch work and exports every reference it links', () => {
+  const skill = readFileSync(join(root, 'skills/canvas/SKILL.md'), 'utf8');
+  const description = skill.match(/^description: (.+)$/mu)[1];
+  for (const term of ['editable sketches', 'trace', 'screenshot', 'whiteboard', 'diagram', 'draw']) assert.ok(description.includes(term), term);
+  const linked = [...new Set([...skill.matchAll(/\]\((references\/[\w-]+\.md)\)/gu)].map(match => match[1]))].sort();
+  assert.deepEqual(linked, readdirSync(join(root, 'skills/canvas/references')).map(name => 'references/' + name).sort());
+  const { exports } = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
+  for (const path of linked) assert.equal(exports['./skills/canvas/' + path], './skills/canvas/' + path);
+});

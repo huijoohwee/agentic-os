@@ -1,6 +1,6 @@
 ---
 name: canvas
-description: Author visual decision views, widgets, status read-models, or MCP Apps; keep short text inline.
+description: Author visual decision views, widgets, status read-models or MCP Apps, and turn images into editable sketches. Use when someone wants to trace a screenshot, whiteboard photo or diagram, or draw, restyle, move or connect figures on a canvas, even if they do not say canvas. Keep short text inline.
 ---
 
 # Canvas authoring
@@ -25,7 +25,10 @@ supported by observed host capabilities rather than brand or environment guesses
    multi-section dashboards, filterable tables, or multi-view explorers in a file or panel preview.
 5. **[MCP App view](references/mcp-app.md)**: a sandboxed `ui://` single-file HTML interface
    (`text/html;profile=mcp-app`) paired with MCP tools for interactive drill-down or large reads.
-6. **Fallback**: when no preview or structured renderer exists, write a portable Markdown file or
+6. **[Editable sketch](references/sketch.md)**: trace an image into figures and connectors, or draw
+   and restyle figures on an existing canvas. Generated illustrations and charts of data do not
+   belong here.
+7. **Fallback**: when no preview or structured renderer exists, write a portable Markdown file or
    inline summary and state which rendering or interaction capability was unavailable.
 
 Discover accepted schemas, authorized output paths, and preview/validation hooks from the host's
