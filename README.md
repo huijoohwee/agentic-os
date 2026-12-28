@@ -58,9 +58,10 @@ An open or blocked result names the next action. Resolve that condition and reru
 grants while the candidate and checks remain unchanged. Cleanup removes or quarantines only eligible worktrees;
 refs and Git objects remain. Source closeout does not imply product delivery. For multiple repositories, use the
 single manifest runner in the [release workflow](docs/RELEASE-WORKFLOW.md).
-Solo maintainers self-approve by default: open a PR, wait for green CI, then merge it yourself, with required
-approvals set to zero and bypass off. GitHub blocks approving your own PR, so if a repository still requires an
-approval, give it from your own second account. Self-approval is not independent review; record it as self-approval.
+Solo maintainers self-approve by default: open a PR, review the diff, then turn on auto-merge so it merges once
+required checks pass. Turning it on is the self-approval, and GitHub records who and when; leave it off while a
+change is undecided. Keep required approvals at zero, bypass off, and branches required to be up to date.
+Self-approval is not independent review.
 Load deployment, rollback, recovery, cleanup, diagnostics, or extra validation only when the lane scope or its
 reported next action requires them. Each effect retains its owner's authority and receipt.
 
