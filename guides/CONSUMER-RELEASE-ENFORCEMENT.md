@@ -71,6 +71,7 @@ startup remains available during development. Production delivery retains its ow
 | Commerce OS | Local-first asset on the fresh loopback port printed by `npm run dev`. Supply that port as `PORT` to closeout. |
 | OS, Geo, joohwee, huijoohwee.github.io | Canonical source checkout and protected CI. Pages verifies its sealed artifact separately during authorized delivery. |
 | agentic-skills | Canonical source checkout and protected CI; no runtime deployment is declared. |
+| agentic-database | Canonical source checkout and protected CI; no runtime deployment is declared. |
 
 Use the owner-reported port when verifying a configured preview override.
 If the protected tip advances during verification, keep the merge SHA and its CI result, sync to the new tip,

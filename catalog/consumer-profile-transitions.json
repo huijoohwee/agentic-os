@@ -28,6 +28,13 @@
       "baseProfileDigest": "03d7c63ea207cf582f8cd4905ba168eb7eb13ef798aefdaadce97f547bf74991",
       "candidateProfileDigest": "c1ff97db9f8dc2feada1157c5594b62df14af206a09ced9708e5ae7487d77d2e",
       "reason": "Declare the hosted data check and remove clean completed worktrees while retaining branches, refs, and objects."
+    },
+    {
+      "repository": "github.com/huijoohwee/agentic-database",
+      "baseRevision": "80fe3b98c06853f9718b93a3b155b4db84efa769",
+      "baseProfileDigest": "287a957f25b82b04d7b6da0876072a883fa9ff9c2de9e8ec56d765bc1d66a814",
+      "candidateProfileDigest": "251d31bfae4ab267cf741112ca2b8becb31f4a3f819fc1dc6cf31930454e7c6d",
+      "reason": "Remove clean completed worktrees while retaining branches, refs, and objects."
     }
   ]
 }
