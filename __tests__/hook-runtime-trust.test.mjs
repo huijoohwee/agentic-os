@@ -17,8 +17,8 @@ const digest = (bytes) => createHash('sha256').update(bytes).digest('hex');
 
 // Release identities use immutable fixture bytes for modules changed after this baseline.
 function filesAtBaseline(selected, revision = null) {
-  const pinned = revision === 'ca562fc' || revision === '88804fe';
-  const fixtures = revision === '88804fe' ? { 'src/git-tracked.mjs': 'hook-runtime-ca562fc-git-tracked.mjs' } : pinned ? {
+  const derived = Object.hasOwn(ADAPTER_REWINDS, revision), pinned = derived || revision === 'ca562fc';
+  const fixtures = derived ? { 'src/git-tracked.mjs': 'hook-runtime-ca562fc-git-tracked.mjs' } : pinned ? {
     'src/governance.mjs': 'hook-runtime-ca562fc-governance.mjs',
     'src/git-tracked.mjs': 'hook-runtime-ca562fc-git-tracked.mjs',
     'src/guard-main.mjs': 'hook-runtime-ca562fc-guard-main.mjs',
@@ -34,15 +34,21 @@ function filesAtBaseline(selected, revision = null) {
   });
 }
 
-// 88804fe added the local file transport to the ca562fc Git adapter. These literals never track the current source.
-function withLocalTransport(source) {
-  return [
-    ["import { boundedGitRead, REMOTE_READ_TIMEOUT_MS }", `import { AsyncLocalStorage } from 'node:async_hooks';
+// Later adapters are rebuilt from the ca562fc fixture. These literals never track the current source.
+function amend(source, edits) {
+  return edits.reduce((text, [before, after]) => {
+    assert.equal(text.split(before).length, 2);
+    return text.replace(before, () => after);
+  }, source);
+}
+// 88804fe added the local file transport.
+const withLocalTransport = (source) => amend(source, [
+  ["import { boundedGitRead, REMOTE_READ_TIMEOUT_MS }", `import { AsyncLocalStorage } from 'node:async_hooks';
 const localTransport = new AsyncLocalStorage();
 export const withFileTransport = (callback, binding = {}) => localTransport.run(binding, callback);
-`],
-    ["\n  'GIT_AUTHOR_NAME',", " 'GIT_SSL_CAINFO', 'GIT_SSL_CAPATH',"],
-    ["    const output = args[0] === 'ls-remote'", `    const local = localTransport.getStore();
+import { boundedGitRead, REMOTE_READ_TIMEOUT_MS }`],
+  ["'GIT_TERMINAL_PROMPT',", "'GIT_TERMINAL_PROMPT', 'GIT_SSL_CAINFO', 'GIT_SSL_CAPATH',"],
+  ["    const output = args[0] === 'ls-remote'", `    const local = localTransport.getStore();
     if (local) {
       Object.assign(options.env, { GIT_ALLOW_PROTOCOL: 'file', GIT_NO_LAZY_FETCH: '1' });
       const separator = args.indexOf('--');
@@ -52,12 +58,53 @@ export const withFileTransport = (callback, binding = {}) => localTransport.run(
         args[separator + 1] = local.directory;
       }
     }
-`],
-  ].reduce((text, [anchor, added]) => {
-    assert.equal(text.split(anchor).length, 2);
-    return text.replace(anchor, added + anchor);
-  }, source);
+    const output = args[0] === 'ls-remote'`],
+]);
+// 45f94e5 then added the read memo. Here ~ stands for a backtick and @{ for a template expression.
+const READ_MEMO_SOURCE = String.raw`const READ_MEMO = new Map(), READ_MEMO_LIMIT = 512;
+const OID_ONLY = /^[0-9a-f]{40}(?:[0-9a-f]{24})?$/u, OID_TREE = /^[0-9a-f]{40}(?:[0-9a-f]{24})?\^\{tree\}$/u;
+const READ_ONLY_VERBS = new Set(['cat-file', 'diff', 'for-each-ref', 'hash-object', 'log', 'ls-files',
+  'ls-tree', 'merge-base', 'rev-list', 'rev-parse', 'show-ref', 'status']);
+/** Process-scoped only, never persisted: quarantine renames and any non-read invocation clear it. */
+export function invalidateGitReadMemo() { READ_MEMO.clear(); }
+function readOnlyGitInvocation(args) {
+  const [verb, ...rest] = args, positional = rest.filter((arg) => !arg.startsWith('-'));
+  if (verb === '--version') return true;
+  if (verb === 'config') return rest.some((flag) => flag === '--list' || flag.startsWith('--get'));
+  if (verb === 'symbolic-ref') return positional.length <= 1;
+  if (verb === 'hash-object') return !rest.includes('-w');
+  return READ_ONLY_VERBS.has(verb);
 }
+/** Memoize only content-addressed forms: a lock-integrity proof observes repository-state reads inside its lock. */
+function readMemoKey(args, options) {
+  if (options.input !== undefined || options.env || options.allowFail || options.binary === true
+    || localTransport.getStore()) return null;
+  const context = options.repositoryContext ?? null, binding = context === null ? ''
+    : [context.commonDirectory, context.gitDirectory, context.worktree, context.indexFile ?? ''].join('|');
+  const shape = options.raw === true ? 'r' : 't';
+  const head = [options.cwd ?? process.cwd(), binding, shape].join('|');
+  const positional = args.slice(1).filter((arg) => !arg.startsWith('-'));
+  if (args[0] === 'rev-parse' && args.length === 2 && (OID_ONLY.test(args[1]) || OID_TREE.test(args[1])))
+    return ~oid|@{head}|@{args[1]}~;
+  if (args[0] === 'ls-tree' && positional.length > 0 && OID_ONLY.test(positional[0]))
+    return ~tree|@{head}|@{JSON.stringify(args)}~;
+  return null;
+}
+`.replaceAll('~', '`').replaceAll('@{', '$' + '{');
+const withReadMemo = (source) => amend(withLocalTransport(source), [
+  ['/** Execute a Git mutation with inherited', READ_MEMO_SOURCE + '/** Execute a Git mutation with inherited'],
+  ['  try {\n    const options = {', '  if (!readOnlyGitInvocation(args)) invalidateGitReadMemo();\n  try {\n    const options = {'],
+  ['  return git(safeArgs, {', '  const read = () => git(safeArgs, {'],
+  ['    options.repositoryContext ?? null), replaceEnv: true });\n', `    options.repositoryContext ?? null), replaceEnv: true });
+  const key = readMemoKey(safeArgs, options);
+  if (key === null) return read();
+  if (READ_MEMO.has(key)) return READ_MEMO.get(key);
+  const value = read();
+  if (READ_MEMO.size >= READ_MEMO_LIMIT) READ_MEMO.clear();
+  READ_MEMO.set(key, value); return value;
+`],
+]);
+const ADAPTER_REWINDS = { '88804fe': withLocalTransport, '45f94e5': withReadMemo };
 
 test('known canonical predecessors are explicitly release-pinned', () => {
   const source = readFileSync(new URL('../bin/agentic-os-hook-runtime.mjs', import.meta.url), 'utf8');
@@ -72,13 +119,14 @@ for (const [revision, expectedId] of [
   ['6815d87', 'v1-d5962b7c388091bc7a1bfae3ba66524a193fb5e2b98df230da9c8261de9126c8'],
   ['ca562fc', 'v1-a7b50a5c2f3357a7d98af03d3fdf59bda5235b2b73aedf8850600367580a2bb5'],
   ['88804fe', 'v1-dfc1920539e891b01d939f7f6ecd1f9bd81efb84cac3e674c2f66ee3b299587f'],
+  ['45f94e5', 'v1-41a5e0cd0e16b1568d3359e4e3fc63cb9e2a455c18c628319147d60e16a34e7d'],
 ]) test(`the protected ${revision} runtime can migrate to the current hook runtime`, (t) => {
   const root = mkdtempSync(join(tmpdir(), `agentic-os-${revision}-hook-migration-`));
   t.after(() => rmSync(root, { recursive: true, force: true }));
   execFileSync('git', ['init', '--quiet'], { cwd: root });
   const selected = describeHookRuntime(root, { sourceRoot: ROOT });
   // The first two releases predate the cleanup default. Only b2966d8 predates the lock identity fix.
-  const rewind = revision === 'ca562fc' ? {} : revision === '88804fe' ? { 'src/git-tracked.mjs': withLocalTransport } : {
+  const rewind = revision === 'ca562fc' ? {} : ADAPTER_REWINDS[revision] ? { 'src/git-tracked.mjs': ADAPTER_REWINDS[revision] } : {
     'src/governance.mjs': (source) => source
       .replace(/^export const DEFAULT_CLEANUP = .*\n/mu, '')
       .replace('function cleanup(value = DEFAULT_CLEANUP)', 'function cleanup(value = RETAIN_ALL_CLEANUP)'),

@@ -59,6 +59,7 @@ const TRUSTED_PRIOR_RUNTIME_IDS = new Set([
   'v1-5394680b1c7070717e9c79c1aeb59bcb4f2b458a66d71f15c10304d451179f02', // source b2966d8
   'v1-d5962b7c388091bc7a1bfae3ba66524a193fb5e2b98df230da9c8261de9126c8', 'v1-a7b50a5c2f3357a7d98af03d3fdf59bda5235b2b73aedf8850600367580a2bb5', 'v1-90024bdd810bf9dd31c7e6d0b0c35a09fde934786caf5c8c18193a4defac9e51', // sources 6815d87, ca562fc, c6d73af
   'v1-dfc1920539e891b01d939f7f6ecd1f9bd81efb84cac3e674c2f66ee3b299587f', // source 88804fe
+  'v1-41a5e0cd0e16b1568d3359e4e3fc63cb9e2a455c18c628319147d60e16a34e7d', // source 45f94e5
 ]);
 const LEGACY_HOOK_SETS = Object.freeze([
   Object.freeze({
