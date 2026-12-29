@@ -1,18 +1,18 @@
 ---
-title: "Lean Git-native agentic harness: invariants only, storage triage before trimming"
+title: "Lean Git-native agentic harness: invariants only, ship what consumers run"
 doc_type: "PRD-TAD-ADR-MVP-GTM"
-version: "0.3.4"
-revision: "0.3.4"
-date: "2026-12-18"
+version: "0.4.0"
+revision: "0.4.0"
+date: "2026-12-29"
 lang: "en-US"
 frontmatter_contract: "required"
 owner: "ADLC pipeline architecture"
 continuity_id: "MINIMAL-HARNESS-001"
-prd_revision: "0.3.4"
-tad_revision: "0.3.4"
-adr_revision: "0.3.4"
-mvp_revision: "0.3.4"
-gtm_revision: "0.3.4"
+prd_revision: "0.4.0"
+tad_revision: "0.4.0"
+adr_revision: "0.4.0"
+mvp_revision: "0.4.0"
+gtm_revision: "0.4.0"
 local_rung: "spec-complete"
 delivered_rung: "undocumented"
 lifecycle_status: "proposed"
@@ -22,75 +22,81 @@ universal_scope: false
 load_policy: "on-demand"
 supersedes: "ADOPTABLE-PIPELINE-001@0.2.1"
 guideline_revision: "3.5.2"
-guideline_source: "https://github.com/huijoohwee/agentic-gateway/blob/b7f09173f7d6178327ed4797a86166ede7559ad1/references/README.md#guidelineprd-tad-adr-mvp-gtm"
+guideline_source: "https://github.com/huijoohwee/agentic-gateway/blob/5f8f557393ff5dec011bfd207c4b7f96df17ceab/references/README.md#guidelineprd-tad-adr-mvp-gtm"
 source_docs:
-  - "agentic-os@1853f17fa1efdf48b6cd2232f1640285a14df31b:README.md"
-  - "agentic-os@1853f17fa1efdf48b6cd2232f1640285a14df31b:package.json"
-  - "agentic-os@ac8d0a9badb09713f121813d896757fbb42634dd:package.json"
-  - "agentic-os@1853f17fa1efdf48b6cd2232f1640285a14df31b:guides/PRD-TAD-ADR-MVP-GTM.md"
-  - "agentic-os@1853f17fa1efdf48b6cd2232f1640285a14df31b:guides/TECH-STACK.md"
-  - "agentic-os@1853f17fa1efdf48b6cd2232f1640285a14df31b:guides/SYSTEM-PROMPT-RUNTIME.md"
-  - "agentic-os@1853f17fa1efdf48b6cd2232f1640285a14df31b:docs/adlc-runtime-rules.md"
-  - "agentic-os@1853f17fa1efdf48b6cd2232f1640285a14df31b:docs/BUDGETS.md"
-  - "agentic-os@1853f17fa1efdf48b6cd2232f1640285a14df31b:docs/LANE.md"
-  - "agentic-os@1853f17fa1efdf48b6cd2232f1640285a14df31b:docs/GOVERNANCE.md"
-  - "agentic-os@1853f17fa1efdf48b6cd2232f1640285a14df31b:docs/EVIDENCE.md"
-  - "agentic-os@1853f17fa1efdf48b6cd2232f1640285a14df31b:docs/LIFECYCLE-COMPLETION.md"
-  - "agentic-os@1853f17fa1efdf48b6cd2232f1640285a14df31b:docs/RELEASE-WORKFLOW.md"
-  - "agentic-os@1853f17fa1efdf48b6cd2232f1640285a14df31b:guides/FORK.md"
-  - "agentic-os@1853f17fa1efdf48b6cd2232f1640285a14df31b:catalog/fleet-ownership.json"
-  - "agentic-os@1853f17fa1efdf48b6cd2232f1640285a14df31b:audit/INSTRUCTION-ABLATION-RESULTS.md"
-  - "https://github.com/huijoohwee/agentic-gateway/blob/b7f09173f7d6178327ed4797a86166ede7559ad1/references/README.md#guidelineprd-tad-adr-mvp-gtm"
-  - "agentic-canvas-os@f6c10c7b0fc4ae047685273267742f341f4dc51a:README.md"
-  - "agentic-canvas-os@f6c10c7b0fc4ae047685273267742f341f4dc51a:package.json"
-  - "agentic-canvas-os@f6c10c7b0fc4ae047685273267742f341f4dc51a:package-lock.json"
-  - "agentic-graph@52319b1978331516654b6c0a1ad28e3a862ac5b7:README.md"
-  - "agentic-commerce-os@a2f9c9a7d23e8b427148225c860e20b60b3deccb:README.md"
-  - "agentic-base@7a54ded04623886965d23806dfbe004c78456b04:package-lock.json"
-  - "agentic-skills@d63025ea9c734012bc6240fe0c86376f2177edd7:package-lock.json"
-  - "huijoohwee.github.io@0898020241633989bd243ba17b58c1ca4de332ee:package-lock.json"
-  - "agentic-graph@75ab3dbd3c668c09fe76026d346db8b0729c4f0f:package-lock.json"
-  - "agentic-gateway@b82bd0b9618a1a7c0d47c63e3a1b55f48117c6e1:package-lock.json"
-  - "singabldr@35fccaf4c6cae614b4ffd4fa560e4407c72a0918:package-lock.json"
-  - "agentic-database@4c865c41a06489d578972a5a6c22bb16975d83b6:package-lock.json"
-  - "joohwee@ffb09d15831b30110efe638e07be929f7508a809:package-lock.json"
-  - "agentic-commerce-os@a2f9c9a7d23e8b427148225c860e20b60b3deccb:package-lock.json"
-  - "agentic-design-system@df68a51b26772cbc4ec68b0aef8f22852b0016a7:package-lock.json"
+  - "agentic-os@444f3dd758f05b10812f9f718c14a56e7cfc5b3e:README.md"
+  - "agentic-os@444f3dd758f05b10812f9f718c14a56e7cfc5b3e:package.json"
+  - "agentic-os@444f3dd758f05b10812f9f718c14a56e7cfc5b3e:.gitattributes"
+  - "agentic-os@4f8c63eed16184541a5c1793e8615f95f5e88e44:server.json"
+  - "agentic-os@444f3dd758f05b10812f9f718c14a56e7cfc5b3e:guides/PRD-TAD-ADR-MVP-GTM.md"
+  - "agentic-os@444f3dd758f05b10812f9f718c14a56e7cfc5b3e:guides/TECH-STACK.md"
+  - "agentic-os@444f3dd758f05b10812f9f718c14a56e7cfc5b3e:guides/LEAN-AUDIT.md"
+  - "agentic-os@444f3dd758f05b10812f9f718c14a56e7cfc5b3e:guides/COSTS.md"
+  - "agentic-os@444f3dd758f05b10812f9f718c14a56e7cfc5b3e:guides/SYSTEM-PROMPT-RUNTIME.md"
+  - "agentic-os@444f3dd758f05b10812f9f718c14a56e7cfc5b3e:docs/adlc-runtime-rules.md"
+  - "agentic-os@444f3dd758f05b10812f9f718c14a56e7cfc5b3e:docs/BUDGETS.md"
+  - "agentic-os@444f3dd758f05b10812f9f718c14a56e7cfc5b3e:docs/LANE.md"
+  - "agentic-os@444f3dd758f05b10812f9f718c14a56e7cfc5b3e:docs/GOVERNANCE.md"
+  - "agentic-os@444f3dd758f05b10812f9f718c14a56e7cfc5b3e:docs/EVIDENCE.md"
+  - "agentic-os@444f3dd758f05b10812f9f718c14a56e7cfc5b3e:docs/LIFECYCLE-COMPLETION.md"
+  - "agentic-os@444f3dd758f05b10812f9f718c14a56e7cfc5b3e:docs/RELEASE-WORKFLOW.md"
+  - "agentic-os@444f3dd758f05b10812f9f718c14a56e7cfc5b3e:guides/FORK.md"
+  - "agentic-os@444f3dd758f05b10812f9f718c14a56e7cfc5b3e:catalog/fleet-ownership.json"
+  - "agentic-os@444f3dd758f05b10812f9f718c14a56e7cfc5b3e:audit/INSTRUCTION-ABLATION-RESULTS.md"
+  - "https://github.com/huijoohwee/agentic-gateway/blob/5f8f557393ff5dec011bfd207c4b7f96df17ceab/references/README.md#guidelineprd-tad-adr-mvp-gtm"
+  - "81rv10@7d2458c35cd664a122983b1857949684328ad5b9:package-lock.json"
+  - "GameXR@33c4572e45f16361a43e7ab22457ee844f1a4049:package-lock.json"
+  - "agentic-base@8cc35e690fc9af89c6d1e09aa63b5921ad14e5bb:package-lock.json"
+  - "agentic-canvas-os@c49de34d3deee7ffe76c71e3dbb0f38caa0163d0:package-lock.json"
+  - "agentic-commerce-os@2bbf12aaf350cecfb738706e55b16b89b18469a8:package-lock.json"
+  - "agentic-data@40dbe6d5425707e578cad7135c81a4150f2ae755:package-lock.json"
+  - "agentic-database@a96c8a5baf78f8023bd45b8e5180cd55ef8c43d8:package-lock.json"
+  - "agentic-design-system@5375ce56b92aa132a9a6ee1569ff9ef49ba50d3e:package-lock.json"
+  - "agentic-gateway@5f8f557393ff5dec011bfd207c4b7f96df17ceab:package-lock.json"
+  - "agentic-geo@bb090ea2d0cf0efc7a7bb20872dad98f45c9d825:package-lock.json"
+  - "agentic-graph@29aebbbd34504bbc7b967c4d336d92d6a4ef8a78:package-lock.json"
+  - "agentic-sheets@1be4fe37b720c01a3b4ee26f5b9fc792073e5ef9:package-lock.json"
+  - "agentic-skills@f02e0fc93430ea30585aa50bd0f2a0a73353a01b:package-lock.json"
+  - "agentic-trading-platform@b55dd9a2af8169ac36efea87fda7278de29ce5a8:package-lock.json"
+  - "huijoohwee@7bca46a25fb6688c4794be2ccbac09ed32462838:package-lock.json"
+  - "huijoohwee.github.io@f1816974982643651a5dea2873e39fa6aba6a724:package-lock.json"
+  - "joohwee@4edb0e8e7afa1fbfc979cd1caadc0a5c1bd3a012:package-lock.json"
+  - "msme-launch@29ede493239df87a1f09a707aa91a37fc15bbfab:package-lock.json"
+  - "singabldr@b411941da0a25865c84bad491df193592cb9f873:package-lock.json"
 ---
 
-# Lean Git-native agentic harness: invariants only, storage triage before trimming
+# Lean Git-native agentic harness: invariants only, ship what consumers run
 
-This joined record replaces `ADOPTABLE-PIPELINE-001@0.2.1` with a narrower question: what package content can be removed or delivered more economically without weakening lifecycle guarantees? Start with a read-only storage triage; consider package reduction only if the exact consumer pins show that package bytes are a material, realizable cost. Current measurements justify that triage, not a package cut, buyer pain, runtime slowdown, or an unused-module claim.
+This joined record replaces `ADOPTABLE-PIPELINE-001@0.2.1` with a narrower question: what package content can be removed or delivered more economically without weakening lifecycle guarantees? The first cut is done. Since 2026-12-26 the package no longer ships its own tests, each install is about a third smaller, and 17 registered consumers run that version. Two questions stay open: which invariants the harness adds beyond ordinary Git and host controls, and whether anyone outside this fleet wants them. No external demand, runtime speedup or unused-module claim is made.
 
 **Invariant-only rule.** The harness is lean, Git-native, provider-agnostic, and interoperable. It enforces only what no existing tool reliably guarantees. For each requirement and decision below, the existing tool (Git, host rulesets and required checks, the model provider, the OS sandbox, or the package manager) is named. The harness declares and reads that guarantee and does not re-implement it. New enforcement needs a reproduced failure that the tool cannot catch. [LEAN-AUDIT](https://github.com/huijoohwee/agentic-os/blob/main/guides/LEAN-AUDIT.md) owns the test and the one KEEP list; this record does not restate that list.
 
 ## Decision record
 
-| Rank | Next outcome | Cheapest sufficient evidence | Threshold and bound | Stop condition |
-|---|---|---|---|---|
-| 1 | Triage installed package storage | Reconcile direct manifests, exact lock pins, installed paths, symlinks, and per-path `du -sk`; the 2026-12-17 snapshot found 10 physical installs totaling 124,452 KiB across 7 pins, plus one symlink | Read-only; at most 30 active minutes; $0; no deletes, pin changes, or package edits | Unknown owner, pin, path type, or storage attribution: preserve all installs and stop package pruning |
-| 2 | Reconcile package consumers | Compare the active fleet registry, direct pin manifests, imported subpaths, and owner checks | All active registry rows classified; at most 90 active minutes; $0; no writes | Any unknown owner or input drift: retain the package as-is |
-| 3 | Test whether each invariant adds a gap | One violating fixture per invariant against a named host baseline and the current harness | Record each result separately; the proposed 3-of-5 threshold remains open; no code before the gate | Fewer than 3 differential results: no core cut; revisit the product question |
-| 4 | Prove a smaller package candidate | Dry-run the candidate archive, compare installed bytes at exact consumer pins, and resolve every active consumer import | Packed and unpacked bytes decrease; projected savings account for required pin adoption; all existing checks stay green; zero runtime dependencies | Any missing import, unclassified file, unchanged check result, or unrealized savings: retain the current package |
-| 5 | Observe one outside adopter | One volunteer integrates a first change unaided, then a second within seven days | Proposed target: at most 5 commands and 10 minutes for the first change | No authorized volunteer: keep the product internal |
+| Rank | Outcome | Evidence and bound | State on 2026-12-29 |
+|---|---|---|---|
+| 1 | Triage installed package storage | Read-only inventory of pins, install paths and `du -sk`; no deletes or pin changes | **Done.** 19 physical installs, 158,832 KiB, two pins, no symlinks |
+| 2 | Ship a smaller package | Every active consumer import resolves, required checks stay green, zero runtime dependencies, savings counted only after pin adoption | **Done for test files.** [PR 1072](https://github.com/huijoohwee/agentic-os/pull/1072) and [PR 1073](https://github.com/huijoohwee/agentic-os/pull/1073); no lifecycle code was cut |
+| 3 | Reconcile consumers with exports | Classify every manifest and named import; at most 90 active minutes; $0 | **Partly done.** 109 of 177 subpath exports are named by a consumer; Markdown references and direct file paths are not reconciled |
+| 4 | Fix the public package identity | No committed manifest here names a registry package this project does not control | **Done 2026-12-29** ([PR 1106](https://github.com/huijoohwee/agentic-os/pull/1106)). A publishable name is still to be chosen |
+| 5 | Test whether each invariant adds a gap | One violating fixture per invariant against a named host baseline and the current harness; no core cut before the gate | **Open.** The 3-of-5 threshold and the baseline still need owner approval |
+| 6 | Observe one outside adopter | One volunteer integrates a first change unaided, then a second within seven days; target at most 5 commands and 10 minutes | **Open.** Needs an authorized volunteer; otherwise the product stays internal |
 
-The thresholds are proposals, not completed tests. The 3-of-5 threshold can retain only invariants that individually pass; it cannot justify retaining a failing row.
+The thresholds for ranks 5 and 6 are proposals, not completed tests. The 3-of-5 threshold can retain only invariants that individually pass; it cannot justify retaining a failing row.
 
 ## Scope and precedence
 
-This is a scoped product and package-distribution companion. The current pipeline PRD/TAD/ADR remains the lifecycle, evidence, release, and runtime source of truth. Its frontmatter at the inspected revision is 1.4.59; its identity section names pipeline continuity 1.4.58. This record consumes those owner bytes and changes no pipeline transition. `TECH-STACK.md` owns repository composition and topology. A conflict is resolved at those owners.
+This is a scoped product and package-distribution companion. The current pipeline PRD/TAD/ADR remains the lifecycle, evidence, release, and runtime source of truth. Its frontmatter at the inspected revision is 1.4.59; its identity section still names pipeline continuity 1.4.58. This record consumes those owner bytes and changes no pipeline transition. `TECH-STACK.md` owns repository composition and topology. A conflict is resolved at those owners.
 
-The invariant-only planning increment changed one document. This increment clarifies the portable software-forensics instructions and references for trusted instruction roots, evidence preflight, snapshot rechecks, and reconstruction parity. It updates the local owner-reuse pin. It claims no runtime implementation, external consumer adoption, deployment, or package publication. Every source move requires an exact path inventory, an accepting destination owner, consumer impact evidence, and a separate admitted lane.
+This increment refreshes measurements, records what has shipped since 0.3.4 and corrects decisions that later work overtook. It changes no runtime, export, pin or package file. Every source move still requires an exact path inventory, an accepting destination owner, consumer impact evidence and a separate admitted lane.
 
-The supplied 0.3.1 archive was working material only, not a committed output. The registered Gateway reference resolves to guideline 3.5.2. The website checkout `5f67e1c5c1bc284fb4ec3e226f8d82f3313ef679` reports 3.6.0 with a proposed active/archive pair that Gateway has not registered; reconcile the pin before relying on 3.6.0-specific requirements.
-
-Shared-skill disposition: updated — skills/software-forensics/SKILL.md restricts repository instructions to operator-trusted roots; its references clarify evidence preflight, snapshot rechecks, and reconstruction parity.
+The registered Gateway reference resolves to guideline 3.5.2. The website checkout `f1816974982643651a5dea2873e39fa6aba6a724` publishes 3.6.0, which Gateway has not registered; reconcile that pin before relying on 3.6.0-specific requirements.
 
 ## PRD
 
 ### Problem and intended user
 
-Several repositories install the same lifecycle package at independent revisions. Local measurements show a repeated disk cost and a package with many exports. A maintainer needs to know which bytes and exports are required before narrowing the distribution. Outside users have not validated this pain, and no willingness to pay is claimed.
+Nineteen local repositories install the same lifecycle package. Pins used to drift across seven revisions, and each copy carried this repository's own tests, which about ten consumers also ran through `evals`. Automated pin updates and the test cut address both. A maintainer still needs to know which exports are required before narrowing the package further. Outside users have not validated this pain, and no willingness to pay is claimed.
 
 | User | Job | Evidence state |
 |---|---|---|
@@ -102,8 +108,9 @@ Several repositories install the same lifecycle package at independent revisions
 
 | Pain | Evidence | Proposed response | Status |
 |---|---|---|---|
-| Repeated package bytes across local repositories | 2026-12-17 scan: 10 physical install directories, 124,452 KiB by `du -sk`, seven exact pins, and one symlink | Triage which bytes are package-owned and realizable before considering a package cut | Workspace-only directory usage; reclaimable bytes and buyer pain unvalidated |
-| Broad package export surface | 197 entries in the current export map | Map each export to an owner, import, check, and package file before removal | Count verified; redundancy unproven |
+| Repeated package bytes across local repositories | The ten installs measured on 2026-12-17 fell from 124,452 to 83,596 KiB (33%) after pin adoption | Exclude files that consumers do not run | Delivered for tests; buyer pain unvalidated |
+| Consumer pins drift apart | Seven pins across ten installs on 2026-12-17; all 17 registered consumers shared one at the 2026-12-29 snapshot | Advance pins through protected pull requests from the owner's `main` | Delivered |
+| Broad package export surface | 178 exports, down from 197; 64 are named only by Canvas, whose production Worker is retired | Map each export to an owner, import, check and package file before removal | Count verified; redundancy unproven |
 | Instructions may load more text than a task needs | One ablation task opened 23 of 148 inventoried Markdown files; all nine diffs were empty and scored 0/10 | Keep optional guides on demand; use the existing prompt budget | Supports no quality claim or module deletion |
 | Default Git and host controls may leave a guarantee gap | Not compared by a bound fixture in this revision | Test each invariant independently before claiming differentiation | Hypothesis |
 
@@ -111,7 +118,7 @@ Several repositories install the same lifecycle package at independent revisions
 
 | ID | Hypothesis | Test and proposed threshold | State |
 |---|---|---|---|
-| MH-H0 | At least three of the five invariants are not provided by the named baseline but are enforced by the current harness | MH-G1, before any package cut | Unvalidated |
+| MH-H0 | At least three of the first five invariants are not provided by the named baseline but are enforced by the current harness | MH-G1, before any cut to lifecycle code | Unvalidated |
 | MH-H1 | An outside builder can integrate a first change unaided | One volunteer; at most 5 commands and 10 minutes | Unvalidated |
 | MH-H2 | The first use leads to a repeat change | One additional integration within 7 days | Unvalidated |
 | MH-H3 | An outside builder wants these guarantees | Offer the current documented path to three builders; one volunteer is the threshold | Unvalidated; outreach needs separate authorization |
@@ -121,7 +128,7 @@ Several repositories install the same lifecycle package at independent revisions
 
 ### User stories and verifiable conditions
 
-No new executable check is admitted in this documentation revision. The following conditions define future evidence; they are not passing results.
+These conditions define evidence. Only MH-V6 and MH-V9 have a recorded observation, given in their rows; no automated check exists under these names.
 
 | ID | Requirement | Verifiable condition |
 |---|---|---|
@@ -130,19 +137,19 @@ No new executable check is admitted in this documentation revision. The followin
 | MH-V3 | Keep evaluator and implementer roles distinct | An evaluator matching the author is refused; the limit of same-account assertions is stated |
 | MH-V4 | Fail closed on absent, stale, or unknown evidence | Each unknown observation yields a typed refusal |
 | MH-V5 | Retire only after exact integration proof (Git ancestry fails after squash) | Merge, squash, and rebase cases require content proof before cleanup |
-| MH-V6 | Reduce delivered bytes without breaking consumers | Candidate archive has fewer packed and unpacked bytes; all active consumer imports and required checks resolve |
+| MH-V6 | Reduce delivered bytes without breaking consumers | Fewer delivered bytes; active consumer imports and required checks resolve. **Observed for the test cut:** the archive fell from 840 to 566 files when it landed, and 17 consumers merged the later pin through protected pull requests. GameXR's run on `main` afterwards failed because no hosted Mac runner was available |
 | MH-V7 | Make adoption low effort | A volunteer integrates one change in at most 5 commands and 10 minutes; no result exists |
 | MH-V8 | Load only admitted core modules by default | An import-closure check identifies optional modules; no 12-export ceiling is accepted without consumer evidence |
-| MH-V9 | Triage installed storage before a package change | A read-only inventory binds each direct manifest and observed install path to its owner, exact lock pin, path type, and directory bytes; it distinguishes directory usage from reclaimable bytes |
+| MH-V9 | Triage installed storage before a package change | A read-only inventory binds each direct manifest and observed install path to its owner, exact lock pin, path type, and directory bytes; it distinguishes directory usage from reclaimable bytes. **Observed 2026-12-29** in the snapshot below |
 
 ### Success measures
 
 | Measure | Baseline | Target | State |
 |---|---|---|---|
-| Packed archive | 2,755,438 bytes; 816 entries at AOS main `ac8d0a9` on 2026-12-17 | Smaller candidate with all owner checks unchanged and storage triage showing realizable savings | Candidate not built |
-| Unpacked archive | 10,806,066 bytes at AOS main `ac8d0a9` on 2026-12-17 | Smaller candidate with all active imports intact | Candidate not built |
-| Installed package copies | 10 physical directories; 124,452 KiB by `du -sk`; seven exact pins; one Canvas symlink | Report per-pin before/after directory bytes; count savings only after an exact consumer adopts the candidate pin | Local workspace observation; physical reclaimable bytes unknown |
-| Export paths | 197 at 1853f17 | Derive from imports and owner contracts | No target count accepted |
+| Delivered Git archive | 840 files, 11.89 MB before the test cut | Smaller, with owner checks unchanged | **Met:** 572 files, 7.80 MB uncompressed at `444f3dd7` |
+| Installed directory per consumer | 12,445 KiB mean across ten installs on 2026-12-17 | Smaller after pin adoption | **Met:** 8,360 KiB |
+| Distinct pins across registered consumers | Seven across ten installs on 2026-12-17 | One | **Met** at the 2026-12-29 snapshot; pins differ briefly while a new one rolls out |
+| Export paths | 197 at `1853f17` | Derive from imports and owner contracts | 178; no target count accepted |
 | Runtime dependencies | 0 | 0 | Current package manifest |
 | Model calls and spend | No model call or spend is part of this package change | 0 calls; USD 0 | Budget, not observed operating-cost evidence |
 | Outside adopters / payer | 0 recorded / none evidenced | One volunteer; payment remains out of scope | Demand unvalidated |
@@ -153,32 +160,27 @@ No new executable check is admitted in this documentation revision. The followin
 
 | Owner surface | Inspected revision | Current responsibility and boundary |
 |---|---|---|
-| agentic-os | 1853f17fa1efdf48b6cd2232f1640285a14df31b | Owns the ADLC lifecycle, provider-neutral records, package, and agent runtime. The package has 197 exports and no runtime dependencies. |
-| agentic-canvas-os | f6c10c7b0fc4ae047685273267742f341f4dc51a | Owns its Canvas observability workspace; its README consumes the OS runtime while retaining existing agent and lifecycle owners. |
-| agentic-graph | 52319b1978331516654b6c0a1ad28e3a862ac5b7 | Owns Markdown/frontmatter graph and product state; projections and stores remain supporting surfaces. |
-| agentic-commerce-os | a2f9c9a7d23e8b427148225c860e20b60b3deccb | Owns commerce coordination and its release; upstream discovery, graph state, authoritative money, settlement, and payout retain their owners. |
-| Shared authoring guidance | Gateway reference `b7f09173f7d6178327ed4797a86166ede7559ad1` (registered v3.5.2); website checkout `5f67e1c5c1bc284fb4ec3e226f8d82f3313ef679` (observed v3.6.0) | The website owns PRD/TAD/ADR authoring. The website revision is not yet the registered Gateway input; its active/archive output pair is proposed, not an adopted validator contract. |
+| agentic-os | `444f3dd758f05b10812f9f718c14a56e7cfc5b3e` | Owns the ADLC lifecycle, provider-neutral records, package and shared agent runtime. The package has 178 exports, seven commands and no runtime dependencies. |
+| agentic-canvas-os | `c49de34d3deee7ffe76c71e3dbb0f38caa0163d0` | Owns a read-only observability workspace and compatibility exports. It names 91 OS exports; its production Worker was removed on 2026-09-16. |
+| agentic-graph | `29aebbbd34504bbc7b967c4d336d92d6a4ef8a78` | Owns the Markdown graph, product state and the shared Pages release. It names 29 OS exports. |
+| agentic-commerce-os | `2bbf12aaf350cecfb738706e55b16b89b18469a8` | Owns commerce coordination, the admission provider and its releases. It names 30 OS exports. |
+| Shared authoring guidance | Gateway reference `5f8f557393ff5dec011bfd207c4b7f96df17ceab` (registered v3.5.2); website `f1816974982643651a5dea2873e39fa6aba6a724` (v3.6.0) | The website owns PRD/TAD/ADR authoring; 3.6.0 is not yet the registered Gateway input. |
 | Possible test destination | No agentic-testing checkout exists in the local workspace | Destination and owner are unverified; no test or runtime move is proposed. |
 
-The pinned fleet registry contains 16 repository rows. A top-level local workspace scan on 2026-12-17 found 20 direct package-pin manifests and 11 direct `node_modules/agentic-os` paths: ten physical directories and one Canvas symlink to the canonical checkout. Four local manifests are not active rows in that pinned registry. These observations are not a fleet receipt; classify owners and exact imports before changing any pin.
+The fleet registry has 18 repository rows: this owner and 17 consumers. A workspace scan on 2026-12-29 found 21 manifests that pin the package. All use an archive URL at a full commit plus lockfile integrity, and every lockfile matches its manifest.
 
-The initial source package at `1853f17` contains 891 tracked files and measured 816 archive entries, 2,767,906 packed bytes, and 10,844,813 unpacked bytes. A refreshed `npm pack --dry-run --ignore-scripts --json` on 2026-12-17 at AOS main `ac8d0a9badb09713f121813d896757fbb42634dd` measured 816 entries, 2,755,438 packed bytes, and 10,806,066 unpacked bytes. The local install snapshot is:
-
-| Consumer repository | Exact lockfile pin | `du -sk` KiB |
+| Exact pin | Consumers | KiB each (`du -sk`) |
 |---|---|---:|
-| agentic-base | `f847f8173c046a93a2eb07c63a4dd25da8016afc` | 12,528 |
-| agentic-skills | `dbe90f8c3c761100b4a1a1fa7b18c405f15e6641` | 12,536 |
-| huijoohwee.github.io | `bf32aa358cd7e41b9337d0c4550a0f1b596c1087` | 12,552 |
-| agentic-graph | `dbb30da22295f3ce99e1699c774a472a8cf5c492` | 12,552 |
-| agentic-gateway | `f847f8173c046a93a2eb07c63a4dd25da8016afc` | 12,528 |
-| singabldr | `0e07d01664df51240bcc018893af18fa19a8dea4` | 13,104 |
-| agentic-database | `a48fdadae946041e52c8b79329814ade083c4af2` | 12,348 |
-| joohwee | `b1c7ec9f31d66d5fe0514c49bdc82a7b179b675e` | 11,248 |
-| agentic-commerce-os | `f847f8173c046a93a2eb07c63a4dd25da8016afc` | 12,528 |
-| agentic-design-system | `f847f8173c046a93a2eb07c63a4dd25da8016afc` | 12,528 |
-| agentic-canvas-os | `24622c839d24af4ba5ca7b0aad6b28a8920aff05`; symlink to canonical checkout | excluded |
+| `444f3dd758f05b10812f9f718c14a56e7cfc5b3e` | All 17 registered consumers | 8,360 |
+| `aca315522725d1cc73a715b578c43c6b4e3d4680` | agentic-data, singabldr | 8,356 |
+| `b2966d88f57abfec7f4f1c0211c9740526a98c67` | MiaoXYZ | not installed |
+| `93e08e7fed9d641682949063246d0a0006878534` | agentic-design-system-private-archive (frozen) | not installed |
 
-The ten physical directories sum to 124,452 KiB (about 121.5 MiB) across seven exact pins. `du -sk` reports directory usage; filesystem deduplication and bytes actually reclaimable were not measured. The Canvas lockfile records pin `24622c839d24af4ba5ca7b0aad6b28a8920aff05`, but its local `node_modules/agentic-os` path is a symlink to the canonical AOS checkout, not an installation of that locked pin; exclude it from the physical package total. These observations do not show that any file or install is unused. Export count does not mean every export is loaded at runtime, and exact pins provide per-repository reproducibility.
+The 19 installs total 158,832 KiB. The ten repositories measured on 2026-12-17 now use 83,596 KiB instead of 124,452. `du -sk` reports directory usage; filesystem deduplication was not measured. The last four repositories have no active registry row.
+
+**What consumers receive.** npm installs the Git archive, so `.gitattributes` `export-ignore` decides the contents. At `444f3dd7` that is 572 files, 7,802,880 bytes uncompressed. `npm pack` follows `package.json` `files` instead, which still lists `__tests__`: 761 entries, 10,453,630 bytes unpacked. A registry publication would therefore ship the tests again unless `files` changes.
+
+**What consumers name.** A scan of tracked non-Markdown files at each consumer's `main` found 109 of 177 subpath exports named by at least one consumer. Of the 109 `./agents/*` and `./agent-docs/*` exports, 84 are named; 28 of those are named outside Canvas and the generated mirror, including 10 by both Commerce and Graph. The unnamed remainder is mostly skills, agent documents, dictionaries and planning modules, which hosts may load by path or by Markdown link. This is not proof that any export is unused.
 
 ### Existing invariant owners
 
@@ -188,12 +190,12 @@ Each row names the tool that already guarantees part of the invariant and the re
 |---|---|---|---|
 | MH-N1 | Work stays in an isolated lane and declared paths | `git worktree` creates the checkout and does not make write scopes disjoint | KEEP the `--write` scope reservation; checkout creation is MOVE-TO-TOOL. Hook bypass (`--no-verify`) is a known limit; the remote ruleset is the backstop |
 | MH-N2 | Checks and approvals apply to the exact candidate; protected branch takes changes only by reviewed PR | Host rulesets, required checks, and merge queue | MOVE-TO-TOOL: a read-only `doctor` diffs the live ruleset against the profile. KEEP exact-candidate binding only where the host cannot (stale evidence after a new commit) |
-| MH-N3 | Evaluator differs from implementer | Host required approvals work for teams; the model provider cannot attest authorship | KEEP: report the actual reviewer identity and never infer independence; a shared local account cannot prove distinct people |
+| MH-N3 | Evaluator differs from implementer | Host required approvals work for teams; the model provider cannot attest authorship | KEEP: report the actual reviewer identity and never infer independence. The README default lets a solo maintainer self-approve by turning on auto-merge, and this repository requires zero approvals, so the host does not enforce the separation here |
 | MH-N4 | Missing, unknown, or stale evidence blocks; each effect has authority and its own receipt | Environment reviewers cover merge and deploy, not local cleanup or retire | KEEP the receipt shape and typed refusal; locally valid is never sufficient |
 | MH-N5 | Cleanup requires exact integration proof and preserves recovery state | Git `branch -d` refuses unmerged; `update-ref -d <ref> <old>` is compare-and-delete; squash merge drops ancestry | KEEP exact-tree proof per changed path and quarantine of dirty worktrees; branch mechanics are MOVE-TO-TOOL. Human authorization of retirement stays |
-| MH-N6 | Spend is USD 0 and verified before an effect | Provider billing caps and quotas | MOVE-TO-TOOL: the provider enforces the cap. The harness keeps the `actual` or `null` record and refusal on unknown cost |
+| MH-N6 | Spend is USD 0 and verified before an effect | Provider billing caps and quotas | MOVE-TO-TOOL: the provider enforces the cap. The harness keeps the `actual` or `null` record and refuses unknown cost. A metered plan qualifies only inside the [free allowance](./COSTS.md#free-allowance): every account meter at or below 50%. That margin lowers the risk of a bill; it is not a cap |
 | MH-N7 | Clone-common trust anchor; human review above a risk threshold | None (Git has no notion of which clone supplies policy) | KEEP |
-| MH-N8 | Consumer pin bump is a fast-forward of the owner's main | Package-manager lock integrity covers archive bytes; Git covers ancestry | KEEP only the two checks split between them: lock entry equals the pinned commit, and the pin is a descendant |
+| MH-N8 | Consumer pin bump is a fast-forward of the owner's main | Package-manager lock integrity covers archive bytes; Git covers ancestry; host protection gates each pin pull request | KEEP only the two checks split between them: lock entry equals the pinned commit, and the pin is a descendant |
 | MH-N9 | Sandbox containment of agent code | OS sandbox and container runtime | MOVE-TO-TOOL; declare and verify, do not re-implement |
 
 Status view: the existing agentic-graph Agent Mission dashboard reads `agentic-os/workflow-observation-input/v1` workflow manifests. Reuse it; this record proposes no new UI, store, or observer.
@@ -202,19 +204,20 @@ Status view: the existing agentic-graph Agent Mission dashboard reads `agentic-o
 
 | Surface | Decision for this increment | Admission evidence before a future change |
 |---|---|---|
-| Installed package copies | Triage exact owner, pin, path type, and directory bytes before considering removal or package reduction | A read-only per-consumer inventory; no shared mutable install or inferred reclaimable bytes |
+| Installed package copies | Keep one exact install per consumer; the triage is complete | A new measurement that shows a material, realizable saving |
 | Lifecycle state, guards, records, and cleanup proof | Keep with the current owner | Existing affected checks and unchanged receipts |
 | Local and hosted provider adapters | Keep in the current package; load or invoke only on their declared trigger | Consumer import map and provider conformance fixtures |
 | Agent runtime under `runtime/` | Keep in place; the agentic-canvas-os consumer documents this runtime owner | Named destination, two independent consumers, owner-approved migration, and exact pin plan |
-| Tests, benchmarks, and fixtures | Keep with current owner | Prove the destination can run the checks without creating a second check owner |
+| Tests, benchmarks, and fixtures | `__tests__` stays in source and out of the Git archive; `test/` still ships because consumers read its fixtures | A consumer import scan before excluding more |
 | Skills, guides, and product/domain assets | Keep until a path-level owner and reader map exists | References, code/test imports, consumers, and accepting owner |
-| Public exports and package `files` | No change in this increment | Exact import graph, smaller dry-run archive, and all active consumer checks |
+| Public exports | No change in this increment | Exact import graph, smaller archive, and all active consumer checks |
+| Package `files` | Reconcile with the Git archive before any registry publication | `npm pack` and Git archive list the same intended content |
 
 Do not classify a file as dead because it was not opened in one ablation run, because it adds lines, or because a name suggests a separate repository. No repository named `agentic-testing` is confirmed locally. Package splits and source moves remain deferred.
 
 ### Architecture and failure behavior
 
-Keep one source repository and one package while the evidence is gathered. Triage installed storage first: distinguish package directories from symlinks, caches, and unrelated workspace data, and record exact owner, lock pin, and per-path bytes without deleting or rewriting anything. The current `du -sk` sum is not proof of reclaimable physical bytes. A smaller package candidate is lower priority and proceeds only if the triage attributes a material, realizable saving to package content. Measure packed, unpacked, and installed bytes at exact consumer pins; a smaller upstream archive does not save the current installs until consumers separately adopt its exact pin. It does not move code or add an adapter. Existing subpath imports stay exact and owner-bound.
+Keep one source repository and one package while the evidence is gathered. The Git archive is the delivery artifact, so measure candidates with `git archive` and per-consumer `du -sk`, not `npm pack` alone. A smaller archive saves nothing until a consumer adopts its exact pin; the pin publisher now proposes that adoption as a protected pull request per repository. Existing subpath imports stay exact and owner-bound.
 
 For each candidate invariant, compare a violating fixture against (1) the named baseline controls and (2) the current harness. Record the exact host profile, candidate head, expected result, actual result, and check. Report five independent rows (MH-N1 to MH-N5); MH-N6 to MH-N9 are audit verdicts and need no differentiation claim. The draft 3-of-5 threshold is still a product-owner decision. If approved, only individually passing rows may remain as differentiation claims. If fewer than three pass, stop the core-cut proposal and retain current behavior.
 
@@ -224,7 +227,7 @@ Unknown consumer use, missing fixture input, host unavailability, or drift block
 
 - Runtime dependencies: 0; new runtime modules: 0; model calls: 0; spend cap: USD 0.
 - `guides/SYSTEM-PROMPT-RUNTIME.md` is 1,000 bytes against the 1,000-byte prompt limit. `docs/adlc-runtime-rules.md` is on demand and must not count toward the prompt; do not raise the cap to 4,096 bytes.
-- Storage triage: at most 30 active minutes, read-only, and USD 0. Later evidence slices remain at most 90 active minutes, three alignment cycles, and one package-surface candidate each. Stop on drift or incomplete ownership.
+- Later evidence slices remain at most 90 active minutes, three alignment cycles, and one package-surface candidate each. Stop on drift or incomplete ownership.
 - This file remains below 600 lines and 64 KiB. No code chunk or dependency changes are included.
 - Local identity records do not authenticate a distinct human. Hosted authority, integration, cleanup, deployment, and rollback each retain their existing owner and receipt.
 
@@ -232,15 +235,15 @@ Unknown consumer use, missing fixture input, host unavailability, or drift block
 
 ### MH-A1 — Triage installed storage before package pruning
 
-**Status:** Proposed. **Decision:** first produce a read-only inventory of exact consumers, installed paths, lock pins, and directory bytes. Retain the distribution unless that inventory shows package content is a material, realizable storage cost and an exact-pin adoption path exists. **Existing tool:** the package manager owns installs and lock integrity. **Alternative:** delete package files or installs from line counts, export counts, or summed `du` output. **Reason rejected:** these measures do not establish reachability, ownership, unused content, or reclaimable bytes; an upstream package cut alone does not update consumer installs. **Revisit:** after MH-V9, the consumer map, and MH-G1.
+**Status:** Accepted; triage complete 2026-12-29. **Decision:** measure exact consumers, installed paths, lock pins and directory bytes before cutting content, and count a saving only after the consumer adopts the pin. **Existing tool:** the package manager owns installs and lock integrity. **Alternative:** delete files from line counts, export counts, or summed `du` output. **Reason rejected:** these do not establish reachability, ownership or unused content. **Result:** package content was the cost, and excluding tests cut each install by about a third. **Revisit:** when another cut is proposed.
 
 ### MH-A2 — Keep lifecycle semantics with their current owner
 
 **Status:** Proposed. **Existing tool:** Git and the host own history and merge control. **Decision:** this companion does not replace the governing pipeline PRD/TAD/ADR or duplicate its lifecycle rules. **Alternative:** create a separate controller or runtime repository. **Reason rejected:** the current owner already holds the lifecycle state machine and the known Canvas consumer points to the OS runtime. **Revisit:** only with a named destination and owner-approved migration.
 
-### MH-A3 — Retain exact consumer pins
+### MH-A3 — Keep exact consumer pins and advance them automatically
 
-**Status:** Proposed. **Existing tool:** the package manager lockfile. **Decision:** do not update or collapse consumer pins in this scope. **Alternative:** share one mutable package folder across repositories. **Reason rejected:** each repository pins an exact revision; a shared mutable install would remove that isolation. **Revisit:** only after the fleet owner publishes a tested pin transition.
+**Status:** Accepted; implemented 2026-12-21 to 2026-12-25 ([PR 994](https://github.com/huijoohwee/agentic-os/pull/994), [PR 1001](https://github.com/huijoohwee/agentic-os/pull/1001)). **Existing tool:** the package manager lockfile and host branch protection. **Decision:** every consumer keeps its own full-commit pin. The owner's publisher proposes the next pin when shipped files change, and each repository's required checks decide the merge. **Alternative:** share one mutable package folder, or bump pins by hand. **Reason rejected:** a shared folder removes isolation; hand bumps left seven revisions in use. **Consequence:** a merge to this `main` starts pin pull requests across the fleet, so shipped-file changes need that reach in mind. **Revisit:** if pin traffic costs more than the drift it removes.
 
 ### MH-A4 — Keep the existing prompt budget
 
@@ -250,23 +253,39 @@ Unknown consumer use, missing fixture input, host unavailability, or drift block
 
 **Status:** Proposed. **Decision:** apply the LEAN-AUDIT invariant-only test to every requirement. Where Git, the host, the provider, the OS sandbox, or the package manager guarantees a rule, the harness declares it and reads it back; it adds enforcement only for a reproduced failure that tool cannot catch. Security, authority, recovery, and human-review safeguards stay, and the USD 0 cap stays verified before an effect. **Alternative:** keep re-implementing tool guarantees locally. **Reason rejected:** each copy adds code and conflicts without adding a guarantee. **Revisit:** when a fixture shows a tool guarantee fails.
 
-### MH-A6 — Larger reductions are proposed, not executed
+### MH-A6 — Larger reductions move one lane at a time
 
-**Status:** Proposed; MVP-later. **Decision:** record, without acting, the audit's ranked moves: delete three byte-identical skill copies and move seven domain skills to agentic-skills; move the guideline-conformance audit engine out of this package; split `runtime/` into its own package; replace the hard source-line cap with a report; collapse four near-identical authority workflows. **Alternative:** execute them here. **Reason rejected:** each changes exports or consumer pins and needs a destination owner, consumer counts (unmeasured), and its own lane. **Revisit:** after MH-V9 and MH-G1, one move per lane.
+**Status:** Partly overtaken; the rest is proposed. **Decision:** take one move per lane, each with a destination owner and consumer counts.
+
+| Audit move | State on 2026-12-29 |
+|---|---|
+| Remove byte-identical skill copies; move domain skills to agentic-skills | Changed. agentic-skills owns `web-app`, `code-review`, `build-prd-core` and `build-prd-product`; this package ships digest-pinned copies so hosts can load them offline. Trading, ESP-IDF and Software Forensics remain here |
+| Move the guideline-conformance audit engine out | Done 2026-12-19: `scripts/alignment-audit/` in `huijoohwee.github.io` ([PR 957](https://github.com/huijoohwee/agentic-os/pull/957)) |
+| Split `runtime/` into its own package | Open. Commerce and Graph both import it, so the two-consumer condition is met; no destination is named |
+| Replace the hard source-line cap with a report | Partly done 2026-12-18 for `src/` ([PR 950](https://github.com/huijoohwee/agentic-os/pull/950)); `bin/` and `runtime/` caps remain |
+| Collapse four near-identical authority workflows | Open: `adlc-authority-{base,gamexr,graph,joohwee}.yml` |
+
+**Reason not executed here:** each open move changes exports, workflows or consumer pins. **Revisit:** after MH-G1.
+
+### MH-A7 — Ship only what consumers run
+
+**Status:** Accepted; implemented 2026-12-26 ([PR 1071](https://github.com/huijoohwee/agentic-os/pull/1071), [PR 1072](https://github.com/huijoohwee/agentic-os/pull/1072), [PR 1073](https://github.com/huijoohwee/agentic-os/pull/1073)). **Existing tool:** Git `export-ignore`. **Decision:** keep owner tests and one internal plan in source and out of the archive. Consumer `evals` runs only checks that work from shipped files; `evals:source` runs the rest here. **Alternative:** a second package or a build step. **Reason rejected:** both add a release surface for the same result. **Sequence:** this landed before MH-G1, which earlier revisions placed ahead of any package cut; it removed test files only, and the gate still applies to lifecycle code. **Consequence:** a test-only commit no longer promotes a pin. PR 1073 reports that `stryfork` still imports the removed test exports and would fail if its pin moved. **Revisit:** when `package.json` `files` is reconciled for a registry release.
+
+### MH-A8 — Name a registry package only when this project controls it
+
+**Status:** Accepted; implemented 2026-12-29 ([PR 1106](https://github.com/huijoohwee/agentic-os/pull/1106)). **Observation:** npm `agentic-os` belongs to another publisher (0.0.2), while `server.json` told MCP hosts to install it. **Existing tool:** the registry decides who owns a name; Git cannot reserve one. **Decision:** the pinned Git archive is the only supported install, `server.json` declares no package, and a test keeps it that way. **Related owners:** MSME Launch removed its unregistered name ([PR 149](https://github.com/huijoohwee/msme-launch/pull/149)); Gateway adds its entry only after `npm publish` succeeds ([PR 239](https://github.com/huijoohwee/agentic-gateway/pull/239)). Commerce's `packages/agentic-msme-mcp/server.json` still names an unregistered package. **Alternative:** keep the entry and publish later. **Reason rejected:** a host that follows it would run someone else's package. **Revisit:** when the release owner chooses a name to publish under.
 
 ## MVP
 
-The 0.3.2 MVP is an evidence-gathering slice, not a new harness implementation:
+The next slice gathers evidence; it is not a new harness implementation. Storage triage, the test cut and pin convergence are complete.
 
-1. Run the read-only storage triage: classify the 20 direct manifest pins and 11 observed install paths by owner, exact SHA, physical-directory or symlink type, and directory bytes. Do not delete installs or change pins. Stop package pruning if package bytes are not a material, realizable source of savings.
-2. Reconcile all 16 active fleet rows with exact package pins and actual imports; classify the four extra local manifests without changing them.
-3. Record one named host baseline and one fixture for each of MH-N1 to MH-N5. Keep an unknown result as unknown.
-4. If MH-G1 passes and storage triage supports the cut, prepare one candidate that narrows package contents without moving files. Compare exact packed, unpacked, and per-pin installed bytes, and run existing required checks for every affected consumer.
-5. Admit a package change only when the candidate is smaller, every required import resolves, the consumer pin path is explicit, and no existing check result changes. Count savings as projected until the exact pin changes are separately authorized and installed.
-6. For each retained invariant, make the MH-G1 fixture also record whether the named tool already refuses the violation; a refusing tool turns that row into MOVE-TO-TOOL.
-7. Keep the current behavior if the gate fails, the inventory is incomplete, or realizable savings do not justify added migration and maintenance.
+1. Before any npm publication, choose a name this project controls (MH-A8) and make `npm pack` and the Git archive carry the same intended content.
+2. Finish the consumer map: classify the four manifests outside the registry, and reconcile Markdown and direct `node_modules/agentic-os/` references with the 68 subpath exports that no scanned file names.
+3. Record one named host baseline and one fixture for each of MH-N1 to MH-N5. Record whether the named tool already refuses the violation; a refusing tool turns that row into MOVE-TO-TOOL. Keep an unknown result as unknown.
+4. Only if MH-G1 passes, propose one further cut. Admit it when the archive is smaller, every required import resolves, the pin path is explicit and no existing check result changes.
+5. Keep the current behavior if the gate fails or realizable savings do not justify migration and maintenance.
 
-The named MH-V checks do not currently exist under those names. No test result or implementation status is claimed by this plan.
+The named MH-V checks do not exist as automated tests. The observations above are dated measurements, not a standing gate.
 
 ## GTM
 
@@ -280,31 +299,31 @@ The only evidenced user is the maintainer. There is no recorded outside adopter,
 
 | Item | Current observation | Limit |
 |---|---|---|
-| Repeated package storage | 124,452 KiB by `du -sk` across ten physical directories, seven exact pins; Canvas is a symlink | Local workspace only; directory usage, not reclaimable bytes |
-| Packed and unpacked package | 2,755,438 / 10,806,066 bytes at AOS main `ac8d0a9` on 2026-12-17 | Dry-run measurement, not a performance benchmark or installed-size saving |
-| Realizable storage reduction | Unknown | Confirm exact consumer pin adoption and per-pin installed bytes before claiming savings |
+| Repeated package storage | 158,832 KiB by `du -sk` across 19 installs; 8,360 KiB each at the current pin | Local workspace only; directory usage |
+| Delivered package | 572 files, 7,802,880 bytes uncompressed as a Git archive at `444f3dd7` | Size measurement, not a performance benchmark |
+| Realized storage reduction | 40,856 KiB (33%) across the ten installs measured on both dates | One workspace; no monetary value assigned |
 | Build and support time | Unmeasured | Record active time per evidence slice |
 | Runtime dependency and model cost | Zero runtime dependencies; this plan makes no model call | Actual total ownership cost remains unknown |
 | Revenue, conversion, retention, ROI | No evidence | Remain unvalidated; no commercial claim |
 
-**Continue** only if the storage triage and owner map are complete, each retained invariant has individual evidence, and a candidate yields measured, realizable package savings without consumer regressions. **Stop** if package content is not the material storage cost, ordinary controls already cover the proposed gap, import ownership remains unknown, or migration and maintenance cost exceeds the verified reduction. Record actual time and results; do not report assumed savings.
+**Continue** only if the owner map is complete, each retained invariant has individual evidence, and a candidate yields measured, realizable package savings without consumer regressions. **Stop** if ordinary controls already cover the proposed gap, import ownership remains unknown, or migration and maintenance cost exceeds the verified reduction. Record actual time and results; do not report assumed savings.
 
 ## Coverage record
 
 | ID | Domain | Disposition | Evidence or gap; owner and next check |
 |---|---|---|---|
-| C01 | Purpose, customer, pain | covered | Internal repeated bytes measured; outside pain unvalidated. Product owner; MH-H3. |
+| C01 | Purpose, customer, pain | covered | Internal repeated bytes measured and reduced; outside pain unvalidated. Product owner; MH-H3. |
 | C02 | Market and timing | deferred | No market sizing or external segment evidence. GTM owner; after an authorized adopter. |
-| C03 | Offer and alternatives | covered | Current package, manual host controls, and storage triage before any package trimming are compared; differentiation open. Product owner; MH-V9 and MH-G1. |
+| C03 | Offer and alternatives | covered | Current package and manual host controls are compared; differentiation open. Product owner; MH-G1. |
 | C04 | Product and experience | covered | CLI/package path and proposed first-change target stated; usability untested. Product owner; MH-V7. |
 | C05 | Architecture and data | covered | Current lifecycle/runtime/domain owners and no-move boundary recorded. Architecture owner; MH-V6. |
 | C06 | Quality, security, and AI | covered | Fail-closed boundaries, no model calls, and same-account limit stated. ADLC owner; fixture results. |
-| C07 | Decisions and tradeoffs | covered | Four proposed ADRs include alternatives and revisit conditions. Product owner; resolve MH-Q1. |
-| C08 | Smallest validated slice | covered | Read-only storage triage precedes the evidence-only package gate; no VCC has passed. Product owner; MH-V9 and MH-G1. |
+| C07 | Decisions and tradeoffs | covered | Eight ADRs include alternatives and revisit conditions; four are accepted. Product owner; resolve MH-Q1. |
+| C08 | Smallest validated slice | covered | Storage triage and the test cut have dated observations; the invariant gate has none. Product owner; MH-G1. |
 | C09 | Acquisition through retention | deferred | No channel, retention, or outreach evidence. GTM owner; after authorized pilot. |
 | C10 | Business operations | deferred | Support capacity and incident process unmeasured. Operations owner; after repeated use. |
-| C11 | Organization and obligations | deferred | Registry name/publisher and jurisdictional review not checked. Product owner; before publication. |
-| C12 | Financial viability | deferred | Build cost, savings, and ROI not measured. Finance owner; after package comparison. |
+| C11 | Organization and obligations | deferred | No registry name is chosen and npm `agentic-os` is held by another publisher; jurisdictional review not checked. Product owner; before publication. |
+| C12 | Financial viability | deferred | Storage saving measured; build cost and ROI not measured. Finance owner; after repeated use. |
 | C13 | Capital and milestones | deferred | No funding case for a free internal-first package. Product owner; if demand changes. |
 | C14 | ADLC execution | covered | One path, lane, $0 cap, checks, and separate release authority stated. ADLC owner; current lane evidence. |
 | C15 | Audience projections | not applicable | No investor or public-audience projection is requested. Reassess at audience handoff. |
@@ -318,11 +337,11 @@ Counts: 16/16 dispositioned; 9/15 applicable covered; 6 deferred; 1 not applicab
 |---|---|---|---|
 | MH-Q1 | Confirm the companion join while the parent frontmatter is 1.4.59 and its identity section states 1.4.58 | Pipeline owner | Resolve at the parent; this page does not choose a replacement revision |
 | MH-Q2 | Approve or reject the proposed 3-of-5 threshold and name the host baseline | Product owner | Before building MH-G1 fixtures |
-| MH-Q3 | Classify direct pins outside the 16-row active fleet registry | Fleet owner | Read exact repository manifests and status; make no wildcard change |
+| MH-Q3 | Classify the four pinned manifests outside the 18-row registry: agentic-data, singabldr, MiaoXYZ and the frozen Design System archive | Fleet owner | Read exact repository manifests and status; make no wildcard change |
 | MH-Q4 | Specify an authenticated actor identity source beyond local configured names | Architecture owner | Before claiming human role separation |
 | MH-Q5 | Name an accepting repository for any future runtime or test move | Product owner | No move until destination and consumer owners accept |
-| MH-Q6 | Confirm package publisher and public registry status | Release owner | Before any publication; no registry state is claimed here |
-| MH-Q7 | Do the installed directory bytes represent meaningful reclaimable storage after exact pin adoption? | Fleet and package owners | Repeat the read-only inventory and clean-install comparison before any package cut; do not delete installs |
-| MH-Q8 | Approve, reorder, or reject the proposed moves in MH-A6 and name each destination | Product and package owners | One move per later lane; none now |
+| MH-Q6 | Which npm name would this project use? `agentic-os` belongs to another publisher | Release owner | Only before a registry publication; none is planned |
+| MH-Q7 | Closed 2026-12-29: installed bytes were reducible, and pin adoption realized a 33% cut | Fleet and package owners | Reopen with the next cut |
+| MH-Q8 | Approve, reorder, or reject the open moves in MH-A6 and name each destination | Product and package owners | One move per later lane; none now |
 
-Primary risk is breaking a consumer by removing an export or file that its exact revision uses. Mitigate with import mapping, exact source pins, and existing owner checks before any package mutation. Do not mistake summed directory usage for reclaimable storage, or count package savings before exact consumers adopt the candidate pin. Other risks are treating an ablation as proof of quality, confusing local disk use with total fleet cost, and claiming provider parity from one host. All remain explicit unknowns.
+Primary risk is breaking a consumer by removing an export or file that its exact revision uses. Mitigate with import mapping, exact source pins, and existing owner checks before any package mutation. Do not count package savings before exact consumers adopt the candidate pin. Other risks are treating an ablation as proof of quality, confusing local disk use with total fleet cost, and claiming provider parity from one host. All remain explicit unknowns.
