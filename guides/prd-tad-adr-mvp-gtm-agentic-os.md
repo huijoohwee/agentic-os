@@ -1,18 +1,18 @@
 ---
 title: "Lean Git-native agentic harness: invariants only, ship what consumers run"
 doc_type: "PRD-TAD-ADR-MVP-GTM"
-version: "0.4.0"
-revision: "0.4.0"
+version: "0.4.1"
+revision: "0.4.1"
 date: "2026-12-29"
 lang: "en-US"
 frontmatter_contract: "required"
 owner: "ADLC pipeline architecture"
 continuity_id: "MINIMAL-HARNESS-001"
-prd_revision: "0.4.0"
-tad_revision: "0.4.0"
-adr_revision: "0.4.0"
-mvp_revision: "0.4.0"
-gtm_revision: "0.4.0"
+prd_revision: "0.4.1"
+tad_revision: "0.4.1"
+adr_revision: "0.4.1"
+mvp_revision: "0.4.1"
+gtm_revision: "0.4.1"
 local_rung: "spec-complete"
 delivered_rung: "undocumented"
 lifecycle_status: "proposed"
@@ -273,7 +273,7 @@ Unknown consumer use, missing fixture input, host unavailability, or drift block
 
 ### MH-A8 — Name a registry package only when this project controls it
 
-**Status:** Accepted; implemented 2026-12-29 ([PR 1106](https://github.com/huijoohwee/agentic-os/pull/1106)). **Observation:** npm `agentic-os` belongs to another publisher (0.0.2), while `server.json` told MCP hosts to install it. **Existing tool:** the registry decides who owns a name; Git cannot reserve one. **Decision:** the pinned Git archive is the only supported install, `server.json` declares no package, and a test keeps it that way. **Related owners:** MSME Launch removed its unregistered name ([PR 149](https://github.com/huijoohwee/msme-launch/pull/149)); Gateway adds its entry only after `npm publish` succeeds ([PR 239](https://github.com/huijoohwee/agentic-gateway/pull/239)). Commerce's `packages/agentic-msme-mcp/server.json` still names an unregistered package. **Alternative:** keep the entry and publish later. **Reason rejected:** a host that follows it would run someone else's package. **Revisit:** when the release owner chooses a name to publish under.
+**Status:** Accepted; implemented 2026-12-29 ([PR 1106](https://github.com/huijoohwee/agentic-os/pull/1106)). **Observation:** npm `agentic-os` belongs to another publisher (0.0.2), while `server.json` told MCP hosts to install it. **Existing tool:** the registry decides who owns a name; Git cannot reserve one. **Decision:** the pinned Git archive is the only supported install, `server.json` declares no package, and a test keeps it that way. **Related owners:** MSME Launch removed its unregistered name ([PR 149](https://github.com/huijoohwee/msme-launch/pull/149)); Gateway adds its entry only after `npm publish` succeeds ([PR 239](https://github.com/huijoohwee/agentic-gateway/pull/239)). Commerce removed the unregistered name from its `agentic-msme-mcp` manifest ([PR 464](https://github.com/huijoohwee/agentic-commerce-os/pull/464)). **Alternative:** keep the entry and publish later. **Reason rejected:** a host that follows it would run someone else's package. **Revisit:** when the release owner chooses a name to publish under.
 
 ## MVP
 
