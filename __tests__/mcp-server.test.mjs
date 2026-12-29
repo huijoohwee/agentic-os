@@ -573,7 +573,8 @@ test('the packaged --http CLI and multi-host plugin manifests stay aligned', asy
   }
   const serverJson = JSON.parse(readFileSync(new URL('server.json', rootUrl), 'utf8'));
   assert.equal(serverJson.version, SERVER_INFO.version);
-  assert.equal(serverJson.packages[0].transport.type, 'stdio');
+  // npm `agentic-os` belongs to another publisher, so a host following an entry would run its code.
+  assert.equal(serverJson.packages, undefined, 'declare a registry package only under a name this project controls');
   assert.equal(serverJson.remotes[0].type, 'streamable-http');
 
   const child = spawn(process.execPath, ['bin/agentic-os-mcp.mjs', '--http', '--port=0', '--profile=lifecycle'], {
