@@ -46,7 +46,7 @@ test('authenticated host continues after the browser leaves, sleeps when idle, a
   const file = join(path, 'request.json'); writeFileSync(file, JSON.stringify(request), { mode: 0o600 });
   const env = { ...process.env, AGENTIC_OS_RUN_ENDPOINT: host.endpoint, AGENTIC_OS_RUN_TOKEN: 'local-test' };
   const accepted = await runCli(['/run.start', `@input:${file}`, '#mutating'], { cwd: path, env, effectful: true });
-  assert.equal(accepted.exitCode, 0, accepted.stderr);
+  assert.equal(accepted.exitCode, 0, accepted.stderr || accepted.stdout);
   assert.equal(JSON.parse(accepted.stdout).status, 'running');
   // No subsequent browser request is needed for execution and synthesis.
   const result = await complete(runtime);

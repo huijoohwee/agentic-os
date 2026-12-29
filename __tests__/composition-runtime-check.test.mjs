@@ -53,7 +53,7 @@ const files = Object.freeze({
   'agentic-graph': {
     '.agentic-os.json': 'agentic-os/repository-profile/v1 github.com/huijoohwee/agentic-graph Integration Gate remove-clean-worktree-cleanup-opt-in',
     'package.json': harnessManifest(githubPin),
-    'docs/collaboration-runtime-contract.md': 'informational current-device projection delete_branch_on_merge:false',
+    'docs/collaboration-runtime-contract.md': '`/status` is read-only delete_branch_on_merge:false',
     'cloudflare/workers/commerce-provider-contract.ts': 'commerce.discovery-provider/v1 commerce.checkout-provider/v1 commerce.marketplace-provider/v1 commerce.upstream-runtime-evidence/v1 x-commerce-provider-binding-digest AUTHORING_MUTATION_HEADER_NAMES x-authoring-reserved-at-ms agentic-graph-authoring-mutation-permit/v2 authoring_fence_atomic',
     'cloudflare/workers/commerce-provider-auth.ts': 'commerce-provider-auth/v1 x-commerce-provider-auth-schema x-commerce-provider-auth-signature verifyCommerceProviderControlRequest verifyCommerceProviderRequestAuthentication',
     'cloudflare/workers/commerce-marketplace-provider-response-contract.ts': 'commerce.marketplace-provider-response/v1 pending_review approved authoring_mutation_reconciliation_required',

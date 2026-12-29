@@ -31,8 +31,9 @@ export function fixture(options = {}) {
     verifyReceipt: async ({ receipt }) => ({ verified: true, ...receipt }), ...options });
 }
 // Real HTTP/SQLite scheduling cannot use the fake-clock fixture's 10 ms claim lease.
-export const realtimeFixture = options => fixture({ taskTimeoutMs: 500, taskLeaseMs: 1_500,
-  storeClaimTtlMs: 500, ...options });
+// A CI runner can stall past 500 ms between claim and commit, which blocks the run as ledger_conflict.
+export const realtimeFixture = options => fixture({ taskTimeoutMs: 500, taskLeaseMs: 3_000,
+  storeClaimTtlMs: 2_000, ...options });
 export const work = (runtime, operationId = 'work') => runtime.work({ runId: request.runId, workerId: 'worker', operationId }, context);
 export const retry = runtime => runtime.retry({ runId: request.runId, taskId: 'listing', operationId: 'retry' }, context);
 
