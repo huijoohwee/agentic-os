@@ -321,7 +321,12 @@ createServer((_request, response) => response.writeHead(200, headers).end()).lis
   const verify = () => verifyDevRelease({ ...args, repository: consumer, cwd }, { read, readGit });
   await assert.rejects(verify, /is occupied/);
   await new Promise(resolve => occupied.close(resolve));
+  // A product that checks its packages and builds before listening can need more than ten seconds.
+  const realNow = Date.now;
+  let skew = -12_000;
+  const clock = t.mock.method(Date, 'now', () => realNow.call(Date) + (skew = Math.min(24_000, skew + 12_000)));
   assert.equal((await verify()).port, 'http://127.0.0.1:' + port + '/');
+  clock.mock.restore();
   writeFileSync(join(cwd, 'dev.mjs'), entry.replace('REVISION,', JSON.stringify(expectedHead) + ','));
   // Use a different free port while the previous npm process group is shutting down.
   await new Promise((resolve, reject) => occupied.once('error', reject).listen(0, '127.0.0.1', resolve));
