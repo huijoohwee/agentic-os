@@ -1,8 +1,8 @@
 ---
 title: "Reference Implementation — Technology Stack and Composition Architecture"
 doc_type: "PRD-TAD-ADR-MVP-GTM"
-version: "1.6.6"
-date: "2026-12-11"
+version: "1.7.0"
+date: "2026-12-29"
 lang: "en-US"
 frontmatter_contract: "required"
 owner: "Solo Founder / AI Orchestrator"
@@ -11,35 +11,46 @@ delivered_rung: "undocumented"
 lane: "authoring"
 universal_scope: false
 continuity_id: "TAD-COMPOSE-ARCH-001"
-prd_revision: "1.6.6"
-tad_revision: "1.6.6"
-adr_revision: "1.6.6"
+prd_revision: "1.7.0"
+tad_revision: "1.7.0"
+adr_revision: "1.7.0"
 source_input_digest: "sha256:5e646e3afce86c05415c3f2545282603f3e58d77440382c6ab3fb5dc78e39418"
 amendment_input_digest: "sha256:4abee8d5d6aafcc71919d95e222b2d3dea6ebd4fe3cd6d115a361d32009b7a7e"
 execution_gate: "static-source-observation-authorized"
 publication_gate: "per-repository-protected-integration-required"
-worktree_id: "device-0232231d4a19--geo-core-composition"
+worktree_id: "device-0232231d4a19--refresh-stack-and-harness-docs"
 load_policy: "on-demand"
-verification_scope: "static source and documentation; no live deployment proof"
+verification_scope: "static source, public HTTP status and a read-only deployed-Worker list; no composed runtime or payment proof"
 topology_input_revision: "de4108f28741a6bfd3468da2781eb86bbd671dca"
 techstack_input_revision: "8a0702ddca1fb2c9c88f85657d9dc6d91d05df27"
 techstack_input_digest: "sha256:7506b52107a2cd94188f1786ddc20fd17c2afbddd6ff6f1406af8111eda1294e"
-agent_id: "codex:agentic_geo_implementation"
+agent_id: "claude-code"
 guideline_revision: "2.7.0"
 guideline_source: "https://github.com/huijoohwee/huijoohwee.github.io/blob/e8d2a10a8d3e5735c43edf350a22523df05fdf91/guidelines/prd-tad-adr-mvp-gtm-guidelines.md"
-reviewed_source_revision: "817c1da8dac21d688d7c531b234482c64ee4340b"
-mvp_revision: "1.6.6"
-gtm_revision: "1.6.6"
+reviewed_source_revision: "4f8c63eed16184541a5c1793e8615f95f5e88e44"
+mvp_revision: "1.7.0"
+gtm_revision: "1.7.0"
 ---
 
 # Reference implementation — Technology Stack and Composition Architecture
 
-Current composition identities and accepted product revisions live in
-[`catalog/composition-source-lock.json`](../catalog/composition-source-lock.json). Revision-qualified links and grounding tables below record historical evidence, not current pins.
-Use `composition:runtime:check` with exact owner roots and `agentic-os pin --consumer=<root>`
-for current observations; refreshing a pin does not refresh historical verification evidence.
+Accepted composition pins live in [`catalog/composition-source-lock.json`](../catalog/composition-source-lock.json) and fleet membership in [`catalog/fleet-ownership.json`](../catalog/fleet-ownership.json). [Current state](#current-state) and the [fleet stack](#technology-stack--reference-implementation) are dated snapshots. Other revision-qualified links and grounding tables record historical evidence, not current pins.
+Use `composition:runtime:check` with exact owner roots and `agentic-os pin --consumer=<root>` for current observations; refreshing a pin does not refresh historical verification evidence.
 
-This combined PRD/TAD/ADR owns technology selection, composition and workspace topology for seven independently governed repositories. It consolidates the former website topology document, including its reviewed-source candidate at `topology_input_revision`; that unmerged candidate is input, not integrated evidence. Product/runtime owners remain independent. This guide observes interfaces and acceptance boundaries; it creates no cross-repository controller. Shared semantics and template fields remain owned by [PRD/TAD/ADR Guidelines](../../huijoohwee.github.io/guidelines/prd-tad-adr-mvp-gtm-guidelines.md) and its [Core Templates](../../huijoohwee.github.io/guidelines/prd-tad-adr-mvp-gtm-templates.md). The imported baseline and amendment retain their digests below. Their runtime evidence and permissions are historical, candidate-bound records; this documentation consolidation renews none of them.
+This combined PRD/TAD/ADR owns technology selection, composition and workspace topology for the 18 repositories in the fleet registry. The composition criteria and topology evidence below cover the seven repositories they were written for. Product and runtime owners remain independent: this guide observes interfaces and acceptance boundaries and creates no cross-repository controller. Shared semantics and template fields remain owned by [PRD/TAD/ADR Guidelines](../../huijoohwee.github.io/guidelines/prd-tad-adr-mvp-gtm-guidelines.md) and its [Core Templates](../../huijoohwee.github.io/guidelines/prd-tad-adr-mvp-gtm-templates.md). The digests in the frontmatter bind the imported baseline, its amendment and the former website documents; their runtime evidence and permissions are historical and are not renewed here.
+
+## Current state
+
+Observed 2026-12-29 (`ER-STATE-01`). A public response or a deployed Worker proves only that surface, not the composed purchase flow.
+
+| Surface | Observed | Open |
+|---|---|---|
+| Governed commerce chain | Not deployed. Of the five services in Commerce's production manifest, only `agentic-mcp` exists | `agentic-canvas-os`, which `ACOS_ADMISSION` targets, was removed on 2026-09-16; commerce sandbox, checkout and marketplace Workers are absent, and so is commerce core |
+| Commerce storefront | Local-first Worker live at `airvio.co/agentic-commerce-os/` from `75004e805236` (2026-11-29), with live-mode Stripe checkout for one education offer | `/readyz` returns 503 because the separate listing-fulfillment host is unavailable. No paid order was inspected |
+| Graph | `airvio.co/agentic-graph/` and its MCP discovery return 200. Last successful release: 2026-10-30 from `f3c7816b2788` | `main` is 548 commits ahead of that release |
+| Gateway | Worker live from `30bceb7ae42c` (2026-12-27); `/healthz` and `/readyz` return 200 | Read-only `open-data` profile, no caller authentication, WhatsApp off; `main` is 35 commits ahead |
+| Other public routes | Design System has its own Worker (2026-12-25). Sheets, Base, GameXR and `81rv10` return 200 on the shared Pages project | Served revisions were not compared with source. Trading and MSME Launch return 404 on `airvio.co` |
+| Composition source lock | `composition:runtime:check` passes at the locked revisions, with `productionRuntimeReady` false: Canvas `c49de34d3dee`, Commerce `2bbf12aaf350`, Graph `29aebbbd3450` ([PR 1107](https://github.com/huijoohwee/agentic-os/pull/1107)) | The check needs those exact revisions. Owner `main` branches have moved on since, so it fails against newer checkouts until the lock is refreshed |
 
 ## Opening directive
 
@@ -72,8 +83,6 @@ verb: "implement"
 object: "production-runtime-composition"
 ```
 
-The historical runtime sprint capped four owner lanes; current documentation stays below 600 lines/file. External provider/review waits use condition-based rechecks, not inferred completion times.
-
 <a id="feature-governed-commerce-composition-and-workspace-topology"></a>
 
 ## PRD: governed commerce composition and workspace topology
@@ -88,7 +97,7 @@ As a maintainer, I want one inspectable owner per capability so that I can selec
 Given the seven source revisions, when a maintainer follows the composition map, then commands, routes and owners resolve and historical, intended and deployed states remain distinct (`AC-TOPOLOGY-01`). Verify this with `VCC-TOPOLOGY-01`; runtime acceptance remains in the cross-repository criteria below.
 
 ### MoSCoW Priority, Min-Viable Scope and Dependencies
-Must: consolidate existing documentation and repair live references, reusing owner code and validators. Should: reconcile deployment-owner policy at its owners; prerequisite: actual provider configuration. Out of scope: runtime changes, product mirror migration, payment, deployment or new dependencies. Documentation integration and exact clean lane cleanup are authorized when required checks pass. Open Questions: shared-project release ownership and live route state remain unresolved below. ROI score and monthly operating TCO are unmeasured; no demand or financial return is inferred.
+Must: consolidate existing documentation and repair live references, reusing owner code and validators. Should: reconcile deployment-owner policy at its owners; prerequisite: actual provider configuration. Out of scope: runtime changes, product mirror migration, payment, deployment or new dependencies. Documentation integration and exact clean lane cleanup are authorized when required checks pass. Open question: the exact GameXR artifact admission into the Graph release remains unproved below. ROI score and monthly operating TCO are unmeasured; no demand or financial return is inferred.
 
 ### Pain-Point-to-Feature Mapping (runtime target; demand unvalidated)
 
@@ -146,7 +155,7 @@ Monetization: mechanism proof, priced WTP validation and collected payment are i
 
 ## Codebase Grounding Record
 
-Baseline grounding was read-only on 2026-09-03; the admission/marketplace refresh below is 2026-09-04. A `confirmed` disposition proves only the cited revision and grants no lifecycle or delivery authority. The following baseline claims are historical; the 2026-09-09 topology snapshot does not refresh their owner-suite, source-lock or delivery evidence. Repository:path locators resolve at the named revision; relative sibling links assume the canonical GitHub workspace, not an isolated worktree path.
+Baseline grounding was read-only on 2026-09-03; the admission/marketplace refresh below is 2026-09-04. A `confirmed` disposition proves only the cited revision and grants no lifecycle or delivery authority. The following baseline claims are historical; the 2026-12-29 fleet snapshot does not refresh their owner-suite, source-lock or delivery evidence. Repository:path locators resolve at the named revision; relative sibling links assume the canonical GitHub workspace, not an isolated worktree path.
 
 | Input | Bound revision or digest | Observation |
 |---|---|---|
@@ -166,7 +175,7 @@ Baseline grounding was read-only on 2026-09-03; the admission/marketplace refres
 | ACOS is the sole owner of `/`, `#`, `@`, and all frontmatter semantics | `contradicted` | At the imported baseline ACOS supplied shared dictionaries/safety; current dictionary ownership is OS (stack inventory below). `AG_REPO:docs/collaboration-runtime-contract.md` is `agentic-graph`'s machine SSOT for its collaboration frontmatter and PR grammar |
 | ACOS provides a native external Agents SDK | `contradicted` | It has a provider-neutral facade and blocked native skill harness; `docs/PROGRESSIVE-AGENTS.md` rejects emulating an external SDK |
 | `agentic-graph` uses no external Agents SDK | `contradicted` | `AG_REPO:cloudflare/workers/agentic-graph-mcp/package.json` depends on Cloudflare's `agents` package for its MCP Worker |
-| Commerce consumes a live ACOS admission contract | `static-source-confirmed; runtime-unverified` | Exact provider/consumer artifact blobs and identical canonical v3 / receipt v2 fixtures align; behavior is owner-suite evidence and protected deployment readback is still required |
+| Commerce consumes a live ACOS admission contract | `static-source-confirmed; runtime-unverified` | Exact provider/consumer artifact blobs and identical canonical v3 / receipt v2 fixtures align. Commerce has owned the implementation in `src/admission` since 2026-09-15 and the Canvas path re-exports it; behavior is owner-suite evidence, and no production admission Worker is deployed |
 | `agentic-graph` owns its domain graph and native marketplace/ledger behavior | `confirmed` | `AG_REPO:contracts/agentic-os-document.schema.js`, `ecs/agenticOsNodeContract.js`, `src/{ledger,marketplace,payout}`, and D1 migration `0016_native_marketplace_settlement.sql` contain the current owners |
 | `agentic-graph` implements StraitsX and Avalanche as equivalent production payment rails | `contradicted` | StraitsX has an implemented rail and persisted schema; Avalanche appears in verification/configuration and planning surfaces, not as an equivalent rail in the current payment contract |
 | Commerce discovery, checkout, marketplace, and receipt seams exist | `confirmed` | `agentic-commerce-os:src/core` owns all three provider contracts, clients, receipts, and fail-closed evidence joins |
@@ -176,32 +185,33 @@ Baseline grounding was read-only on 2026-09-03; the admission/marketplace refres
 | Commerce ACOS permit binds the provider POST payload | `owner-suite-evidenced` | Owner suites cover Commerce translation and ACOS full-intent digest enforcement; the central observer attests only their exact artifacts and identical fixture |
 | Commerce discovery constraints map to the live owner input | `owner-suite-evidenced` | The owner suite covers one structured route projection and generic-synthesis rejection; protected deployed-version readback remains pending |
 
-### Historical topology source snapshot — 2026-09-09
-
-| Repository | Inspected canonical revision |
-|---|---|
-| `agentic-os` | `e89e96089c3a75b99d30135bb2c6f5a3eccc8036` (base before this edit) |
-| `huijoohwee.github.io` | `95ed40c3605feab075fd5da7182c29b892dd9dd5` |
-| `agentic-canvas-os` | `efd892678083302d46e9a8205bc02b8b39c46c1a` |
-| `agentic-commerce-os` | `50d0047fe140595c7086e1a122ffa76ab20a29bd` |
-| `agentic-graph` | `ac194fbd0c33a1899399ba9afbfa1bb7a886cf23` |
-| `huijoohwee` | `b7b6c39ce0b5844a43042026a910f7552477c8ff` |
-| `GameXR` | `718298dec9928f30bd24e349a7527aba2c85bfb1` |
-
 ## Technology stack — reference implementation
 
-This section supersedes the website stack narrative at `techstack_input_revision`. File locators below resolve within each named repository at the inspected revisions; they are source evidence, not deployment or license certification for transitive dependencies.
+Snapshot of protected `main` on 2026-12-29, read from manifests, lockfiles, Worker configuration and source. It is not deployment evidence or license certification for transitive dependencies. "None" means no root license file, so the repository cannot be called FOSS yet.
 
-| Capability / sole source | Implemented technology and locator | Adoption boundary |
-|---|---|---|
-| Lifecycle and invocation — OS `678290f3bc041d9af80bfa74960fe7464863ed6d` | Native Node ESM, `package.json`, `src/invocation.mjs`, `catalog/dictionaries`, `src/rank.mjs`, `bin/agentic-os-mcp.mjs` | MIT; no runtime dependencies. Shared `/`, `@`, `#` resolution is deterministic; model-assisted implementation has a separate cost budget |
-| Agent facade — Canvas `954de91689abc1ab99a783e54f5ca7ac61387449` | Worker/SQLite DO bindings in `wrangler.jsonc`; browser in `web`; `scripts/invocation-resolve.mjs` imports `agentic-os/invocation` | Consume the pinned shared package. Root manifest declares no license; verify applicable licenses before adoption, rather than inferring FOSS from public source |
-| Commerce — `4774a4fc1543c4bcb1b912fe79c78c61384efc7c` | TypeScript Workers and SQLite DOs in `src/core`, MCP SDK/Zod in `package.json`; direct Podman executor in `scripts/isolated-process.ts`, `scripts/sandbox-podman-executor.ts` | MIT owner code. Sandbox SDK remains an existing dependency; its configured Containers deployment is forbidden. The real isolated-process suite proves local execution only |
-| Domain graph and marketplace — Graph `eb19100b4604e4d296bf6094f183f255ef0b20a6` | `canvas/package.json`, `cloudflare/workers`, `mcp/package.json`: browser UI, Hono/Workers, D1/Drizzle, Yjs, x402 adapters; `mcp/agentic-canvas-os-docs-contract.mjs` consumes OS invocation | Preserve each domain/state owner and implemented protocol. Existing packages are not blanket approval for new dependencies; verify component licenses and selected host quotas |
-| Portable longitude core — `agentic-geo@3256385c98864dbfde7a4e3fd1a1e5901f20f294` | MIT `agentic-geo/core`; native names/math/errors extracted from Graph, 2,037 B, no production dependencies/effects. Fleet responsibility `geo-longitude-core` owns `src/core.mjs` | Owner-approved Graph/Commerce caller contracts; consumer exact pins/locks and policy remain product-owned. Source PR #1 integrated; migrations and delivery pending. The four-party admission/marketplace composition lock retains its separate protocol scope |
-| Spatial client — GameXR | Phone browser/PWA, Vite/Three.js, browser camera via `getUserMedia`, and packaged Graph spatial/shared artifacts; the earlier `7609bebd4b72efa2038b9f222e22ca56d13370ed` native-host observation remains historical | Prefer free/FOSS browser/device execution. Camera frames stay local unless a separately authorized feature sends them. Native Swift/iOS/visionOS delivery is KIV; camera, telemetry and control still need owner-specific validation |
-| Authoring and navigation — website `8a0702ddca1fb2c9c88f85657d9dc6d91d05df27` | Markdown, JSON/JSON-LD, `guidelines`, `schema/agentic-rag`; existing Node/Python validation in `package.json` | ISC manifest; common CID/RAO/SVO and schema authority stay here, with direct links to this stack owner |
-| Generated delivery — mirror `b7b6c39ce0b5844a43042026a910f7552477c8ff` | Graph-generated browser assets, headers and redirects | A projection, not an independent technology-selection or product-code owner; preserve source-owned release ordering |
+**Shared toolchain.** Native ES modules on Node 22.22 or later with `node --test`, npm lockfiles and GitHub Actions; Playwright for browser checks; Vite or esbuild for bundles; Wrangler or `cf` for Workers. Packages install from pinned GitHub archives; none is published to npm. At this snapshot all 17 registered consumers pinned `agentic-os` at `444f3dd758f0`, by archive URL and lockfile integrity. Later owner merges advance those pins by pull request. Other shared packages move at each consumer's pace: Design System is pinned at two revisions, Gateway at five, Geo at two and Base views at three.
+
+| Repository | Stack | Sole ownership | License |
+|---|---|---|---|
+| `agentic-os@444f3dd758f0` | Node ESM, zero runtime dependencies; stdio and loopback MCP server | ADLC lifecycle, invocation dictionaries and resolver, shared agent runtime (`runtime/`), fleet registry, source lock | MIT |
+| `agentic-graph@29aebbbd3450` | React 18, Vite, Tailwind, MapLibre, Three.js, Yjs and Dexie in the browser; Hono, D1 with Drizzle, R2 and Durable Objects at the edge; x402 packages | Markdown graph and canvas, collaboration grammar, domain execution, marketplace, payment rails, shared Pages release | None (`mcp/` is MIT) |
+| `agentic-commerce-os@2bbf12aaf350` | TypeScript Workers, SQLite Durable Objects, MCP SDK, Zod, Stripe over HTTP; direct Podman executor. `@cloudflare/sandbox` remains a dependency, but its Containers hosting is forbidden | Commerce control plane, admission provider, local-first storefront, MSME MCP package | MIT |
+| `agentic-canvas-os@c49de34d3dee` | No runtime dependencies; a Worker shell over the OS runtime and Commerce admission, with R2 source evidence | Read-only observability workspace, composition and safety interfaces, compatibility exports | None |
+| `agentic-gateway@5f8f557393ff` | Zero runtime dependencies, Node 22.23; MCP over stdio, HTTP and WebMCP; Cloudflare Worker | Provider connectors, open-data tools, prompt presets, pinned reference index | MIT |
+| `agentic-design-system@5375ce56b92a` | Static ES modules and CSS tokens; optional React peers | Shared tokens, panels, icons, map panel and annotation contract | MIT |
+| `agentic-base@8cc35e690fc9` | Zero runtime dependencies; IndexedDB adapter; optional React and D3 views | Record engine, record links, table, Kanban and calendar projections | MIT |
+| `agentic-sheets@1be4fe37b720` | Zero runtime dependencies; offline browser workbench; XLSX exchange | Workbook calculation and literal CSV | MIT |
+| `agentic-database@a96c8a5baf78` | `node:sqlite` with the pinned Base engine; one trusted local host | Local persistence and reviewed directory import | MIT |
+| `agentic-geo@bb090ea2d0cf` | Zero runtime dependencies; renderer supplied by the host | Longitude core, routes, transit, POI, directory views, planning areas | MIT |
+| `agentic-skills@f02e0fc93430` | Plain-text skills with digest-bound JSON catalogs | Portable skills and agent role definitions | MIT |
+| `agentic-trading-platform@b55dd9a2af81` | Browser journal on IndexedDB; local Node host; Gateway connectors | Trading journal, rehearsal and provider coverage; no public route | None |
+| `msme-launch@29ede493239d` | Static build with esbuild and MapLibre; local MCP tools | Launch board, local map and deal review | None |
+| `GameXR@33c4572e45f1` | Vite, TypeScript, Three.js PWA with packaged Graph spatial code; native Swift is KIV | Phone-browser flight, camera and control frontend | MIT |
+| `huijoohwee.github.io@f18169749826` | Markdown, JSON-LD, Node validators | Authoring guidelines and shared schemas | ISC manifest |
+| `huijoohwee@7bca46a25fb6` | Generated assets, headers, redirects and Pages functions | None: production projection only | None |
+| `joohwee@4edb0e8e7afa`, `81rv10@7d2458c35cd6` | Documents | None: references only | None; MIT |
+
+`agentic-data`, `singabldr` and `MiaoXYZ` also pin `agentic-os` but have no active row in the fleet registry; classify them there before assigning them a capability here.
 
 ### Hosting, phone browser/camera and resource selection
 
@@ -210,7 +220,7 @@ Constraints → argumentation → outranking selects reuse of an existing qualif
 | Option | Constraint and tradeoff | Decision |
 |---|---|---|
 | Existing free edge hosting | Keep only workloads whose required APIs and enforced quotas fit the actual Free plan; local success does not prove host compatibility | Retain eligible Workers/Pages contracts; verify configuration before deployment |
-| Agentic Gateway runtime | Use a dedicated Cloudflare Worker on the Workers Free plan for the browser, MCP, health, and WhatsApp webhook surfaces | The local Cloudflare build completed with seven JavaScript chunks (largest 419,021 bytes). This is build evidence only, not a production deployment: no `agentic-gateway` Worker exists, billing-read access is denied, and account Free-plan/$0 hard-quota proof is unavailable. Workers Paid/Standard, Cloudflare Containers, GCP, and Cloud Run are forbidden for this workload. Deploy only after the selected account proves that Workers itself rejects requests at its Free quota, that any other metered plan is inside the [free-allowance rule](COSTS.md#free-allowance), $0 billing, exact Worker identity, and rollback version. |
+| Agentic Gateway runtime | Dedicated Cloudflare Worker for the browser, MCP and health surfaces. First deployed 2026-12-27 ([run 52047105529](https://github.com/huijoohwee/agentic-gateway/actions/runs/52047105529)) | Keep. Each deployment needs an exact `main` revision, a current billing receipt and a rollback version. Workers must reject requests at the Free quota, and any other metered plan must stay inside the [free-allowance rule](COSTS.md#free-allowance). Workers Paid/Standard, Cloudflare Containers, GCP and Cloud Run are forbidden for this workload |
 | Already-owned device with FOSS runtime | Podman provides isolated execution without a hosted container subscription; uptime, network transport, recovery and resource limits still need owner evidence | Reuse the implemented runner; Workers-to-Podman transport, rollout migration and independent evaluator remain unfinished |
 | Newly provisioned infrastructure or paid hybrid | Subscription, usage or operational cost is unknown/nonzero; extra ownership increases maintenance | Excluded from this increment; no new infrastructure or dependencies |
 
@@ -239,29 +249,22 @@ Follow OS `START-WORKFLOW.md` and `RELEASE-WORKFLOW.md`: discover → scoped lan
 
 ### Consolidated source and historical evidence
 
-The removed website document is preserved in [its immutable source revision](https://github.com/huijoohwee/huijoohwee.github.io/blob/8a0702ddca1fb2c9c88f85657d9dc6d91d05df27/docs/documents/agentcos-tech-stack-document.md); `techstack_input_digest` binds its complete bytes. This historical record is retained without another active copy or redirect shim.
-
-| Imported material | Current disposition |
-|---|---|
-| Four lenses: minimum valuable scope, TCO, token economics, harness; stack options; operator/agent journeys | Technology selection and bounded harness above; owner, evidence and economic targets remain distinct |
-| Five legacy ADRs: thin harness/no second data owner, Git-backed invocation, discovery-first federation/no fifth proxy, supervisor-owned ports, zero-model orchestration | Reconciled with DR-7/8/10/11, actual OS lifecycle/invocation ownership and current product supervisors; no competing workflow or copied dictionary |
-| 2026-08-20 VCC-1/3/4/6 and six-workstream promotion narrative | Historical reports of docs checks, peer digests, local listeners and clean mirrors; no current deployment claim. Exact commands, SHA/digest strings and observations remain in the immutable source |
-| VCC-2/2c authority failures, VCC-5 temporary GameXR port, VCC-7 string scans, VCC-8 HTTP 200/406 | Historical partial checks; string absence does not prove zero cost, HTTP status alone does not prove authorization, and a stopped local server does not prove production availability |
-| VCC-R release run `30771408324`, failed attempts `30771075357`/`30771147307`, paired source/mirror SHAs | Retained as the old document's dated 2026-08-02 release evidence; no renewal of candidate authority, readiness rung or deployment identity |
-| Canvas-as-global-orchestrator, generic mirror-before-deploy, old namespace/commands and inconsistent promotion summaries | Superseded by Division of Work, the actual Graph release sequence, owner-native CLI and separate source/runtime/commercial gates |
+The removed website stack document is preserved in [its immutable source revision](https://github.com/huijoohwee/huijoohwee.github.io/blob/8a0702ddca1fb2c9c88f85657d9dc6d91d05df27/docs/documents/agentcos-tech-stack-document.md); `techstack_input_digest` binds its bytes. DR-7, DR-8, DR-10 and DR-11 reconcile its decisions. Its August 2026 checks and release runs stay dated evidence there and renew no authority, readiness rung or deployment identity.
 
 ## Division of Work
 
 | Component | Sole owned capability | Consumes | Explicit exclusion |
 |---|---|---|---|
-| `agentic-os` | Lifecycle/orchestration, shared invocation dictionaries/resolution, admission-vocabulary, and source-lock SSOT: repository-local ADLC records, static composition observation, exact integration classification | Exact owner Git identities, tracked artifacts, canonical fixtures/topology, and external authority receipts | No sibling candidate execution, cross-repository claim service, product runtime, or ownership migration |
-| `agentic-canvas-os` | Composition/safety interfaces and provider-neutral agent facade | OS shared invocation package; `agentic-graph` runtime catalogs and executors | No ownership of `agentic-graph`'s repository-specific collaboration grammar, payment rails, settlement persistence, or external Agents SDK dependency |
+| `agentic-os` | Lifecycle/orchestration, shared agent runtime, shared invocation dictionaries/resolution, admission-vocabulary, and source-lock SSOT: repository-local ADLC records, static composition observation, exact integration classification | Exact owner Git identities, tracked artifacts, canonical fixtures/topology, and external authority receipts | No sibling candidate execution, cross-repository claim service, product runtime, or ownership migration |
+| `agentic-canvas-os` | Composition/safety interfaces, read-only observability workspace and compatibility exports | OS shared invocation and agent runtime; Commerce admission; `agentic-graph` observability entry and executors | No ownership of `agentic-graph`'s collaboration grammar, admission implementation, payment rails, settlement persistence, or external Agents SDK dependency |
 | `agentic-graph` | Repository collaboration grammar, Agentic OS/domain schemas, B2C marketplace storefront/orchestration, domain execution/state, payment rails, bundle/vendor splits, and payouts | OS shared invocation package, ACOS safety interfaces and configured providers | D1 marketplace projections are not the authoritative bundle ledger |
-| `agentic-commerce-os` | Edge coordination, admission-receipt validation, local projection, provider routing, derived markup, and evidence gates | ACOS admission plus discovery, checkout, and marketplace provider bindings | No ownership of upstream admission, discovery execution, money movement, settlement ledger, or payout execution |
+| `agentic-commerce-os` | Local-first storefront and its Stripe checkout, edge coordination, admission provider and receipt validation, local projection, provider routing, derived markup, and evidence gates | OS agent runtime plus discovery, checkout, and marketplace provider bindings | No ownership of discovery execution, governed settlement ledger, or payout execution |
 | `huijoohwee.github.io` | Shared guideline/schema vocabulary and documentation navigation | This guide for composition; `guidelines/prd-tad-adr-mvp-gtm-guidelines.md` for authoring | No product runtime or deployment controller |
 | `huijoohwee` | Generated production projections, validation, headers and redirects | Graph-generated assets and source-owned release policy (`AGENTS.md`, `_redirects`, `package.json`) | No authored Graph app code |
 | `GameXR` | Phone-browser camera, telemetry and spatial/control UI; native host is KIV | Packaged Graph spatial/shared code (`package.json`, `vite.config.ts`, `docs/RELEASE.md`) | No shared-root publication without a routing decision |
-| x402 | External protocol packages; the current adapter and paid-resource routes are owned by `agentic-graph` | `agentic-graph` PRD/TAD, configuration, and readiness gates | No Commerce-owned payment rail and no delivered paid-runtime proof |
+| x402 | External protocol packages; the current adapter and paid-resource routes are owned by `agentic-graph` | `agentic-graph` PRD/TAD, configuration, and readiness gates | No Commerce-owned x402 rail and no delivered paid-runtime proof |
+
+This table covers the composed commerce path. The [fleet stack](#technology-stack--reference-implementation) lists the other owners, and [fleet ownership](../catalog/fleet-ownership.json) holds all 63 declared responsibilities.
 
 <a id="architecture-component-composition"></a>
 
@@ -312,7 +315,7 @@ flowchart TB
 | Protocol | x402 | `X402` | `AG_REPO:cloudflare/workers/agentic-graph-payment/agenticCommerceX402.ts` | Observer · external protocol dependency | `spec-complete` | `undocumented` |
 
 ### Connection inventory — Diagram COMP-1
-All 12 labelled edges are the connection inventory. Lifecycle and shared-contract edges are advisory; provider edges are source-declared, not observed deployed calls. The historical ACOS package pin `087c7246...` was not the grounded `3c597227...` revision; recheck current pins before any consumer change. Admission v3 / receipt v2 artifacts align at the locked baseline. x402 remains an upstream dependency.
+All 12 labelled edges are the connection inventory. Lifecycle and shared-contract edges are advisory; provider edges are source-declared, not observed deployed calls. The historical ACOS package pin `087c7246...` was not the grounded `3c597227...` revision; all three now follow the owner's automatic pin updates. The admission edge follows the production manifest, whose Canvas target is retired. Admission v3 / receipt v2 artifacts align at the locked baseline. x402 remains an upstream dependency.
 
 ## Runtime topology
 
@@ -391,15 +394,15 @@ All 10 labelled edges are the connection inventory. Core-to-store and payment-to
 | Graph Dev | `agentic-graph:package.json`: `dev`, `dev:apex`, guarded `dev:latest`; `scripts/dev-source-consistency.mjs` requires the unique clean canonical `main` at the fetched revision. Admitted task previews are not canonical Dev proof. |
 | Graph app / discovery | `cloudflare/pages/agentic-graph-agent-ready-shared.mjs`: `/agentic-graph`; `/agentic-graph/mcp` is public discovery. `root-agent-ready-index.mjs` injects root alias metadata into the same React shell. MCP is not the Canvas render transport. |
 | Control-plane MCP | `agentic-graph:cloudflare/workers/agentic-graph-mcp/wrangler.toml`: `/agentic-os/control-plane/mcp`; Canvas `AGENTIC_OS_MCP_ENDPOINT` agrees. |
-| Canvas facade | `agentic-canvas-os:wrangler.jsonc`: `worker/index.js`, `web/dist`, `CANVAS_ROOM`, `AGENT_STATE`; no live production URL is inferred. |
-| Commerce | `package.json`: own `dev`, `dev:apex`, offline Worker checks. `wrangler.edge.jsonc`: `airvio.co/agentic-commerce-os*` → `COMMERCE_CORE`; sandbox is separately declared in `wrangler.sandbox.jsonc`. |
+| Canvas facade | `agentic-canvas-os:wrangler.jsonc`: `worker/index.js`, `web/dist`, `CANVAS_ROOM`, `AGENT_STATE`. The production Worker was removed on 2026-09-16; only `agentic-canvas-os-dev` remains. `npm run dev` serves the Graph-owned observability workspace. |
+| Commerce | `npm run dev` starts the local-first storefront; `dev:apex` starts edge, core and sandbox. Route `airvio.co/agentic-commerce-os*` serves `wrangler.local-first.jsonc`. `wrangler.edge.jsonc` declares the same Worker name, `agentic-commerce-edge-production`, so releasing the full topology would replace the live storefront. |
 | GameXR | `package.json`: `dev`, `dev:apex`, `build`, `build:apex`; `vite.config.ts`: `/gamexr/`, or root mode with service-worker registration disabled at shared root. |
 
-`bin/composition-deployment-topology.mjs:inspectCompositionDeploymentTopology` passed five static joins at this snapshot with zero findings and `candidateCodeExecuted:false`. Commerce's production manifest and core configuration agree on `ACOS_ADMISSION→agentic-canvas-os`, `CHECKOUT_PROVIDER→agentic-travel-commerce-production`, `COMMERCE_SANDBOX→agentic-commerce-sandbox-production`, `DOCS_MCP→agentic-mcp` and `MARKETPLACE_PROVIDER→agentic-marketplace-production`. Manifest digest: `fbd529714b6d236aa85a0f12fffd3a71c19eefbb83850c5a4e34dc6fda3ff9c4`. This proves declaration consistency only; it neither updates the source lock nor proves a paid loop.
+`bin/composition-deployment-topology.mjs:inspectCompositionDeploymentTopology` passed five static joins at the 2026-09-09 snapshot with zero findings and `candidateCodeExecuted:false`. Commerce's production manifest and core configuration agree on `ACOS_ADMISSION→agentic-canvas-os`, `CHECKOUT_PROVIDER→agentic-travel-commerce-production`, `COMMERCE_SANDBOX→agentic-commerce-sandbox-production`, `DOCS_MCP→agentic-mcp` and `MARKETPLACE_PROVIDER→agentic-marketplace-production`. Manifest digest: `fbd529714b6d236aa85a0f12fffd3a71c19eefbb83850c5a4e34dc6fda3ff9c4`. The manifest bytes are unchanged, but only its `agentic-mcp` target is deployed. The check proves declaration consistency, not a paid loop.
 
-The mirror snapshot still has retired unhyphenated Graph directories and redirects; source constants and mirror policy target `/agentic-graph/` and `content/agentic-graph`. Neither state proves live routing. `/gamexr/` and `/singabldr` are adjacent mirror routes; Singabldr's source is outside this seven-repo audit. Vercel/AWS tiering is superseded (`agentic-canvas-os:docs/PRD-TAD-ADR-MVP-GTM.md` and `agentic-graph:docs/agentic-graph-acos-topology-decision.md`). Do not hand-repair generated assets.
+The mirror serves `/agentic-graph/` from `content/agentic-graph` and keeps finite redirects from retired public namespaces in `_redirects`. `/gamexr/` and `/singabldr` are adjacent mirror routes. Vercel/AWS tiering is superseded (`agentic-canvas-os:docs/PRD-TAD-ADR-MVP-GTM.md` and `agentic-graph:docs/agentic-graph-acos-topology-decision.md`). Do not hand-repair generated assets.
 
-Graph's `.github/workflows/release.yml` owns exact source/dependency validation → generated candidate → protected production authorization → Wrangler Pages deployment → immutable/stable/public and browser verification → verified mirror publication → release evidence. Its actual scripts are `pages:sync`, `pages:build-sync`, `pages:functions:build`, `pages:check-sync`; `sync:pages` and `release:pages` are absent. `pages:deploy-cloudflare` exists but grants no bypass authority. Consumers retain installed pinned OS workflows. No VM, container, browser, Worker or model starts unless the selected check requires it. GameXR's `docs/RELEASE.md` instead requires a scoped mirror PR, Git-connected `joohwee` preview, exact authorization, merge, production verification and rollback; Git is its sole forward owner. This conflicts with Graph's Wrangler-before-mirror workflow and mirror `AGENTS.md`. Reconcile project/ route scope, sibling preservation, serialization and rollback with actual provider configuration before an affected release. This documentation change selects no controller and authorizes no release.
+Graph's `.github/workflows/release.yml` owns exact source/dependency validation → generated candidate → protected production authorization → Wrangler Pages deployment → immutable/stable/public and browser verification → verified mirror publication → release evidence. Its actual scripts are `pages:sync`, `pages:build-sync`, `pages:functions:build`, `pages:check-sync`; `sync:pages` and `release:pages` are absent. `pages:deploy-cloudflare` exists but grants no bypass authority. Consumers retain installed pinned OS workflows. No VM, container, browser, Worker or model starts unless the selected check requires it. GameXR's `docs/RELEASE.md` and the mirror's `AGENTS.md` now assign deployment, rollback, verification and mirror publication for the shared Pages project to this same workflow, whose `runtime:pages:owner-enforce` step disables Git-triggered Pages deployments. The earlier ownership conflict is therefore resolved in source. Commerce's storefront, the Design System route and the Gateway Worker each keep their own protected release workflow. This documentation change authorizes no release.
 
 ### Quality Attributes
 
@@ -412,7 +415,7 @@ Graph's `.github/workflows/release.yml` owns exact source/dependency validation 
 
 ## Diagram register
 
-Site `scripts/check-diagram-canvas-render.mjs` passed: 2 diagrams, 19 nodes, 22 edges, 4 clusters, no findings.
+Diagrams are unchanged since version 1.6.6. Site `scripts/check-diagram-canvas-render.mjs` passed: 2 diagrams, 19 nodes, 22 edges, 4 clusters, no findings.
 
 | Diagram | Class | Notation | Surface | Projects | Nodes | Edges | Clusters | Version |
 |---|---|---|---|---|---|---|---|---|
@@ -421,7 +424,7 @@ Site `scripts/check-diagram-canvas-render.mjs` passed: 2 diagrams, 19 nodes, 22 
 
 ## Integration Contracts and Interface Invariants
 
-Commerce consumes JSON `commerce.discovery-provider/v1`, `commerce.checkout-provider/v1` and `commerce.marketplace-provider/v1` over HTTP/service bindings; exact digests and owner receipts gate effects. Graph’s Bundle Graph owns bundle/vendor splits and ordered settlement; D1 is a reference/projection store. OS owns shared dictionaries/resolution; ACOS owns safety interfaces; Graph owns collaboration grammar/domain/payment/state; Commerce owns its control plane/DO/deploy boundary. Checkout retains upstream x402 guardrails and evidence (DR-2). `MARKETPLACE_PROVIDER` and `MARKETPLACE_SERVICE` are distinct interfaces, never aliases. Errors fail closed.
+Commerce consumes JSON `commerce.discovery-provider/v1`, `commerce.checkout-provider/v1` and `commerce.marketplace-provider/v1` over HTTP/service bindings; exact digests and owner receipts gate effects. Graph’s Bundle Graph owns bundle/vendor splits and ordered settlement; D1 is a reference/projection store. OS owns shared dictionaries/resolution; ACOS owns safety interfaces; Commerce owns the admission implementation; Graph owns collaboration grammar/domain/payment/state; Commerce owns its control plane/DO/deploy boundary. Checkout retains upstream x402 guardrails and evidence (DR-2). `MARKETPLACE_PROVIDER` and `MARKETPLACE_SERVICE` are distinct interfaces, never aliases. Errors fail closed.
 
 <a id="embedded-decision-records"></a>
 
@@ -456,26 +459,9 @@ No composed repository may add an external agent-orchestration SDK as a build de
 
 `agentic-os` remains the executable lifecycle/orchestration and admission-vocabulary SSOT; consumers use an exact pinned package rather than copied workflows. ACOS consumes OS invocation and retains safety interfaces and its Worker/state, Commerce retains its control plane, and Graph retains domain/payment runtimes. No repository, deployable asset, or state is physically migrated by this decision. A future native Worker and per-agent Durable Object memory tier is specification-only: identity, authorization, storage transfer, idempotent `@mem-` export, rehydration, and rollback require a separate owner-approved design and executable VCC/RAO.
 
-The portable [Canvas authoring skill](../skills/canvas/SKILL.md) is OS-owned and packaged for
-on-demand consumption. It selects browser-document or structured-document capabilities from
-the available environment; vendor-specific integration stays outside the skill. Its standalone
-directory has no repository-relative dependencies. Renderer, storage, execution and payment remain
-with their product owners. For this workspace, the existing pipeline records and owner contracts
-supply task context; they are not mandatory dependencies of the portable skill.
-This adds no runtime module, dependency or always-load bytes. Package relocation and resource
-resolution are checked by [portable-skills.test.mjs](../__tests__/portable-skills.test.mjs); native host rendering requires
-the selected host's own verification. Skill packaging is not automatic IDE registration.
+The portable [Canvas authoring skill](../skills/canvas/SKILL.md) is OS-owned and packaged for on-demand consumption. It selects browser-document or structured-document capabilities from the available environment and has no repository-relative dependencies. Renderer, storage, execution and payment remain with their product owners. [portable-skills.test.mjs](../__tests__/portable-skills.test.mjs) checks relocation and resource resolution; native host rendering needs the selected host's own verification.
 
-Historical ownership review (2026-09-09): retain ACOS `agent-api` and product docs rather than relocating
-directories by name. Its [reasoning-continuity.js][continuity-source] is a possible small extraction, but currently
-joins generic continuity policy with Responses-shaped request fields; no second consumer was
-established. A transfer must isolate that adapter, migrate callers and tests, and update pinned
-consumers in dependency order before removing the replaced source. Constraints preserve owner
-state and acyclic dependencies; argumentation favors existing tested product code; outranking
-selects portable authoring guidance now over an unneeded runtime migration. Universal lifecycle
-guidance already lives in OS; product schemas, deployment and rollback remain owner-local. The proposed [durable workflow consolidation](DURABLE-WORKFLOWS.md) records the 2026-09-15 successor scope; implementation approval and migration evidence are pending, so this observed ownership remains current.
-
-[continuity-source]: https://github.com/huijoohwee/agentic-canvas-os/blob/954de91689abc1ab99a783e54f5ca7ac61387449/agent-api/src/reasoning-continuity.js
+Successor state (2026-12-29): the approved [durable workflow consolidation](DURABLE-WORKFLOWS.md) moved the generic agent runtime, including reasoning continuity, from ACOS to OS `runtime/`, and admission to Commerce `src/admission`. ACOS keeps compatibility exports. Remaining application, documentation and deployment ownership still needs its own migration receipts.
 
 ### DR-9 — Gate merchant and shopping roles on demand
 
@@ -542,6 +528,7 @@ Baseline coverage: `2/2` directives, `14/14` RAOs; ADR-10 adds topology trace wi
 | ID | Invocable check | Recorded result | Surface | Scope |
 |---|---|---|---|---|
 | `ER-TOPOLOGY-01` | Source SHA/path inspection, YAML parse, static topology inspector, focused/full checks and stale-reference scan | Results recorded at consolidation handoff; runtime checks not rerun | Authoring | Seven-repository declarations, topology input revision and reference/removal candidates only |
+| `ER-STATE-01` | Public GET requests, GitHub release-run history, a read-only Cloudflare Worker list, `composition:runtime:check` at the locked revisions, and manifest reads at the listed revisions | [Current state](#current-state) and fleet stack, 2026-12-29 | Authoring | Observed surfaces only; no owner suite, payment, secret or binding was exercised |
 | `ER-GROUND-001` | Exact-revision source inspection named in the grounding record | Claim dispositions recorded on 2026-09-03 | Authoring | Establishes document inputs only |
 | `ER-DOC-001` | `node --test __tests__/composition-architecture.test.mjs` | Final focused result recorded at handoff | Authoring | Satisfies the document-specific assertions in `VCC-DOC-PUBLISH-01` |
 | `ER-CROSS-REPO-001` | `npm run composition:runtime:check -- --agentic-os-root=… --agentic-canvas-os-root=… --agentic-graph-root=… --agentic-commerce-os-root=…` | Exact Git origins/revisions/trees, locked artifact blobs, identical admission fixtures, and the canonical Commerce topology manifest align at clean candidates | Authoring | Establishes static `sourceCandidateReviewReady`; candidate code was not executed and owner/protected/runtime evidence remains false |
@@ -573,12 +560,15 @@ Historical `local_rung: dev-proven` records owner-suite/static baseline evidence
 - Authentication keys, discovery bearer token and operator payee require exact current owner readback; earlier missing-input lists are historical.
 - Graph's `MARKETPLACE_SERVICE` and Commerce's `MARKETPLACE_PROVIDER` need separate live binding readback.
 - Avalanche equivalence was not proved; DR-8 memory tier is unbuilt; DR-9 roles lack pain/WTP evidence.
-- Mirror convergence and Graph/GameXR deployment-owner reconciliation remain open; this change does neither.
+- `composition:runtime:check` passes only against checkouts at the locked revisions. Refresh the lock when a locked contract changes and before a release; the release pin check refuses more than 128 commits of drift.
+- `ACOS_ADMISSION` must target a deployed admission owner, and the two Commerce configurations need distinct Worker names or an explicit cutover, before a full-topology release.
+- Graph, Canvas, Trading and MSME Launch have no root license; the owner must choose one before any FOSS claim.
+- GameXR/Graph release ownership is reconciled in source; an exact GameXR candidate receipt was not inspected.
 - No external code/schema import, wallet creation, bypass, synthetic payment or runtime-owner transfer occurs.
 
 ## Lane topology and deploy boundaries
 
-The generic historical authoring→mirror→delivery drawing is replaced by the actual Graph sequence and GameXR conflict above. Repository-local lanes retain independent claim, exact review, integration and cleanup receipts. Source resides on the operator device; generated mirrors and delivery are provider-owned. The consolidation authorizes documentation integration and exact clean lane cleanup when green; it renews no historical runtime authority.
+The generic historical authoring→mirror→delivery drawing is replaced by the actual Graph sequence above. Repository-local lanes retain independent claim, exact review, integration and cleanup receipts. Source resides on the operator device; generated mirrors and delivery are provider-owned. The consolidation authorizes documentation integration and exact clean lane cleanup when green; it renews no historical runtime authority.
 
 ### Deploy Boundary Register
 
@@ -586,14 +576,15 @@ The generic historical authoring→mirror→delivery drawing is replaced by the 
 |---|---|---|---|---|---|---|
 | Composition publication | Authoring | Protected source | `ER-TOPOLOGY-01`, required CI | Consolidation request and standing green-merge authorization | Revert exact documentation commit through protected review; run checks | authorized; exact required checks and integration receipt pending |
 | Graph product | Generated candidate | Delivery, then verified mirror | Graph release workflow and exact browser/runtime receipts | none in this increment | Owner release recovery; preserve sibling artifacts and exact prior evidence | closed |
-| Shared Pages / GameXR | Source / mirror candidate | Delivery | Provider/controller reconciliation and GameXR release evidence absent | none in this increment | Source-owned rollback decision with exact candidate and project scope | closed |
+| Shared Pages / GameXR | Source / mirror candidate | Delivery | Graph release workflow owns the project; exact GameXR release evidence not inspected | none in this increment | Graph release owner restores the prior Pages deployment | closed |
+| Commerce storefront | Source | `airvio.co/agentic-commerce-os/` | [Run 46246511830](https://github.com/huijoohwee/agentic-commerce-os/actions/runs/46246511830) | none in this increment | Commerce local-first release owner and its retained reader version | live since 2026-11-29; outside the governed chain |
 
 ## MVP — reference implementation
 
-`TAD-COMPOSE-ARCH-001@1.6.3` selects one source-locked composition whose ownership and interfaces agree. Reuse the PRD acceptance and TAD owners above; deferred features stay outside this slice. Verify that acceptance with `npm run composition:runtime:check` and the affected repository checks, preserving their exact source, result and authoring surface. The named command is a check plan; existing observations above retain their original scope and revision.
+`TAD-COMPOSE-ARCH-001@1.7.0` selects one source-locked composition whose ownership and interfaces agree. Reuse the PRD acceptance and TAD owners above; deferred features stay outside this slice. Verify that acceptance with `npm run composition:runtime:check` and the affected repository checks, preserving their exact source, result and authoring surface. The named command is a check plan; existing observations above retain their original scope and revision.
 
 ## GTM — reference implementation
 
 The initial user is a solo developer or operator completing the selected engineering outcome. WTP, priced-offer acceptance, collected payment and repeat use remain unvalidated. Reuse this free local slice for a timed pilot before considering a hosted service; reject paid infrastructure until buyer evidence justifies it.
 
-Experience assessment for `TAD-COMPOSE-ARCH-001@1.6.3` in the authoring environment: Core Requirements & Functionality, Innovation & Theme Alignment, Technical Execution & Integration, and Usefulness & Agentic Experience are all **unassessed**. No user-study evidence is attached; the document owner must record one timed pilot and criterion-specific observations before rating them. Keep token usage, active minutes, provider waits and actual cost separate; no savings or revenue follows from structural checks.
+Experience assessment for `TAD-COMPOSE-ARCH-001@1.7.0` in the authoring environment: Core Requirements & Functionality, Innovation & Theme Alignment, Technical Execution & Integration, and Usefulness & Agentic Experience are all **unassessed**. No user-study evidence is attached; the document owner must record one timed pilot and criterion-specific observations before rating them. Keep token usage, active minutes, provider waits and actual cost separate; no savings or revenue follows from structural checks.
