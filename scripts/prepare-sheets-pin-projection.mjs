@@ -10,6 +10,7 @@ const projectionPath = '.agentic-os/owner-projections.json';
 const designOutputs = [
   ...['toolbar', 'floating-panel', 'panel-section', 'collection-layout', 'skills-commands'].map(name => `${name}.css.gz`),
   'floating-panel.js', 'panel-section.js', 'collection-layout.js', 'skills-commands.js', 'toolbar-icons.js', 'icons.json',
+  'floating-panel.js.gz', 'collection-layout.js.gz',
   'app.mjs', 'app.mjs.gz', 'browser-data-view.css', 'browser-data-view.css.gz',
 ].map(name => `sheets/dist/${name}`);
 const paths = new Set([

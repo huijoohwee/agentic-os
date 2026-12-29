@@ -26,6 +26,11 @@ test('advance only relevant protected owner inputs and retain their Git history'
   writeFileSync(join(root, 'README.md'), 'unrelated\n');
   const docs = commit();
   assert.deepEqual(refreshOwnerCatalog(workspace, policy, { 'agentic-geo': docs }).changed, []);
+  writeFileSync(join(root, 'src/transit-stops.mjs'), 'export const stops = [];\n');
+  const packaged = commit();
+  const moved = refreshOwnerCatalog(workspace, policy, { 'agentic-geo': packaged });
+  assert.equal(moved.policy.pins['agentic-geo'], packaged);
+  assert.deepEqual(moved.policy.assets, policy.assets);
   writeFileSync(join(root, 'src/core.mjs'), 'export const v = 2;\n');
   const next = commit();
   const result = refreshOwnerCatalog(workspace, policy, { 'agentic-geo': next });
@@ -108,6 +113,8 @@ test('discovery avoids unchanged owners and fails on divergent history or missin
   assert.deepEqual(discoverOwners(policy, observe), { 'agentic-geo': 'a'.repeat(40) });
   assert.deepEqual(calls.filter(([op]) => op === 'checks'), [['checks','agentic-geo']]);
   assert.equal(relevantOwnerPaths('agentic-geo', ['README.md']), false);
+  assert.equal(relevantOwnerPaths('agentic-geo', ['package.json', 'test/transit-stops.test.mjs']), false);
+  assert.equal(relevantOwnerPaths('agentic-geo', ['data/sg/rail/stations.geojson']), true);
   assert.equal(relevantOwnerPaths('agentic-gateway', ['references/index.json']), true);
   assert.throws(() => discoverOwners(policy, (op, owner) => op === 'main' ? 'a'.repeat(40) : {status:'diverged'}), /ancestor/u);
   assert.throws(() => discoverOwners(policy, (...args) => {
