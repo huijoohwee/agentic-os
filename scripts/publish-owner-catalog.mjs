@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { serialize, sources } from './check-owner-reuse.mjs';
-import { planLocalProjections, refreshOwnerCatalog } from './refresh-owner-catalog.mjs';
+import { movesOwnerPin, planLocalProjections, refreshOwnerCatalog } from './refresh-owner-catalog.mjs';
 
 const repository = 'huijoohwee/agentic-os';
 const oid = /^[a-f0-9]{40}$/u;
@@ -29,8 +29,7 @@ const output = values => {
 
 export function relevantOwnerPaths(owner, paths) {
   if (!Object.hasOwn(sources, owner)) throw Error('Unknown owner');
-  return paths.some(path => (sources[owner].test(path) && !/\.(?:test|spec)\./u.test(path))
-    || owner === 'agentic-gateway' && ['references/index.json', 'references/pin.json'].includes(path));
+  return paths.some(path => movesOwnerPin(owner, path));
 }
 
 function main(root, repo) {

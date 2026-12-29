@@ -288,7 +288,7 @@ function reconcileCommerceGeo(root, plan) {
   run('npm', ['ci', '--ignore-scripts', '--no-audit', '--no-fund']);
   run('node', ['scripts/agentic-geo-projection.mjs', '--write']);
   for (const file of ['package.json', 'package-lock.json', 'config/agentic-geo-core.pin.json',
-    'public/local-first/agentic-geo-core.mjs', 'public/local-first/geo-svg-view.mjs']) {
+    'public/local-first/agentic-geo-core.mjs', 'public/local-first/geo-svg-view.mjs', 'public/local-first/geo-transit-stops.mjs']) {
     if (!plan.files.includes(file)) plan.files.push(file);
   }
 }

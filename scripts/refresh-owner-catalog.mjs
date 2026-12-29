@@ -69,6 +69,15 @@ export function planLocalProjections(workspace, root, previous, next) {
   return writes;
 }
 
+// Consumers use these files, but the catalog does not track them as copies. A change moves the pin, so the next
+// refresh catches up with a consumer that already uses a newer owner revision.
+const pinOnly = {
+  'agentic-gateway': /^references\/(?:index|pin)\.json$/u,
+  'agentic-geo': /^(?:src|data)\//u,
+};
+export const movesOwnerPin = (owner, path) => (sources[owner].test(path) && !/\.(?:test|spec)\./u.test(path))
+  || Boolean(pinOnly[owner]?.test(path));
+
 // Only advance enrolled owner inputs. Unchanged owners retain their existing pins.
 export function refreshOwnerCatalog(workspace, policy, targets) {
   const pins = { ...policy.pins }, changed = [];
@@ -81,8 +90,7 @@ export function refreshOwnerCatalog(workspace, policy, targets) {
     git(root, ['merge-base', '--is-ancestor', prior, target]);
     if (prior === target) continue;
     const paths = git(root, ['diff', '--no-renames', '--name-only', '-z', prior, target]).split('\0').filter(Boolean);
-    if (!paths.some(path => (sources[owner].test(path) && !/\.(?:test|spec)\./u.test(path))
-      || owner === 'agentic-gateway' && ['references/index.json', 'references/pin.json'].includes(path))) continue;
+    if (!paths.some(path => movesOwnerPin(owner, path))) continue;
     pins[owner] = target;
     changed.push(owner);
   }
