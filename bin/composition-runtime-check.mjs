@@ -63,7 +63,7 @@ const CONTRACT = Object.freeze({
       '"reap": "agentic-os reap"'],
     { checkAgenticOsPin: true }),
     requirement('docs/collaboration-runtime-contract.md', [
-      'informational current-device projection', 'delete_branch_on_merge:false']),
+      '`/status` is read-only', 'delete_branch_on_merge:false']),
     requirement('cloudflare/workers/commerce-provider-contract.ts', [
       'commerce.discovery-provider/v1', 'commerce.checkout-provider/v1', 'commerce.marketplace-provider/v1',
       'commerce.upstream-runtime-evidence/v1', 'x-commerce-provider-binding-digest',
