@@ -203,6 +203,12 @@ test('ownership catalog admits the registered repositories up to thirty-two and 
   assert.equal(validateOwnershipPolicy(policy).repositories.length, 32);
   policy.repositories.push({ id: 'example.org/owner/repo-32', directory: 'repo-32', role: 'source', planningRoots: ['docs'] });
   assert.throws(() => validateOwnershipPolicy(policy), /at most 32/u);
+  policy.repositories.pop();
+  const role = policy.responsibilities[0];
+  while (policy.responsibilities.length < 96) policy.responsibilities.push({ ...structuredClone(role), id: `role-${policy.responsibilities.length}` });
+  assert.equal(validateOwnershipPolicy(policy).responsibilities.length, 96);
+  policy.responsibilities.push({ ...structuredClone(role), id: 'role-96' });
+  assert.throws(() => validateOwnershipPolicy(policy), /at most 96/u);
 });
 
 test('fleet policy has one owner per responsibility and covers every observed repository', () => {
@@ -425,23 +431,26 @@ test('fleet-workflow-contract binds START and ADLC to the registered authority',
   for (const name of ['core', 'views', 'directory-view', 'svg-view']) {
     assert.ok(geo.has('src/' + name + '.mjs'), 'Missing shared Geo source: ' + name);
   }
-  assert.equal(actual.repositories.length, 18);
+  assert.equal(actual.repositories.length, 19);
   assert.deepEqual(actual.repositories.find(row => row.id === 'github.com/huijoohwee/agentic-skills'),
     { id: 'github.com/huijoohwee/agentic-skills', directory: 'agentic-skills', role: 'source', planningRoots: [] });
   const { devReleaseRepositories } = await import('../lib/dev-release.mjs');
   assert.deepEqual(devReleaseRepositories().sort(), actual.repositories.map(r => r.id).sort());
   // The owner-reuse catalog also records audited consumer baselines outside the source fleet.
   assert.deepEqual(Object.keys(JSON.parse(read('catalog/owner-reuse.json')).baselines).sort(),
-    [...actual.repositories.map(r => r.directory), 'singabldr', 'dy-tt', 'agentic-data'].sort());
+    [...actual.repositories.map(r => r.directory), 'singabldr', 'dy-tt'].sort());
   const pilot = actual.responsibilities.filter(role => role.reuse).map(role => role.id);
   assert.deepEqual(pilot.sort(), [
     'annotation-targets','base-record-engine','base-record-links','build-prd-core-skill','build-prd-product-skill','chat-prompt-presets','commerce-control-plane','design-map-panel','gateway-hyperframes','gateway-lark-base-cli','gateway-message-channel','gateway-moomoo-stock-screen','gateway-references','gateway-resolution','gateway-x402-qualification','gateway-x402-wire',
-    'geo-local-poi','geo-longitude-core','geo-route-polylines','graph-runtime','hosted-mcp-profiles','invocation-dictionaries','lifecycle-governance','portable-code-review-skill','shared-ui-profile','spatial-shared-core','trading-provider-coverage','trading-skill','web-app-skill','workbook-calculation']);
+    'geo-dataset-manifest','geo-local-poi','geo-longitude-core','geo-route-polylines','geo-sg-planning-areas','geo-sg-postal-districts','geo-sg-rail-stations','geo-transit-stops','graph-runtime','hosted-mcp-profiles','invocation-dictionaries','lifecycle-governance','portable-code-review-skill','shared-ui-profile','sheets-currency-table','spatial-shared-core','trading-provider-coverage','trading-skill','web-app-skill','workbook-calculation']);
   // An empty check list proves no adoption: each audited product enrolls every owner it pins.
   const enrolled = name => new Set(actual.responsibilities.flatMap(role => [role.reuse ?? []].flat()
     .filter(proof => proof.consumer === 'github.com/huijoohwee/agentic-' + name).map(() => role.owner.split('/').at(-1))));
-  assert.deepEqual([...enrolled('gateway')].sort(), ['agentic-base','agentic-design-system','agentic-os']);
+  assert.deepEqual([...enrolled('gateway')].sort(), ['agentic-base','agentic-design-system','agentic-geo','agentic-os']);
   assert.deepEqual([...enrolled('skills')].sort(), ['agentic-os']);
+  assert.deepEqual([...enrolled('data')].sort(), ['agentic-geo','agentic-os']);
+  // Hosted checks clone every bound owner without credentials, so a private owner records dispositions and never a proof.
+  assert.ok(actual.responsibilities.filter(role => role.owner === 'github.com/huijoohwee/agentic-data').every(role => !role.reuse && role.dispositions?.length));
   assert.deepEqual([...enrolled('database')].sort(), ['agentic-base','agentic-gateway','agentic-os']);
   assert.ok(enrolled('os').has('agentic-skills'), 'AOS must be recorded as a consumer of the shared skill source');
   assert.deepEqual([...enrolled('commerce-os')].sort(), ['agentic-base','agentic-design-system','agentic-gateway','agentic-geo','agentic-os','agentic-sheets']);
