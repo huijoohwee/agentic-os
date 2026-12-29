@@ -231,9 +231,26 @@ test('concurrent Kanban writes serialize on the local owner ref and reject stale
   };
   const outcomes = await Promise.all([launch('RACE-A'), launch('RACE-B')]);
   assert.deepEqual(outcomes.map(value => value.status).sort(), [0, 1]);
-  assert.match(outcomes.find(value => value.status !== 0).stderr, /stale-source|workspace-busy/u);
+  // The loser meets the workspace read lock, the Kanban write lock, or the ref the winner advanced.
+  assert.match(outcomes.find(value => value.status !== 0).stderr, /blocked-workspace-(?:busy|kanban-busy|kanban-stale-source)$/mu);
   const snapshot = readWorkspaceKanban(s.root, policy);
   assert.equal(['RACE-A','RACE-B'].filter(id => snapshot.content.includes(`| ${id} |`)).length, 1);
+});
+
+test('a Kanban write is refused while another writer holds the lock and succeeds after release', t => {
+  const s = kanbanFixture(t), head = readWorkspaceKanban(s.root, policy).sourceRevision;
+  const request = { operation: 'create', expectedSourceRevision: head, expectedRowRevision: null,
+    idempotencyKey: 'create-locked-task-0001', row: { id: 'LOCKED-1', type: 'task', status: 'ready', priority: 1,
+      owner_profile: 'operator', worker_process: 'none', target_profile: 'none', context_refs: '@file:todo/race.md',
+      acceptance: 'Written once', evidence: 'held lock fixture', next_action: 'Inspect result', custom: 'race' } };
+  const write = () => s.invoke('workspace', 'kanban', 'task', `--input=${taskInput(s, request, 'locked')}`);
+  const lock = acquireOperationLock('agentic-os-workspace-kanban', s.sources.todo);
+  assert.ok(lock);
+  let refused;
+  try { refused = write(); } finally { finishOperationLock(lock, { label: 'held-kanban-lock' }); }
+  assert.notEqual(refused.status, 0); assert.match(refused.stderr, /blocked-workspace-kanban-busy/u);
+  assert.equal(readWorkspaceKanban(s.root, policy).sourceRevision, head);
+  taskResult(write());
 });
 
 const V3_COLUMNS = ['id','title','type','status','priority','owner_profile','worker_process','target_profile','context_refs','acceptance','evidence','next_action','cycle'];
