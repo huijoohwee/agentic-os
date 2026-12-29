@@ -66,10 +66,12 @@ Publish one canonical skill and MCP layout consumed cleanly by registries and mu
 hosts without duplicating `SKILL.md` files or embedding secrets:
 
 - **`server.json` (MCP Registry manifest):** Declare reverse-DNS `name`, `description`,
-  `version`, `repository`, `packages` (`registryType: "npm"`, `transport: { type: "stdio" }`,
-  `packageArguments` for `--stdio`, `--http`, `--host`, `--port`, `--profile`, and optional
-  `environmentVariables` with `isRequired: false`), loopback `remotes` (`type: "streamable-http"`),
-  and `_meta` publisher metadata documenting zero-credential operation vs optional key unlocks.
+  `version`, `repository`, loopback `remotes` (`type: "streamable-http"`), and `_meta` publisher
+  metadata documenting zero-credential operation vs optional key unlocks. Add `packages` only after
+  publishing under a registry name you control: hosts install whatever that name resolves to. Check
+  the owner first (`npm view <name>`). An npm entry sets `registryType: "npm"`,
+  `transport: { type: "stdio" }`, `packageArguments` for `--stdio`, `--http`, `--host`, `--port` and
+  `--profile`, and optional `environmentVariables` with `isRequired: false`.
 - **`plugins/<slug>/plugin.json`:** Neutral bundle manifest indexing packaged `skills`, MCP
   entrypoints, and single-domain metadata.
 - **`.claude-plugin/plugin.json` and `.cursor-plugin/plugin.json`:** Host-specific plugin
