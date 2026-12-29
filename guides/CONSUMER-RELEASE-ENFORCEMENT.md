@@ -29,7 +29,8 @@ node <reviewed-agentic-os-checkout>/scripts/promote-consumer-pin.mjs <consumer-l
 ```
 
 The tool selects the exact protected owner release with successful push CI and prepares matching package,
-lockfile and owner-action pins. An enrolled projection can advance its metadata when its bytes already match
+lockfile and owner-action pins. It also advances the `agentic-os` entry in `scripts/owner-revisions.json`
+or `owners.json` when a consumer keeps one of them. An enrolled projection can advance its metadata when its bytes already match
 the owner catalog. Otherwise regenerate it through its owner before retrying. Graph's preparation
 adapter advances its runtime docs, authority, and CI bindings together with its package pin.
 
@@ -72,6 +73,7 @@ startup remains available during development. Production delivery retains its ow
 | Base, Sheets | Demo on 4174, Sheets artifact manifest on 4177 |
 | Gateway, Design System | Gateway pin on 4178, design catalog on 4180 |
 | Trading Platform | Desk stylesheet on 4181 |
+| msme-launch | Local edition on 4179 |
 | Canvas OS | Public observability workspace manifest on 5175, with the Canvas OS startup revision |
 | Commerce OS | Local-first asset on the fresh loopback port printed by `npm run dev`. Supply that port as `PORT` to closeout. |
 | OS, Geo, joohwee, huijoohwee.github.io | Canonical source checkout and protected CI. Pages verifies its sealed artifact separately during authorized delivery. |
