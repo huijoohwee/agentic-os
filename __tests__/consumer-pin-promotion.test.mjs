@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { planOwnerLockPin, planConsumerPin } from '../scripts/promote-consumer-pin.mjs';
+import { planOwnerLockPin, planConsumerPin, promoteConsumerPin } from '../scripts/promote-consumer-pin.mjs';
 
 const current = 'a'.repeat(40), target = 'b'.repeat(40), pin = 'c'.repeat(40), fileHash = 'd'.repeat(40);
 const spec = 'https://codeload.github.com/huijoohwee/agentic-os/tar.gz/' + current;
@@ -49,6 +49,25 @@ test('owner source pin follows the runtime while preserving other owner pins and
   const input = { ...fixture(), sourcePins };
   assert.equal(planConsumerPin(input).sourcePinText, sourcePins.replace(current, target));
   assert.throws(() => planConsumerPin({ ...input, sourcePins: sourcePins.replace(current, pin) }), /Source owner pin must agree/u);
+});
+
+test('one tracked owner pin file is checked before promotion', t => {
+  const root = mkdtempSync(join(tmpdir(), 'consumer-owner-pins-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const git = (...args) => execFileSync('git', args, { cwd: root, encoding: 'utf8' });
+  const { manifest, lock, catalog } = fixture();
+  const release = { target, catalog };
+  const commit = files => {
+    for (const [name, value] of Object.entries(files)) writeFileSync(join(root, name), JSON.stringify(value));
+    git('add', '--all');
+    git('-c', 'user.name=Test', '-c', 'user.email=test@example.com', 'commit', '-qm', 'Fixture');
+  };
+  git('init', '-q');
+  mkdirSync(join(root, 'scripts'));
+  commit({ 'package.json': manifest, 'package-lock.json': lock, 'owners.json': { 'agentic-os': pin } });
+  assert.throws(() => promoteConsumerPin(root, release), /Source owner pin must agree/u);
+  commit({ 'scripts/owner-revisions.json': { 'agentic-os': current } });
+  assert.throws(() => promoteConsumerPin(root, release), /at most one source owner pin file/u);
 });
 
 test('fleet repair accepts only a proven ancestor for each older binding', () => {

@@ -425,14 +425,14 @@ test('fleet-workflow-contract binds START and ADLC to the registered authority',
   for (const name of ['core', 'views', 'directory-view', 'svg-view']) {
     assert.ok(geo.has('src/' + name + '.mjs'), 'Missing shared Geo source: ' + name);
   }
-  assert.equal(actual.repositories.length, 17);
+  assert.equal(actual.repositories.length, 18);
   assert.deepEqual(actual.repositories.find(row => row.id === 'github.com/huijoohwee/agentic-skills'),
     { id: 'github.com/huijoohwee/agentic-skills', directory: 'agentic-skills', role: 'source', planningRoots: [] });
   const { devReleaseRepositories } = await import('../lib/dev-release.mjs');
-  assert.deepEqual(devReleaseRepositories().sort(), [...actual.repositories.map(r => r.id), 'github.com/huijoohwee/msme-launch'].sort());
+  assert.deepEqual(devReleaseRepositories().sort(), actual.repositories.map(r => r.id).sort());
   // The owner-reuse catalog also records audited consumer baselines outside the source fleet.
   assert.deepEqual(Object.keys(JSON.parse(read('catalog/owner-reuse.json')).baselines).sort(),
-    [...actual.repositories.map(r => r.directory), 'singabldr', 'dy-tt', 'agentic-data', 'msme-launch'].sort());
+    [...actual.repositories.map(r => r.directory), 'singabldr', 'dy-tt', 'agentic-data'].sort());
   const pilot = actual.responsibilities.filter(role => role.reuse).map(role => role.id);
   assert.deepEqual(pilot.sort(), [
     'annotation-targets','base-record-engine','base-record-links','build-prd-core-skill','build-prd-product-skill','chat-prompt-presets','commerce-control-plane','design-map-panel','gateway-hyperframes','gateway-lark-base-cli','gateway-message-channel','gateway-moomoo-stock-screen','gateway-references','gateway-resolution','gateway-x402-qualification','gateway-x402-wire',

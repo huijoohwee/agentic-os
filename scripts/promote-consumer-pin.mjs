@@ -10,7 +10,8 @@ const OWNER = 'huijoohwee/agentic-os';
 const SHA = /^[a-f0-9]{40}$/u;
 const ACTION = /(uses:\s*huijoohwee\/agentic-os\/\.github\/actions\/(?:owner-reuse|fleet-reuse)@)([a-f0-9]{40})(?=[\s#]|$)/gu;
 const ARCHIVE = `https://codeload.github.com/${OWNER}/tar.gz/`;
-const SOURCE_PIN_PATH = 'scripts/owner-revisions.json';
+// A consumer keeps its owner revisions in at most one of these files.
+const SOURCE_PIN_PATHS = ['scripts/owner-revisions.json', 'owners.json'];
 const exactPin = spec => typeof spec === 'string' && (
   [ARCHIVE, `github:${OWNER}#`].map(prefix => spec.startsWith(prefix) && spec.slice(prefix.length)).find(value => SHA.test(value || '')) || null
 );
@@ -354,7 +355,9 @@ export function promoteConsumerPin(root, release = null) {
   const workflows = Object.fromEntries(files.map(file => [file, read(file)]));
   const projectionPath = '.agentic-os/owner-projections.json';
   const projections = git('ls-files', '--', projectionPath) ? JSON.parse(read(projectionPath)) : {};
-  const sourcePins = git('ls-files', '--', SOURCE_PIN_PATH) ? read(SOURCE_PIN_PATH) : null;
+  const [sourcePinPath = null, ...extraPins] = SOURCE_PIN_PATHS.filter(path => git('ls-files', '--', path));
+  if (extraPins.length) fail('Expected at most one source owner pin file');
+  const sourcePins = sourcePinPath && read(sourcePinPath);
   const candidate = planConsumerPin({ manifest, lock, workflows, projections, sourcePins, catalog, target,
     isProtectedAncestor, readOwnerBlob, isOwnerAncestor, blob: file => {
     const path = relative(root, resolve(root, file));
@@ -365,7 +368,7 @@ export function promoteConsumerPin(root, release = null) {
   const plannedFiles = ['package.json', 'package-lock.json',
     ...files.filter(file => candidate.workflows[file] !== workflows[file]),
     ...(!same(projections, candidate.projected) ? [projectionPath] : []),
-    ...(candidate.sourcePinText !== sourcePins ? [SOURCE_PIN_PATH] : []),
+    ...(candidate.sourcePinText !== sourcePins ? [sourcePinPath] : []),
     ...Object.keys(candidate.projectionWrites)];
   if (new Set(plannedFiles).size !== plannedFiles.length) fail('Projection overlaps a reserved consumer file');
   const original = new Map(plannedFiles.map(file => [file, readFileSync(pathFor(file))]));
@@ -376,7 +379,7 @@ export function promoteConsumerPin(root, release = null) {
     for (const file of plannedFiles.slice(2)) {
       const value = Object.hasOwn(candidate.projectionWrites, file) ? candidate.projectionWrites[file]
         : file === projectionPath ? JSON.stringify(candidate.projected, null, 2) + '\n'
-        : file === SOURCE_PIN_PATH ? candidate.sourcePinText : candidate.workflows[file];
+        : file === sourcePinPath ? candidate.sourcePinText : candidate.workflows[file];
       writeFileSync(pathFor(file), value);
     }
   } catch (error) {
