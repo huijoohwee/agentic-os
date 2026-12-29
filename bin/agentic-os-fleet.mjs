@@ -164,7 +164,7 @@ export function runFleetCli(argv, io = console) {
   } catch (error) { io.error(`fleet allocation: ${error.message}`); return 1; }
 }
 
-export const OWNERSHIP_LIMITS = Object.freeze({ repositories: 32, artifacts: 2048,
+export const OWNERSHIP_LIMITS = Object.freeze({ repositories: 32, responsibilities: 96, artifacts: 2048,
   fileBytes: 500_000, totalBytes: 32_000_000, milliseconds: 10_000, findings: 128 });
 const POLICY_PATH = fileURLToPath(new URL('../catalog/fleet-ownership.json', import.meta.url));
 const CAPABILITY_KINDS = ['catalog', 'prompt', 'agent', 'skill', 'command', 'contract', 'runtime', 'guide', 'projection', 'reference'];
@@ -187,7 +187,7 @@ export function validateOwnershipPolicy(value) {
   unique(policy.repositories.map(r => r.id), 'repository identities');
   unique(policy.repositories.map(r => portable(r.directory)), 'repository directories');
   const repos = new Set(policy.repositories.map(r => r.id));
-  list(policy.responsibilities, 64, 'responsibilities', true);
+  list(policy.responsibilities, OWNERSHIP_LIMITS.responsibilities, 'responsibilities', true);
   for (const item of policy.responsibilities) {
     exact(item, ['id', 'owner', 'source', 'consumers', ...('discovery' in item ? ['discovery'] : []), ...('reuse' in item ? ['reuse'] : []), ...('dispositions' in item ? ['dispositions'] : [])], 'responsibility');
     id(item.id, 'responsibility.id'); relativePath(item.source, 'responsibility.source');

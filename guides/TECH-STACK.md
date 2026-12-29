@@ -211,7 +211,9 @@ Snapshot of protected `main` on 2026-12-29, read from manifests, lockfiles, Work
 | `huijoohwee@7bca46a25fb6` | Generated assets, headers, redirects and Pages functions | None: production projection only | None |
 | `joohwee@4edb0e8e7afa`, `81rv10@7d2458c35cd6` | Documents | None: references only | None; MIT |
 
-`agentic-data`, `singabldr` and `MiaoXYZ` also pin `agentic-os` but have no active row in the fleet registry; classify them there before assigning them a capability here.
+`agentic-data` is private. It holds the reviewed place datasets and is registered as their owner. Hosted checks cannot clone it, so its consumers record a disposition in place of a reuse proof.
+
+`singabldr` and `MiaoXYZ` also pin `agentic-os` but have no active row in the fleet registry; classify them there before assigning them a capability here.
 
 ### Hosting, phone browser/camera and resource selection
 

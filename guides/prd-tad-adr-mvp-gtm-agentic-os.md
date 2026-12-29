@@ -337,7 +337,7 @@ Counts: 16/16 dispositioned; 9/15 applicable covered; 6 deferred; 1 not applicab
 |---|---|---|---|
 | MH-Q1 | Confirm the companion join while the parent frontmatter is 1.4.59 and its identity section states 1.4.58 | Pipeline owner | Resolve at the parent; this page does not choose a replacement revision |
 | MH-Q2 | Approve or reject the proposed 3-of-5 threshold and name the host baseline | Product owner | Before building MH-G1 fixtures |
-| MH-Q3 | Classify the four pinned manifests outside the 18-row registry: agentic-data, singabldr, MiaoXYZ and the frozen Design System archive | Fleet owner | Read exact repository manifests and status; make no wildcard change |
+| MH-Q3 | Classify the three pinned manifests outside the 19-row registry: singabldr, MiaoXYZ and the frozen Design System archive | Fleet owner | Read exact repository manifests and status; make no wildcard change |
 | MH-Q4 | Specify an authenticated actor identity source beyond local configured names | Architecture owner | Before claiming human role separation |
 | MH-Q5 | Name an accepting repository for any future runtime or test move | Product owner | No move until destination and consumer owners accept |
 | MH-Q6 | Which npm name would this project use? `agentic-os` belongs to another publisher | Release owner | Only before a registry publication; none is planned |

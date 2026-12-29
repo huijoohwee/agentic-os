@@ -79,6 +79,7 @@ startup remains available during development. Production delivery retains its ow
 | OS, Geo, joohwee, huijoohwee.github.io | Canonical source checkout and protected CI. Pages verifies its sealed artifact separately during authorized delivery. |
 | agentic-skills | Canonical source checkout and protected CI; no runtime deployment is declared. |
 | agentic-database | Canonical source checkout and protected CI; no runtime deployment is declared. |
+| agentic-data | Private canonical source checkout and its hosted check; no runtime deployment is declared. GitHub offers no branch protection for it, so END cannot merge there. |
 
 Use the owner-reported port when verifying a configured preview override.
 If the protected tip advances during verification, keep the merge SHA and its CI result, sync to the new tip,
