@@ -55,6 +55,11 @@ the workflow rebuilds the view from protected Graph `main` and adds it to the sa
 the selected Design System version first. Until then Commerce waits if a stylesheet differs, because its checks
 reject the mismatch; otherwise it updates without the rebuild and the view catches up in a later round.
 
+The workflow moves owner packages that a consumer pins by Git revision. A package pinned as a GitHub archive moves
+only when `archivePackages` in [the pin rules](../scripts/consumer-pin-inputs.mjs) lists it for that consumer; today
+that is the Design System in Graph. Add another only after that consumer's checks pass with it. If a consumer already
+uses a newer archive than the catalog lists, the workflow leaves it there.
+
 Configure the private publisher with `AOS_FLEET_PIN_APP_CLIENT_ID` and `AOS_FLEET_PIN_APP_PRIVATE_KEY` on Agentic OS.
 Use selected installation repositories, list the same repositories in `AOS_FLEET_PIN_REPOSITORIES`,
 and grant Contents, Pull requests, and Workflows write access.

@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { dirname } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { isAtOrBefore, planOwnerProjections, planProjectionImports, promoteConsumerPin, protectedRevision, reconcileProjectionReceipts, reconcileWorkspacePins } from './promote-consumer-pin.mjs';
-import { changedOwnerInputs, ownerPackageRevision } from './consumer-pin-inputs.mjs';
+import { archivePackages, changedOwnerInputs, enrolledPackageDrift, locksRevision, ownerPackageRevision, planEnrolledPackages } from './consumer-pin-inputs.mjs';
 import { applySheetsProjection, makeSheetsProjection, sheetsBaseViews, waitForBase } from './prepare-sheets-pin-projection.mjs';
 import { reconcileBaseBrowserArtifact, reconcileCommerceGeo, reconcileCommerceGraphView, waitForGraph } from './reconcile-consumer-artifact.mjs';
 
@@ -137,7 +137,7 @@ export function selectChangedConsumers(names, root, target, observe) {
       decisions.push({ name, reason: 'unknown-pin', prepare: true });
       continue;
     }
-    if (enrolledPackageDrift(manifest, ownerCatalog)) {
+    if (enrolledPackageDrift(manifest, ownerCatalog, archivePackages[name])) {
       decisions.push({ name, reason: 'enrolled-package-drift', prepare: true });
       continue;
     }
@@ -161,13 +161,6 @@ export function selectChangedConsumers(names, root, target, observe) {
       prepare: changes === null || changes.length > 0 });
   }
   return decisions;
-}
-
-export function enrolledPackageDrift(manifest, catalog) {
-  return ['dependencies', 'devDependencies'].some(section =>
-    Object.entries(manifest[section] ?? {}).some(([name, spec]) =>
-      name !== 'agentic-os' && Object.hasOwn(catalog.pins, name) && typeof spec === 'string'
-      && spec.startsWith('github:') && spec !== `github:huijoohwee/${name}#${catalog.pins[name]}`));
 }
 
 function fleetObservation(root, target, operation, value) {
@@ -210,31 +203,11 @@ export function reconcileReleaseFingerprints(text, files, previousBytes, prepare
 export const COMMERCE_NATIVE_RECEIPTS = Object.freeze(['config/shared-ui-profile.pin.json']);
 export const genericReceipts = (files, native) => files.filter(file => file && !native.includes(file));
 
-// Advance exact Git dependencies enrolled in the same owner catalog as the OS pin.
-export function planEnrolledPackages(manifest, lock, catalog, isAncestor) {
-  const changes = [];
-  for (const section of ['dependencies', 'devDependencies']) {
-    for (const [name, spec] of Object.entries(manifest[section] ?? {})) {
-      if (name === 'agentic-os' || !Object.hasOwn(catalog.pins, name) || !String(spec).startsWith('github:')) continue;
-      const prefix = `github:huijoohwee/${name}#`;
-      const prior = spec.startsWith(prefix) ? spec.slice(prefix.length) : '';
-      const target = catalog.pins[name];
-      if (!sha.test(prior) || !sha.test(target ?? '') || lock.packages?.['']?.[section]?.[name] !== spec
-        || !lock.packages?.[`node_modules/${name}`]?.resolved?.endsWith('#' + prior))
-        throw new Error(`Invalid enrolled package pin: ${name}`);
-      if (prior === target) continue;
-      if (!isAncestor(name, prior, target)) throw new Error(`Package pin is not an owner advance: ${name}`);
-      changes.push({ name, section, spec, next: prefix + target, prior, target });
-    }
-  }
-  return changes;
-}
-
-export function reconcileEnrolledPackages(root, catalog, plan, nativeReceipts = []) {
+export function reconcileEnrolledPackages(root, catalog, plan, nativeReceipts = [], archives = []) {
   const manifestText = readFileSync(`${root}/package.json`, 'utf8');
   const lockText = readFileSync(`${root}/package-lock.json`, 'utf8');
   const lock = JSON.parse(lockText);
-  const changes = planEnrolledPackages(JSON.parse(manifestText), lock, catalog, ownerAncestry(root, catalog));
+  const changes = planEnrolledPackages(JSON.parse(manifestText), lock, catalog, ownerAncestry(root, catalog), archives);
   if (!changes.length) return [];
   const temp = mkdtempSync(`${tmpdir()}/enrolled-package-lock-`);
   let updated = manifestText;
@@ -244,9 +217,10 @@ export function reconcileEnrolledPackages(root, catalog, plan, nativeReceipts = 
       '--save-exact', ...changes.map(change => change.next)], { cwd: temp, timeout: 300_000, maxBuffer: 8 * 1024 * 1024 });
     const resolved = JSON.parse(readFileSync(`${temp}/package-lock.json`, 'utf8')).packages;
     if (Object.keys(resolved).length !== changes.length + 1) throw new Error('Enrolled packages require a wider lock resolution');
-    for (const { name, section, spec, next, target } of changes) {
+    for (const change of changes) {
+      const { name, section, spec, next, target } = change;
       const key = 'node_modules/' + name, entry = resolved[key], previous = lock.packages[key];
-      if (!entry?.resolved?.endsWith('#' + target) || !entry.integrity?.startsWith('sha512-')
+      if (!locksRevision(entry, change, target) || !entry.integrity?.startsWith('sha512-')
         || Object.keys(entry.dependencies ?? {}).length || Object.keys(entry.optionalDependencies ?? {}).length
         || Object.keys(entry.peerDependencies ?? {}).some(peer => !entry.peerDependenciesMeta?.[peer]?.optional))
         throw new Error('Enrolled package requires a wider lock resolution: ' + name);
@@ -410,7 +384,7 @@ export function prepareConsumer(root, name, revision, projectSheets = false) {
       writeFileSync(`${root}/${projectionPath}`, JSON.stringify(projected, null, 2) + '\n');
       plan.files.push(projectionPath);
     }
-    reconcileEnrolledPackages(root, ownerCatalog, plan);
+    reconcileEnrolledPackages(root, ownerCatalog, plan, [], archivePackages[name]);
     if (!plan.files.length) return prepared;
     const files = [...new Set(plan.files)].sort();
     git('add', '--all', '--', ...files);
