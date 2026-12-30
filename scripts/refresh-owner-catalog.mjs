@@ -75,8 +75,11 @@ const pinOnly = {
   'agentic-gateway': /^references\/(?:index|pin)\.json$/u,
   'agentic-geo': /^(?:src|data)\//u,
 };
-export const movesOwnerPin = (owner, path) => (sources[owner].test(path) && !/\.(?:test|spec)\./u.test(path))
-  || Boolean(pinOnly[owner]?.test(path));
+// Sheets copies this repository's own command list and revision into this file, so only a version update changes
+// it. Letting it move the pin would make each version update start the next one.
+const fromThisRepository = { 'agentic-sheets': /^sheets\/invocation-catalog\.json$/u };
+export const movesOwnerPin = (owner, path) => !fromThisRepository[owner]?.test(path)
+  && ((sources[owner].test(path) && !/\.(?:test|spec)\./u.test(path)) || Boolean(pinOnly[owner]?.test(path)));
 
 // Only advance enrolled owner inputs. Unchanged owners retain their existing pins.
 export function refreshOwnerCatalog(workspace, policy, targets) {

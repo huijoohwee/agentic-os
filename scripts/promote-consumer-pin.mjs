@@ -283,16 +283,27 @@ function run(root, command, args) {
   return execFileSync(command, args, { cwd: root, encoding: 'utf8', timeout: 120_000, maxBuffer: 4 * 1024 * 1024 }).trim();
 }
 
-export function protectedRevision(root) {
+// True when both are exact and `revision` is `later` or one of its ancestors.
+export function isAtOrBefore(revision, later, compare) {
+  if (![revision, later].every(value => SHA.test(value ?? ''))) return false;
+  if (revision === later) return true;
+  const result = compare(revision, later);
+  return result.status === 'ahead' && result.merge_base_commit?.sha === revision;
+}
+
+// A round keeps the owner revision it selected while main moves on. That revision must be part of protected main.
+export function protectedRevision(root, selected = null) {
   const gh = (...args) => JSON.parse(run(root, 'gh', args));
   const branch = gh('api', `repos/${OWNER}/branches/main`);
-  const revision = branch.commit?.sha;
-  if (!branch.protected || !SHA.test(revision ?? '')) fail('Owner main must be protected and resolve to an exact revision');
+  const main = branch.commit?.sha, revision = selected ?? main;
+  if (!branch.protected || !SHA.test(main ?? '')) fail('Owner main must be protected and resolve to an exact revision');
+  if (!isAtOrBefore(revision, main, (from, to) => gh('api', `repos/${OWNER}/compare/${from}...${to}`)))
+    fail('Selected owner revision is not on protected main');
   const runs = gh('run', 'list', '--repo', OWNER, '--commit', revision, '--branch', 'main', '--event', 'push',
     '--workflow', 'ci.yml', '--limit', '1', '--json', 'databaseId,conclusion,headSha');
   const runInfo = runs[0];
   if (!runInfo?.databaseId || runInfo.headSha !== revision || runInfo.conclusion !== 'success')
-    fail('Latest protected owner revision does not have successful push CI');
+    fail('Protected owner revision does not have successful push CI');
   const { jobs } = gh('run', 'view', String(runInfo.databaseId), '--repo', OWNER, '--json', 'jobs');
   if (!['budgets', 'test'].every(name => jobs.some(job => job.name === name && job.conclusion === 'success')))
     fail('Owner push CI lacks successful budgets and test jobs');

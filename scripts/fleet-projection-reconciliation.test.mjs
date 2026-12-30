@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { planOwnerProjections, planProjectionImports, reconcileProjectionReceipts, reconcileWorkspacePins, reconcileInstalledDependencyHooks, planOwnerLockPin } from './promote-consumer-pin.mjs';
+import { isAtOrBefore, planOwnerProjections, planProjectionImports, protectedRevision, reconcileProjectionReceipts, reconcileWorkspacePins, reconcileInstalledDependencyHooks, planOwnerLockPin } from './promote-consumer-pin.mjs';
 import { refreshBaseViews, selectBaseRevision, sheetCopyEnrollments, verifyPaths } from './prepare-sheets-pin-projection.mjs';
-import { COMMERCE_NATIVE_RECEIPTS, enrolledPackageDrift, findPublisherCandidate, genericReceipts, planEnrolledPackages, reconcileCommerceAssets, reconcilePlanningSnapshot, selectChangedConsumers } from './publish-consumer-pin.mjs';
+import { COMMERCE_NATIVE_RECEIPTS, enrolledPackageDrift, findPublisherCandidate, genericReceipts, hasNewerPin, planEnrolledPackages, reconcileCommerceAssets, reconcilePlanningSnapshot, selectChangedConsumers } from './publish-consumer-pin.mjs';
 import { readFileSync, mkdtempSync, mkdirSync, writeFileSync, rmSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -126,6 +126,61 @@ test('the promote job uses only the Base commit chosen by the projection job', (
   assert.equal(selectBaseRevision(main, () => false, false, current), current);
   assert.equal(selectBaseRevision(main, () => true, false, ''), null);
   assert.throws(() => selectBaseRevision(main, () => false, false, older), /not on protected Base main/u);
+});
+
+test('version updates go out once a day or by hand, never because of a merge', () => {
+  const workflow = readFileSync(new URL('../.github/workflows/promote-consumer-pins.yml', import.meta.url), 'utf8');
+  const triggers = workflow.slice(workflow.indexOf('\non:\n'), workflow.indexOf('\npermissions:\n'));
+  assert.deepEqual([...triggers.matchAll(/^  ([a-z_]+):$/gmu)].map(match => match[1]), ['pull_request', 'schedule', 'workflow_dispatch']);
+  assert.deepEqual([...triggers.matchAll(/cron: '([^']+)'/gu)].map(match => match[1]), ['43 4 * * 1-6', '43 4 * * 0'],
+    'together the two entries name each day once');
+  assert.doesNotMatch(workflow, /workflow_run/u);
+});
+
+test('a round keeps its owner revision while main moves and refuses one outside protected main', () => {
+  const older = 'a'.repeat(40), main = 'b'.repeat(40), reply = (status, sha) => () => ({ status, merge_base_commit: { sha } });
+  assert.equal(isAtOrBefore(main, main, () => assert.fail('the tip needs no comparison')), true);
+  assert.equal(isAtOrBefore(older, main, reply('ahead', older)), true);
+  for (const compare of [reply('diverged', 'c'.repeat(40)), reply('behind', main), reply('ahead', main), () => ({})])
+    assert.equal(isAtOrBefore(older, main, compare), false);
+  for (const value of ['', null, undefined, 'main', 'a'.repeat(39)])
+    assert.equal(isAtOrBefore(value, main, () => assert.fail('an inexact revision is never compared')), false);
+});
+
+test('a round never moves a consumer back to an older owner revision', () => {
+  const older = 'a'.repeat(40), newer = 'b'.repeat(40), other = 'c'.repeat(40);
+  const pinned = revision => ({ devDependencies: { 'agentic-os': 'https://codeload.github.com/huijoohwee/agentic-os/tar.gz/' + revision } });
+  const compare = (from, to) => from === older && to === newer ? { status: 'ahead', merge_base_commit: { sha: older } }
+    : from === newer && to === older ? { status: 'behind', merge_base_commit: { sha: older } }
+      : { status: 'diverged', merge_base_commit: { sha: 'd'.repeat(40) } };
+  assert.equal(hasNewerPin(pinned(newer), older, compare), true);
+  assert.equal(hasNewerPin(pinned(older), newer, compare), false, 'an older pin still advances');
+  assert.equal(hasNewerPin(pinned(other), newer, compare), false, 'a pin outside main can still be repaired');
+  for (const manifest of [pinned(newer), {}]) assert.equal(hasNewerPin(manifest, newer, () => assert.fail('nothing to compare')), false);
+});
+
+test('a selected owner revision needs protected history and its own successful push CI', t => {
+  const root = mkdtempSync(join(tmpdir(), 'fleet-revision-')), path = process.env.PATH;
+  t.after(() => { process.env.PATH = path; rmSync(root, { recursive: true, force: true }); });
+  const older = 'a'.repeat(40), main = 'b'.repeat(40), stranger = 'c'.repeat(40), red = 'd'.repeat(40);
+  writeFileSync(join(root, 'gh'), `#!${process.execPath}
+const args = process.argv.slice(2), older = '${older}', main = '${main}', stranger = '${stranger}', red = '${red}';
+const reply = value => console.log(JSON.stringify(value));
+if (args[1]?.endsWith('/branches/main')) reply({ protected: true, commit: { sha: main } });
+else if (args[1]?.includes('/compare/')) { const from = args[1].split('/compare/')[1].split('...')[0];
+  reply({ status: from === stranger ? 'diverged' : 'ahead', merge_base_commit: { sha: from === stranger ? older : from } }); }
+else if (args[1] === 'list') { const headSha = args[args.indexOf('--commit') + 1];
+  reply([{ databaseId: 1, headSha, conclusion: headSha === red ? 'failure' : 'success' }]); }
+else if (args[1] === 'view') reply({ jobs: ['budgets', 'test'].map(name => ({ name, conclusion: 'success' })) });
+else if (args[1]?.includes('/contents/')) reply({ content: Buffer.from('{"pins":{}}').toString('base64') });
+else process.exit(9);
+`, { mode: 0o755 });
+  process.env.PATH = `${root}:${path}`;
+  assert.equal(protectedRevision(root).target, main);
+  assert.equal(protectedRevision(root, older).target, older);
+  assert.throws(() => protectedRevision(root, stranger), /not on protected main/u);
+  assert.throws(() => protectedRevision(root, ''), /not on protected main/u);
+  assert.throws(() => protectedRevision(root, red), /successful push CI/u);
 });
 
 test('workspace pins follow the root lock and reject divergent declarations', () => {
