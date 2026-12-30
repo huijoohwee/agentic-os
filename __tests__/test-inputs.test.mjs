@@ -1,11 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { readFileSync, chmodSync, mkdirSync, mkdtempSync, renameSync, rmSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs';
+import { readFileSync, readdirSync, readlinkSync, chmodSync, mkdirSync, mkdtempSync, renameSync, rmSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { directGitPath, executionEnvironment, readGit, readRegular, safePath, snapshot, snapshotReader } from '../bin/agentic-os-test-inputs.mjs';
+import { directGitPath, executionEnvironment, gitOnlyFolder, readGit, readRegular, safePath, snapshot, snapshotReader } from '../bin/agentic-os-test-inputs.mjs';
 import { runtimeDigest } from '../bin/agentic-os-validation.mjs';
 import { ciEvaluatorAllocation } from '../bin/agentic-os-tests.mjs';
 import { ciArguments } from '../bin/agentic-os-test-ci.mjs';
@@ -139,19 +139,40 @@ test('environment transport labels are removed from execution as well as fingerp
   assert.deepEqual(executionEnvironment({ CODEX_TOOL_CALL_ID: 'one', NODE_ENV: 'test' }),
     executionEnvironment({ CODEX_TOOL_CALL_ID: 'two', NODE_ENV: 'test' }));
 });
-test('macOS checks call Git directly without changing any earlier PATH choice', () => {
-  const direct = '/Library/Developer/CommandLineTools/usr/bin', on = (PATH, find = () => `${direct}/git`, platform = 'darwin') =>
-    directGitPath({ PATH }, { platform, find });
-  assert.equal(on('/opt/tools/bin:/usr/bin:/bin'), `/opt/tools/bin:${direct}:/usr/bin:/bin`);
-  assert.equal(on(`${direct}:/usr/bin`), `${direct}:/usr/bin`, 'a nested check does not grow PATH');
-  for (const find of [() => null, () => '', () => 'git', () => '/usr/bin/git']) assert.equal(on('/usr/bin:/bin', find), '/usr/bin:/bin');
+test('macOS checks replace only the Git launcher and keep every other PATH choice', t => {
+  const folder = mkdtempSync(join(tmpdir(), 'git-choice-')); t.after(() => rmSync(folder, { recursive: true, force: true }));
+  const only = '/private/only-git', on = (PATH, find = () => only, platform = 'darwin') => directGitPath({ PATH }, { platform, find });
+  assert.equal(on('/opt/tools/bin:/usr/bin:/bin'), `/opt/tools/bin:${only}:/usr/bin:/bin`);
+  for (const find of [() => null, () => '', () => 'relative']) assert.equal(on('/usr/bin:/bin', find), '/usr/bin:/bin');
   const unused = () => assert.fail('lookup is not needed');
+  writeFileSync(join(folder, 'git'), '');
+  assert.equal(on(`${folder}:/usr/bin`, unused), `${folder}:/usr/bin`, 'a Git chosen earlier stays chosen');
   assert.equal(on('/usr/bin:/bin', unused, 'linux'), '/usr/bin:/bin');
   assert.equal(on('/opt/tools/bin', unused), '/opt/tools/bin');
   assert.equal(directGitPath({}, { platform: 'darwin', find: unused }), undefined);
-  const once = executionEnvironment();
-  assert.deepEqual(executionEnvironment(once), once);
-  assert.equal(execFileSync('git', ['--version'], { env: once, encoding: 'utf8' }), execFileSync('git', ['--version'], { encoding: 'utf8' }));
+  const once = executionEnvironment(), which = (name, env) => execFileSync('/bin/sh', ['-c', `command -v ${name} || true`], { env, encoding: 'utf8' }).trim();
+  assert.deepEqual(executionEnvironment(once), once, 'a nested check does not grow PATH');
+  for (const name of ['cc', 'clang', 'make', 'python3', 'ld', 'node', 'sh'])
+    assert.equal(which(name, once), which(name, process.env), `${name} must stay the program the caller would run`);
+  const git = (...args) => execFileSync('git', args, { env: once, encoding: 'utf8' }).trim();
+  assert.equal(git('--version'), execFileSync('git', ['--version'], { encoding: 'utf8' }).trim());
+  assert.ok(readdirSync(git('--exec-path')).includes('git-remote-https'), 'Git still finds its own helpers');
+});
+test('the Git-only folder holds Git alone, is reused, and is refused when it was changed', t => {
+  const parent = mkdtempSync(join(tmpdir(), 'git-only-')); t.after(() => rmSync(parent, { recursive: true, force: true }));
+  const install = join(parent, 'install'), git = join(install, 'bin/git');
+  for (const name of ['bin', 'libexec', 'share']) mkdirSync(join(install, name), { recursive: true });
+  for (const name of ['git', 'git-upload-pack', 'gitk', 'cc', 'python3']) writeFileSync(join(install, 'bin', name), '');
+  const bin = gitOnlyFolder(git, parent), root = join(bin, '..');
+  assert.deepEqual(readdirSync(bin).sort(), ['git', 'git-upload-pack']);
+  assert.deepEqual(readdirSync(root).sort(), ['bin', 'libexec', 'share']);
+  assert.equal(readlinkSync(join(root, 'libexec')), join(install, 'libexec'));
+  assert.equal(gitOnlyFolder(git, parent), bin, 'the same folder serves later checks');
+  writeFileSync(join(bin, 'cc'), ''); assert.equal(gitOnlyFolder(git, parent), null, 'an added program');
+  rmSync(join(bin, 'cc')); rmSync(join(bin, 'git')); symlinkSync('/elsewhere/git', join(bin, 'git'));
+  assert.equal(gitOnlyFolder(git, parent), null, 'a replaced link');
+  rmSync(join(bin, 'git')); assert.equal(gitOnlyFolder(git, parent), bin);
+  chmodSync(root, 0o777); assert.equal(gitOnlyFolder(git, parent), null, 'a folder others could write to');
 });
 test('CI binds PR merge parents, merge groups and push-before to the actual checkout', () => {
   const base = 'a'.repeat(40), head = 'b'.repeat(40), merge = 'c'.repeat(40);

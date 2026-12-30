@@ -1,7 +1,8 @@
 /** Bounded Git and working-byte snapshots used only by the repository's test runner. */
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
-import { lstatSync, readFileSync, realpathSync } from 'node:fs';
+import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, readlinkSync, realpathSync, symlinkSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { dirname, isAbsolute, join, resolve } from 'node:path';
 import { TextDecoder } from 'node:util';
 export const LIMITS = Object.freeze({ files: 2048, fileBytes: 499_000, bytes: 16 * 1024 * 1024,
@@ -9,27 +10,45 @@ export const LIMITS = Object.freeze({ files: 2048, fileBytes: 499_000, bytes: 16
 export const hash = value => createHash('sha256').update(value).digest('hex');
 const utf8 = new TextDecoder('utf-8', { fatal: true });
 const sha = value => typeof value === 'string' && /^[a-f0-9]{40}(?:[a-f0-9]{24})?$/u.test(value);
+/**
+ * A private folder with Git's own programs and nothing else, laid out like its installation so Git still finds its
+ * helpers and settings. Putting the installation's whole folder on PATH would replace the compiler and Python too.
+ */
+export function gitOnlyFolder(git, parent = tmpdir()) {
+  const prefix = dirname(dirname(git)), root = join(parent, `agentic-os-git-${hash(git).slice(0, 16)}`), bin = join(root, 'bin');
+  const programs = readdirSync(dirname(git)).filter(name => /^git(?:-|$)/u.test(name)).sort();
+  mkdirSync(bin, { recursive: true, mode: 0o700 });
+  const owner = lstatSync(root);
+  if (!owner.isDirectory() || owner.uid !== process.getuid() || owner.mode & 0o077) return null;
+  for (const [link, target] of [...programs.map(name => [join('bin', name), join(dirname(git), name)]),
+    ['libexec', join(prefix, 'libexec')], ['share', join(prefix, 'share')]]) {
+    try { symlinkSync(target, join(root, link)); } catch (error) { if (error.code !== 'EEXIST') throw error; }
+    if (readlinkSync(join(root, link)) !== target) return null;
+  }
+  return readdirSync(bin).sort().join() === programs.join() ? bin : null;
+}
 const directGit = new Map();
 function findDirectGit(environment) {
   const key = JSON.stringify([environment.DEVELOPER_DIR, environment.TOOLCHAINS]);
   if (!directGit.has(key)) {
-    let path = null;
+    let folder = null;
     try {
-      path = execFileSync('/usr/bin/xcrun', ['--find', 'git'], { env: environment, encoding: 'utf8',
+      const git = execFileSync('/usr/bin/xcrun', ['--find', 'git'], { env: environment, encoding: 'utf8',
         timeout: LIMITS.gitMs, stdio: ['ignore', 'pipe', 'ignore'] }).trim();
-    } catch { /* Without developer tools the inherited PATH stays authoritative. */ }
-    directGit.set(key, path);
+      if (isAbsolute(git) && dirname(git) !== '/usr/bin') folder = gitOnlyFolder(git);
+    } catch { /* Without developer tools, or with an unusable folder, the inherited PATH stays authoritative. */ }
+    directGit.set(key, folder);
   }
   return directGit.get(key);
 }
 /** macOS /usr/bin/git is a launcher that finds the real Git on every call; look it up once instead. */
 export function directGitPath(environment, { platform = process.platform, find = findDirectGit } = {}) {
   const entries = environment.PATH?.split(':') ?? [], launcher = entries.indexOf('/usr/bin');
-  if (platform !== 'darwin' || launcher < 0) return environment.PATH;
-  const git = find(environment);
-  if (!git || !isAbsolute(git) || entries.slice(0, launcher + 1).includes(dirname(git))) return environment.PATH;
-  // Insert directly before the launcher so every tool chosen by an earlier entry stays chosen.
-  return entries.toSpliced(launcher, 0, dirname(git)).join(':');
+  // An earlier Git, including one from an enclosing check, already keeps the launcher out of use.
+  if (platform !== 'darwin' || launcher < 0
+    || entries.slice(0, launcher).some(entry => isAbsolute(entry) && existsSync(join(entry, 'git')))) return environment.PATH;
+  const folder = find(environment);
+  return folder && isAbsolute(folder) ? entries.toSpliced(launcher, 0, folder).join(':') : environment.PATH;
 }
 export function executionEnvironment(environment = process.env) {
   // npm nesting changes these transport labels; remove them from both execution and the digest.
