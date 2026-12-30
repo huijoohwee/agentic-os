@@ -60,6 +60,13 @@ role or select among approved roles; they do not substitute a local glyph, acces
 name, state rule, or interaction for the same semantic action. Product-specific wording
 and controls belong to the product when they do not claim a shared role.
 
+## Actions, fields and feedback
+
+`agentic-design-system` owns the labelled action, field, switch, slider, notice, notification region, region message,
+progress bar and placeholder, with their busy, refused and intent states. Products supply words, values and callbacks.
+Before building a control, look it up by its common name through the registry page or its `design_registry_search` tool.
+A consumer that adopts one removes its local version in the same change.
+
 ## Annotation targets
 
 `agentic-design-system` owns the `data-selection-target` marker format, its selector,
@@ -150,6 +157,11 @@ implementations, panel shells, icon glyphs, local token definitions, and shared-
 overrides. Conformance covers shared controls and all three panel placements, including
 light and dark themes, selected and hovered tabs, keyboard focus, disabled state,
 minimize/restore, and stable size and placement when other panels open.
+
+The consumer gate in `lib/design-token-overrides.mjs` treats every `--agentic-*` property as owned by the Design System,
+apart from Base's `--agentic-base-*` data-view theme and a short list of host geometry inputs. It also protects each shared
+component class once no registered consumer restyles it. An exact copy of a published owner stylesheet passes, and an
+edited copy fails.
 
 Live verification records the repository revision, route, viewport, theme, and panel
 states observed. Source checks and browser observations prove only their respective
