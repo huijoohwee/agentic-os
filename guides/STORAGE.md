@@ -39,8 +39,9 @@ ranks records and [cleanup](USER-CLEANUP.md) owns worktree disposal. Observation
    clones; for a read-only one use `git clone --filter=blob:none --sparse`.
 3. **Never store rebuildable output twice.** Dependencies, build output and downloaded models come
    from a lockfile or pinned source. Keep them ignored and out of recovery copies.
-4. **End lanes clean.** Ignored files turn `remove-clean` into a full quarantine. After the last check,
-   stop the lane's processes and remove its own rebuildable output, then run END.
+4. **End lanes clean.** END removes installed packages itself, but other ignored files still turn
+   `remove-clean` into a quarantine. After the last check, stop the lane's processes and remove its own
+   build output and caches, then run END.
 5. **Quarantine only unique bytes.** Uncommitted edits, untracked files and private local data qualify.
    Review each record at closeout and retire it once nothing unique remains.
 6. **Let Git maintain Git.** Use incremental tasks. Never run `git gc --prune=now`, expire reflogs or

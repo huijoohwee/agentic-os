@@ -58,8 +58,13 @@ only to the measured feature boundary and retaining strict over-limit failures.
   busy ten-core Mac (114 of 122 checks finished). User-authorized on 2026-12-30: a local check uses the
   machine's cores less four, at least four and at most eight, and `--concurrency` accepts 1 to 8. CI stays at
   exactly four. This replaces BG-07's fixed four for local runs only; its time limits stay.
+- BG-11: END kept every finished lane as a full copy, about 27 GB a day in the week to 2026-12-30, for two
+  reasons. Installed packages made a lane count as not clean, and END's usual mode never selected removal, even for
+  a clean lane. END now removes rebuildable packages before its inventory and removes a lane with nothing else left.
+  A lane in use, without a committed lockfile, with other ignored files, or no longer matching `main` keeps the
+  quarantine route. The END tests cover each case, an explicit quarantine request and an interrupted removal.
 
-Shared-skill disposition: no-change — BG-08 to BG-10 change the check runner, one cache read and tests, not a portable skill.
+Shared-skill disposition: no-change — BG-08 to BG-11 change the check runner, one cache read, END's local cleanup and tests, not a portable skill.
 
 ## TAD
 

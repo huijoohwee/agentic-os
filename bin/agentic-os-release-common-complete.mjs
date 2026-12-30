@@ -2,13 +2,13 @@
 import { TextDecoder } from 'node:util';
 import { performance } from 'node:perf_hooks';
 import { setTimeout as delay } from 'node:timers/promises';
-import { currentBranch, worktreeInventory } from '../src/git.mjs'; import { governanceDigest } from '../src/governance.mjs';
+import { currentBranch, observeGit, worktreeInventory } from '../src/git.mjs'; import { governanceDigest } from '../src/governance.mjs';
 import { loadRepositoryProfile } from '../src/git-repository.mjs';
-import { readBoundedStableFile } from '../src/cleanup-manifest.mjs';
+import { readBoundedStableFile, releaseInstalledPackages } from '../src/cleanup-manifest.mjs';
 import { gh, observeGitHubReview } from '../src/github-provider.mjs';
 import { inferMergedReviewWorkflow, observeMergedReview, githubRead } from './agentic-os-cleanup-review.mjs';
 import { NO_CI_MODE, RECOVERY_MODE, sameHeadSuccessorPredecessor } from './agentic-os-cleanup-recovery.mjs';
-import { applyUserCleanup, planUserCleanup } from './agentic-os-cleanup-user.mjs';
+import { applyUserCleanup, createRetirementOpenReaderProbe, planUserCleanup } from './agentic-os-cleanup-user.mjs';
 import { inspectCompletionStatus } from './agentic-os-completion-status.mjs';
 import { cleanupWorkflowContext, releaseCommonLocalCleanupPolicy, removeInactiveProgressiveCompletionTarget, runReleaseCommonSuccessorComplete } from '../src/cleanup.mjs';
 export { runReleaseCommonSuccessorComplete };
@@ -411,18 +411,32 @@ export async function runReleaseCommonLocalCleanup({
     const resolvePolicy = (policyRoot, mode) => { if (policyRoot !== root || mode !== current.mode) fail('blocked-release-common-local-cleanup-policy', 'local cleanup policy drifted'); return resolveCloseoutCleanupPolicy(root, profile, { allowUntrackedCanonical }); };
     const cleanupOptions = { now, api, resolvePolicy, ...(!noCI && !integratedSource && { observeRemote: () => `${current.canonical}\trefs/heads/main` }) };
     const planWorkflow = inheritedReview || integratedSource ? null : workflow;
+    const attempt = disposition => {
     const plan = planUserCleanup({ cwd: root, target: status.lane.path, pr, requiredChecks: [...current.requiredChecks].sort(), workflow: planWorkflow, noCI,
-      recovery: !noCI, cleanupDisposition, ...((inheritedReview || integratedSource) && { currentIntegrationRecord: { state: cleanupRecord.state, head: cleanupRecord.head, baseSha: cleanupRecord.baseSha, pr: cleanupRecord.pr } }),
+      recovery: !noCI, cleanupDisposition: disposition, ...((inheritedReview || integratedSource) && { currentIntegrationRecord: { state: cleanupRecord.state, head: cleanupRecord.head, baseSha: cleanupRecord.baseSha, pr: cleanupRecord.pr } }),
     }, { ...cleanupOptions, maxContentEntries: current.limits.projectionEntryCeiling });
     if (plan.branch !== ref || plan.head !== status.lane.head) fail('blocked-release-common-local-cleanup-review', 'cleanup review does not match the exact lane');
     out(JSON.stringify(plan));
     assertWorkflowCurrent(); if (inheritedReview && governanceDigest(inheritedReviewBeforePlan) !== governanceDigest(observeInheritedReview())) fail('blocked-release-common-local-cleanup-review', 'inherited merged review or required-check evidence changed before cleanup');
-    const receipt = applyUserCleanup(plan, {
+    return applyUserCleanup(plan, {
       cwd: root,
       authorization: `agentic-os:user-cleanup:${plan.planDigest}`,
       stopped: true,
       ...cleanupOptions,
     });
+    };
+    // Only an explicit quarantine request keeps installed packages; a committed lockfile rebuilds them.
+    const mode = profile.cleanup?.worktreeProjection, automatic = cleanupDisposition === undefined && !noCI;
+    const packages = automatic && ['quarantine', 'remove-clean'].includes(mode)
+      ? releaseInstalledPackages(status.lane.path, { createReaderProbe: createRetirementOpenReaderProbe }) : null;
+    const removable = automatic && mode === 'remove-clean' && !packages.inUse && observeGit(['status', '--porcelain',
+      '--untracked-files=all', '--ignored=traditional'], { cwd: status.lane.path }) === '';
+    let receipt;
+    try { receipt = attempt(removable ? 'remove-clean' : cleanupDisposition); } catch (error) {
+      // The refusal precedes every effect, so the recoverable route stays available.
+      if (!removable || error.reason !== 'remove-clean-not-eligible') throw error;
+      receipt = attempt(undefined);
+    }
     out(JSON.stringify(receipt));
     return 0;
   } catch (error) {

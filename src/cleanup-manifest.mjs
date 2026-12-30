@@ -1,9 +1,9 @@
 /** Bounded, stable filesystem reads and manifests for quarantine-only cleanup. */
 import { createHash } from 'node:crypto';
 import {
-  closeSync, constants, fstatSync, lstatSync, openSync, opendirSync, readlinkSync, readSync, realpathSync,
+  closeSync, constants, fstatSync, lstatSync, openSync, opendirSync, readlinkSync, readSync, realpathSync, rmSync,
 } from 'node:fs';
-import { join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 import { canonicalJson } from './governance.mjs';
 import { commonDir, observeGit } from './git.mjs';
 import { observeWorktreeCleanupTarget, verifyCleanWorktreeRemoval } from './cleanup-quarantine.mjs';
@@ -134,6 +134,29 @@ export function observeQuarantineManifest(root, { byteCeiling, entryCeiling, ret
   visit(root, '');
   return Object.freeze({ digest: hash.digest('hex'), bytes: budget.bytes, entries: budget.entries });
 }
+/**
+ * Removes installed packages a committed lockfile can rebuild, so they never reach a recovery copy.
+ * Anything else stays. A target in use, or a reader scan that cannot finish, is left exactly as it was.
+ */
+export function releaseInstalledPackages(target, { createReaderProbe } = {}) {
+  const list = args => observeGit(['ls-files', '-z', ...args], { cwd: target, raw: true }).split('\0').filter(Boolean);
+  const committed = new Set(list(['--cached', '--', 'package-lock.json', '**/package-lock.json']));
+  const rebuildable = folder => {
+    for (let parent = dirname(folder); ; parent = dirname(parent)) {
+      if (committed.has(join(parent, 'package-lock.json'))) return true;
+      if (parent === '.') return false;
+    }
+  };
+  // Git prints a trailing slash only for a real folder in which every file is ignored.
+  const folders = list(['--others', '--ignored', '--exclude-standard', '--directory'])
+    .filter(path => path.endsWith('/')).map(path => path.slice(0, -1))
+    .filter(path => basename(path) === 'node_modules' && lstatSync(join(target, path)).isDirectory() && rebuildable(path));
+  if (!folders.length) return { released: [], inUse: false };
+  observeGit(['fsmonitor--daemon', 'stop'], { cwd: target, allowFail: true });
+  try { createReaderProbe()(target); } catch { return { released: [], inUse: true }; }
+  for (const path of folders) rmSync(join(target, path), { recursive: true });
+  return { released: folders, inUse: false };
+}
 export function removeCleanWorktreeTarget(plan, before, {
   cwd = process.cwd(), authorizeEffects, observePolicy, createReaderProbe,
 } = {}) {
@@ -151,6 +174,21 @@ export function removeCleanWorktreeTarget(plan, before, {
   createReaderProbe()(plan.targetPath);
   observeGit(['worktree', 'remove', '--', plan.targetPath], { cwd: controller });
   verifyCleanWorktreeRemoval(plan, before, { cwd: controller });
+  return cleanRemovalResult(plan, executedAt);
+}
+/** An interrupted removal leaves neither the folder nor its registration; anything in between is not one. */
+export function cleanRemovalInterrupted(plan) {
+  const { targetPath, observation: { adminPath, cleanRemovalEligible } } = plan;
+  return plan.cleanupDisposition === 'remove-clean' && cleanRemovalEligible === true
+    && [targetPath, adminPath].every(path => !lstatSync(path, { throwIfNoEntry: false }));
+}
+/** Finishes the receipt of a removal that already happened, only while the branch still holds the exact commit. */
+export function resumeCleanWorktreeRemoval(plan, { cwd = process.cwd(), authorizeEffects } = {}) {
+  if (observeGit(['rev-parse', '--verify', `refs/heads/${plan.expectedBranch}^{commit}`], { cwd, allowFail: true })
+    !== plan.expectedHeadRevision) fail('blocked-clean-removal-postcondition', 'the lane branch no longer holds the removed commit');
+  return cleanRemovalResult(plan, authorizeEffects());
+}
+function cleanRemovalResult(plan, executedAt) {
   return {
     artifacts: { worktreeRemoved: true, registrationRemoved: true,
       branchRetained: true, objectsRetained: true, removalMode: 'git-worktree-remove-no-force' },
