@@ -100,7 +100,7 @@ export async function evaluateSuiteCases({ request, initial, context, reservatio
         request.signal, timeout, controller), normalized = normalizeSuiteCaseOutcome(raw, testCase, metric);
       costLog = normalized.costLog;
       if (!costLog) throw new AgentToolkitBlock('cost_log_unreported', 'Suite evaluation requires reported usage and zero estimated provider cost for each case.');
-      if (costLog.estimated_cost_usd > 0) throw new AgentToolkitBlock('paid_execution_forbidden', 'Suite evaluation requires zero estimated provider cost.');
+      if (costLog.estimated_cost_usd !== 0) throw new AgentToolkitBlock('paid_execution_forbidden', 'Suite evaluation requires zero estimated provider cost.');
       if (allocation) {
         const reserved = allocation, remaining = Math.floor(Math.min(deadline, caseDeadline) - instant()); allocation = null;
         const settled = await settleSuiteResources(resources, reserved, context.principalId,

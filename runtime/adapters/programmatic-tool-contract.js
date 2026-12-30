@@ -1,4 +1,5 @@
 // Pure hosted-program contracts and bounded deadline handling.
+import { emptyCostLog as emptyRecord, readCostLog, sumCostLogs } from "../agents/running-agent-contract.js";
 import { normalizeJson } from "../json-contract.mjs";
 
 const DEFAULT_MAX_MODEL_TURNS = 8;
@@ -125,35 +126,11 @@ function publicToolDeclarations(tools) {
 }
 
 function normalizeCostLog(value) {
-  if (!value || typeof value !== "object" || Array.isArray(value)) {
-    throw new RuntimeBlock("cost_log_missing", "Every hosted model turn must return a cost log.");
-  }
-  const model = assertIdentifier(value.model, "costLog.model");
-  const integerFields = ["prompt_tokens", "completion_tokens", "cache_hits"];
-  const result = { model };
-  for (const field of integerFields) {
-    if (!Number.isInteger(value[field]) || value[field] < 0) {
-      throw new RuntimeBlock("cost_log_invalid", `costLog.${field} must be a non-negative integer.`);
-    }
-    result[field] = value[field];
-  }
-  if (!Number.isFinite(value.estimated_cost_usd) || value.estimated_cost_usd < 0) {
-    throw new RuntimeBlock("cost_log_invalid", "costLog.estimated_cost_usd must be non-negative.");
-  }
-  result.estimated_cost_usd = value.estimated_cost_usd;
-  return Object.freeze(result);
+  return readCostLog(value, (kind, message) => new RuntimeBlock(`cost_log_${kind}`, message));
 }
 
 function aggregateCostLogs(logs) {
-  const models = [...new Set(logs.map((log) => log.model))];
-  return Object.freeze({
-    model: models.length === 1 ? models[0] : "multiple",
-    prompt_tokens: logs.reduce((sum, log) => sum + log.prompt_tokens, 0),
-    completion_tokens: logs.reduce((sum, log) => sum + log.completion_tokens, 0),
-    cache_hits: logs.reduce((sum, log) => sum + log.cache_hits, 0),
-    estimated_cost_usd: logs.reduce((sum, log) => sum + log.estimated_cost_usd, 0),
-    status: "reported",
-  });
+  return Object.freeze({ ...sumCostLogs(logs), status: "reported" });
 }
 
 function assertHostedAttestation(value) {
@@ -265,31 +242,13 @@ function inspectItems(items, programCallIds, maxProgramChars) {
   });
 }
 
-function zeroCostLog() {
-  return Object.freeze({
-    model: "not-run",
-    prompt_tokens: 0,
-    completion_tokens: 0,
-    cache_hits: 0,
-    estimated_cost_usd: 0,
-    status: "not-run",
-  });
-}
-
-function unreportedCostLog() {
-  return Object.freeze({
-    model: "unreported",
-    prompt_tokens: null,
-    completion_tokens: null,
-    cache_hits: null,
-    estimated_cost_usd: null,
-    status: "unreported",
-  });
+function emptyCostLog(status) {
+  return Object.freeze({ ...emptyRecord(status), status });
 }
 
 function aggregateAttemptCostLogs(logs, attempts) {
-  if (attempts === 0) return zeroCostLog();
-  if (logs.length === 0) return unreportedCostLog();
+  if (attempts === 0) return emptyCostLog("not-run");
+  if (logs.length === 0) return emptyCostLog("unreported");
   const aggregate = aggregateCostLogs(logs);
   if (logs.length === attempts) return aggregate;
   return Object.freeze({
@@ -300,7 +259,7 @@ function aggregateAttemptCostLogs(logs, attempts) {
   });
 }
 
-function blockedResult(runId, stage, reasonCode, message, costLog = zeroCostLog(), evidence) {
+function blockedResult(runId, stage, reasonCode, message, costLog = emptyCostLog("not-run"), evidence) {
   return Object.freeze({
     runId,
     status: "blocked",

@@ -38,11 +38,7 @@ function requirementsFor(preparedAgent, configured) {
     || preparedAgent.behavior.handoffs.length
   ) features.add("tools");
   if (preparedAgent.behavior.output.mode === "structured") features.add("structured-output");
-  return Object.freeze({
-    features: Object.freeze([...features]),
-    ...(configured.delivery === undefined ? {} : { delivery: configured.delivery }),
-    ...(configured.connection === undefined ? {} : { connection: configured.connection }),
-  });
+  return Object.freeze({ ...configured, features: Object.freeze([...features]) });
 }
 
 function initialContinuation(strategy, conversationId) {
@@ -56,13 +52,8 @@ function initialContinuation(strategy, conversationId) {
 
 function reportedCostLog(cost) {
   if (cost?.status !== "reported") return undefined;
-  return Object.freeze({
-    model: cost.model,
-    prompt_tokens: cost.prompt_tokens,
-    completion_tokens: cost.completion_tokens,
-    cache_hits: cost.cache_hits,
-    estimated_cost_usd: cost.estimated_cost_usd,
-  });
+  const { status, reportedSteps, unreportedSteps, ...costLog } = cost;
+  return Object.freeze(costLog);
 }
 
 function blockedOutcome() {
@@ -112,22 +103,29 @@ export function createAgentRuntimeComposition({
     if (conversations.size < maxConversations) return true;
     const evictable = [...conversations.entries()].find(([, record]) => !record.active);
     if (!evictable) return false;
-    await runningAgents.clearConversation(evictable[1].internalConversationId);
+    // Forget it before waiting, so a call that arrives meanwhile cannot reuse it and then lose its lock.
     conversations.delete(evictable[0]);
+    await runningAgents.clearConversation(evictable[1].internalConversationId);
     return true;
+  }
+
+  async function discard(key, record, message) {
+    await runningAgents.clearConversation(record.internalConversationId);
+    conversations.delete(key);
+    throw new TypeError(message);
   }
 
   async function prepareAndResolve(reference) {
     const agentId = assertIdentifier(reference?.agentId, "agent.agentId");
     const revision = assertIdentifier(reference?.revision, "agent.revision");
     const prepared = await agentDefinitions.prepare({ agentId, revision });
-    if (prepared.status !== "ready") return Object.freeze({ status: "blocked" });
+    if (prepared.status !== "ready") return blockedOutcome();
     const selection = modelProviders.resolve({
       agentModel: prepared.agent.model,
       runDefault,
       requirements: requirementsFor(prepared.agent, configuredRequirements),
     });
-    if (selection.status !== "ready") return Object.freeze({ status: "blocked" });
+    if (selection.status !== "ready") return blockedOutcome();
     return Object.freeze({ status: "ready", prepared, selection });
   }
 
@@ -184,6 +182,7 @@ export function createAgentRuntimeComposition({
           modelProvider: execution.selection,
           input: step.input,
           continuation: step.continuation,
+          allowance: step.allowance,
           ...(step.resume === undefined ? {} : { resume: step.resume }),
           signal: step.signal,
           emit: step.emit,
@@ -219,20 +218,20 @@ export function createAgentRuntimeComposition({
       const resolved = await prepareAndResolve(request.agent);
       if (resolved.status !== "ready") throw new TypeError("Agent preparation or model selection blocked.");
       key = conversationKey(externalConversationId, agentId);
-      record = conversations.get(key);
-      if (!record) {
-        if (!await reserveConversation()) throw new TypeError("Agent runtime composition capacity is exhausted.");
+      if (!conversations.has(key) && !await reserveConversation()) throw new TypeError("Agent runtime composition capacity is exhausted.");
+      // Read after the last wait, and claim `record` only once it is free: the catch below unlocks what it holds.
+      const held = conversations.get(key);
+      if (held?.active) throw new TypeError("Agent runtime composition conversation is active.");
+      if (!held) {
         const internalConversationId = `agent-runtime-${++identitySequence}`;
-        record = {
+        conversations.set(key, {
           externalConversationId,
           agentId,
           internalConversationId,
           continuation: initialContinuation(continuationStrategy, internalConversationId),
-          active: false,
-        };
-        conversations.set(key, record);
+        });
       }
-      if (record.active) throw new TypeError("Agent runtime composition conversation is active.");
+      record = conversations.get(key);
       record.active = true;
       const internalRunId = `agent-runtime-run-${++identitySequence}`;
       const guardedInput = await applyAutomaticGuardrails({
@@ -262,11 +261,7 @@ export function createAgentRuntimeComposition({
         signal: request.signal,
       });
       executionContexts.delete(record.internalConversationId);
-      if (result.status !== "completed") {
-        await runningAgents.clearConversation(record.internalConversationId);
-        conversations.delete(key);
-        throw new TypeError("Running Agents did not complete the composed stage.");
-      }
+      if (result.status !== "completed") await discard(key, record, "Running Agents did not complete the composed stage.");
       record.continuation = result.continuation;
       const guardedOutput = await applyAutomaticGuardrails({
         runId: externalRunId,
@@ -276,22 +271,14 @@ export function createAgentRuntimeComposition({
         stage: "output",
         value: result.output,
       });
-      if (guardedOutput.status !== "passed") {
-        await runningAgents.clearConversation(record.internalConversationId);
-        conversations.delete(key);
-        throw new TypeError("Agent output guardrails blocked completion.");
-      }
+      if (guardedOutput.status !== "passed") await discard(key, record, "Agent output guardrails blocked completion.");
       outputValidationCount += 1;
       const validated = await agentDefinitions.validateOutput({
         agentId,
         revision: request.agent.revision,
         output: guardedOutput.value,
       });
-      if (validated.status !== "valid") {
-        await runningAgents.clearConversation(record.internalConversationId);
-        conversations.delete(key);
-        throw new TypeError("Agent output did not satisfy its definition.");
-      }
+      if (validated.status !== "valid") await discard(key, record, "Agent output did not satisfy its definition.");
       record.active = false;
       completedRunCount += 1;
       const costLog = reportedCostLog(result.costLog);

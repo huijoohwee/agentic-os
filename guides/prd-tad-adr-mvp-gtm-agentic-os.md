@@ -1,18 +1,18 @@
 ---
 title: "Lean Git-native agentic harness: invariants only, ship what consumers run"
 doc_type: "PRD-TAD-ADR-MVP-GTM"
-version: "0.4.1"
-revision: "0.4.1"
-date: "2026-12-29"
+version: "0.5.0"
+revision: "0.5.0"
+date: "2026-12-30"
 lang: "en-US"
 frontmatter_contract: "required"
 owner: "ADLC pipeline architecture"
 continuity_id: "MINIMAL-HARNESS-001"
-prd_revision: "0.4.1"
-tad_revision: "0.4.1"
-adr_revision: "0.4.1"
-mvp_revision: "0.4.1"
-gtm_revision: "0.4.1"
+prd_revision: "0.5.0"
+tad_revision: "0.5.0"
+adr_revision: "0.5.0"
+mvp_revision: "0.5.0"
+gtm_revision: "0.5.0"
 local_rung: "spec-complete"
 delivered_rung: "undocumented"
 lifecycle_status: "proposed"
@@ -231,6 +231,26 @@ Unknown consumer use, missing fixture input, host unavailability, or drift block
 - This file remains below 600 lines and 64 KiB. No code chunk or dependency changes are included.
 - Local identity records do not authenticate a distinct human. Hosted authority, integration, cleanup, deployment, and rollback each retain their existing owner and receipt.
 
+### Runtime findings and proposed increments, 2026-12-30
+
+Read at `bb71395e0b12a5aca2cfebff42bb84e5504bac76`. *Run* means reproduced with a local script, *read* means confirmed in source, *audit* means reported by a source audit and not repeated. MH-R1, R2, R4, R7, R11, R12 and R13 are implemented by this revision or the lanes named in their rows, and take effect in each repository when that lane merges. Every other row needs approval and its own lane. No row adds a module, store, dashboard or dependency.
+
+| ID | Finding | Smallest change in the existing owner | Evidence and state |
+|---|---|---|---|
+| MH-R1 | Several cost-record readers disagreed. An unknown cost was stored as USD 0, a paid amount in the output passed the free-only guard, and a stored pause without a cost could not resume | One reader and one total in `running-agent-contract.js`; unknown stays null | Run. **Implemented in this revision** |
+| MH-R2 | The resume lease lasted 60 seconds, but the work may take 12 steps of 60 seconds, so an approved action ran twice. A failure after the approved step also handed the used approval back for a retry | Derive the lease from the step limits and refuse a shorter one; retire the pause once the resumed step has returned | Run, both paths. **Implemented** in lane `agent-step-limits`. A step that times out before it returns can still be retried, so its effect needs an execution receipt |
+| MH-R3 | A history over its limit discards a completed answer and its token count, then locks the conversation | Record the cost first, give the limit its own reason and keep the last valid history | Run. Proposed |
+| MH-R4 | A refused second call on a busy composed agent ended the first call. Two calls arriving together could both start, in the composed agent and, with a pause store, in the runner | Take the lock after the last wait and release only a lock that is held | Run. **Implemented**: composed agent in this revision, runner in lane `agent-step-limits` |
+| MH-R5 | The CLI and MCP refuse the documented `run` query, trace, evaluate and compare | Add the four names in `agentic-os-argv.mjs` | Run. Proposed |
+| MH-R6 | Blank provider prices count as 0 and ready, two functions price the same usage differently, and readiness shows a password placed in an address | One settings reader and one price function | Run for blank prices and the address; read for pricing. Proposed |
+| MH-R7 | A step never saw what it had used or had left | Pass a frozen allowance to each step and to the model's input; limits stay outside the agent's control | Run. **Implemented** in lane `agent-step-limits`; the composed agent passes it on in this revision. Merged core measures 324,808 of 325,000 bytes |
+| MH-R8 | `agent-workflow-graph.js` has no caller in six sibling repositories, passes a blocked agent on as success and can repeat a timed-out effect | Retire it (22,262 bytes) or repair both rules | Read for callers; audit for behaviour. Owner decision; the allowance fits without removing it |
+| MH-R9 | Whether shorter instructions help depends on the model. The earlier ablation produced no edits, so it proves neither side | Compare two instruction sets per model with the existing cohorts, after MH-R5 | Read. Proposed |
+| MH-R10 | The lifecycle skill asks for a plan edit END no longer needs, LAND prints the approval flag the release workflow says to ask for first, and agentic-graph starts lanes with plain Git | Correct each text at its owner | Read. The approval rule needs an owner decision |
+| MH-R11 | agentic-graph recorded invented token counts, and USD 0 for a paid review without a price | Store null, count unreported runs beside the totals and hold later paid steps | Run. **Implemented** in agentic-graph lane `unreported-costs`. A gateway that reports no price now stops a live video run after its first paid batch. Land it after MH-R1 reaches agentic-graph's pin: with today's pin, a free model that reports no usage can pause but not resume |
+| MH-R12 | The local documents server in agentic-graph answered any website | Reuse the host and origin checks exported by `agentic-os/mcp-http` | Run. **Implemented** in agentic-graph lane `local-docs-origin` |
+| MH-R13 | agentic-canvas-os kept 22 full copies of runtime documents with a different status | Leave short pointers that keep only Canvas's own notes | Run. **Implemented** for 19 in agentic-canvas-os lane `runtime-doc-pointers`. Three stay: agentic-graph parses the live provider proof, and Canvas owns and tests the skill catalog and the agent-team invocation |
+
 ## ADR
 
 ### MH-A1 — Triage installed storage before package pruning
@@ -275,6 +295,14 @@ Unknown consumer use, missing fixture input, host unavailability, or drift block
 
 **Status:** Accepted; implemented 2026-12-29 ([PR 1106](https://github.com/huijoohwee/agentic-os/pull/1106)). **Observation:** npm `agentic-os` belongs to another publisher (0.0.2), while `server.json` told MCP hosts to install it. **Existing tool:** the registry decides who owns a name; Git cannot reserve one. **Decision:** the pinned Git archive is the only supported install, `server.json` declares no package, and a test keeps it that way. **Related owners:** MSME Launch removed its unregistered name ([PR 149](https://github.com/huijoohwee/msme-launch/pull/149)); Gateway adds its entry only after `npm publish` succeeds ([PR 239](https://github.com/huijoohwee/agentic-gateway/pull/239)). Commerce removed the unregistered name from its `agentic-msme-mcp` manifest ([PR 464](https://github.com/huijoohwee/agentic-commerce-os/pull/464)). **Alternative:** keep the entry and publish later. **Reason rejected:** a host that follows it would run someone else's package. **Revisit:** when the release owner chooses a name to publish under.
 
+### MH-A9 — One cost record; unknown is never zero
+
+**Status:** Accepted; implemented in this revision under the instruction to remove conflicting variants. **Decision:** the runtime contract owns reading and totalling a cost record. Adapters keep their own error codes and still refuse an unknown cost; free-only evaluation refuses it too. **Alternative:** keep per-adapter copies. **Reason rejected:** they disagreed on unknown cost, against the written rule. **Consequence:** local runs show an unknown cost where they showed USD 0. **Revisit:** when a record needs cached tokens or a price source.
+
+### MH-A10 — Show the agent its allowance and match guidance by measurement
+
+**Status:** Accepted for the allowance, implemented 2026-12-30; proposed for matching guidance. **Decision:** give each step a read-only view of its remaining limits, and choose shorter or longer instructions per model from recorded comparisons. Scope checks, reviews and receipts stay the same for every model. **Alternative:** one unrestricted command tool with no approval. **Reason rejected:** it breaks scoped writes and reviewed merges. **Revisit:** after MH-R9 has results.
+
 ## MVP
 
 The next slice gathers evidence; it is not a new harness implementation. Storage triage, the test cut and pin convergence are complete.
@@ -318,7 +346,7 @@ The only evidenced user is the maintainer. There is no recorded outside adopter,
 | C04 | Product and experience | covered | CLI/package path and proposed first-change target stated; usability untested. Product owner; MH-V7. |
 | C05 | Architecture and data | covered | Current lifecycle/runtime/domain owners and no-move boundary recorded. Architecture owner; MH-V6. |
 | C06 | Quality, security, and AI | covered | Fail-closed boundaries, no model calls, and same-account limit stated. ADLC owner; fixture results. |
-| C07 | Decisions and tradeoffs | covered | Eight ADRs include alternatives and revisit conditions; four are accepted. Product owner; resolve MH-Q1. |
+| C07 | Decisions and tradeoffs | covered | Ten ADRs include alternatives and revisit conditions; five are accepted and MH-A10 in part. Product owner; resolve MH-Q1. |
 | C08 | Smallest validated slice | covered | Storage triage and the test cut have dated observations; the invariant gate has none. Product owner; MH-G1. |
 | C09 | Acquisition through retention | deferred | No channel, retention, or outreach evidence. GTM owner; after authorized pilot. |
 | C10 | Business operations | deferred | Support capacity and incident process unmeasured. Operations owner; after repeated use. |
@@ -345,3 +373,5 @@ Counts: 16/16 dispositioned; 9/15 applicable covered; 6 deferred; 1 not applicab
 | MH-Q8 | Approve, reorder, or reject the open moves in MH-A6 and name each destination | Product and package owners | One move per later lane; none now |
 
 Primary risk is breaking a consumer by removing an export or file that its exact revision uses. Mitigate with import mapping, exact source pins, and existing owner checks before any package mutation. Do not count package savings before exact consumers adopt the candidate pin. Other risks are treating an ablation as proof of quality, confusing local disk use with total fleet cost, and claiming provider parity from one host. All remain explicit unknowns.
+
+Shared-skill disposition: no-change — this revision changes no portable skill source; MH-R10 proposes one.
