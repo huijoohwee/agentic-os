@@ -1,18 +1,18 @@
 ---
 title: "Lean Git-native agentic harness: invariants only, ship what consumers run"
 doc_type: "PRD-TAD-ADR-MVP-GTM"
-version: "0.5.0"
-revision: "0.5.0"
+version: "0.5.1"
+revision: "0.5.1"
 date: "2026-12-30"
 lang: "en-US"
 frontmatter_contract: "required"
 owner: "ADLC pipeline architecture"
 continuity_id: "MINIMAL-HARNESS-001"
-prd_revision: "0.5.0"
-tad_revision: "0.5.0"
-adr_revision: "0.5.0"
-mvp_revision: "0.5.0"
-gtm_revision: "0.5.0"
+prd_revision: "0.5.1"
+tad_revision: "0.5.1"
+adr_revision: "0.5.1"
+mvp_revision: "0.5.1"
+gtm_revision: "0.5.1"
 local_rung: "spec-complete"
 delivered_rung: "undocumented"
 lifecycle_status: "proposed"
@@ -263,7 +263,7 @@ Read at `bb71395e0b12a5aca2cfebff42bb84e5504bac76`. *Run* means reproduced with 
 
 ### MH-A3 — Keep exact consumer pins and advance them automatically
 
-**Status:** Accepted; implemented 2026-12-21 to 2026-12-25 ([PR 994](https://github.com/huijoohwee/agentic-os/pull/994), [PR 1001](https://github.com/huijoohwee/agentic-os/pull/1001)). **Existing tool:** the package manager lockfile and host branch protection. **Decision:** every consumer keeps its own full-commit pin. The owner's publisher proposes the next pin when shipped files change, and each repository's required checks decide the merge. **Alternative:** share one mutable package folder, or bump pins by hand. **Reason rejected:** a shared folder removes isolation; hand bumps left seven revisions in use. **Consequence:** a merge to this `main` starts pin pull requests across the fleet, so shipped-file changes need that reach in mind. **Revisit:** if pin traffic costs more than the drift it removes.
+**Status:** Accepted; implemented 2026-12-21 to 2026-12-25 ([PR 994](https://github.com/huijoohwee/agentic-os/pull/994), [PR 1001](https://github.com/huijoohwee/agentic-os/pull/1001)); once a day since 2026-12-30. **Existing tool:** the package manager lockfile and host branch protection. **Decision:** every consumer keeps its own full-commit pin. Once a day, or when started by hand, the owner's publisher proposes the next pin if shipped files changed, and each repository's required checks decide the merge. **Evidence:** a round after every merge cost more than the drift it removed. From 2026-12-26 to 2026-12-30, about 588 of 811 merged pull requests in this repository and its 17 enrolled consumers only moved this pin, and pin rounds took about 3,200 of 5,100 workflow minutes. **Alternative:** share one mutable package folder, bump pins by hand, or start a round after every merge. **Reason rejected:** a shared folder removes isolation; hand bumps left seven revisions in use; the evidence above. **Consequence:** a consumer can trail this `main` by a day or more, and a change it needs sooner takes a manual round. A round uses the newest revision with successful CI and keeps it while `main` moves, because a retry is a day away. It never moves a consumer back to an older one. A Sheets file that only copies this repository's command list no longer starts a catalog refresh, which would start the next round. **Revisit:** if consumers often need manual rounds.
 
 ### MH-A4 — Keep the existing prompt budget
 
