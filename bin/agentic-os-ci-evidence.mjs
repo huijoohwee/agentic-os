@@ -125,8 +125,7 @@ function mergedPull(current, api) {
     || !HEX.test(p.base.sha) || !HEX.test(p.head.sha) || !text(p.head.ref)) fail('merged-pull');
   return { number: p.number, base: p.base.sha, head: p.head.sha, branch: p.head.ref, merge: revision, repositoryId: p.base.repo.id };
 }
-/** Provider must be a current authenticated GitHub API reader; local receipts alone never qualify. */
-export function lookupCiEvidence(current, api, now = Date.now()) {
+function passedCheck(current, api, now) {
   const { policy } = current, repo = policy.repository.slice(11), base = `repos/${repo}`;
   const branch = api(`${base}/branches/${encodeURIComponent(policy.branch)}`);
   if (branch?.protected !== true || branch.commit?.sha !== current.input.sources[0].revision) fail('protected-tip');
@@ -143,6 +142,12 @@ export function lookupCiEvidence(current, api, now = Date.now()) {
   if (!integer(job.id) || job.run_id !== run.id || job.head_sha !== run.head_sha || job.run_attempt !== run.run_attempt
     || job.status !== 'completed' || job.conclusion !== 'success' || steps?.length !== 1
     || steps[0].status !== 'completed' || steps[0].conclusion !== 'success') fail('job-not-passed');
+  return { pull, run, job };
+}
+/** Provider must be a current authenticated GitHub API reader; local receipts alone never qualify. */
+export function lookupCiEvidence(current, api, now = Date.now()) {
+  const { policy } = current, base = `repos/${policy.repository.slice(11)}`;
+  const { pull, run, job } = passedCheck(current, api, now);
   const name = evidenceArtifactName(run.id, run.run_attempt, policy);
   const artifacts = items(api(`${base}/actions/runs/${run.id}/artifacts?per_page=100`), 'artifacts', 100)
     .filter(a => a.name === name);
@@ -152,6 +157,33 @@ export function lookupCiEvidence(current, api, now = Date.now()) {
     inputDigest: current.inputDigest, ...(pull ? { pull } : {}), runId: run.id, runAttempt: run.run_attempt,
     runUrl: run.html_url, workflowId: run.workflow_id, jobId: job.id, artifactId: artifact.id,
     artifactName: name, artifactDigest: artifact.digest, observedAt: new Date(now).toISOString() };
+}
+/** The pushed main commit, its content and the main revision it replaced. */
+export function captureTestedTree(root, { workflow, job, step }, environment = process.env) {
+  const repository = `github.com/${environment.GITHUB_REPOSITORY}`, bytes = readFileSync(environment.GITHUB_EVENT_PATH ?? '');
+  const event = bytes.length <= 512_000 ? JSON.parse(bytes) : null;
+  const source = { id: 'source', ...sourceIdentity(root, repository) };
+  if (environment.GITHUB_ACTIONS !== 'true' || environment.GITHUB_SERVER_URL !== 'https://github.com'
+    || environment.GITHUB_EVENT_NAME !== 'push' || environment.GITHUB_REF !== 'refs/heads/main'
+    || environment.GITHUB_SHA !== source.revision || event?.after !== source.revision || event.forced !== false
+    || !HEX.test(event.before) || /^0+$/u.test(event.before)) fail('push-context');
+  return { before: event.before, input: { sources: [source] },
+    policy: { schema: TREE_POLICY, repository, workflow, branch: 'main', job, step, maxAgeSeconds: 86_400 } };
+}
+/**
+ * Main can rely on its merged pull request's check when both hold the same Git tree. The previous main must already
+ * be in that pull request, so the merge GitHub tested had this tree too. No artifact is needed: Git identifies the
+ * content, and GitHub's own run, job and step records show that it passed.
+ */
+export function lookupTestedTree(current, api, now = Date.now()) {
+  const { pull, run, job } = passedCheck(current, api, now), base = `repos/${current.policy.repository.slice(11)}`;
+  const { revision, tree } = current.input.sources[0], head = api(`${base}/git/commits/${pull.head}`);
+  if (head?.sha !== pull.head || head.tree?.sha !== tree) fail('tree-differs');
+  const history = api(`${base}/compare/${pull.head}...${current.before}`);
+  if (history?.status !== 'behind' || history.merge_base_commit?.sha !== current.before) fail('previous-main-not-tested');
+  return { schema: 'agentic-os/ci-tested-tree/v1', authority: false, reused: true, revision, tree, pull: pull.number,
+    head: pull.head, runUrl: run.html_url, runId: run.id, runAttempt: run.run_attempt, jobId: job.id,
+    observedAt: new Date(now).toISOString() };
 }
 export function verifyCiEvidence(evidence, current, previousLookup, api, now = Date.now()) {
   if (!exact(evidence, ['schema', 'authority', 'input', 'inputDigest', 'runId', 'runAttempt', 'workflow', 'job', 'step', 'command', 'sealedAt'])
@@ -193,7 +225,8 @@ function provider(root) {
 }
 export function ciEvidenceArguments(argv) {
   const [mode, ...flags] = argv, options = {}, required = { capture: ['policy', 'output'], seal: ['policy', 'before', 'output'],
-    lookup: ['policy', 'output'], verify: ['policy', 'lookup', 'evidence', 'output'] }[mode];
+    lookup: ['policy', 'output'], verify: ['policy', 'lookup', 'evidence', 'output'],
+    tree: ['workflow', 'job', 'step', 'output'] }[mode];
   if (!required) fail('arguments');
   for (const flag of flags) {
     const m = /^--([a-z]+)=(.+)$/u.exec(flag);
@@ -207,13 +240,15 @@ export function runCiEvidence(argv, environment = process.env) {
   const options = ciEvidenceArguments(argv), root = realpathSync(process.cwd());
   let result;
   try {
-    const current = captureCiInputs(root, options.policy, environment);
+    const current = options.mode === 'tree' ? captureTestedTree(root, options, environment)
+      : captureCiInputs(root, options.policy, environment);
+    if (options.mode === 'tree') result = lookupTestedTree(current, provider(root));
     if (options.mode === 'capture') result = current;
     if (options.mode === 'seal') result = sealCiEvidence(json(options.before), current, environment);
     if (options.mode === 'lookup') result = lookupCiEvidence(current, provider(root));
     if (options.mode === 'verify') result = verifyCiEvidence(json(options.evidence), current, json(options.lookup), provider(root));
   } catch (error) {
-    if (!['lookup', 'verify'].includes(options.mode)) throw error;
+    if (!['lookup', 'verify', 'tree'].includes(options.mode)) throw error;
     result = { schema: 'agentic-os/ci-evidence-reuse/v1', authority: false, reused: false,
       reason: String(error.message).startsWith('blocked-ci-evidence:') ? error.message : 'blocked-ci-evidence:unavailable' };
   }

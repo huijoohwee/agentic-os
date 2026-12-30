@@ -2,13 +2,13 @@
 title: Protected CI evidence reuse
 doc_type: PRD-TAD-ADR-MVP-GTM
 continuity_id: CI-EVIDENCE-001
-version: 1.2.0
-prd_revision: 1.2.0
-tad_revision: 1.2.0
-adr_revision: 1.2.0
-mvp_revision: 1.2.0
-gtm_revision: 1.2.0
-date: 2026-10-01
+version: 1.3.0
+prd_revision: 1.3.0
+tad_revision: 1.3.0
+adr_revision: 1.3.0
+mvp_revision: 1.3.0
+gtm_revision: 1.3.0
+date: 2026-12-30
 lang: en-US
 owner: agentic-os
 status: protected-consumer-reuse-observed
@@ -209,3 +209,31 @@ GTM: first value is shorter diagnosis and fewer unnecessary provider requests fo
 maintainer. Measure rejected-verification API calls and real avoided consumer commands;
 do not translate them into invented dollar savings. Willingness to pay and the first $1
 remain unvalidated. Sprint cap: 30 active minutes, 20 KB across these three existing files.
+
+## Main relies on its merged pull request / CI-EVIDENCE-004
+
+PRD: all 50 merges here from 2026-12-26 to 2026-12-30 left `main` with the exact Git tree their pull request
+had just tested. Testing it again took a median 350 of the job's 364 seconds in the last eight runs, and END
+waits for that run. Skip that repeat only when the content is proven identical.
+
+TAD: `agentic-os-ci-evidence.mjs tree` runs on a push to `main`. Git supplies the proof of content: the pushed
+commit has the same tree as the merged pull request's head, and the previous `main` is already in that head. The
+second rule matters because a pull request check tests a merge with the base; when the head contains the base,
+that merge has the head's tree. GitHub's own records supply the rest: a protected current tip, one merged pull
+request from this repository, its latest CI run successful and less than a day old, and the named job and test
+step successful. That takes seven bounded reads and no uploaded file. A difference, an error or a skipped step
+runs the tests on `main`. The `test` job, `budgets` and the live owner checks always run, so required check names
+and END's evidence do not change. The log names the run it relied on.
+
+ADR: versions 1 and 2 also bind the runner image, tools and environment through an uploaded file. Keep them for
+commands whose result depends on those. Here the pull request check already decided the merge, and this
+repository's workflows store no artifacts. Accepted cost: `main` no longer gives a second sample of an
+intermittent failure. The weekly canary still runs every suite. Rollback: remove the lookup step and the two
+conditions in `ci.yml`.
+
+MVP: `__tests__/ci-evidence.test.mjs` covers the match and twelve cases that must still test. Replayed against
+GitHub's records on 2026-12-30, the last 30 merges all matched. The first merge of this change is the live proof.
+GTM: compare `main` CI duration before and after. Other repositories adopt it in their own lanes. No cash saving
+is claimed; these runners are free for public repositories.
+
+Shared-skill disposition: no-change — this changes CI evidence code and one workflow, not a portable skill.
