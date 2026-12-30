@@ -359,21 +359,22 @@ test('Commerce owns offline inventory reconciliation for projected modules', () 
 test('only an enrolled consumer has its archive-pinned package moved', () => {
   const name = 'agentic-design-system', older = 'a'.repeat(40), listed = 'b'.repeat(40), newer = 'c'.repeat(40);
   const archive = (owner, revision) => `https://codeload.github.com/huijoohwee/${owner}/tar.gz/${revision}`;
-  const integrity = `sha512-${'A'.repeat(86)}==`, enrolled = [name];
+  const integrity = `sha512-${'A'.repeat(86)}==`;
   const consumer = (revision, entry = {}) => {
     const dependencies = { [name]: archive(name, revision), 'agentic-geo': archive('agentic-geo', older) };
     return [{ dependencies }, { packages: { '': { dependencies }, [`node_modules/${name}`]: { resolved: archive(name, revision), integrity, ...entry } } }];
   };
   const catalog = { pins: { [name]: listed, 'agentic-geo': listed } }, order = [older, listed, newer];
   const isAncestor = (_name, from, to) => order.includes(from) && order.includes(to) && order.indexOf(from) < order.indexOf(to);
-  const plan = (revision, entry, archives = enrolled, ancestor = isAncestor) => planEnrolledPackages(...consumer(revision, entry), catalog, ancestor, archives);
+  const plan = (revision, entry, repository = 'agentic-graph', ancestor = isAncestor) => planEnrolledPackages(...consumer(revision, entry), catalog, ancestor, repository);
 
   const [change, ...others] = plan(older);
   assert.deepEqual([change.name, change.spec, change.next, others.length], [name, archive(name, older), archive(name, listed), 0]);
   assert.deepEqual(plan(listed), []);
   assert.deepEqual(plan(newer), [], 'a consumer moved ahead by hand keeps its version');
-  assert.deepEqual(plan(older, {}, []), [], 'other consumers keep their archive pins');
-  assert.throws(() => plan(older, {}, enrolled, () => false), /not an owner advance/u);
+  for (const repository of ['agentic-canvas-os', 'agentic-gateway']) assert.deepEqual(plan(older, {}, repository), [change]);
+  for (const repository of ['agentic-sheets', 'constructor', null]) assert.deepEqual(plan(older, {}, repository), [], 'other consumers keep their archive pins');
+  assert.throws(() => plan(older, {}, 'agentic-graph', () => false), /not an owner advance/u);
   for (const entry of [{ integrity: undefined }, { integrity: 'sha1-x' }, { resolved: archive(name, listed) }, { resolved: 'https://example.invalid/#' + older }])
     assert.throws(() => plan(older, entry), /Invalid enrolled/u);
   for (const revision of ['main', older.slice(1), older + '?x']) assert.throws(() => plan(revision), /Invalid enrolled/u);
@@ -381,6 +382,7 @@ test('only an enrolled consumer has its archive-pinned package moved', () => {
   const [manifest] = consumer(older);
   manifest.devDependencies = { 'agentic-os': archive('agentic-os', listed) };
   const decide = repository => selectChangedConsumers([repository], '', listed, () => manifest)[0];
-  assert.deepEqual([decide('agentic-graph').reason, decide('agentic-canvas-os').reason], ['enrolled-package-drift', 'current']);
+  assert.deepEqual(['agentic-graph', 'agentic-canvas-os', 'agentic-gateway', 'agentic-sheets'].map(repository => decide(repository).reason),
+    ['enrolled-package-drift', 'enrolled-package-drift', 'enrolled-package-drift', 'current']);
   assert.equal(enrolledPackageDrift(manifest, catalog), false);
 });
