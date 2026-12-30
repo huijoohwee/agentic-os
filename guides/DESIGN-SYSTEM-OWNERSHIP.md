@@ -133,22 +133,8 @@ with `aria-current="page"`. Page styles may describe product content. Design Sys
 presentation, the FloatingPanel shell and the Skills & Commands controls. Import its pinned
 toolbar or panel stylesheet directly or seal a byte-identical offline projection.
 
-Run `node scripts/check-shared-toolbar.mjs WORKSPACE` against the seven sibling checkouts before
-integrating shared navigation changes. A `repo=checkout` argument selects a candidate worktree.
-The command reads committed Git objects and reports their revisions. It checks the Design System
-exports, Base, Sheets and Commerce projections, Graph entry points, the Trading desk and the
-shared page template for the journal and OpenAPI coverage. A missing
-checkout, duplicate route shell, conflicting import or changed projection fails the check.
-Use the product's browser tests to verify navigation, active state, focus, narrow views and offline use.
-
-Run `node scripts/check-design-conformance.mjs WORKSPACE` for the fleet token gate. It reads
-`catalog/design-consumer-matrix.json`, verifies each active consumer's shared-ui pin against
-authentic owner bytes, and enforces one alignment policy: a unified Design System release, or a
-registered value-equivalent skew whose delivered projection bytes equal the target and which converges
-at the next Design System release. It also proves Graph derives the central intent palette (no local
-re-authoring), Canvas consumes verified Graph output with its legacy stylesheet inactive, and no
-consumer redeclares centrally owned shared-ui variables. `--self-check` validates the matrix without
-sibling checkouts. Different registry revisions alone are not a conflict; delivered value drift is.
+Each product's own tests verify its routes: one toolbar, the pinned stylesheet, the active destination, focus, narrow
+views and offline use.
 
 ## Conformance
 
@@ -158,10 +144,15 @@ overrides. Conformance covers shared controls and all three panel placements, in
 light and dark themes, selected and hovered tabs, keyboard focus, disabled state,
 minimize/restore, and stable size and placement when other panels open.
 
-The consumer gate in `lib/design-token-overrides.mjs` treats every `--agentic-*` property as owned by the Design System,
-apart from Base's `--agentic-base-*` data-view theme and a short list of host geometry inputs. It also protects each shared
-component class once no registered consumer restyles it. An exact copy of a published owner stylesheet passes, and an
-edited copy fails.
+The owner-reuse action runs one design gate, `lib/design-token-overrides.mjs`, on every pull request in every registered
+product. It treats every `--agentic-*` property as owned by the Design System, apart from Base's `--agentic-base-*`
+data-view theme and a short list of host geometry inputs. It protects each shared component class once no registered
+consumer restyles it. An exact copy of a published owner stylesheet passes, and an edited copy fails. Graph must derive
+its intent colors from the central palette, Canvas OS must consume verified Graph output, and a product registered
+without a browser surface may not gain one unnoticed.
+
+`catalog/design-consumer-matrix.json` registers how each product uses the Design System, not which version. Each
+product's own pins and `catalog/owner-reuse.json` hold the versions, and automation moves both.
 
 Live verification records the repository revision, route, viewport, theme, and panel
 states observed. Source checks and browser observations prove only their respective
