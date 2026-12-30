@@ -3,6 +3,7 @@ title: "Record acceptance for an exact restored lane"
 doc_type: PRD-TAD-ADR-MVP-GTM
 version: 0.1.0
 owner: agentic-os
+continuity_id: agentic-os.restored-lane-recovery-disposition
 date: 2026-11-28
 load_policy: on-demand
 ---
