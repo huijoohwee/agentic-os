@@ -17,9 +17,12 @@ export function ownerPackageRevision(manifest) {
 export const archivePackages = Object.freeze({
   'agentic-canvas-os': ['agentic-design-system'],
   'agentic-gateway': ['agentic-design-system'],
-  'agentic-graph': ['agentic-design-system'],
+  'agentic-graph': ['agentic-design-system', '@agentic-base/views-react'],
 });
-const archivePrefix = name => `https://codeload.github.com/huijoohwee/${name}/tar.gz/`;
+// A package named differently from its repository. The catalog lists repositories, so this one moves only when the
+// consumer's own step has selected a revision for it.
+const repositoryOf = name => name === '@agentic-base/views-react' ? 'agentic-base' : name;
+const archivePrefix = name => `https://codeload.github.com/huijoohwee/${repositoryOf(name)}/tar.gz/`;
 function enrolledPackages(manifest, catalog, consumer) {
   const archives = Object.hasOwn(archivePackages, consumer) ? archivePackages[consumer] : [];
   return ['dependencies', 'devDependencies'].flatMap(section => Object.entries(manifest[section] ?? {})
@@ -47,8 +50,8 @@ export function planEnrolledPackages(manifest, lock, catalog, isAncestor, consum
       || !locksRevision(lock.packages?.[`node_modules/${name}`], row, prior))
       throw new Error(`Invalid enrolled package pin: ${name}`);
     // Its own maintainers can move an archive pin before the catalog lists that revision. Leave it for a later round.
-    if (prior === target || (archive && isAncestor(name, target, prior))) continue;
-    if (!isAncestor(name, prior, target)) throw new Error(`Package pin is not an owner advance: ${name}`);
+    if (prior === target || (archive && isAncestor(repositoryOf(name), target, prior))) continue;
+    if (!isAncestor(repositoryOf(name), prior, target)) throw new Error(`Package pin is not an owner advance: ${name}`);
     changes.push({ ...row, next: prefix + target, prior, target });
   }
   return changes;

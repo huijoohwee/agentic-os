@@ -50,15 +50,20 @@ The workflow prepares each candidate before minting an installation token limite
 repository. The publisher matches the consumer's protected check names to its release profile and
 reuses one exact candidate. It retains branches when it closes an untouched superseded candidate.
 
-Commerce embeds a browser view that Graph builds. When an update changes a Design System file in that view,
-the workflow rebuilds the view from protected Graph `main` and adds it to the same pull request. Graph must use
-the selected Design System version first. Until then Commerce waits if a stylesheet differs, because its checks
-reject the mismatch; otherwise it updates without the rebuild and the view catches up in a later round.
+Some products embed a view that another product builds, and accept it only with the stylesheet they use themselves.
+So a new shared stylesheet reaches Base first, then Graph and Sheets, then Commerce. A product whose owner has not
+moved yet waits for a later round. Each takes its part from protected `main` of the owner, in the same pull request:
+
+- Graph moves its Base package. When a token file changed, it also derives its run-time token values again.
+- Sheets and Commerce copy the view that Base built.
+- Commerce rebuilds its Graph view when any Design System file in it changed. If no stylesheet differs, it does not
+  wait for Graph and the view catches up in a later round.
 
 The workflow moves owner packages that a consumer pins by Git revision. A package pinned as a GitHub archive moves
 only when `archivePackages` in [the pin rules](../scripts/consumer-pin-inputs.mjs) lists it for that consumer; today
-that is the Design System in Canvas OS, Gateway and Graph. Add another only after that consumer's checks pass with it. If a consumer already
-uses a newer archive than the catalog lists, the workflow leaves it there.
+that is the Design System in Canvas OS, Gateway and Graph, and Base's views in Graph as described above. Add another
+only after that consumer's checks pass with it. If a consumer already uses a newer archive than the catalog lists,
+the workflow leaves it there.
 
 Configure the private publisher with `AOS_FLEET_PIN_APP_CLIENT_ID` and `AOS_FLEET_PIN_APP_PRIVATE_KEY` on Agentic OS.
 Use selected installation repositories, list the same repositories in `AOS_FLEET_PIN_REPOSITORIES`,

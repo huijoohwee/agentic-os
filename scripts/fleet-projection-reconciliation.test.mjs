@@ -379,6 +379,13 @@ test('only an enrolled consumer has its archive-pinned package moved', () => {
     assert.throws(() => plan(older, entry), /Invalid enrolled/u);
   for (const revision of ['main', older.slice(1), older + '?x']) assert.throws(() => plan(revision), /Invalid enrolled/u);
 
+  const views = '@agentic-base/views-react', dependencies = { [views]: archive('agentic-base', older) }, asked = [];
+  const viewLock = { packages: { '': { dependencies }, [`node_modules/${views}`]: { resolved: dependencies[views], integrity } } };
+  const planViews = pins => planEnrolledPackages({ dependencies }, viewLock, { pins }, (owner, ...revisions) => { asked.push(owner); return isAncestor(owner, ...revisions); }, 'agentic-graph');
+  assert.deepEqual(planViews({ 'agentic-base': listed }), [], 'the catalog alone never moves it');
+  assert.deepEqual(planViews({ 'agentic-base': listed, [views]: listed }).map(row => [row.name, row.next]), [[views, archive('agentic-base', listed)]]);
+  assert.deepEqual([...new Set(asked)], ['agentic-base'], 'history is checked in the repository, not under the package name');
+
   const [manifest] = consumer(older);
   manifest.devDependencies = { 'agentic-os': archive('agentic-os', listed) };
   const decide = repository => selectChangedConsumers([repository], '', listed, () => manifest)[0];

@@ -6,8 +6,8 @@ import { dirname } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { isAtOrBefore, planOwnerProjections, planProjectionImports, promoteConsumerPin, protectedRevision, reconcileProjectionReceipts, reconcileWorkspacePins } from './promote-consumer-pin.mjs';
 import { changedOwnerInputs, enrolledPackageDrift, locksRevision, ownerPackageRevision, planEnrolledPackages } from './consumer-pin-inputs.mjs';
-import { applySheetsProjection, makeSheetsProjection, sheetsBaseViews, waitForBase } from './prepare-sheets-pin-projection.mjs';
-import { reconcileBaseBrowserArtifact, reconcileCommerceBaseView, reconcileCommerceGeo, reconcileCommerceGraphView, waitForBaseView, waitForGraph } from './reconcile-consumer-artifact.mjs';
+import { applySheetsProjection, makeSheetsProjection, sheetsBaseViews } from './prepare-sheets-pin-projection.mjs';
+import { reconcileBaseBrowserArtifact, reconcileCommerceBaseView, reconcileCommerceGeo, reconcileCommerceGraphView, reconcileGraphTokens, selectGraphBase, waitFor } from './reconcile-consumer-artifact.mjs';
 
 const owner = 'huijoohwee/agentic-os';
 const fleet = new URL('../catalog/fleet-ownership.json', import.meta.url);
@@ -214,7 +214,8 @@ export function reconcileEnrolledPackages(root, catalog, plan, consumer) {
   let updated = manifestText;
   try {
     writeFileSync(`${temp}/package.json`, '{"private":true}\n');
-    execFileSync('npm', ['install', '--package-lock-only', '--ignore-scripts', '--no-audit', '--no-fund',
+    // Only the exact entries are used. Without the consumer's own packages, npm can pick conflicting optional peers.
+    execFileSync('npm', ['install', '--package-lock-only', '--legacy-peer-deps', '--ignore-scripts', '--no-audit', '--no-fund',
       '--save-exact', ...changes.map(change => change.next)], { cwd: temp, timeout: 300_000, maxBuffer: 8 * 1024 * 1024 });
     const resolved = JSON.parse(readFileSync(`${temp}/package-lock.json`, 'utf8')).packages;
     if (Object.keys(resolved).length !== changes.length + 1) throw new Error('Enrolled packages require a wider lock resolution');
@@ -353,6 +354,7 @@ export function prepareConsumer(root, name, revision, projectSheets = false) {
   }
   const ownerCatalog = JSON.parse(readFileSync(catalog));
   const readOwnerBlob = ownerBlobReader(root, ownerCatalog);
+  const baseViews = { baseMain: base => mainRevision(root, base), readBase: (commit, path) => readOwnerBlob('agentic-base', commit, path) };
   if (name === 'agentic-graph') {
     const prepared = JSON.parse(command(root, 'node', 'scripts/promote-agentic-canvas-os-revision.mjs',
       '--prepare-central', revision));
@@ -385,7 +387,10 @@ export function prepareConsumer(root, name, revision, projectSheets = false) {
       writeFileSync(`${root}/${projectionPath}`, JSON.stringify(projected, null, 2) + '\n');
       plan.files.push(projectionPath);
     }
-    reconcileEnrolledPackages(root, ownerCatalog, plan, name);
+    const embedded = selectGraphBase(root, baseViews);
+    if (!embedded.ready) return waitFor('agentic-base', name);
+    reconcileEnrolledPackages(root, { ...ownerCatalog, pins: { ...ownerCatalog.pins, ...embedded.pins } }, plan, name);
+    reconcileGraphTokens(root, plan);
     if (!plan.files.length) return prepared;
     const files = [...new Set(plan.files)].sort();
     git('add', '--all', '--', ...files);
@@ -434,13 +439,12 @@ export function prepareConsumer(root, name, revision, projectSheets = false) {
   }
   const packages = reconcileEnrolledPackages(root, ownerCatalog, plan, name);
   if (name === 'agentic-base' && packages.includes('agentic-design-system')) reconcileBaseBrowserArtifact(root, plan);
-  const views = name === 'agentic-sheets' ? sheetsBaseViews(root, plan, ownerCatalog, { readOwnerBlob, mainRevision, ownerAncestry, projectSheets }) : { ready: true }; if (!views.ready) return waitForBase();
+  const views = name === 'agentic-sheets' ? sheetsBaseViews(root, plan, ownerCatalog, { readOwnerBlob, mainRevision, ownerAncestry, projectSheets }) : { ready: true }; if (!views.ready) return waitFor('agentic-base', name);
   if (name === 'agentic-commerce-os') {
     if (packages.includes('agentic-design-system')) reconcileCommerceDesignSystem(root, plan, ownerCatalog);
-    if (!reconcileCommerceBaseView(root, plan, { baseMain: base => mainRevision(root, base),
-      readBase: (commit, path) => readOwnerBlob('agentic-base', commit, path) }).ready) return waitForBaseView();
+    if (!reconcileCommerceBaseView(root, plan, baseViews).ready) return waitFor('agentic-base', name);
     if (!reconcileCommerceGraphView(root, plan, ownerCatalog.pins['agentic-design-system'], { graphMain: graph => mainRevision(root, graph),
-      readGraph: (graph, commit, path) => Buffer.from(api(root, `repos/${graph}/contents/${path}?ref=${commit}`).content, 'base64') }).ready) return waitForGraph();
+      readGraph: (graph, commit, path) => Buffer.from(api(root, `repos/${graph}/contents/${path}?ref=${commit}`).content, 'base64') }).ready) return waitFor('agentic-graph', name);
     if (packages.includes('agentic-geo')) reconcileCommerceGeo(root, plan);
     reconcileCommercePlanning(root, plan);
     reconcileCommerceAssets(root, plan);

@@ -10,18 +10,37 @@ const execute = (cwd, exe, args) => execFileSync(exe, args, {
 });
 const install = ['ci', '--ignore-scripts', '--no-audit', '--no-fund'];
 
-// Base owns the browser bundle generator and its tracked output contract.
-export function reconcileBaseBrowserArtifact(root, plan, run = (exe, args) => execute(root, exe, args)) {
-  const outputs = ['browser-data-view.js', 'browser-data-view.css', 'dropdown-menus.js', 'browser-data-view.manifest.json']
-    .map(name => `packages/views-react/dist/${name}`);
-  run('npm', install);
-  run('node', ['scripts/build-browser-data-view.mjs', '--write']);
+// Run a product's own generator and add the tracked files it changed to the update.
+function regenerate(run, plan, generator, outputs) {
+  run('node', generator);
   const changed = run('git', ['diff', '--name-only', '--', ...outputs]).trim().split('\n').filter(Boolean);
   for (const file of changed) {
-    if (!outputs.includes(file)) throw new Error(`Unexpected Base browser artifact: ${file}`);
+    if (!outputs.includes(file)) throw new Error(`Unexpected generated file: ${file}`);
     run('git', ['ls-files', '--error-unmatch', '--', file]);
     if (!plan.files.includes(file)) plan.files.push(file);
   }
+}
+
+// Base owns the browser bundle generator and its tracked output contract.
+export function reconcileBaseBrowserArtifact(root, plan, run = (exe, args) => execute(root, exe, args)) {
+  run('npm', install);
+  regenerate(run, plan, ['scripts/build-browser-data-view.mjs', '--write'],
+    ['browser-data-view.js', 'browser-data-view.css', 'dropdown-menus.js', 'browser-data-view.manifest.json']
+      .map(name => `packages/views-react/dist/${name}`));
+}
+
+// Graph derives the token values it reads at run time from two copied profiles. Its writer needs no installed packages.
+const graphUi = 'grph-shared/src/ui/';
+export function reconcileGraphTokens(root, plan, run = (exe, args) => execute(root, exe, args)) {
+  if (!['graph-profile.json', 'shared-ui-profile.json'].some(name => plan.files.includes(graphUi + name))) return;
+  regenerate(run, plan, ['scripts/derive-design-runtime-profile.mjs'],
+    ['design-runtime-profile.json', 'graph-profile.pin.json'].map(name => graphUi + name));
+}
+
+// A product that embeds another product's view waits until that product's main uses the new stylesheet.
+export function waitFor(owner, consumer) {
+  console.log(`${consumer} waits: ${owner} main does not use the new stylesheet yet. A later run retries after the ${owner} pin PR merges.`);
+  return { changed: false, status: `waiting-for-${owner}` };
 }
 
 export function reconcileCommerceGeo(root, plan) {
@@ -90,11 +109,6 @@ export function reconcileCommerceGraphView(root, plan, design, { graphMain, read
   return { ready: true };
 }
 
-export function waitForGraph() {
-  console.log('agentic-commerce-os waits: its Graph view needs the new stylesheet. A later run retries after the agentic-graph pin PR merges.');
-  return { changed: false, status: 'waiting-for-agentic-graph' };
-}
-
 const basePin = 'config/agentic-base-data-view.json';
 const baseManifest = 'packages/views-react/dist/browser-data-view.manifest.json';
 const baseProfile = 'packages/views-react/src/browser/shared-ui-profile.css';
@@ -132,7 +146,12 @@ export function reconcileCommerceBaseView(root, plan, { baseMain, readBase }) {
   return { ready: true };
 }
 
-export function waitForBaseView() {
-  console.log('agentic-commerce-os waits: its Base view needs the new stylesheet. A later run retries after the agentic-base pin PR merges.');
-  return { changed: false, status: 'waiting-for-agentic-base' };
+// Graph builds the view that Commerce embeds from Base's package and its own stylesheet, and both must be the same
+// file. So a new stylesheet moves that package too, as soon as Base main uses it.
+export function selectGraphBase(root, { baseMain, readBase }) {
+  const name = '@agentic-base/views-react', stylesheet = readFileSync(join(root, 'canvas/src/styles/shared-ui-profile.css'));
+  const usesIt = revision => readBase(revision, baseProfile).equals(stylesheet);
+  if (usesIt(JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')).dependencies[name].slice(-40))) return { ready: true, pins: {} };
+  const revision = baseMain('huijoohwee/agentic-base');
+  return usesIt(revision) ? { ready: true, pins: { [name]: revision } } : { ready: false };
 }
