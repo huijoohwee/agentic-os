@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { captureCiInputs, sealCiEvidence, lookupCiEvidence, verifyCiEvidence,
-  validateCiEvidencePolicy, ciEvidenceArguments, evidenceArtifactName } from '../bin/agentic-os-ci-evidence.mjs';
+  validateCiEvidencePolicy, ciEvidenceArguments, evidenceArtifactName, captureTestedTree, lookupTestedTree } from '../bin/agentic-os-ci-evidence.mjs';
 
 import { recordCiStageReuse } from '../bin/agentic-os-validation-stages.mjs';
 import { validationObservation } from '../bin/agentic-os-validation-observation.mjs';
@@ -237,4 +237,70 @@ test('tree reuse rejects foreign or ambiguous merges, altered parentage, inputs 
     const e = structuredClone(f.evidence); mutate(e.input); e.inputDigest = governanceDigest(e.input);
     assert.throws(() => verifyCiEvidence(e, f.current, lookup, f.api, now), /blocked-ci-evidence/);
   }
+});
+
+function testedTreeFixture(t) {
+  const f = treeFixture(t), before = 'a'.repeat(40), event = join(f.root, '..', 'event.json');
+  const env = { ...f.env, GITHUB_EVENT_PATH: event }, target = { workflow: policy().workflow, job: 'Integration Gate', step: 'Check source' };
+  const push = { before, after: env.GITHUB_SHA, forced: false }, write = value => writeFileSync(event, JSON.stringify(value));
+  write(push);
+  const current = captureTestedTree(f.root, target, env), { tree } = current.input.sources[0];
+  const records = { head: { sha: f.pull.head.sha, tree: { sha: tree } }, history: { status: 'behind', merge_base_commit: { sha: before } } };
+  const calls = [], api = endpoint => { calls.push(endpoint);
+    return endpoint.includes('/git/commits/') ? structuredClone(records.head)
+      : endpoint.includes('/compare/') ? structuredClone(records.history) : f.api(endpoint); };
+  return { ...f, f, env, target, push, write, current, tree, before, records, calls, api };
+}
+test('main relies on its merged pull request when Git shows the same content', t => {
+  const f = testedTreeFixture(t), result = lookupTestedTree(f.current, f.api, now);
+  assert.equal(result.reused, true); assert.equal(result.authority, false);
+  assert.equal(result.tree, f.tree); assert.equal(result.pull, 10); assert.equal(result.runId, 100);
+  assert.equal(result.runUrl, 'https://github.com/owner/app/actions/runs/100');
+  assert.ok(f.calls.length <= 7, `${f.calls.length} provider reads`);
+  assert.equal(f.calls.some(endpoint => endpoint.includes('/artifacts')), false, 'no uploaded file is involved');
+});
+test('main runs its own tests whenever the content, history or passed check is in doubt', t => {
+  const f = testedTreeFixture(t), saved = structuredClone({ records: f.records, pull: f.pull, data: f.data }), step = () => f.data.jobs.jobs[0].steps[0];
+  const cases = { 'different content': [() => { f.records.head.tree.sha = 'e'.repeat(40); }, /tree-differs/],
+    'main moved past the tested base': [() => { f.records.history = { status: 'diverged', merge_base_commit: { sha: 'f'.repeat(40) } }; }, /previous-main-not-tested/],
+    'previous main is only claimed': [() => { f.records.history.merge_base_commit.sha = 'f'.repeat(40); }, /previous-main-not-tested/],
+    'a direct push': [() => { f.pull.merged = false; }, /merged-pull/],
+    'a fork': [() => { f.pull.head.repo.id = 999; }, /merged-pull/],
+    'a failed run': [() => { f.data.runs.workflow_runs[0].conclusion = 'failure'; }, /run-not-reusable/],
+    'an unfinished run': [() => { Object.assign(f.data.runs.workflow_runs[0], { status: 'in_progress', conclusion: null }); }, /run-not-reusable/],
+    'a day-old run': [() => { f.data.runs.workflow_runs[0].run_started_at = new Date(now - 86_400_001).toISOString(); }, /run-not-reusable/],
+    'a failed job': [() => { f.data.jobs.jobs[0].conclusion = 'failure'; }, /job-not-passed/],
+    'tests the pull request itself skipped': [() => { step().conclusion = 'skipped'; }, /job-not-passed/],
+    'a renamed test step': [() => { step().name = 'Another step'; }, /job-not-passed/],
+    'unprotected main': [() => { f.data.branch.protected = false; }, /protected-tip/] };
+  for (const [name, [mutate, reason]] of Object.entries(cases)) {
+    Object.assign(f.records, structuredClone(saved.records)); Object.assign(f.pull, structuredClone(saved.pull)); Object.assign(f.data, structuredClone(saved.data));
+    mutate(); assert.throws(() => lookupTestedTree(f.current, f.api, now), reason, name);
+  }
+});
+test('only an ordinary push to main can rely on a pull request test', t => {
+  const f = testedTreeFixture(t), capture = env => captureTestedTree(f.root, f.target, { ...f.env, ...env });
+  for (const env of [{ GITHUB_EVENT_NAME: 'pull_request' }, { GITHUB_EVENT_NAME: 'workflow_dispatch' }, { GITHUB_REF: 'refs/heads/other' },
+    { GITHUB_SHA: 'f'.repeat(40) }, { GITHUB_ACTIONS: 'false' }]) assert.throws(() => capture(env), /push-context/);
+  for (const change of [{ forced: true }, { forced: undefined }, { before: '0'.repeat(40) }, { before: 'main' }, { after: 'f'.repeat(40) }]) {
+    f.write({ ...f.push, ...change }); assert.throws(() => capture({}), /push-context/);
+  }
+  f.write(f.push); writeFileSync(join(f.root, 'source.txt'), 'changed after checkout'); assert.throws(() => capture({}), /dirty-source/);
+});
+test('the CI job skips only its test run, and only on a proven match', t => {
+  const workflow = readFileSync(new URL('../.github/workflows/ci.yml', import.meta.url), 'utf8');
+  const job = workflow.slice(workflow.indexOf('\n  test:\n'), workflow.indexOf('\n  budgets:\n'));
+  const steps = job.split(/\n      - /u).slice(1), gated = steps.filter(step => step.includes("if: steps.tested.outputs.reused != 'true'"));
+  assert.deepEqual(gated.map(step => /run: (.+)/u.exec(step)[1]), ['npm ci --ignore-scripts --no-audit --no-fund', 'npm run check:ci']);
+  const lookup = steps.find(step => step.includes('id: tested'));
+  assert.match(lookup, /if: github\.event_name == 'push'/u);
+  const named = /--step=([^"]+)"/u.exec(lookup)[1];
+  assert.equal(gated.at(-1).split('\n')[0], `name: ${named}`, 'the looked-up step must be the step that runs the tests');
+  assert.equal(job.includes('continue-on-error'), false); assert.doesNotMatch(job, /: write/u);
+  const f = fixture(t), output = join(f.root, '..', 'tree.json'), outputs = join(f.root, '..', 'outputs');
+  execFileSync(process.execPath, [fileURLToPath(new URL('../bin/agentic-os-ci-evidence.mjs', import.meta.url)), 'tree',
+    '--workflow=.github/workflows/ci.yml', '--job=test', `--step=${named}`, `--output=${output}`], { cwd: f.root,
+    env: { ...process.env, ...f.env, GITHUB_ACTIONS: 'false', GITHUB_EVENT_PATH: join(f.root, 'missing.json'), GITHUB_OUTPUT: outputs, NODE_OPTIONS: '' } });
+  assert.equal(JSON.parse(readFileSync(output, 'utf8')).reused, false);
+  assert.match(readFileSync(outputs, 'utf8'), /^reused=false$/mu, 'an unusable lookup falls back to the tests without failing the job');
 });
