@@ -7,7 +7,7 @@ import { pathToFileURL } from 'node:url';
 import { isAtOrBefore, planOwnerProjections, planProjectionImports, promoteConsumerPin, protectedRevision, reconcileProjectionReceipts, reconcileWorkspacePins } from './promote-consumer-pin.mjs';
 import { changedOwnerInputs, ownerPackageRevision } from './consumer-pin-inputs.mjs';
 import { applySheetsProjection, makeSheetsProjection, sheetsBaseViews, waitForBase } from './prepare-sheets-pin-projection.mjs';
-import { reconcileBaseBrowserArtifact } from './reconcile-consumer-artifact.mjs';
+import { reconcileBaseBrowserArtifact, reconcileCommerceGeo, reconcileCommerceGraphView, waitForGraph } from './reconcile-consumer-artifact.mjs';
 
 const owner = 'huijoohwee/agentic-os';
 const fleet = new URL('../catalog/fleet-ownership.json', import.meta.url);
@@ -281,18 +281,6 @@ export function reconcileEnrolledPackages(root, catalog, plan, nativeReceipts = 
   return changes.map(change => change.name);
 }
 
-function reconcileCommerceGeo(root, plan) {
-  const run = (executable, args) => execFileSync(executable, args, {
-    cwd: root, timeout: 300_000, maxBuffer: 8 * 1024 * 1024,
-  });
-  run('npm', ['ci', '--ignore-scripts', '--no-audit', '--no-fund']);
-  run('node', ['scripts/agentic-geo-projection.mjs', '--write']);
-  for (const file of ['package.json', 'package-lock.json', 'config/agentic-geo-core.pin.json',
-    'public/local-first/agentic-geo-core.mjs', 'public/local-first/geo-svg-view.mjs', 'public/local-first/geo-transit-stops.mjs']) {
-    if (!plan.files.includes(file)) plan.files.push(file);
-  }
-}
-
 export function reconcilePlanningSnapshot(snapshot, projections, previousBytes, preparedBytes) {
   const digest = bytes => createHash('sha256').update(bytes).digest('hex');
   const pins = snapshot.pins.map(pin => {
@@ -474,6 +462,8 @@ export function prepareConsumer(root, name, revision, projectSheets = false) {
   const views = name === 'agentic-sheets' ? sheetsBaseViews(root, plan, ownerCatalog, { readOwnerBlob, mainRevision, ownerAncestry, projectSheets }) : { ready: true }; if (!views.ready) return waitForBase();
   if (name === 'agentic-commerce-os') {
     if (packages.includes('agentic-design-system')) reconcileCommerceDesignSystem(root, plan, ownerCatalog);
+    if (!reconcileCommerceGraphView(root, plan, ownerCatalog.pins['agentic-design-system'], { graphMain: graph => mainRevision(root, graph),
+      readGraph: (graph, commit, path) => Buffer.from(api(root, `repos/${graph}/contents/${path}?ref=${commit}`).content, 'base64') }).ready) return waitForGraph();
     if (packages.includes('agentic-geo')) reconcileCommerceGeo(root, plan);
     reconcileCommercePlanning(root, plan);
     reconcileCommerceAssets(root, plan);
