@@ -57,7 +57,8 @@ moved yet waits for a later round. Each takes its part from protected `main` of 
 - Graph moves its Base package. When a token file changed, it also derives its run-time token values again.
 - Sheets and Commerce copy the view that Base built.
 - Commerce rebuilds its Graph view when any Design System file in it changed. If no stylesheet differs, it does not
-  wait for Graph and the view catches up in a later round.
+  wait for Graph and the view catches up in a later round. A view that imports React from Base's artifact is rebuilt
+  that way.
 
 The workflow moves owner packages that a consumer pins by Git revision. A package pinned as a GitHub archive moves
 only when `archivePackages` in [the pin rules](../scripts/consumer-pin-inputs.mjs) lists it for that consumer; today

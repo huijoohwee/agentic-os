@@ -16,14 +16,14 @@ const manifestOf = (inputs, outputs, change = {}) => JSON.stringify({ sourceRevi
   outputs: Object.entries(outputs).map(([path, text]) => ({ path, sha256: digest(text) })), ...change });
 
 // Commerce ships `shipped`; its view was built from `embedded`, and Graph main builds from `current`.
-function commerce(t, { shipped, embedded, current = shipped, pin = design, change, tamper }) {
+function commerce(t, { shipped, embedded, current = shipped, pin = design, embeddedChange, change, tamper }) {
   const root = mkdtempSync(join(tmpdir(), 'commerce-view-'));
   t.after(() => rmSync(root, { recursive: true, force: true }));
   const write = (base, file, text) => { mkdirSync(dirname(join(base, file)), { recursive: true }); writeFileSync(join(base, file), text); };
   for (const [file, text] of Object.entries(shipped)) write(root, 'public/agentic-design-system/' + file, text);
   const before = Object.fromEntries(names.map(name => [name, 'old ' + name]));
   for (const [name, text] of Object.entries(before)) write(root, 'public/local-first/' + name, text);
-  write(root, 'config/graph-data-view.json', manifestOf(embedded, before));
+  write(root, 'config/graph-data-view.json', manifestOf(embedded, before, embeddedChange));
   const after = { ...before, 'graph-data-view.js': 'new js', 'graph-data-view.css': 'new css' };
   const calls = [], plan = { files: ['public/agentic-design-system/toolbar.css'] };
   let temp;
@@ -65,6 +65,15 @@ for (const file of ['toolbar.css', 'icons.json']) {
     assert.equal(calls.filter(([exe]) => exe === 'node').length, 1, 'a second pass has nothing to rebuild');
   });
 }
+
+test('a view that takes React from the Base artifact is rebuilt the same way', t => {
+  const drift = { shipped: { 'toolbar.css': 'new' }, embedded: { 'toolbar.css': 'old' } }, shared = { baseModule: './base.js' };
+  const built = ({ calls }) => calls.find(([exe]) => exe === 'node').slice(4);
+  const alone = commerce(t, drift), together = commerce(t, { ...drift, embeddedChange: shared, change: shared });
+  for (const view of [alone, together]) assert.deepEqual(view.reconcile(), { ready: true });
+  assert.deepEqual([built(alone), built(together)], [[], ['--base-module=./base.js']]);
+  assert.throws(commerce(t, { ...drift, embeddedChange: shared }).reconcile, /selected Graph revision/u, 'a second React never slips back in');
+});
 
 test('Commerce waits for Graph only when a stylesheet differs', t => {
   t.mock.method(console, 'log', () => {});

@@ -72,7 +72,7 @@ function staleGraphInputs(root, manifest) {
 // uses them too. Graph gets its update in the same round and may merge later. Commerce rejects a view with another
 // stylesheet, so it waits for Graph then; any other difference can catch up in a later round.
 export function reconcileCommerceGraphView(root, plan, design, { graphMain, readGraph, run = execute }) {
-  const outdated = staleGraphInputs(root, JSON.parse(readFileSync(join(root, graphManifest), 'utf8')));
+  const current = JSON.parse(readFileSync(join(root, graphManifest), 'utf8')), outdated = staleGraphInputs(root, current);
   if (!outdated.length) return { ready: true };
   const revision = graphMain(graphRepository);
   const dependency = JSON.parse(readGraph(graphRepository, revision, 'canvas/package.json')).dependencies?.['agentic-design-system'];
@@ -87,10 +87,12 @@ export function reconcileCommerceGraphView(root, plan, design, { graphMain, read
     run(source, 'git', ['fetch', '--quiet', '--no-tags', '--depth=1', `https://github.com/${graphRepository}.git`, revision]);
     run(source, 'git', ['checkout', '--quiet', '--detach', revision]);
     run(source, 'npm', install);
-    run(source, 'node', ['canvas/scripts/build-data-view-adapter.mjs', '--out-dir', built]);
+    // Commerce ships Base's artifact too. A view that imports React from it keeps doing so.
+    run(source, 'node', ['canvas/scripts/build-data-view-adapter.mjs', '--out-dir', built,
+      ...(current.baseModule ? [`--base-module=${current.baseModule}`] : [])]);
     const manifestBytes = readFileSync(join(built, 'graph-data-view.manifest.json'));
     const manifest = JSON.parse(manifestBytes);
-    if (manifest.sourceRevision !== revision || manifest.sourceDirty !== false
+    if (manifest.sourceRevision !== revision || manifest.sourceDirty !== false || manifest.baseModule !== current.baseModule
       || JSON.stringify(manifest.outputs.map(output => output.path).sort()) !== JSON.stringify(graphOutputs))
       throw new Error('Graph data view does not come from the selected Graph revision');
     const stale = staleGraphInputs(root, manifest);
