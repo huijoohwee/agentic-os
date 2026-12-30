@@ -45,6 +45,20 @@ only to the measured feature boundary and retaining strict over-limit failures.
   The cold candidate run then reached 1,081.3 seconds against the 1,080-second window and timed out
   only the final packaging suite. Set the shared-contract window to 1,200 seconds; each suite stays
   capped at 540 seconds, concurrency stays four, and all input and receipt checks remain enabled.
+- BG-08: On macOS, `/usr/bin/git` is a launcher that finds the real Git on every call. On 2026-12-30 it
+  doubled two START tests (27.4 to 14.0 seconds without it, 1,217 Git calls each) and ordinary checks ran
+  out of their 540 seconds twice. The runner finds Git once and places it directly before `/usr/bin` in each
+  check's `PATH`. Earlier entries, other platforms and Macs without developer tools are unchanged; the
+  resulting `PATH` is part of the reuse digest. No time limit or test selection changes.
+- BG-09: Reading the lane cache's ref takes one Git command instead of three when that ref is direct. A
+  missing, symbolic, dangling or malformed ref still takes the strict three-command path. One END fixture's
+  Git stand-in is a shell script instead of a Node program; its suite fell from 149 to 33 seconds.
+- BG-10: With BG-08 and BG-09, the 121 suites that had timed out still passed 540 seconds at four slots on a
+  busy ten-core Mac (114 of 122 checks finished). User-authorized on 2026-12-30: a local check uses the
+  machine's cores less four, at least four and at most eight, and `--concurrency` accepts 1 to 8. CI stays at
+  exactly four. This replaces BG-07's fixed four for local runs only; its time limits stay.
+
+Shared-skill disposition: no-change — BG-08 to BG-10 change the check runner, one cache read and tests, not a portable skill.
 
 ## TAD
 

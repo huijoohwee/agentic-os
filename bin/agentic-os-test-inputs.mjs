@@ -2,16 +2,39 @@
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { lstatSync, readFileSync, realpathSync } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
+import { dirname, isAbsolute, join, resolve } from 'node:path';
 import { TextDecoder } from 'node:util';
 export const LIMITS = Object.freeze({ files: 2048, fileBytes: 499_000, bytes: 16 * 1024 * 1024,
   gitMs: 10_000, testMs: 540_000, sharedContractMs: 1_200_000, outputBytes: 480_000, receiptBytes: 128_000 });
 export const hash = value => createHash('sha256').update(value).digest('hex');
 const utf8 = new TextDecoder('utf-8', { fatal: true });
 const sha = value => typeof value === 'string' && /^[a-f0-9]{40}(?:[a-f0-9]{24})?$/u.test(value);
+const directGit = new Map();
+function findDirectGit(environment) {
+  const key = JSON.stringify([environment.DEVELOPER_DIR, environment.TOOLCHAINS]);
+  if (!directGit.has(key)) {
+    let path = null;
+    try {
+      path = execFileSync('/usr/bin/xcrun', ['--find', 'git'], { env: environment, encoding: 'utf8',
+        timeout: LIMITS.gitMs, stdio: ['ignore', 'pipe', 'ignore'] }).trim();
+    } catch { /* Without developer tools the inherited PATH stays authoritative. */ }
+    directGit.set(key, path);
+  }
+  return directGit.get(key);
+}
+/** macOS /usr/bin/git is a launcher that finds the real Git on every call; look it up once instead. */
+export function directGitPath(environment, { platform = process.platform, find = findDirectGit } = {}) {
+  const entries = environment.PATH?.split(':') ?? [], launcher = entries.indexOf('/usr/bin');
+  if (platform !== 'darwin' || launcher < 0) return environment.PATH;
+  const git = find(environment);
+  if (!git || !isAbsolute(git) || entries.slice(0, launcher + 1).includes(dirname(git))) return environment.PATH;
+  // Insert directly before the launcher so every tool chosen by an earlier entry stays chosen.
+  return entries.toSpliced(launcher, 0, dirname(git)).join(':');
+}
 export function executionEnvironment(environment = process.env) {
   // npm nesting changes these transport labels; remove them from both execution and the digest.
-  return Object.fromEntries(Object.entries(environment).filter(([key]) =>
+  const PATH = directGitPath(environment);
+  return Object.fromEntries(Object.entries({ ...environment, ...(PATH === undefined ? {} : { PATH }) }).filter(([key]) =>
     !['npm_lifecycle_event', 'npm_lifecycle_script', 'npm_command', '_', 'NODE_TEST_CONTEXT', 'CODEX_TOOL_CALL_ID'].includes(key))
     .sort(([a], [b]) => a.localeCompare(b)));
 }

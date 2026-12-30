@@ -440,7 +440,19 @@ for (const autonomous of [false, true]) test(`native END binds its plan, merges 
     const head = git(lane, 'rev-parse', 'HEAD'); git(root, 'push', '--quiet', bare, ref);
     store.put({ ...store.newRecord({ ref, device: 'device', scope: 'core-e2e', base: 'refs/remotes/origin/main', baseSha: base, worktree: lane, writePaths: ['business.md', planningPath] }), state: 'published', head, pr: 1 }, root);
     const statePath = join(parent, 'provider.json'); writeFileSync(statePath, JSON.stringify({ base: currentBase, head, ref, bare, realGit, merged: false, merges: 0, strict: false }));
-    writeFileSync(join(support, 'git'), `#!/usr/bin/env node\nconst {execFileSync}=require('node:child_process');let a=process.argv.slice(2);a=a.map(v=>v===${JSON.stringify(url)}||v==='origin'&&a.some(x=>['fetch','push','ls-remote'].includes(x))?${JSON.stringify(bare)}:v);try{process.stdout.write(execFileSync(${JSON.stringify(realGit)},a,{encoding:'utf8',input:require('node:fs').readFileSync(0)}));}catch(e){process.stderr.write(String(e.stderr||e));process.exit(e.status||1);}\n`, { mode: 0o700 });
+    // A shell stand-in: starting Node for each of this test's Git calls took most of the suite's time.
+    const quote = value => `'${value.replaceAll("'", `'\\''`)}'`;
+    writeFileSync(join(support, 'git'), `#!/bin/sh
+network=
+for value do case $value in fetch|push|ls-remote) network=1;; esac; done
+count=$#
+while [ "$count" -gt 0 ]; do
+  value=$1; shift; count=$((count - 1))
+  case $value in ${quote(url)}) value=${quote(bare)};; origin) [ -z "$network" ] || value=${quote(bare)};; esac
+  set -- "$@" "$value"
+done
+exec ${quote(realGit)} "$@"
+`, { mode: 0o700 });
     writeFileSync(join(support, 'gh'), `#!/usr/bin/env node
   const fs=require('node:fs'),cp=require('node:child_process'),p=${JSON.stringify(statePath)},s=JSON.parse(fs.readFileSync(p,'utf8')),a=process.argv.slice(2);
   const view={number:1,state:s.merged?'MERGED':'OPEN',url:'https://github.com/example/core/pull/1',headRefOid:s.head,headRefName:s.ref,baseRefName:'main',headRepository:{nameWithOwner:'example/core'},isCrossRepository:false,body:'Source-Head: '+s.head,autoMergeRequest:null};

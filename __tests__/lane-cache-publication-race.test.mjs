@@ -107,6 +107,19 @@ test('cache ref must be direct and cannot redirect publication into a protected 
   assert.equal(runGit(root, 'rev-parse', 'refs/heads/main'), main);
 });
 
+test('one read accepts a loose or packed direct cache ref; a dangling symbolic ref is still refused', (t) => {
+  const root = repository(t), expected = store('agent/device/base');
+  save(expected, root);
+  for (const pack of [false, true]) {
+    if (pack) runGit(root, 'pack-refs', '--all');
+    assert.deepEqual(JSON.parse(JSON.stringify(load(root))), expected);
+  }
+  runGit(root, 'update-ref', '-d', CACHE_REF);
+  runGit(root, 'symbolic-ref', CACHE_REF, 'refs/heads/missing');
+  assert.throws(() => load(root), /ref must be direct/u);
+  assert.throws(() => save(store('agent/device/candidate'), root), /ref must be direct/u);
+});
+
 test('direct-ref CAS retains both a concurrent cache update and the rejected candidate blob', (t) => {
   const root = repository(t);
   save(store('agent/device/base'), root);
