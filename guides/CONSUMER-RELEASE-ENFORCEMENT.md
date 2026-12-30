@@ -57,7 +57,7 @@ reject the mismatch; otherwise it updates without the rebuild and the view catch
 
 The workflow moves owner packages that a consumer pins by Git revision. A package pinned as a GitHub archive moves
 only when `archivePackages` in [the pin rules](../scripts/consumer-pin-inputs.mjs) lists it for that consumer; today
-that is the Design System in Graph. Add another only after that consumer's checks pass with it. If a consumer already
+that is the Design System in Canvas OS, Gateway and Graph. Add another only after that consumer's checks pass with it. If a consumer already
 uses a newer archive than the catalog lists, the workflow leaves it there.
 
 Configure the private publisher with `AOS_FLEET_PIN_APP_CLIENT_ID` and `AOS_FLEET_PIN_APP_PRIVATE_KEY` on Agentic OS.

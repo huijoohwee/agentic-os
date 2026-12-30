@@ -14,17 +14,22 @@ export function ownerPackageRevision(manifest) {
 
 // Packages this workflow also moves when a consumer pins GitHub's archive of a revision instead of the revision itself.
 // Add one only after that consumer's own checks pass with it: its other archive pins stay where they are.
-export const archivePackages = Object.freeze({ 'agentic-graph': ['agentic-design-system'] });
+export const archivePackages = Object.freeze({
+  'agentic-canvas-os': ['agentic-design-system'],
+  'agentic-gateway': ['agentic-design-system'],
+  'agentic-graph': ['agentic-design-system'],
+});
 const archivePrefix = name => `https://codeload.github.com/huijoohwee/${name}/tar.gz/`;
-function enrolledPackages(manifest, catalog, archives = []) {
+function enrolledPackages(manifest, catalog, consumer) {
+  const archives = Object.hasOwn(archivePackages, consumer) ? archivePackages[consumer] : [];
   return ['dependencies', 'devDependencies'].flatMap(section => Object.entries(manifest[section] ?? {})
     .filter(([name, spec]) => name !== 'agentic-os' && Object.hasOwn(catalog.pins, name) && typeof spec === 'string')
     .map(([name, spec]) => ({ name, section, spec, archive: archives.includes(name) && spec.startsWith(archivePrefix(name)) }))
     .filter(({ spec, archive }) => archive || spec.startsWith('github:'))
     .map(row => ({ ...row, prefix: row.archive ? archivePrefix(row.name) : `github:huijoohwee/${row.name}#` })));
 }
-export function enrolledPackageDrift(manifest, catalog, archives) {
-  return enrolledPackages(manifest, catalog, archives).some(({ name, spec, prefix }) => spec !== prefix + catalog.pins[name]);
+export function enrolledPackageDrift(manifest, catalog, consumer) {
+  return enrolledPackages(manifest, catalog, consumer).some(({ name, spec, prefix }) => spec !== prefix + catalog.pins[name]);
 }
 
 // npm locks an archive under its own URL with a checksum, and a Git dependency under the commit it cloned.
@@ -33,9 +38,9 @@ export const locksRevision = (entry, { archive, prefix }, revision) => archive
   : Boolean(entry?.resolved?.endsWith('#' + revision));
 
 // Advance exact packages enrolled in the same owner catalog as the OS pin.
-export function planEnrolledPackages(manifest, lock, catalog, isAncestor, archives) {
+export function planEnrolledPackages(manifest, lock, catalog, isAncestor, consumer) {
   const changes = [];
-  for (const row of enrolledPackages(manifest, catalog, archives)) {
+  for (const row of enrolledPackages(manifest, catalog, consumer)) {
     const { name, section, spec, prefix, archive } = row, target = catalog.pins[name];
     const prior = spec.startsWith(prefix) ? spec.slice(prefix.length) : '';
     if (!sha.test(prior) || !sha.test(target ?? '') || lock.packages?.['']?.[section]?.[name] !== spec

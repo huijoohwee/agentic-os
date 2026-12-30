@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { dirname } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { isAtOrBefore, planOwnerProjections, planProjectionImports, promoteConsumerPin, protectedRevision, reconcileProjectionReceipts, reconcileWorkspacePins } from './promote-consumer-pin.mjs';
-import { archivePackages, changedOwnerInputs, enrolledPackageDrift, locksRevision, ownerPackageRevision, planEnrolledPackages } from './consumer-pin-inputs.mjs';
+import { changedOwnerInputs, enrolledPackageDrift, locksRevision, ownerPackageRevision, planEnrolledPackages } from './consumer-pin-inputs.mjs';
 import { applySheetsProjection, makeSheetsProjection, sheetsBaseViews, waitForBase } from './prepare-sheets-pin-projection.mjs';
 import { reconcileBaseBrowserArtifact, reconcileCommerceGeo, reconcileCommerceGraphView, waitForGraph } from './reconcile-consumer-artifact.mjs';
 
@@ -137,7 +137,7 @@ export function selectChangedConsumers(names, root, target, observe) {
       decisions.push({ name, reason: 'unknown-pin', prepare: true });
       continue;
     }
-    if (enrolledPackageDrift(manifest, ownerCatalog, archivePackages[name])) {
+    if (enrolledPackageDrift(manifest, ownerCatalog, name)) {
       decisions.push({ name, reason: 'enrolled-package-drift', prepare: true });
       continue;
     }
@@ -203,11 +203,12 @@ export function reconcileReleaseFingerprints(text, files, previousBytes, prepare
 export const COMMERCE_NATIVE_RECEIPTS = Object.freeze(['config/shared-ui-profile.pin.json']);
 export const genericReceipts = (files, native) => files.filter(file => file && !native.includes(file));
 
-export function reconcileEnrolledPackages(root, catalog, plan, nativeReceipts = [], archives = []) {
+export function reconcileEnrolledPackages(root, catalog, plan, consumer) {
+  const nativeReceipts = consumer === 'agentic-commerce-os' ? COMMERCE_NATIVE_RECEIPTS : [];
   const manifestText = readFileSync(`${root}/package.json`, 'utf8');
   const lockText = readFileSync(`${root}/package-lock.json`, 'utf8');
   const lock = JSON.parse(lockText);
-  const changes = planEnrolledPackages(JSON.parse(manifestText), lock, catalog, ownerAncestry(root, catalog), archives);
+  const changes = planEnrolledPackages(JSON.parse(manifestText), lock, catalog, ownerAncestry(root, catalog), consumer);
   if (!changes.length) return [];
   const temp = mkdtempSync(`${tmpdir()}/enrolled-package-lock-`);
   let updated = manifestText;
@@ -384,7 +385,7 @@ export function prepareConsumer(root, name, revision, projectSheets = false) {
       writeFileSync(`${root}/${projectionPath}`, JSON.stringify(projected, null, 2) + '\n');
       plan.files.push(projectionPath);
     }
-    reconcileEnrolledPackages(root, ownerCatalog, plan, [], archivePackages[name]);
+    reconcileEnrolledPackages(root, ownerCatalog, plan, name);
     if (!plan.files.length) return prepared;
     const files = [...new Set(plan.files)].sort();
     git('add', '--all', '--', ...files);
@@ -413,7 +414,7 @@ export function prepareConsumer(root, name, revision, projectSheets = false) {
   });
   if (!plan.changed) {
     const manifest = JSON.parse(readFileSync(`${root}/package.json`));
-    if (!enrolledPackageDrift(manifest, ownerCatalog)) return { changed: false, status: 'current' };
+    if (!enrolledPackageDrift(manifest, ownerCatalog, name)) return { changed: false, status: 'current' };
     plan = { ...plan, changed: true, files: [] };
   }
   const projectionPath = '.agentic-os/owner-projections.json';
@@ -431,7 +432,7 @@ export function prepareConsumer(root, name, revision, projectSheets = false) {
       if (!plan.files.includes(projectionPath)) plan.files.push(projectionPath);
     }
   }
-  const packages = reconcileEnrolledPackages(root, ownerCatalog, plan, name === 'agentic-commerce-os' ? COMMERCE_NATIVE_RECEIPTS : []);
+  const packages = reconcileEnrolledPackages(root, ownerCatalog, plan, name);
   if (name === 'agentic-base' && packages.includes('agentic-design-system')) reconcileBaseBrowserArtifact(root, plan);
   const views = name === 'agentic-sheets' ? sheetsBaseViews(root, plan, ownerCatalog, { readOwnerBlob, mainRevision, ownerAncestry, projectSheets }) : { ready: true }; if (!views.ready) return waitForBase();
   if (name === 'agentic-commerce-os') {
