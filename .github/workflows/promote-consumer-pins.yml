@@ -9,10 +9,8 @@ on:
       - scripts/fleet-projection-reconciliation.test.mjs
       - scripts/sheets-design-receipts.test.mjs
       - .github/workflows/promote-consumer-pins.yml
-  workflow_run:
-    workflows: [CI]
-    types: [completed]
-    branches: [main]
+  # Once a day, not after every merge: a round opens a pull request in each enrolled repository whose inputs
+  # changed, and every one of them runs CI. Start this workflow by hand to send a change sooner.
   schedule:
     - cron: '43 4 * * 1-6'
     - cron: '43 4 * * 0'
@@ -48,9 +46,7 @@ jobs:
   fleet:
     if: >-
       github.repository == 'huijoohwee/agentic-os' && github.ref == 'refs/heads/main' &&
-      vars.AOS_FLEET_PIN_APP_CLIENT_ID != '' &&
-      (github.event_name != 'workflow_run' ||
-      (github.event.workflow_run.event == 'push' && github.event.workflow_run.conclusion == 'success'))
+      github.event_name != 'pull_request' && vars.AOS_FLEET_PIN_APP_CLIENT_ID != ''
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
@@ -62,9 +58,17 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: test "$(gh api "repos/$GITHUB_REPOSITORY" --jq .visibility)" = public
+      - name: Select the newest main revision with successful CI
+        id: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >-
+          gh run list --repo "$GITHUB_REPOSITORY" --workflow ci.yml --branch main --event push
+          --status success --limit 1 --json headSha
+          --jq '.[0].headSha // error("main has no successful CI run") | "revision=" + .' >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+          ref: ${{ steps.release.outputs.revision }}
           persist-credentials: false
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
@@ -76,7 +80,7 @@ jobs:
           CONSUMER: ${{ inputs.repository }}
           AOS_FLEET_PIN_REPOSITORIES: ${{ vars.AOS_FLEET_PIN_REPOSITORIES }}
           AOS_FLEET_FULL_RECONCILE: ${{ github.event_name == 'workflow_dispatch' || github.event.schedule == '43 4 * * 0' }}
-          AOS_FLEET_EVENT_REVISION: ${{ github.event.workflow_run.head_sha || github.sha }}
+          AOS_FLEET_REVISION: ${{ steps.release.outputs.revision }}
         run: node scripts/publish-consumer-pin.mjs fleet "$CONSUMER"
 
   sheets-projection:

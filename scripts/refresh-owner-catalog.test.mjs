@@ -116,6 +116,9 @@ test('discovery avoids unchanged owners and fails on divergent history or missin
   assert.equal(relevantOwnerPaths('agentic-geo', ['package.json', 'test/transit-stops.test.mjs']), false);
   assert.equal(relevantOwnerPaths('agentic-geo', ['data/sg/rail/stations.geojson']), true);
   assert.equal(relevantOwnerPaths('agentic-gateway', ['references/index.json']), true);
+  assert.equal(relevantOwnerPaths('agentic-sheets', ['package.json', 'sheets/invocation-catalog.json']), false,
+    'a version update alone must not start another one');
+  assert.equal(relevantOwnerPaths('agentic-sheets', ['sheets/invocation-catalog.json', 'sheets/app.mjs']), true);
   assert.throws(() => discoverOwners(policy, (op, owner) => op === 'main' ? 'a'.repeat(40) : {status:'diverged'}), /ancestor/u);
   assert.throws(() => discoverOwners(policy, (...args) => {
     if (args[0] === 'checks') throw Error('checks pending');

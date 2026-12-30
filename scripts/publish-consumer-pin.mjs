@@ -4,7 +4,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync,
 import { tmpdir } from 'node:os';
 import { dirname } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { planOwnerProjections, planProjectionImports, promoteConsumerPin, protectedRevision, reconcileProjectionReceipts, reconcileWorkspacePins } from './promote-consumer-pin.mjs';
+import { isAtOrBefore, planOwnerProjections, planProjectionImports, promoteConsumerPin, protectedRevision, reconcileProjectionReceipts, reconcileWorkspacePins } from './promote-consumer-pin.mjs';
 import { changedOwnerInputs, ownerPackageRevision } from './consumer-pin-inputs.mjs';
 import { applySheetsProjection, makeSheetsProjection, sheetsBaseViews, waitForBase } from './prepare-sheets-pin-projection.mjs';
 import { reconcileBaseBrowserArtifact } from './reconcile-consumer-artifact.mjs';
@@ -366,17 +366,27 @@ function reconcileCommerceDesignSystem(root, plan, catalog) {
   } finally { rmSync(temp, { recursive: true, force: true }); }
 }
 
+// A round can select an older revision than a consumer already uses, for example after a failed CI rerun.
+export function hasNewerPin(manifest, revision, compare) {
+  const installed = ownerPackageRevision(manifest);
+  return installed !== null && installed !== revision && isAtOrBefore(revision, installed, compare);
+}
+
 export function prepareConsumer(root, name, revision, projectSheets = false) {
   requireTarget(name);
   const repository = `huijoohwee/${name}`;
   const git = (...args) => command(root, 'git', ...args);
-  if (!sha.test(revision) || mainRevision(root, owner) !== revision) {
-    throw new Error('Protected owner revision moved after fleet selection');
+  const compareOwner = (from, to) => api(root, `repos/${owner}/compare/${from}...${to}`);
+  if (!isAtOrBefore(revision, mainRevision(root, owner), compareOwner)) {
+    throw new Error('Selected owner revision is not on protected main');
   }
   const base = git('rev-parse', 'HEAD');
   if (!sha.test(base) || mainRevision(root, repository) !== base
     || git('remote', 'get-url', 'origin').toLowerCase().replace(/\.git$/u, '') !== `https://github.com/${repository}`) {
     throw new Error('Consumer checkout does not match current protected main');
+  }
+  if (hasNewerPin(JSON.parse(readFileSync(`${root}/package.json`)), revision, compareOwner)) {
+    return { changed: false, status: 'newer-pin' };
   }
   const ownerCatalog = JSON.parse(readFileSync(catalog));
   const readOwnerBlob = ownerBlobReader(root, ownerCatalog);
@@ -534,10 +544,11 @@ export function publishConsumer(root, ownerRoot, name, app, target, base, tree) 
   }
   const repository = `huijoohwee/${name}`;
   const git = (...args) => command(root, 'git', ...args);
-  const protectedOwnerRef = git('ls-remote', `https://github.com/${owner}.git`, 'refs/heads/main');
-  if (protectedOwnerRef !== `${target}\trefs/heads/main` || mainRevision(root, repository, true) !== base
+  // Git reads the public owner here because the installation token covers only the consumer.
+  command(ownerRoot, 'git', 'fetch', '--quiet', '--no-tags', `https://github.com/${owner}.git`, 'refs/heads/main');
+  if (!proveOwnerAncestor(ownerRoot, target, 'FETCH_HEAD') || mainRevision(root, repository, true) !== base
     || git('rev-parse', 'HEAD') !== base || git('write-tree') !== tree) {
-    throw new Error('Owner, consumer or staged candidate moved after preparation');
+    throw new Error('Owner left protected main, or the consumer or staged candidate moved after preparation');
   }
   const pulls = api(root, '--paginate', '--slurp', `repos/${repository}/pulls?state=open&base=main&per_page=100`).flat();
   const previous = findPublisherCandidate(pulls, repository, app);
@@ -563,13 +574,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const [mode, name, ...args] = process.argv.slice(2);
   const root = process.cwd();
   if (mode === 'fleet') {
-    const main = mainRevision(root, owner);
-    if (main !== (process.env.AOS_FLEET_EVENT_REVISION ?? process.env.GITHUB_SHA)) {
-      console.log('Owner main moved; a newer push or scheduled reconciliation will handle it');
-      output({ revision: main, repositories: '[]', hasTargets: 'false' });
-      process.exit(0);
-    }
-    const { target } = protectedRevision(root);
+    const { target } = protectedRevision(root, process.env.AOS_FLEET_REVISION);
     const enrolled = String(process.env.AOS_FLEET_PIN_REPOSITORIES ?? '').split(/[,\s]+/u).filter(Boolean);
     if (!enrolled.length || new Set(enrolled).size !== enrolled.length) {
       throw new Error('Publisher requires a nonempty, unique list of enrolled repositories');

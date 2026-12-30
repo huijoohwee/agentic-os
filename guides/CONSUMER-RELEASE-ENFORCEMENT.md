@@ -37,8 +37,16 @@ adapter advances its runtime docs, authority, and CI bindings together with its 
 Install a new pin with `npm ci`. Releases share one package version, so a plain `npm install` can record
 the new revision and leave the previous files in `node_modules`.
 
-The protected Agentic OS fleet workflow reads the active repository registry and checks the owner push
-before selecting a pin. It prepares each candidate before minting an installation token limited to that
+The protected Agentic OS fleet workflow sends version updates once a day, not after every merge. Each round
+reads the active repository registry, selects the newest `main` revision with successful push CI, and keeps
+it while `main` moves on. GitHub can start a scheduled round hours late. To send a change sooner, start a
+round by hand for one repository, or leave out `-f` to check them all:
+
+```sh
+gh workflow run promote-consumer-pins.yml --repo huijoohwee/agentic-os -f repository=agentic-graph
+```
+
+The workflow prepares each candidate before minting an installation token limited to that
 repository. The publisher matches the consumer's protected check names to its release profile and
 reuses one exact candidate. It retains branches when it closes an untouched superseded candidate.
 
