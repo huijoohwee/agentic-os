@@ -160,3 +160,20 @@ test('review update rejects closed, mismatched and armed reviews', async () => {
   assert.throws(() => assertOpenReviewUpdate({}, () => ({ sourceHeadBound: false, review: { state: 'OPEN' } })), /exact open/);
   assert.equal(assertOpenReviewUpdate({}, () => ({ sourceHeadBound: true, review: { state: 'OPEN', number: 7 } })).number, 7);
 });
+
+test('armed review refusal names the exact disarm command only when disarming is the remedy', async () => {
+  const { assertOpenReviewUpdate } = await import('../src/github-provider.mjs');
+  const head = 'a'.repeat(40), input = { expectedHead: head, expectedPr: 7, profile: { repository: 'github.com/example/native' } };
+  const armed = { state: 'OPEN', number: 7, headRefOid: head, autoMergeRequest: { enabledAt: null } };
+  const refusal = review => {
+    try { assertOpenReviewUpdate(input, () => ({ sourceHeadBound: true, review })); } catch (error) { return error; }
+    return assert.fail('review update must be refused');
+  };
+  assert.equal(refusal(armed).reason, 'blocked-publication-review-update');
+  assert.match(refusal(armed).message, /run: gh pr merge 7 --disable-auto --repo github\.com\/example\/native, then rerun land/u);
+  for (const drift of [{ state: 'MERGED' }, { number: 8 }, { headRefOid: 'b'.repeat(40) }, { mergeQueueEntry: {} }]) {
+    const error = refusal({ ...armed, ...drift });
+    assert.equal(error.reason, 'blocked-publication-review-update');
+    assert.doesNotMatch(error.message, /disable-auto/u);
+  }
+});

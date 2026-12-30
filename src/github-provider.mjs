@@ -381,8 +381,12 @@ export function assertOpenReviewUpdate(input, observe = observeGitHubReview) {
     ? reviewSnapshot(result.review.url, (args, json = true) => gh(args, { cwd: input.cwd, json }), repositoryIdentity(input.profile.repository), () => false)
     : result?.review;
   if (result?.sourceHeadBound !== true || review?.state !== 'OPEN' || review.headRefOid !== input.expectedHead || input.expectedPr != null && review.number !== input.expectedPr
-    || review.autoMergeRequest != null || review.mergeQueueEntry != null || review.mergeStateStatus === 'QUEUED')
+    || review.mergeQueueEntry != null || review.mergeStateStatus === 'QUEUED')
     throw Object.assign(new Error('Update requires the same exact open, unqueued PR with auto-merge disabled'),
+      { reason: 'blocked-publication-review-update' });
+  if (review.autoMergeRequest != null)
+    throw Object.assign(new Error('Update requires the same exact open, unqueued PR with auto-merge disabled; '
+      + `run: gh pr merge ${review.number} --disable-auto --repo ${input.profile?.repository}, then rerun land; the new head needs fresh approval`),
       { reason: 'blocked-publication-review-update' });
   return review;
 }
