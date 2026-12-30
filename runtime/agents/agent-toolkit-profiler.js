@@ -60,7 +60,7 @@ export function createToolkitQueries({ store, admission, now, limits, authorize,
         observedAt: at, window: { from: request.from ?? at - limits.runTtlMs, to: request.to ?? at },
         metrics: { runLatencyMs: distribution(selected.flatMap(r => Number.isFinite(r.completion?.durationMs) ? [r.completion.durationMs] : [])),
           failed: selected.filter(r => r.status === 'failed').length, runs: selected.length,
-          knownTokenRuns: selected.filter(r => r.completion?.cost.status === 'reported').length,
+          knownTokenRuns: selected.filter(r => r.completion?.cost.prompt_tokens != null).length,
           knownTokens: selected.reduce((n, r) => n + (r.completion?.cost.prompt_tokens ?? 0) + (r.completion?.cost.completion_tokens ?? 0), 0) },
         coverage: { population: 'retained-authorized-runs', partial: found.incomplete || selected.some(r => r.traceTruncated) } };
     },
@@ -113,7 +113,7 @@ export function profileToolkitRun(record) {
     }, {})),
     bottlenecks: Object.freeze(bottlenecks),
     tokenUsage: Object.freeze({
-      status: cost?.status === "reported" ? "reported" : "unreported",
+      status: cost?.prompt_tokens == null ? "unreported" : "reported",
       promptTokens: cost?.prompt_tokens ?? null,
       completionTokens: cost?.completion_tokens ?? null,
       cacheHits: cost?.cache_hits ?? null,

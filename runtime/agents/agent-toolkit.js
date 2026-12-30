@@ -277,7 +277,7 @@ export function createAgentToolkitRuntime({
           );
           outcome = normalizeEvaluationOutcome(raw, expectedMetric);
           if (resourceReservation) {
-            if (outcome.costLog?.estimated_cost_usd > 0) throw new AgentToolkitBlock('paid_execution_forbidden', 'Free execution required.');
+            if (outcome.costLog && outcome.costLog.estimated_cost_usd !== 0) throw new AgentToolkitBlock('paid_execution_forbidden', 'Free execution required.');
             const settled = await resources.settle(resourceReservation, context.principalId, outcome.costLog ? {
               inputTokens: outcome.costLog.prompt_tokens, outputTokens: outcome.costLog.completion_tokens,
               attempts: 1, elapsedMs: instant() - resourceStartedAt } : null);

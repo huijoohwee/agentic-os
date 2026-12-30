@@ -2,7 +2,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { canonicalizeJson } from '../json-contract.mjs';
 import { AgentSwarmBlock } from './agent-swarm-contract.js';
 import { requireLedger, requireLedgerOwner, projectSwarmLedger } from './agent-swarm-ledger.js';
-import { withDeadline } from './running-agent-contract.js';
+import { sumCostLogs, withDeadline } from './running-agent-contract.js';
 
 export const START_SCHEMA = 'agent-swarm-start/v2';
 export const digest = value => createHash('sha256').update(JSON.stringify(canonicalizeJson(value))).digest('hex');
@@ -157,7 +157,7 @@ export function createSwarmInstrumentation({ store, toolkit, resources, profile,
       const value = await withDeadline(() => { dispatched = true; return operation({ resourceBounds: reservation.bounds, runContext: context, signal: controller.signal }); },
         signal, reservation.bounds.elapsedMs, controller);
       const reported = value.costLog ?? (value.output?.usage ? { model: agent.agentId, prompt_tokens: value.output.usage.promptTokens,
-        completion_tokens: value.output.usage.completionTokens, cache_hits: 0, estimated_cost_usd: 0 } : null);
+        completion_tokens: value.output.usage.completionTokens, cache_hits: 0, estimated_cost_usd: value.output.costUsd ?? null } : null);
       if (reported?.estimated_cost_usd > 0) blocked('paid_execution_forbidden');
       const settled = await resources.settle(reservation, principalId, reported ? { inputTokens: reported.prompt_tokens,
         outputTokens: reported.completion_tokens, attempts: 1, elapsedMs: now() - startedAt } : null);
@@ -179,8 +179,7 @@ export function createSwarmInstrumentation({ store, toolkit, resources, profile,
     const observed = await toolkit.status(runId, access(principalId));
     if (observed.status !== 'running') return;
     const logs = record.costLogs ?? [], completeUsage = logs.length === record.attemptedCalls && logs.every(Boolean);
-    const costLog = completeUsage ? { model: 'durable-run', cache_hits: 0, estimated_cost_usd: 0,
-      prompt_tokens: logs.reduce((n, l) => n + l.prompt_tokens, 0), completion_tokens: logs.reduce((n, l) => n + l.completion_tokens, 0) } : undefined;
+    const costLog = completeUsage ? { ...sumCostLogs(logs), model: 'durable-run' } : undefined;
     await toolkit.finishSpan({ runId, spanId: 'root', status }, access(principalId));
     await toolkit.complete({ runId, operationId: 'durable-terminal', status, ...(costLog ? { costLog } : {}),
       ...(status === 'completed' ? {} : { reasonCode: status === 'canceled' ? 'operator_cancelled' : 'workflow_failed' }) }, access(principalId));

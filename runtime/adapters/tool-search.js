@@ -1,3 +1,4 @@
+import { emptyCostLog, readCostLog } from "../agents/running-agent-contract.js";
 import { normalizeJson, serializedJsonLength } from "../json-contract.mjs";
 
 const DEFAULT_MAX_SESSIONS = 32;
@@ -178,33 +179,10 @@ function buildDeferredSurfaces(namespaces, tools) {
 }
 
 function normalizeCostLog(value) {
-  if (!value || typeof value !== "object" || Array.isArray(value)) {
-    throw new ToolSearchBlock("cost_log_missing", "Search resolution must include a cost log.");
-  }
-  const model = assertIdentifier(value.model, "costLog.model");
-  const result = { model };
-  for (const field of ["prompt_tokens", "completion_tokens", "cache_hits"]) {
-    if (!Number.isInteger(value[field]) || value[field] < 0) {
-      throw new ToolSearchBlock("cost_log_invalid", `costLog.${field} must be a non-negative integer.`);
-    }
-    result[field] = value[field];
-  }
-  if (!Number.isFinite(value.estimated_cost_usd) || value.estimated_cost_usd < 0) {
-    throw new ToolSearchBlock("cost_log_invalid", "costLog.estimated_cost_usd must be non-negative.");
-  }
-  result.estimated_cost_usd = value.estimated_cost_usd;
-  return Object.freeze(result);
+  return readCostLog(value, (kind, message) => new ToolSearchBlock(`cost_log_${kind}`, message));
 }
 
-function zeroCostLog() {
-  return Object.freeze({ model: "not-run", prompt_tokens: 0, completion_tokens: 0, cache_hits: 0, estimated_cost_usd: 0 });
-}
-
-function unreportedCostLog() {
-  return Object.freeze({ model: "unreported", prompt_tokens: null, completion_tokens: null, cache_hits: null, estimated_cost_usd: null });
-}
-
-function blockedResult(sessionId, stage, reasonCode, message, costLog = zeroCostLog()) {
+function blockedResult(sessionId, stage, reasonCode, message, costLog = Object.freeze(emptyCostLog("not-run"))) {
   return Object.freeze({ sessionId, status: "blocked", stage, reasonCode, message, costLog });
 }
 
@@ -356,7 +334,7 @@ export function createToolSearchRuntime({
         initialPrefixMutation: false,
         providerContextReduction: "unverified",
       }),
-      costLog: zeroCostLog(),
+      costLog: Object.freeze(emptyCostLog("not-run")),
     });
   }
 
@@ -428,7 +406,7 @@ export function createToolSearchRuntime({
       });
     } catch (error) {
       blockedSearches += 1;
-      const costLog = reportedCostLog || (adapterAttempted ? unreportedCostLog() : zeroCostLog());
+      const costLog = reportedCostLog || (adapterAttempted ? Object.freeze(emptyCostLog("unreported")) : Object.freeze(emptyCostLog("not-run")));
       if (error instanceof ToolSearchBlock) {
         return blockedResult(safeSessionId, "search", error.reasonCode, error.message, costLog);
       }
@@ -491,7 +469,7 @@ export function createToolSearchRuntime({
       });
     } catch (error) {
       blockedSearches += 1;
-      const failureCostLog = reportedCostLog || (providerOutputSupplied ? unreportedCostLog() : zeroCostLog());
+      const failureCostLog = reportedCostLog || (providerOutputSupplied ? Object.freeze(emptyCostLog("unreported")) : Object.freeze(emptyCostLog("not-run")));
       if (error instanceof ToolSearchBlock) {
         return blockedResult(safeSessionId, "search", error.reasonCode, error.message, failureCostLog);
       }

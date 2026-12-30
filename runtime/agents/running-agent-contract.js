@@ -154,50 +154,51 @@ function nextContinuation(response, current, maxHistoryItems, maxStateChars) {
   return current;
 }
 
-export function normalizeCostLog(value) {
-  if (value === undefined) return null;
-  if (!value || typeof value !== "object" || Array.isArray(value)) {
-    throw new RunningAgentBlock("cost_log_invalid", "costLog must be an object when reported.");
-  }
+const COST_COUNTS = ["prompt_tokens", "completion_tokens", "cache_hits"];
+
+/** The one reader for a reported cost record. `block(kind, message)` keeps the caller's typed error and `extra`
+ * names further counts it requires. Only `allowUnknown` callers accept a null cost: unknown, never zero. */
+export function readCostLog(value, block, { extra = [], allowUnknown = false } = {}) {
+  if (!value || typeof value !== "object" || Array.isArray(value)) throw block("missing", "costLog must be an object when reported.");
   const result = { model: assertIdentifier(value.model, "costLog.model") };
-  for (const field of ["prompt_tokens", "completion_tokens", "cache_hits"]) {
-    if (!Number.isInteger(value[field]) || value[field] < 0) {
-      throw new RunningAgentBlock("cost_log_invalid", `costLog.${field} must be a non-negative integer.`);
-    }
+  for (const field of [...COST_COUNTS, ...extra]) {
+    if (!Number.isInteger(value[field]) || value[field] < 0) throw block("invalid", `costLog.${field} must be a non-negative integer.`);
     result[field] = value[field];
   }
-  if (!Number.isFinite(value.estimated_cost_usd) || value.estimated_cost_usd < 0) {
-    throw new RunningAgentBlock("cost_log_invalid", "costLog.estimated_cost_usd must be non-negative.");
-  }
-  result.estimated_cost_usd = value.estimated_cost_usd;
+  const cost = value.estimated_cost_usd;
+  if (!(allowUnknown && cost === null) && (!Number.isFinite(cost) || cost < 0)) throw block("invalid", "costLog.estimated_cost_usd must be non-negative.");
+  result.estimated_cost_usd = cost;
   return Object.freeze(result);
+}
+
+export function sumCostLogs(logs, extra = []) {
+  const models = [...new Set(logs.map((log) => log.model))];
+  const sum = (field) => logs.reduce((total, log) => total + log[field], 0);
+  return {
+    model: models.length === 1 ? models[0] : "multiple",
+    ...Object.fromEntries([...COST_COUNTS, ...extra].map((field) => [field, sum(field)])),
+    estimated_cost_usd: logs.some((log) => log.estimated_cost_usd === null) ? null : sum("estimated_cost_usd"),
+  };
+}
+
+export function emptyCostLog(status, extra = []) {
+  const value = status === "not-run" ? 0 : null;
+  return { model: status, ...Object.fromEntries([...COST_COUNTS, ...extra, "estimated_cost_usd"].map((field) => [field, value])) };
+}
+
+export function normalizeCostLog(value) {
+  if (value == null) return null;
+  return readCostLog(value, (_, message) => new RunningAgentBlock("cost_log_invalid", message), { allowUnknown: true });
 }
 
 export function aggregateCosts(logs, attemptedSteps) {
   const reported = logs.filter(Boolean);
-  if (attemptedSteps === 0) {
-    return Object.freeze({
-      status: "not-run",
-      model: "not-run",
-      prompt_tokens: 0,
-      completion_tokens: 0,
-      cache_hits: 0,
-      estimated_cost_usd: 0,
-      reportedSteps: 0,
-      unreportedSteps: 0,
-    });
-  }
   const unreportedSteps = attemptedSteps - reported.length;
-  const models = [...new Set(reported.map((log) => log.model))];
+  const total = reported.length ? sumCostLogs(reported) : emptyCostLog(attemptedSteps === 0 ? "not-run" : "unreported");
+  const complete = unreportedSteps === 0 && total.estimated_cost_usd !== null;
   return Object.freeze({
-    status: reported.length === 0 ? "unreported" : unreportedSteps === 0 ? "reported" : "partial",
-    model: reported.length === 0 ? "unreported" : models.length === 1 ? models[0] : "multiple",
-    prompt_tokens: reported.length === 0 ? null : reported.reduce((sum, log) => sum + log.prompt_tokens, 0),
-    completion_tokens: reported.length === 0 ? null : reported.reduce((sum, log) => sum + log.completion_tokens, 0),
-    cache_hits: reported.length === 0 ? null : reported.reduce((sum, log) => sum + log.cache_hits, 0),
-    estimated_cost_usd: reported.length === 0
-      ? null
-      : reported.reduce((sum, log) => sum + log.estimated_cost_usd, 0),
+    status: reported.length === 0 ? total.model : complete ? "reported" : "partial",
+    ...total,
     reportedSteps: reported.length,
     unreportedSteps,
   });
