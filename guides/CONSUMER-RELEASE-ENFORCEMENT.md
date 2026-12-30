@@ -50,6 +50,11 @@ The workflow prepares each candidate before minting an installation token limite
 repository. The publisher matches the consumer's protected check names to its release profile and
 reuses one exact candidate. It retains branches when it closes an untouched superseded candidate.
 
+Commerce embeds a browser view that Graph builds. When an update changes a Design System file in that view,
+the workflow rebuilds the view from protected Graph `main` and adds it to the same pull request. Graph must use
+the selected Design System version first. Until then Commerce waits if a stylesheet differs, because its checks
+reject the mismatch; otherwise it updates without the rebuild and the view catches up in a later round.
+
 Configure the private publisher with `AOS_FLEET_PIN_APP_CLIENT_ID` and `AOS_FLEET_PIN_APP_PRIVATE_KEY` on Agentic OS.
 Use selected installation repositories, list the same repositories in `AOS_FLEET_PIN_REPOSITORIES`,
 and grant Contents, Pull requests, and Workflows write access.
