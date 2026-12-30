@@ -7,7 +7,7 @@ import { pathToFileURL } from 'node:url';
 import { isAtOrBefore, planOwnerProjections, planProjectionImports, promoteConsumerPin, protectedRevision, reconcileProjectionReceipts, reconcileWorkspacePins } from './promote-consumer-pin.mjs';
 import { changedOwnerInputs, enrolledPackageDrift, locksRevision, ownerPackageRevision, planEnrolledPackages } from './consumer-pin-inputs.mjs';
 import { applySheetsProjection, makeSheetsProjection, sheetsBaseViews, waitForBase } from './prepare-sheets-pin-projection.mjs';
-import { reconcileBaseBrowserArtifact, reconcileCommerceGeo, reconcileCommerceGraphView, waitForGraph } from './reconcile-consumer-artifact.mjs';
+import { reconcileBaseBrowserArtifact, reconcileCommerceBaseView, reconcileCommerceGeo, reconcileCommerceGraphView, waitForBaseView, waitForGraph } from './reconcile-consumer-artifact.mjs';
 
 const owner = 'huijoohwee/agentic-os';
 const fleet = new URL('../catalog/fleet-ownership.json', import.meta.url);
@@ -437,6 +437,8 @@ export function prepareConsumer(root, name, revision, projectSheets = false) {
   const views = name === 'agentic-sheets' ? sheetsBaseViews(root, plan, ownerCatalog, { readOwnerBlob, mainRevision, ownerAncestry, projectSheets }) : { ready: true }; if (!views.ready) return waitForBase();
   if (name === 'agentic-commerce-os') {
     if (packages.includes('agentic-design-system')) reconcileCommerceDesignSystem(root, plan, ownerCatalog);
+    if (!reconcileCommerceBaseView(root, plan, { baseMain: base => mainRevision(root, base),
+      readBase: (commit, path) => readOwnerBlob('agentic-base', commit, path) }).ready) return waitForBaseView();
     if (!reconcileCommerceGraphView(root, plan, ownerCatalog.pins['agentic-design-system'], { graphMain: graph => mainRevision(root, graph),
       readGraph: (graph, commit, path) => Buffer.from(api(root, `repos/${graph}/contents/${path}?ref=${commit}`).content, 'base64') }).ready) return waitForGraph();
     if (packages.includes('agentic-geo')) reconcileCommerceGeo(root, plan);

@@ -4,7 +4,8 @@ import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { reconcileCommerceGraphView, waitForGraph } from './reconcile-consumer-artifact.mjs';
+import { gunzipSync, gzipSync } from 'node:zlib';
+import { reconcileCommerceBaseView, reconcileCommerceGraphView, waitForBaseView, waitForGraph } from './reconcile-consumer-artifact.mjs';
 
 const design = 'd'.repeat(40), older = 'e'.repeat(40), graph = 'a'.repeat(40);
 const digest = bytes => createHash('sha256').update(bytes).digest('hex');
@@ -96,5 +97,62 @@ test('a view that does not prove its source never reaches Commerce', t => {
     assert.equal(plan.files.length, 1);
     assert.equal(read('public/local-first/graph-data-view.js'), 'old graph-data-view.js');
     assert.equal(existsSync(temp()), false);
+  }
+});
+
+// Commerce ships the stylesheet `shipped`; its Base view was built with `embedded`, and Base main builds with `current`.
+function commerceBase(t, { shipped, embedded, current = shipped, contract = 'view/v1', tamper }) {
+  const root = mkdtempSync(join(tmpdir(), 'commerce-base-view-')), base = 'b'.repeat(40), calls = [], plan = { files: [] };
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const source = 'packages/views-react/', input = text => [{ path: source + 'src/browser/shared-ui-profile.css', sha256: digest(text) }];
+  const write = (file, bytes) => { mkdirSync(dirname(join(root, file)), { recursive: true }); writeFileSync(join(root, file), bytes); };
+  const read = file => readFileSync(join(root, file));
+  write('public/local-first/shared-ui-profile.css', shipped);
+  write('public/local-first/view.js.gz', gzipSync('old js'));
+  write('public/local-first/view.css', 'old css');
+  write('config/agentic-base-data-view.json', JSON.stringify({ source: { package: 'views', revision: older }, contract: { source: 'view/v1', export: 'mount' },
+    build: { esbuild: '1.0.0' }, inputs: input(embedded), outputs: ['js', 'css'].map(type => ({ path: 'view.' + type, sourcePath: 'browser.' + type })) }));
+  const built = { 'browser.js': 'new js', 'browser.css': 'new css' }, owner = { ...built, 'browser-data-view.manifest.json': JSON.stringify({
+    sourceContract: contract, bundle: { esbuild: '2.0.0' }, inputs: input(current), outputs: Object.entries(built).map(([path, text]) => ({ path, sha256: digest(text) })) }) };
+  const reconcile = () => reconcileCommerceBaseView(root, plan, { baseMain: name => { calls.push(name); return base; }, readBase: (revision, path) => {
+    calls.push(path.split('/').at(-1));
+    assert.equal(revision, base, 'every file comes from the selected revision');
+    return Buffer.from(calls.at(-1) === tamper ? 'changed later' : owner[path.replace(source + 'dist/', '')]);
+  } });
+  return { plan, calls, reconcile, read, base, owner };
+}
+
+test('Commerce keeps its Base view while the shared stylesheet still matches', t => {
+  const { plan, calls, reconcile } = commerceBase(t, { shipped: 'same', embedded: 'same' });
+  assert.deepEqual(reconcile(), { ready: true });
+  assert.deepEqual([plan.files, calls], [[], []], 'no revision lookup or download');
+});
+
+test('a new shared stylesheet brings in the view that Base built with it', t => {
+  const { plan, calls, reconcile, read, base, owner } = commerceBase(t, { shipped: 'new', embedded: 'old' });
+  assert.deepEqual(reconcile(), { ready: true });
+  assert.deepEqual(plan.files, ['public/local-first/view.js.gz', 'public/local-first/view.css', 'config/agentic-base-data-view.json']);
+  assert.equal(gunzipSync(read('public/local-first/view.js.gz')).toString(), 'new js');
+  assert.equal(read('public/local-first/view.js.gz')[9], 255, 'every platform packs the same bytes');
+  assert.equal(read('public/local-first/view.css').toString(), 'new css');
+  const pin = JSON.parse(read('config/agentic-base-data-view.json'));
+  assert.deepEqual(pin.source, { package: 'views', revision: base, buildManifestSha256: digest(owner['browser-data-view.manifest.json']) });
+  assert.deepEqual([pin.contract.export, pin.build.esbuild, pin.inputs[0].sha256], ['mount', '2.0.0', digest('new')]);
+  assert.deepEqual(pin.outputs[1], { path: 'view.css', sourcePath: 'browser.css', bytes: 7, sha256: digest('new css') });
+  calls.length = 0;
+  assert.deepEqual(reconcile(), { ready: true });
+  assert.deepEqual(calls, [], 'a second pass has nothing to fetch');
+});
+
+test('Commerce waits for Base, and refuses a view that Base did not prove', t => {
+  t.mock.method(console, 'log', () => {});
+  const waiting = commerceBase(t, { shipped: 'new', embedded: 'old', current: 'old' });
+  assert.deepEqual(waiting.reconcile(), { ready: false });
+  assert.deepEqual([waiting.plan.files, waiting.calls], [[], ['huijoohwee/agentic-base', 'browser-data-view.manifest.json']]);
+  assert.deepEqual(waitForBaseView(), { changed: false, status: 'waiting-for-agentic-base' });
+  for (const [options, reason] of [[{ contract: 'view/v2' }, /another contract/u], [{ tamper: 'browser.css' }, /differs from its manifest: browser\.css/u]]) {
+    const { plan, reconcile, read } = commerceBase(t, { shipped: 'new', embedded: 'old', ...options });
+    assert.throws(reconcile, reason);
+    assert.deepEqual([plan.files, read('public/local-first/view.css').toString()], [[], 'old css'], 'nothing is half written');
   }
 });
