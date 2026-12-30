@@ -12,6 +12,43 @@ export function ownerPackageRevision(manifest) {
   return sha.test(revision) ? revision : null;
 }
 
+// Packages this workflow also moves when a consumer pins GitHub's archive of a revision instead of the revision itself.
+// Add one only after that consumer's own checks pass with it: its other archive pins stay where they are.
+export const archivePackages = Object.freeze({ 'agentic-graph': ['agentic-design-system'] });
+const archivePrefix = name => `https://codeload.github.com/huijoohwee/${name}/tar.gz/`;
+function enrolledPackages(manifest, catalog, archives = []) {
+  return ['dependencies', 'devDependencies'].flatMap(section => Object.entries(manifest[section] ?? {})
+    .filter(([name, spec]) => name !== 'agentic-os' && Object.hasOwn(catalog.pins, name) && typeof spec === 'string')
+    .map(([name, spec]) => ({ name, section, spec, archive: archives.includes(name) && spec.startsWith(archivePrefix(name)) }))
+    .filter(({ spec, archive }) => archive || spec.startsWith('github:'))
+    .map(row => ({ ...row, prefix: row.archive ? archivePrefix(row.name) : `github:huijoohwee/${row.name}#` })));
+}
+export function enrolledPackageDrift(manifest, catalog, archives) {
+  return enrolledPackages(manifest, catalog, archives).some(({ name, spec, prefix }) => spec !== prefix + catalog.pins[name]);
+}
+
+// npm locks an archive under its own URL with a checksum, and a Git dependency under the commit it cloned.
+export const locksRevision = (entry, { archive, prefix }, revision) => archive
+  ? entry?.resolved === prefix + revision && /^sha512-[A-Za-z0-9+/]{86}==$/u.test(entry.integrity ?? '')
+  : Boolean(entry?.resolved?.endsWith('#' + revision));
+
+// Advance exact packages enrolled in the same owner catalog as the OS pin.
+export function planEnrolledPackages(manifest, lock, catalog, isAncestor, archives) {
+  const changes = [];
+  for (const row of enrolledPackages(manifest, catalog, archives)) {
+    const { name, section, spec, prefix, archive } = row, target = catalog.pins[name];
+    const prior = spec.startsWith(prefix) ? spec.slice(prefix.length) : '';
+    if (!sha.test(prior) || !sha.test(target ?? '') || lock.packages?.['']?.[section]?.[name] !== spec
+      || !locksRevision(lock.packages?.[`node_modules/${name}`], row, prior))
+      throw new Error(`Invalid enrolled package pin: ${name}`);
+    // Its own maintainers can move an archive pin before the catalog lists that revision. Leave it for a later round.
+    if (prior === target || (archive && isAncestor(name, target, prior))) continue;
+    if (!isAncestor(name, prior, target)) throw new Error(`Package pin is not an owner advance: ${name}`);
+    changes.push({ ...row, next: prefix + target, prior, target });
+  }
+  return changes;
+}
+
 function git(root, args) {
   return execFileSync('git', args, { cwd: root, encoding: 'utf8', timeout: 120_000,
     maxBuffer: 8_000_000, stdio: ['ignore', 'pipe', 'pipe'] }).trimEnd();
