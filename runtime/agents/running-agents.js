@@ -16,9 +16,8 @@ import {
   withDeadline,
 } from "./running-agent-contract.js";
 
-const DEFAULT_PAUSED_TURN_TTL_MS = 86_400_000;
-const DEFAULT_PAUSED_TURN_CLAIM_TTL_MS = 60_000;
-const DEFAULT_MAX_PAUSED_TURN_CHARS = 450_000;
+const LIMIT_DEFAULTS = Object.freeze({ ...RUNNING_AGENT_DEFAULTS, pausedTurnTtlMs: 86_400_000, maxPausedTurnChars: 450_000 });
+const PAUSED_TURN_SETTLEMENT_MS = 10_000;
 const PAUSED_TURN_SCHEMA = "running-agent-paused-turn/v1";
 
 function assertOwner(value, methods, field) {
@@ -39,40 +38,35 @@ function exactKeys(value, keys) {
     && Object.keys(value).sort().join("\0") === [...keys].sort().join("\0");
 }
 
+/** Keeps a typed block and gives any other failure one reason code. */
+function asBlock(error, reasonCode, label) {
+  return error instanceof RunningAgentBlock ? error
+    : new RunningAgentBlock(reasonCode, `${label}: ${error instanceof Error ? error.message : String(error)}`);
+}
+
 export function createRunningAgentRuntime({
   advanceAgent,
   createResumeToken = defaultResumeToken,
   createClaimId = defaultResumeToken,
   pausedTurnStore,
   now = Date.now,
-  pausedTurnTtlMs = DEFAULT_PAUSED_TURN_TTL_MS,
-  pausedTurnClaimTtlMs = DEFAULT_PAUSED_TURN_CLAIM_TTL_MS,
-  maxPausedTurnChars = DEFAULT_MAX_PAUSED_TURN_CHARS,
-  maxSteps = RUNNING_AGENT_DEFAULTS.maxSteps,
-  maxHistoryItems = RUNNING_AGENT_DEFAULTS.maxHistoryItems,
-  maxInputChars = RUNNING_AGENT_DEFAULTS.maxInputChars,
-  maxStateChars = RUNNING_AGENT_DEFAULTS.maxStateChars,
-  maxOutputChars = RUNNING_AGENT_DEFAULTS.maxOutputChars,
-  maxEventChars = RUNNING_AGENT_DEFAULTS.maxEventChars,
-  maxEvents = RUNNING_AGENT_DEFAULTS.maxEvents,
-  maxConversations = RUNNING_AGENT_DEFAULTS.maxConversations,
-  timeoutMs = RUNNING_AGENT_DEFAULTS.timeoutMs,
+  ...configured
 } = {}) {
-  const limits = {
-    maxSteps,
-    maxHistoryItems,
-    maxInputChars,
-    maxStateChars,
-    maxOutputChars,
-    maxEventChars,
-    maxEvents,
-    maxConversations,
-    timeoutMs,
-    pausedTurnTtlMs,
-    pausedTurnClaimTtlMs,
-    maxPausedTurnChars,
-  };
-  for (const [field, value] of Object.entries(limits)) assertPositiveInteger(value, field);
+  const limits = {};
+  for (const [field, fallback] of Object.entries(LIMIT_DEFAULTS)) {
+    limits[field] = assertPositiveInteger(configured[field] === undefined ? fallback : configured[field], field);
+  }
+  const {
+    maxSteps, maxHistoryItems, maxInputChars, maxStateChars, maxOutputChars, maxEventChars, maxEvents,
+    maxConversations, timeoutMs, pausedTurnTtlMs, maxPausedTurnChars,
+  } = limits;
+  const requiredClaimMs = maxSteps * timeoutMs + PAUSED_TURN_SETTLEMENT_MS;
+  const { pausedTurnClaimTtlMs = requiredClaimMs } = configured;
+  limits.pausedTurnClaimTtlMs = assertPositiveInteger(pausedTurnClaimTtlMs, "pausedTurnClaimTtlMs");
+  // A claim that lapses while its owner still works lets a second resume repeat the approved action.
+  if (pausedTurnClaimTtlMs < requiredClaimMs) {
+    throw new TypeError(`pausedTurnClaimTtlMs must cover maxSteps * timeoutMs + ${PAUSED_TURN_SETTLEMENT_MS}.`);
+  }
   if (typeof createResumeToken !== "function") throw new TypeError("createResumeToken must be a function.");
   if (typeof createClaimId !== "function") throw new TypeError("createClaimId must be a function.");
   if (typeof now !== "function") throw new TypeError("now must be a function.");
@@ -155,11 +149,8 @@ export function createRunningAgentRuntime({
         step: assertPositiveInteger(context.step, "pausedTurn.context.step"),
         attemptedSteps: assertPositiveInteger(context.attemptedSteps, "pausedTurn.context.attemptedSteps"),
         emittedEvents: assertNonNegativeInteger(context.emittedEvents, "pausedTurn.context.emittedEvents"),
-        transitions: {
-          model: assertNonNegativeInteger(context.transitions.model, "pausedTurn.context.transitions.model"),
-          tool: assertNonNegativeInteger(context.transitions.tool, "pausedTurn.context.transitions.tool"),
-          handoff: assertNonNegativeInteger(context.transitions.handoff, "pausedTurn.context.transitions.handoff"),
-        },
+        transitions: Object.fromEntries(Object.entries(context.transitions).map(([kind, count]) =>
+          [kind, assertNonNegativeInteger(count, `pausedTurn.context.transitions.${kind}`)])),
         agents: new Set(agents),
         costLogs: context.costLogs.map((costLog) => normalizeCostLog(costLog)),
         isResume: true,
@@ -203,10 +194,7 @@ export function createRunningAgentRuntime({
       try {
         safePayload = normalizeBoundedJson(payload, `event.${type}`, maxEventChars);
       } catch (error) {
-        throw new RunningAgentBlock(
-          error instanceof RangeError ? "stream_event_limit" : "stream_event_invalid",
-          `Adapter event payload is invalid: ${error instanceof Error ? error.message : String(error)}`,
-        );
+        throw asBlock(error, error instanceof RangeError ? "stream_event_limit" : "stream_event_invalid", "Adapter event payload is invalid");
       }
       const event = Object.freeze({
         type,
@@ -239,6 +227,18 @@ export function createRunningAgentRuntime({
       handoffs: context.transitions.handoff,
       agents: Object.freeze([...context.agents]),
       events: context.emittedEvents,
+    });
+  }
+
+  /** What the run has used and has left, for the step about to run. A frozen copy: changing it moves no limit. */
+  function allowance(context) {
+    return Object.freeze({
+      stepsUsed: context.step - 1,
+      stepsLeft: maxSteps - context.step,
+      eventsLeft: maxEvents - context.emittedEvents,
+      stepTimeoutMs: timeoutMs,
+      maxOutputChars,
+      cost: aggregateCosts(context.costLogs, context.costLogs.length),
     });
   }
 
@@ -292,6 +292,7 @@ export function createRunningAgentRuntime({
               agent: context.agent,
               input: context.input,
               continuation: context.continuation,
+              allowance: allowance(context),
               ...(context.resume === undefined ? {} : { resume: context.resume }),
               signal: controller.signal,
               emit: emitter.adapter,
@@ -301,19 +302,14 @@ export function createRunningAgentRuntime({
             controller,
           );
         } catch (error) {
-          if (error instanceof RunningAgentBlock) throw error;
-          throw new RunningAgentBlock("adapter_failed", `Agent adapter failed: ${error instanceof Error ? error.message : String(error)}`);
+          throw asBlock(error, "adapter_failed", "Agent adapter failed");
         }
         context.resume = undefined;
         let response;
         try {
           response = normalizeAdapterResponse(rawResponse, context, limits);
         } catch (error) {
-          if (error instanceof RunningAgentBlock) throw error;
-          throw new RunningAgentBlock(
-            "adapter_response_invalid",
-            `Agent adapter returned an invalid response: ${error instanceof Error ? error.message : String(error)}`,
-          );
+          throw asBlock(error, "adapter_response_invalid", "Agent adapter returned an invalid response");
         }
         context.costLogs.push(response.costLog);
         context.continuation = response.continuation;
@@ -336,11 +332,7 @@ export function createRunningAgentRuntime({
           try {
             resumeToken = assertIdentifier(createResumeToken(), "resumeToken");
           } catch (error) {
-            if (error instanceof RunningAgentBlock) throw error;
-            throw new RunningAgentBlock(
-              "resume_token_invalid",
-              `Resume-token generation failed: ${error instanceof Error ? error.message : String(error)}`,
-            );
+            throw asBlock(error, "resume_token_invalid", "Resume-token generation failed");
           }
           const paused = {
             runId: context.runId,
@@ -386,7 +378,8 @@ export function createRunningAgentRuntime({
     } catch (error) {
       if (durableClaim && !durableClaimSettled) {
         try {
-          await pausedTurnStore.release(context.conversationId, durableClaim.claimId);
+          // Once the resumed step has returned, its approval is used: retire the pause instead of offering a retry.
+          await pausedTurnStore[context.resume ? "release" : "commit"](context.conversationId, durableClaim.claimId);
         } catch {
           // Preserve the original bounded failure; the claim expires independently.
         }
@@ -439,54 +432,49 @@ export function createRunningAgentRuntime({
       resume: undefined,
       acceptingEvents: false,
     };
-    if (!adapterConfigured) {
+    const refuse = (stage, reasonCode, message) => {
       blockedTurns += 1;
-      return blockedResult(emptyContext, "configure", "runtime_unconfigured", "An agent-step adapter is required.");
+      return blockedResult(emptyContext, stage, reasonCode, message);
+    };
+    if (!adapterConfigured) {
+      return refuse("configure", "runtime_unconfigured", "An agent-step adapter is required.");
+    }
+    // Every check below must run after the last await, or two first turns could both pass them.
+    if (pausedTurnStore && !conversations.has(safe.conversationId)) {
+      try {
+        if (await pausedTurnStore.get(safe.conversationId)) {
+          return refuse("resume", "conversation_paused", "Resume or clear the paused turn before starting another.");
+        }
+      } catch {
+        return refuse("resume", "paused_state_unavailable", "Paused-turn state could not be checked.");
+      }
     }
     if (activeRunIds.has(safe.runId)) {
-      blockedTurns += 1;
-      return blockedResult(emptyContext, "serialize", "run_active", "A run with this id is already active.");
+      return refuse("serialize", "run_active", "A run with this id is already active.");
     }
     if (recentRunIds.has(safe.runId)) {
-      blockedTurns += 1;
-      return blockedResult(emptyContext, "identity", "run_reused", "A recent run already used this id.");
+      return refuse("identity", "run_reused", "A recent run already used this id.");
     }
 
     let record = conversations.get(safe.conversationId);
     if (record?.status === "active") {
-      blockedTurns += 1;
-      return blockedResult(emptyContext, "serialize", "conversation_active", "This conversation already has an active turn.");
+      return refuse("serialize", "conversation_active", "This conversation already has an active turn.");
     }
     if (record?.status === "paused") {
-      blockedTurns += 1;
-      return blockedResult(emptyContext, "resume", "conversation_paused", "Resume or clear the paused turn before starting another.");
+      return refuse("resume", "conversation_paused", "Resume or clear the paused turn before starting another.");
     }
     if (record?.status === "blocked") {
-      blockedTurns += 1;
-      return blockedResult(emptyContext, "recover", "conversation_blocked", "Clear the blocked conversation before starting another turn.");
-    }
-    if (!record && pausedTurnStore) {
-      try {
-        if (await pausedTurnStore.get(safe.conversationId)) {
-          blockedTurns += 1;
-          return blockedResult(emptyContext, "resume", "conversation_paused", "Resume or clear the paused turn before starting another.");
-        }
-      } catch {
-        blockedTurns += 1;
-        return blockedResult(emptyContext, "resume", "paused_state_unavailable", "Paused-turn state could not be checked.");
-      }
+      return refuse("recover", "conversation_blocked", "Clear the blocked conversation before starting another turn.");
     }
     if (record && !continuationMatches(record.continuation, safe.continuation)) {
-      blockedTurns += 1;
-      return blockedResult(emptyContext, "continuation", "continuation_mismatch", "Continuation strategy or state changed for this conversation.");
+      return refuse("continuation", "continuation_mismatch", "Continuation strategy or state changed for this conversation.");
     }
     if (!record) {
       try {
         reserveConversationSlot();
       } catch (error) {
         if (!(error instanceof RunningAgentBlock)) throw error;
-        blockedTurns += 1;
-        return blockedResult(emptyContext, "capacity", error.reasonCode, error.message);
+        return refuse("capacity", error.reasonCode, error.message);
       }
       record = { status: "idle", turn: 0, continuation: safe.continuation, paused: null };
       conversations.set(safe.conversationId, record);

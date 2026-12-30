@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
+import { createAgentRuntimeComposition } from "../runtime/agents/agent-runtime-composition.js";
 import { createRunningAgentRuntime } from "../runtime/agents/running-agents.js";
 
 const COST = Object.freeze({
@@ -328,4 +329,178 @@ test("fails closed on step, stream-event, timeout, and configuration bounds", as
   });
   assert.equal(unconfigured.reasonCode, "runtime_unconfigured");
   assert.equal(unconfigured.costLog.status, "not-run");
+});
+
+const RESUME = Object.freeze({
+  runId: "durable-run",
+  conversationId: PREVIOUS_RESPONSE_REQUEST.conversationId,
+  resumeToken: "resume-token",
+  resolution: { approved: true },
+});
+
+/** One shared paused-turn store that honours claim expiry against the supplied clock. */
+function claimStore(clock) {
+  let record = null;
+  let claim = null;
+  const owns = (claimId) => claim?.claimId === claimId;
+  const settle = (value) => (_, claimId, next) => {
+    if (!owns(claimId)) return false;
+    record = value(next);
+    claim = null;
+    return true;
+  };
+  return {
+    get: async () => record,
+    put: async (value) => { record = value; return true; },
+    claim: async (_, claimId, expiresAt) => {
+      if (!record || claim?.expiresAt > clock.now) return null;
+      claim = { claimId, expiresAt };
+      return record;
+    },
+    commit: async (...args) => settle(() => null)(...args),
+    replace: async (...args) => settle((next) => next)(...args),
+    release: async (...args) => settle(() => record)(...args),
+    delete: async () => { record = null; claim = null; return true; },
+  };
+}
+
+function approvedAction({ clock, store, claimId, onStep, ...options }) {
+  return createRunningAgentRuntime({
+    pausedTurnStore: store,
+    now: () => clock.now,
+    createResumeToken: () => RESUME.resumeToken,
+    createClaimId: () => claimId,
+    advanceAgent: async (request) => {
+      if (request.step === 1) {
+        return { status: "paused", interruptions: [{ id: "gate", kind: "approval", message: "Approve?" }],
+          resumeState: {}, responseId: "paused", costLog: COST };
+      }
+      return { costLog: COST, ...await onStep(request) };
+    },
+    ...options,
+  });
+}
+
+test("a resumed turn keeps its claim for every step it may still take", async () => {
+  const clock = { now: 1_000_000 };
+  const store = claimStore(clock);
+  const actions = [];
+  let rival;
+  const owner = approvedAction({ clock, store, claimId: "owner", onStep: async ({ step, resume }) => {
+    if (resume) actions.push("owner");
+    clock.now += 59_000;
+    if (step === 11) rival = await competitor.resume(RESUME).catch((error) => error);
+    return step < 12
+      ? { status: "continue", transition: "tool", nextInput: {}, responseId: `step-${step}` }
+      : { status: "completed", output: "sent once", responseId: "done" };
+  } });
+  const competitor = approvedAction({ clock, store, claimId: "rival", onStep: async () => {
+    actions.push("rival");
+    return { status: "completed", output: "sent twice", responseId: "rival" };
+  } });
+
+  await owner.run({ ...PREVIOUS_RESPONSE_REQUEST, runId: RESUME.runId });
+  const completed = await owner.resume(RESUME);
+  assert.match(rival?.message ?? "", /no resumable paused turn/);
+  assert.deepEqual(actions, ["owner"]);
+  assert.equal(completed.output, "sent once");
+  assert.equal(await store.get(), null);
+});
+
+test("refuses a resume claim shorter than the work it protects", () => {
+  const bounds = { maxSteps: 3, timeoutMs: 1_000 };
+  assert.equal(createRunningAgentRuntime(bounds).stats().pausedTurnClaimTtlMs, 13_000);
+  assert.equal(createRunningAgentRuntime({ ...bounds, pausedTurnClaimTtlMs: 13_000 }).stats().pausedTurnClaimTtlMs, 13_000);
+  assert.throws(() => createRunningAgentRuntime({ ...bounds, pausedTurnClaimTtlMs: 12_999 }), /pausedTurnClaimTtlMs must cover/);
+});
+
+test("a later failure never hands a used approval back, while an unused one stays retryable", async () => {
+  const clock = { now: 1_000_000 };
+  for (const [failingStep, expectedActions, expectedRetry] of [[3, 1, /no resumable paused turn/], [2, 2, undefined]]) {
+    const store = claimStore(clock);
+    let actions = 0;
+    let failed = false;
+    const runtime = approvedAction({ clock, store, claimId: `claim-${failingStep}`, onStep: async ({ step, resume }) => {
+      if (resume) actions += 1;
+      if (step === failingStep && !failed) { failed = true; throw new Error("offline"); }
+      return step < 3
+        ? { status: "continue", transition: "tool", nextInput: {}, responseId: `step-${step}` }
+        : { status: "completed", output: "done", responseId: "done" };
+    } });
+    await runtime.run({ ...PREVIOUS_RESPONSE_REQUEST, runId: RESUME.runId });
+    assert.equal((await runtime.resume(RESUME)).reasonCode, "adapter_failed");
+    const retry = await runtime.resume(RESUME).catch((error) => error);
+    if (expectedRetry) assert.match(retry.message, expectedRetry);
+    else assert.equal(retry.status, "completed");
+    assert.equal(actions, expectedActions);
+  }
+});
+
+test("two first turns that arrive together never share a stored conversation", async () => {
+  const clock = { now: 1_000_000 };
+  let steps = 0;
+  const runtime = createRunningAgentRuntime({
+    pausedTurnStore: claimStore(clock),
+    now: () => clock.now,
+    advanceAgent: async () => { steps += 1; return { status: "completed", output: "ok", responseId: "only" }; },
+  });
+  const results = await Promise.all(["left", "right"].map((runId) => runtime.run({ ...PREVIOUS_RESPONSE_REQUEST, runId })));
+  assert.deepEqual(results.map((result) => result.reasonCode ?? result.status), ["completed", "conversation_active"]);
+  assert.equal(steps, 1);
+});
+
+test("each step sees what the run has used and has left, and cannot change it", async () => {
+  const seen = [];
+  const runtime = createRunningAgentRuntime({
+    maxSteps: 3,
+    maxEvents: 20,
+    timeoutMs: 1_000,
+    maxOutputChars: 500,
+    createResumeToken: () => RESUME.resumeToken,
+    advanceAgent: async ({ step, allowance }) => {
+      seen.push(allowance);
+      assert.throws(() => { allowance.stepsLeft = 99; }, TypeError);
+      assert.throws(() => { allowance.cost.prompt_tokens = 0; }, TypeError);
+      if (step === 1) return { status: "continue", transition: "model", nextInput: {}, responseId: "one", costLog: COST };
+      return { status: "paused", interruptions: [{ id: `gate-${step}`, kind: "approval", message: "Approve?" }],
+        resumeState: {}, responseId: `step-${step}` };
+    },
+  });
+  const identity = { runId: RESUME.runId, conversationId: RESUME.conversationId };
+  await runtime.run({ ...PREVIOUS_RESPONSE_REQUEST, ...identity });
+  await runtime.resume(RESUME);
+  const spent = await runtime.resume(RESUME);
+
+  assert.equal(spent.reasonCode, "step_limit");
+  assert.deepEqual(seen.map(({ stepsUsed, stepsLeft }) => [stepsUsed, stepsLeft]), [[0, 2], [1, 1], [2, 0]]);
+  assert.deepEqual(seen.map(({ cost }) => [cost.status, cost.prompt_tokens]), [["not-run", 0], ["reported", 10], ["partial", 10]]);
+  assert.equal(seen[2].cost.unreportedSteps, 1);
+  assert.ok(seen[2].eventsLeft < seen[0].eventsLeft && seen[0].eventsLeft < 20);
+  assert.equal(seen[0].stepTimeoutMs, 1_000);
+  assert.equal(seen[0].maxOutputChars, 500);
+});
+
+test("a composed agent receives the same allowance, with an unknown cost left unknown", async () => {
+  const seen = [];
+  const composition = createAgentRuntimeComposition({
+    maxSteps: 2,
+    agentDefinitions: {
+      prepare: async (agent) => ({ status: "ready", evidence: {}, agent: { id: agent.agentId, model: {},
+        behavior: { tools: [], mcpServers: [], handoffs: [], guardrails: [], output: { mode: "text" } } } }),
+      validateOutput: async ({ output }) => ({ status: "valid", output }),
+      stats: () => ({}),
+    },
+    modelProviders: { resolve: () => ({ status: "ready" }), stats: () => ({}) },
+    executeAgentStep: async ({ step, allowance }) => {
+      seen.push(allowance);
+      return step === 1
+        ? { status: "continue", transition: "model", nextInput: "again", responseId: "one", costLog: { ...COST, estimated_cost_usd: null } }
+        : { status: "completed", output: "done", responseId: "two", costLog: COST };
+    },
+  });
+  const result = await composition.runAgent({ runId: "composed", conversationId: "composed",
+    agent: { agentId: "agent", revision: "r1" }, input: "task" });
+  assert.equal(result.status, "completed");
+  assert.deepEqual(seen.map(({ stepsUsed, stepsLeft, cost }) => [stepsUsed, stepsLeft, cost.prompt_tokens, cost.estimated_cost_usd]),
+    [[0, 1, 0, 0], [1, 0, 10, null]]);
 });

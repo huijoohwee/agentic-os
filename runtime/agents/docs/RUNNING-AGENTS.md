@@ -54,13 +54,15 @@ The cited OpenAI guides inform only the capability class. The controller, vocabu
 - exactly one continuation strategy and its matching state;
 - an optional abort signal.
 
-The adapter receives the same identifiers plus the turn and step numbers, current agent, current input, canonical continuation state, abort signal, and a bounded event emitter. It returns one of three outcomes:
+The adapter receives the same identifiers plus the turn and step numbers, current agent, current input, canonical continuation state, a read-only allowance, abort signal, and a bounded event emitter. It returns one of three outcomes:
 
 | Outcome | Required adapter data | Controller behavior |
 |---|---|---|
 | `continue` | `model`, `tool`, or `handoff` transition; next input; continuation update; optional actual cost | Advance one bounded step; a handoff also changes the active agent. |
 | `paused` | Public interruptions, opaque resume state, continuation update, optional actual cost | Store bounded state locally or through the injected durable owner and return a new opaque resume token. |
 | `completed` | Final JSON output, continuation update, optional actual cost | Settle the turn once and expose only final output, continuation, compact evidence, and honest cost. |
+
+The `allowance` tells the step what the run has used and has left: `stepsUsed`, `stepsLeft` after this step, `eventsLeft`, `stepTimeoutMs`, `maxOutputChars`, and `cost`, the aggregate record of earlier steps. An unreported cost stays unreported there. It is a frozen copy, so an agent can plan with it but cannot raise a limit.
 
 Malformed status, transition, output, history, response identity, interruption, event, cost, or resume state blocks the conversation. Provider-specific wire objects never become the local contract.
 
@@ -106,11 +108,11 @@ The event iterable closes only after the loop settles. Consumers must await `com
 
 A pause returns only normalized interruption descriptions and an opaque token. With no store adapter, resume state remains isolate-local. With `AGENT_STATE`, the Worker writes a bounded JSON snapshot under the conversation identity before returning paused. `resume` and `resumeStream` require the exact original run id, conversation id, and token plus a bounded resolution. A fresh controller may claim that record, reconstruct turn number, step count, costs, transitions, agent history, input, and continuation, then pass state and resolution once to the next adapter step.
 
-Only one claim may be active. Completion commits it, another pause replaces it, and a bounded adapter failure releases it for retry; expired claims recover the still-live record. Starting another run on a paused conversation blocks even after an isolate restart. `clearConversation` is the explicit abandon boundary, removes local and durable state, and refuses to clear an active turn.
+Only one claim may be active. The claim outlives every step its turn may still take: it lasts at least `maxSteps` times `timeoutMs` plus 10 seconds, and a shorter setting is refused. Completion commits it and another pause replaces it. A failure before the resumed step returns releases it for retry; after that the approval is used, so a later failure retires the pause and the action cannot run again from it. If the owner dies, the claim expires and the still-live record can be resumed. The edge store refuses claims over one hour. Starting another run on a paused conversation blocks even after an isolate restart. `clearConversation` is the explicit abandon boundary, removes local and durable state, and refuses to clear an active turn.
 
 ## Bounds And Evidence
 
-Defaults allow 12 adapter steps, 128 application-history items, 200,000 serialized characters for input, state, or output, 450,000 characters per paused-turn snapshot, 32,000 characters per event, 1,024 events, 256 local conversations, 60 seconds per adapter stage, a 24-hour pause lifetime, and a 60-second resume claim. Recent run identities are retained in a bounded replay fence. Idle local conversations may be evicted at capacity; active, paused, and blocked records are not silently discarded.
+Defaults allow 12 adapter steps, 128 application-history items, 200,000 serialized characters for input, state, or output, 450,000 characters per paused-turn snapshot, 32,000 characters per event, 1,024 events, 256 local conversations, 60 seconds per adapter stage, a 24-hour pause lifetime, and a resume claim of 12 minutes 10 seconds. Recent run identities are retained in a bounded replay fence. Idle local conversations may be evicted at capacity; active, paused, and blocked records are not silently discarded.
 
 Every result reports steps, model transitions, tool transitions, handoffs, participating agent identities, logical event count, and aggregate cost. Missing adapter cost is `unreported`, mixed evidence is `partial`, complete returned evidence is `reported`, and preflight failure is `not-run`; attempted work never becomes fabricated zero cost.
 
@@ -122,7 +124,7 @@ Readiness exposes bounds, counters, strategy names, loop owner, same-loop stream
 - Given any strategy, when another strategy or stale state is submitted for the same conversation, then the runtime blocks before another adapter call.
 - Given streamed model output, when the terminal stage is still pending, then events arrive incrementally while `completed` remains unsettled; the iterable closes only after terminal settlement.
 - Given a pause, when another run starts, then it blocks; when exact resume identity and resolution arrive, then execution continues at the next step of the same turn without exposing opaque state.
-- Given a pause stored by one runtime instance, when a fresh instance presents the exact identity and token, then one atomic claimant resumes and terminal completion removes the durable record.
+- Given a pause stored by one runtime instance, when a fresh instance presents the exact identity and token, then one atomic claimant resumes for as long as its steps may run, and completion or a failure after the approved step removes the durable record.
 - Given duplicate run identity, active concurrency, step overflow, event overflow, abort, timeout, malformed adapter output, or missing configuration, when the controller evaluates the turn, then it fails closed with bounded and honest evidence.
 - Given an unconfigured Worker, when readiness is read, then contract, policy, bounds, and counters remain visible while configuration and provider execution remain false or unverified.
 
