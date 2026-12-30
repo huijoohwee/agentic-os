@@ -5,7 +5,7 @@ import { readFileSync, chmodSync, mkdirSync, mkdtempSync, renameSync, rmSync, sy
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { executionEnvironment, readGit, readRegular, safePath, snapshot, snapshotReader } from '../bin/agentic-os-test-inputs.mjs';
+import { directGitPath, executionEnvironment, readGit, readRegular, safePath, snapshot, snapshotReader } from '../bin/agentic-os-test-inputs.mjs';
 import { runtimeDigest } from '../bin/agentic-os-validation.mjs';
 import { ciEvaluatorAllocation } from '../bin/agentic-os-tests.mjs';
 import { ciArguments } from '../bin/agentic-os-test-ci.mjs';
@@ -138,6 +138,20 @@ test('environment transport labels are removed from execution as well as fingerp
     { NODE_OPTIONS: '--trace-warnings' });
   assert.deepEqual(executionEnvironment({ CODEX_TOOL_CALL_ID: 'one', NODE_ENV: 'test' }),
     executionEnvironment({ CODEX_TOOL_CALL_ID: 'two', NODE_ENV: 'test' }));
+});
+test('macOS checks call Git directly without changing any earlier PATH choice', () => {
+  const direct = '/Library/Developer/CommandLineTools/usr/bin', on = (PATH, find = () => `${direct}/git`, platform = 'darwin') =>
+    directGitPath({ PATH }, { platform, find });
+  assert.equal(on('/opt/tools/bin:/usr/bin:/bin'), `/opt/tools/bin:${direct}:/usr/bin:/bin`);
+  assert.equal(on(`${direct}:/usr/bin`), `${direct}:/usr/bin`, 'a nested check does not grow PATH');
+  for (const find of [() => null, () => '', () => 'git', () => '/usr/bin/git']) assert.equal(on('/usr/bin:/bin', find), '/usr/bin:/bin');
+  const unused = () => assert.fail('lookup is not needed');
+  assert.equal(on('/usr/bin:/bin', unused, 'linux'), '/usr/bin:/bin');
+  assert.equal(on('/opt/tools/bin', unused), '/opt/tools/bin');
+  assert.equal(directGitPath({}, { platform: 'darwin', find: unused }), undefined);
+  const once = executionEnvironment();
+  assert.deepEqual(executionEnvironment(once), once);
+  assert.equal(execFileSync('git', ['--version'], { env: once, encoding: 'utf8' }), execFileSync('git', ['--version'], { encoding: 'utf8' }));
 });
 test('CI binds PR merge parents, merge groups and push-before to the actual checkout', () => {
   const base = 'a'.repeat(40), head = 'b'.repeat(40), merge = 'c'.repeat(40);

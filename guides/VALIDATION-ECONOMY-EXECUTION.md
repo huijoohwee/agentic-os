@@ -103,9 +103,10 @@ checks/evaluators; retain exact handoff evidence and bounded stale rechecks. Sou
 neither enforcement nor adoption; integration/delivery authority and proof remain separate.
 GTM: free/FOSS pilot; savings need comparable evidence. Checked revert preserves receipts/work.
 
-Local affected validation accepts `npm run check -- --concurrency=1` (integers 1–4, default 4)
+Local affected validation accepts `npm run check -- --concurrency=1` (integers 1–8)
 through the existing pool when contention warrants fewer workers; cost/receipts report the actual width.
-CI rejects reduced width and retains 4; fast/git accept no options. Existing timeouts, input/cache bindings
+By default the local width is the machine's cores less four, at least 4 and at most 8.
+CI rejects any width except 4; fast/git accept no options. Existing timeouts, input/cache bindings
 and required checks stay intact. An isolated pass suggests contention but proves neither cause nor full green.
 
 ## Planning-bound startup evidence (WORKFLOW-OBS-006)

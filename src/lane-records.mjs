@@ -202,6 +202,11 @@ function parseBytes(bytes, cwd) {
   return { store: parsed, missingRecords };
 }
 function directRefOidFor(ref, cwd) {
+  // One read reports the target and symbolic state together. Only one clean direct row is trusted;
+  // a missing, symbolic, dangling or malformed ref takes the strict path below.
+  const row = git(['for-each-ref', '--format=%(refname)%00%(objectname)%00%(symref)', ref],
+    { cwd, allowFail: true })?.split('\0');
+  if (row?.length === 3 && row[0] === ref && row[2] === '' && /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/u.test(row[1])) return row[1];
   const symbolic = () => git(['symbolic-ref', '--quiet', ref], { cwd, allowFail: true });
   if (symbolic() !== null) throw invalid(`ref must be direct: ${ref}`);
   const oid = git(['rev-parse', '--verify', '--end-of-options', ref], { cwd, allowFail: true });

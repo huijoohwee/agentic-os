@@ -1,5 +1,6 @@
 /** Repository-owned affected validation; explicit all and compatibility fast/git entrypoints. */
 import { readFileSync, readdirSync, realpathSync } from 'node:fs';
+import { availableParallelism } from 'node:os';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { resolve, join } from 'node:path';
 import { observeGit, worktrees } from '../src/git.mjs';
@@ -12,6 +13,10 @@ import { executeCommand, lockReceipts, receiptDirectory, previousCheck, writeChe
 import { ciBudgetsJobIsExact } from './agentic-os-doc-budget.mjs';
 import { outsideReservation } from '../src/worktree.mjs';
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
+const CI_CONCURRENCY = 4, MAX_CONCURRENCY = 8;
+/** CI keeps one fixed width. A larger local machine uses its cores, less four left for other work. */
+export const localConcurrency = (cores = availableParallelism()) =>
+  Math.min(MAX_CONCURRENCY, Math.max(CI_CONCURRENCY, cores - 4));
 const FAST = ['lane-state.test.mjs', 'governance-contract.test.mjs', 'completion.test.mjs', 'authority-evidence.test.mjs'];
 const WORKFLOW_INPUTS = new Set(['.agentic-os.json', 'bin/agentic-os-workflow.mjs',
   'bin/agentic-os-workflow-archive.mjs', 'bin/agentic-os-workflow-observation.mjs']);
@@ -33,7 +38,7 @@ function workflowGuard(root, mode) {
 export function parseArguments(argv) {
   const [mode = 'affected', ...flags] = argv;
   if (!['affected', 'all', 'plan', 'fast', 'git'].includes(mode)) throw new Error('expected affected, all, plan, fast or git');
-  const options = { mode, base: 'origin/main', head: 'HEAD', committed: false, fresh: false, 'ci-run': null, concurrency: 4 };
+  const options = { mode, base: 'origin/main', head: 'HEAD', committed: false, fresh: false, 'ci-run': null, concurrency: null };
   const seen = new Set();
   for (const flag of flags) {
     const match = flag.match(/^--(base|head|ci-run|concurrency)=(.+)$/u), key = match?.[1] ?? flag.slice(2);
@@ -41,7 +46,7 @@ export function parseArguments(argv) {
     if (match && key === 'ci-run') {
       if (!/^[1-9][0-9]{0,15}$/u.test(match[2])) throw new Error('invalid ci-run');
       options['ci-run'] = match[2];
-    } else if (match && key === 'concurrency') { if (!/^[1-4]$/u.test(match[2])) throw new Error('invalid test concurrency'); options.concurrency = Number(match[2]); }
+    } else if (match && key === 'concurrency') { if (!/^[1-8]$/u.test(match[2])) throw new Error('invalid test concurrency'); options.concurrency = Number(match[2]); }
     else if (match) options[key] = match[2];
     else if (['--committed', '--fresh'].includes(flag)) options[key] = true;
     else throw new Error(`unknown test option:${flag}`);
@@ -99,8 +104,8 @@ export function validationChecks(observed, plan) {
 }
 
 /** Fill idle slots without crossing stage barriers; stop new work after any failure. */
-export async function runCheckPool(checks, run, concurrency = 4) {
-  if (!Number.isSafeInteger(concurrency) || concurrency < 1 || concurrency > 4) throw Error('invalid-check-concurrency');
+export async function runCheckPool(checks, run, concurrency = CI_CONCURRENCY) {
+  if (!Number.isSafeInteger(concurrency) || concurrency < 1 || concurrency > MAX_CONCURRENCY) throw Error('invalid-check-concurrency');
   const pending = [...checks].sort((a,b) => (b.estimatedMs ?? 0) - (a.estimatedMs ?? 0) || a.name.localeCompare(b.name));
   let next = 0, stopped = false, failure;
   await Promise.all(Array.from({length: Math.min(concurrency, pending.length)}, async () => {
@@ -146,8 +151,9 @@ export function reuseRefusal({ canReuse, options, ci, coverage, previous, identi
 }
 
 export async function runTests(argv, { root = ROOT, out = console.log, ci = false, ciObservation } = {}) {
-  const options = parseArguments(argv);
-  if ((ci || process.env.CI || process.env.GITHUB_ACTIONS) && options.concurrency !== 4) throw Error('blocked-test-ci-concurrency');
+  const options = parseArguments(argv), inCi = Boolean(ci || process.env.CI || process.env.GITHUB_ACTIONS);
+  options.concurrency ??= inCi ? CI_CONCURRENCY : localConcurrency();
+  if (inCi && options.concurrency !== CI_CONCURRENCY) throw Error('blocked-test-ci-concurrency');
   if (ci && (!options.committed || !options.fresh || options.mode !== 'affected')) throw Error('blocked-test-ci-options');
   root = realpathSync(root);
   const assertWorkflowCurrent = workflowGuard(root, options.mode);

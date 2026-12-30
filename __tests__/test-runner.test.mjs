@@ -5,7 +5,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync,
 import { tmpdir } from 'node:os';
 import { basename, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { parseArguments, runTests, validationChecks, runCheckPool, boundCiCoverage } from '../bin/agentic-os-tests.mjs';
+import { localConcurrency, parseArguments, runTests, validationChecks, runCheckPool, boundCiCoverage } from '../bin/agentic-os-tests.mjs';
 import { LIMITS, snapshot } from '../bin/agentic-os-test-inputs.mjs';
 import { executeCommand, lockReceipts, receiptDirectory, previousCheck, writeReceipt } from '../bin/agentic-os-test-receipt.mjs';
 import { createRepositoryProfile } from '../src/governance.mjs';
@@ -72,13 +72,30 @@ test('shared-contract batches get a bounded window without extending single-suit
   assert.equal(LIMITS.testMs, 540_000);
 });
 test('local concurrency is explicit, bounded and forbidden for fast/git', () => {
-  assert.equal(parseArguments([]).concurrency, 4);
-  for (const n of [1, 2, 3, 4]) assert.equal(parseArguments(['affected', `--concurrency=${n}`]).concurrency, n);
-  for (const value of ['', '0', '5', '1.5', '01', 'NaN'])
+  assert.equal(parseArguments([]).concurrency, null, 'an unset width is chosen when the check runs');
+  for (const n of [1, 2, 3, 4, 5, 6, 7, 8]) assert.equal(parseArguments(['affected', `--concurrency=${n}`]).concurrency, n);
+  for (const value of ['', '0', '9', '10', '1.5', '01', 'NaN'])
     assert.throws(() => parseArguments(['affected', `--concurrency=${value}`]));
   for (const args of [['affected', '--concurrency=1', '--concurrency=2'],
     ['affected', '--concurrency'], ['affected', '--parallel=1'], ['fast', '--concurrency=4'], ['git', '--concurrency=1']])
     assert.throws(() => parseArguments(args));
+});
+test('the local width follows spare cores while CI stays at exactly four', async t => {
+  for (const [cores, width] of [[1, 4], [4, 4], [8, 4], [9, 5], [10, 6], [12, 8], [64, 8]])
+    assert.equal(localConcurrency(cores), width);
+  localEnvironment(t);
+  const f = fixture(t), planned = async () => {
+    const messages = [];
+    assert.equal(await runTests(['plan', '--base=HEAD'], { root: f.root, out: text => messages.push(text) }), 0);
+    return JSON.parse(messages[0]).cost.concurrency;
+  };
+  assert.equal(await planned(), localConcurrency());
+  for (const key of ['CI', 'GITHUB_ACTIONS']) {
+    process.env[key] = 'true';
+    assert.equal(await planned(), 4);
+    for (const width of [3, 5]) await assert.rejects(f.invoke([`--concurrency=${width}`]), /blocked-test-ci-concurrency/);
+    delete process.env[key];
+  }
 });
 test('serial execution reports its pool size and CI rejects reduced concurrency before effects', async t => {
   localEnvironment(t);
@@ -252,16 +269,16 @@ test('release check pool fills freed slots, bounds concurrency and preserves sta
   await running; assert.equal(max,4);assert.equal(active,0);assert(!started.includes('5'));
 });
 test('pool honors every supported width and rejects invalid widths', async () => {
-  const checks = Array.from({ length: 7 }, (_, i) => ({ name: String(i) }));
-  for (const width of [1, 2, 3, 4]) {
+  const checks = Array.from({ length: 9 }, (_, i) => ({ name: String(i) }));
+  for (const width of [1, 2, 3, 4, 5, 6, 7, 8]) {
     let active = 0, maximum = 0; const visited = [];
     await runCheckPool(checks, async check => {
       maximum = Math.max(maximum, ++active); visited.push(check.name);
       await new Promise(resolve => setImmediate(resolve)); active--; return true;
     }, width);
-    assert.equal(maximum, width); assert.equal(active, 0); assert.equal(new Set(visited).size, 7);
+    assert.equal(maximum, width); assert.equal(active, 0); assert.equal(new Set(visited).size, 9);
   }
-  for (const width of [0, 5, 1.5, NaN]) await assert.rejects(runCheckPool(checks, () => true, width), /invalid-check-concurrency/);
+  for (const width of [0, 9, 1.5, NaN]) await assert.rejects(runCheckPool(checks, () => true, width), /invalid-check-concurrency/);
 });
 test('release pool waits for active work after a rejection and runs every successful check once',async()=>{
  const checks=Array.from({length:7},(_,i)=>({name:String(i),estimatedMs:i})),visited=[];
