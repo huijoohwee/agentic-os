@@ -4,6 +4,11 @@ doc_type: PRD-TAD-ADR-MVP-GTM
 version: 0.1.0
 owner: agentic-os
 continuity_id: agentic-os.restored-lane-recovery-disposition
+prd_revision: 0.1.0
+tad_revision: 0.1.0
+adr_revision: 0.1.0
+mvp_revision: 0.1.0
+gtm_revision: 0.1.0
 date: 2026-11-28
 load_policy: on-demand
 ---
