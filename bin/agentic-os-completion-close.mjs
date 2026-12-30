@@ -336,7 +336,7 @@ async function runCloseout({ root, argv, policy, profile, integrate, out = conso
         let receipt;
         if (!(await observe()).mounted) { const [{ applyUserCleanup }, { resolveCloseoutCleanupPolicy }] = await Promise.all([import('./agentic-os-cleanup-user.mjs'), import('./agentic-os-release-common-complete.mjs')]);
           const plan = journal.read('cleanup-plan'); if (!plan) fail('blocked-closeout-cleanup-receipt', 'No retained native cleanup plan; use recovery');
-          if (plan.head !== expectedHead || plan.branch !== ref || (plan.cleanupDisposition ?? null) !== (option(argv, 'cleanup-disposition') ?? null)) fail('blocked-closeout-head-drift', 'Retained cleanup plan differs from selection or disposition');
+          if (plan.head !== expectedHead || plan.branch !== ref || ![plan.cleanupDisposition, ...(plan.cleanupDisposition === 'remove-clean' ? [undefined] : [])].includes(option(argv, 'cleanup-disposition') ?? undefined)) fail('blocked-closeout-head-drift', 'Retained cleanup plan differs from selection or disposition');
           receipt = applyUserCleanup(plan, { cwd: root, authorization: `agentic-os:user-cleanup:${plan.planDigest}`, stopped: true,
             resolvePolicy: (cwd, mode) => { const selected = resolveCloseoutCleanupPolicy(root, profile, { allowUntrackedCanonical: true }); if (cwd !== root || mode !== selected.mode) fail('blocked-closeout-policy', 'Cleanup binding changed'); return selected; } });
           return { code: 0, receipt };

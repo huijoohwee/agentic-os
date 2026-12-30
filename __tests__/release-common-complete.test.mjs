@@ -1,19 +1,23 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { execFileSync, spawnSync } from 'node:child_process';
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { execFileSync, spawn, spawnSync } from 'node:child_process';
+import { once } from 'node:events';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
 import { startWorkflow } from '../bin/agentic-os-workflow.mjs';
 import { fileURLToPath } from 'node:url';
+import { applyUserCleanup, createRetirementOpenReaderProbe } from '../bin/agentic-os-cleanup-user.mjs';
+import { releaseInstalledPackages } from '../src/cleanup-manifest.mjs';
 import { validateCommandArguments } from '../bin/agentic-os-argv.mjs';
 import { git } from '../src/git.mjs';
 import { ensureRepositoryTrust } from '../src/git-repository.mjs';
-import { put } from '../src/lane-records.mjs';
+import { get, put } from '../src/lane-records.mjs';
 import { createRepositoryProfile, governanceDigest } from '../src/governance.mjs';
 import { removeInactiveProgressiveCompletionTarget } from '../src/cleanup.mjs';
 import {
   resolveProgressiveCleanupRequest,
+  resolveCloseoutCleanupPolicy,
   resolveReleaseCommonCleanupRequest,
   runProgressiveCompletion,
   runReleaseCommonCleanup,
@@ -519,6 +523,104 @@ test('release-common local cleanup preserves inherited review evidence for a sam
   assert.ok(output.some(value => value.currentIntegration && value.workflow === null));
   assert.ok(output.some(value => value.schema === 'agentic-os/user-cleanup-receipt/v1' && value.result === 'quarantined'));
   assert.equal(existsSync(subject.lane), false);
+});
+
+/** A merged lane with installed packages, closed through END's own local cleanup. */
+function installedLane(t, { projection = 'remove-clean', laterEdit = false } = {}) {
+  const subject = completeFixture(t, 'MERGED', { ...profile().cleanup, worktreeProjection: projection, worktreeRegistration: projection });
+  const { root, lane, ref } = subject, outside = join(dirname(root), 'outside.txt');
+  writeFileSync(join(lane, '.gitignore'), 'node_modules/\nruntime/\n');
+  writeFileSync(join(lane, 'package-lock.json'), '{}\n');
+  git(['add', '.'], { cwd: lane }); git(['commit', '--quiet', '-m', 'packages'], { cwd: lane });
+  const head = git(['rev-parse', 'HEAD'], { cwd: lane });
+  if (laterEdit) {
+    git(['reset', '--quiet', '--hard', `${ref}~2`], { cwd: root }); git(['merge', '--quiet', '--squash', ref], { cwd: root });
+    git(['commit', '--quiet', '-m', 'squashed lane'], { cwd: root });
+  } else git(['merge', '--quiet', '--ff-only', ref], { cwd: root });
+  const merged = git(['rev-parse', 'HEAD'], { cwd: root });
+  if (laterEdit) { writeFileSync(join(root, 'candidate.txt'), 'changed later\n'); git(['commit', '--quiet', '-am', 'later work'], { cwd: root }); }
+  git(['update-ref', 'refs/remotes/origin/main', 'HEAD'], { cwd: root });
+  put({ ...get(ref, root), head }, root);
+  writeFileSync(outside, 'not part of the lane\n');
+  for (const folder of ['node_modules/tool', 'packages/part/node_modules/tool']) {
+    mkdirSync(join(lane, folder), { recursive: true }); writeFileSync(join(lane, folder, 'index.js'), 'installed\n');
+  }
+  symlinkSync(outside, join(lane, 'node_modules/linked.txt'));
+  const pull = { number: 41, state: 'closed', merged: true, merged_at: '2026-09-20T00:00:20Z', merge_commit_sha: merged,
+    html_url: 'https://github.com/owner/repo/pull/41', base: { ref: 'main', repo: { full_name: 'owner/repo' } },
+    head: { ref, sha: head, repo: { full_name: 'owner/repo' } } };
+  const check_runs = ['budgets', 'test'].map((name, index) => ({ name, status: 'completed', conclusion: 'success',
+    head_sha: head, app: { slug: 'github-actions', id: 15368 }, id: 601 + index,
+    details_url: `https://github.com/owner/repo/actions/runs/501/job/${601 + index}`,
+    completed_at: `2026-09-20T00:00:${10 + index}Z` }));
+  const run = { id: 501, head_sha: head, head_branch: ref, repository: { full_name: 'owner/repo' },
+    head_repository: { full_name: 'owner/repo' }, event: 'pull_request', path: '.github/workflows/ci.yml', status: 'completed', run_attempt: 1 };
+  const api = path => path.endsWith('/pulls/41') ? pull : path.includes('/check-runs?') ? { total_count: 2, check_runs }
+    : path.endsWith('/actions/runs/501') ? run : assert.fail(`unexpected review API path: ${path}`);
+  const close = async cleanupDisposition => {
+    const output = [], errors = [], code = await runReleaseCommonLocalCleanup({ root, ref, api, cleanupDisposition,
+      profile: profile({ ...profile().cleanup, worktreeProjection: projection, worktreeRegistration: projection }),
+      out: line => output.push(JSON.parse(line)), err: line => errors.push(line) });
+    assert.equal(code, 0, errors.join('\n'));
+    assert.equal(existsSync(lane), false); assert.equal(git(['rev-parse', ref], { cwd: root }), head, 'the branch keeps the work');
+    assert.equal(readFileSync(outside, 'utf8'), 'not part of the lane\n', 'a linked file outside the lane is never followed');
+    const receipt = output.at(-1); assert.equal(receipt.schema, 'agentic-os/user-cleanup-receipt/v1');
+    const kept = receipt.projectionQuarantinePath;
+    return { plan: output.at(-2), receipt, kept, packages: folder => existsSync(join(kept, folder, 'tool/index.js')) };
+  };
+  const retry = plan => applyUserCleanup(plan, { cwd: root, authorization: `agentic-os:user-cleanup:${plan.planDigest}`, stopped: true, api,
+    resolvePolicy: () => resolveCloseoutCleanupPolicy(root, profile({ ...profile().cleanup, worktreeProjection: projection, worktreeRegistration: projection })),
+    observeRemote: () => `${git(['rev-parse', 'refs/remotes/origin/main'], { cwd: root })}\trefs/heads/main` });
+  return { ...subject, head, close, retry };
+}
+test('END removes a merged lane whose only leftovers are installed packages', async t => {
+  const { receipt, kept } = await installedLane(t).close();
+  assert.deepEqual([receipt.result, receipt.worktreeRemoved, receipt.branchRetained, kept], ['removed-clean', true, true, null]);
+});
+test('an END interrupted after removing the lane can finish, but only while the branch holds the work', async t => {
+  const lane = installedLane(t), { plan, receipt } = await lane.close(), again = lane.retry(plan);
+  assert.deepEqual([again.result, again.worktreeRemoved, again.targetPath], ['removed-clean', true, receipt.targetPath]);
+  git(['update-ref', `refs/heads/${lane.ref}`, `${lane.head}^`], { cwd: lane.root });
+  assert.throws(() => lane.retry(plan), { reason: 'remove-clean-not-eligible' });
+});
+test('END quarantines other ignored files without the installed packages', async t => {
+  const lane = installedLane(t); mkdirSync(join(lane.lane, 'runtime')); writeFileSync(join(lane.lane, 'runtime/state.db'), 'local data\n');
+  const { receipt, kept, packages } = await lane.close();
+  assert.equal(receipt.result, 'quarantined'); assert.equal(readFileSync(join(kept, 'runtime/state.db'), 'utf8'), 'local data\n');
+  assert.deepEqual(['node_modules', 'packages/part/node_modules'].map(packages), [false, false]);
+});
+test('END keeps the packages when a full copy is requested', async t => {
+  const { receipt, packages } = await installedLane(t).close('quarantine');
+  assert.equal(receipt.result, 'quarantined'); assert.equal(packages('packages/part/node_modules'), true);
+});
+test('installed packages stay without a committed lockfile, while a program uses them, or beside tracked files', async t => {
+  const root = realpathSync(mkdtempSync(join(tmpdir(), 'agentic-os-packages-'))); t.after(() => rmSync(root, { recursive: true, force: true }));
+  const has = folder => existsSync(join(root, folder, 'index.js')), g = (...args) => git(args, { cwd: root });
+  const release = () => releaseInstalledPackages(root, { createReaderProbe: createRetirementOpenReaderProbe });
+  g('init', '--quiet'); g('config', 'user.name', 'Fixture'); g('config', 'user.email', 'fixture@example.invalid');
+  writeFileSync(join(root, '.gitignore'), 'node_modules/\n');
+  for (const folder of ['node_modules/tool', 'part/node_modules/own']) {
+    mkdirSync(join(root, folder), { recursive: true }); writeFileSync(join(root, folder, 'index.js'), 'installed\n');
+  }
+  g('add', '.gitignore'); g('add', '--force', 'part/node_modules/own/index.js'); writeFileSync(join(root, 'package-lock.json'), '{}\n');
+  assert.deepEqual(release(), { released: [], inUse: false }, 'an uncommitted lockfile proves nothing');
+  g('add', '.'); g('commit', '--quiet', '-m', 'lockfile');
+  const user = spawn(process.execPath, ['-e', 'console.log(1); setInterval(() => {}, 1000)'],
+    { cwd: join(root, 'node_modules/tool'), stdio: ['ignore', 'pipe', 'ignore'] });
+  t.after(() => user.kill()); await once(user.stdout, 'data');
+  assert.deepEqual(release(), { released: [], inUse: true }); assert.equal(has('node_modules/tool'), true);
+  user.kill(); await once(user, 'exit');
+  assert.deepEqual(release(), { released: ['node_modules'], inUse: false });
+  assert.deepEqual([has('node_modules/tool'), has('part/node_modules/own')], [false, true], 'tracked files are never removed');
+});
+test('a repository that selects quarantine keeps its lane, still without installed packages', async t => {
+  const { receipt, kept, packages } = await installedLane(t, { projection: 'quarantine' }).close();
+  assert.equal(receipt.result, 'quarantined'); assert.equal(packages('node_modules'), false);
+  assert.equal(readFileSync(join(kept, 'candidate.txt'), 'utf8'), 'candidate\n');
+});
+test('END falls back to quarantine when main no longer holds the exact lane content', async t => {
+  const { receipt, kept } = await installedLane(t, { laterEdit: true }).close();
+  assert.equal(receipt.result, 'quarantined'); assert.equal(readFileSync(join(kept, 'candidate.txt'), 'utf8'), 'candidate\n');
 });
 
 test('default completion leaves ignored lane content available for explicit cleanup review', t => {

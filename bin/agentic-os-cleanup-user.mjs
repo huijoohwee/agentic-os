@@ -7,7 +7,7 @@ import { currentBranch, observeGit, repoRoot, remoteTransport, observeGitLines, 
 import { loadRepositoryTrust } from '../src/git-repository.mjs';
 import { collectRecoveryInventory } from '../src/recovery-inventory.mjs';
 import { observeWorktreeCleanupTarget, classifyExistingWorktreeQuarantine, quarantineWorktreeTarget, observeRetainedQuarantineEvidence, observeDiscardedQuarantineEvidence, observeQuarantineManifest, retirementEligibility } from '../src/cleanup-quarantine.mjs';
-import { readBoundedStableFile, removeCleanWorktreeTarget } from '../src/cleanup-manifest.mjs';
+import { readBoundedStableFile, cleanRemovalInterrupted, removeCleanWorktreeTarget, resumeCleanWorktreeRemoval } from '../src/cleanup-manifest.mjs';
 import { privateDirectoryIdentity, legacyPrivateDirectoryIdentity, assertPrivateDirectoryIdentity, writePrivateFileExclusive,
   readPrivateFile, captureExactTree, pathIdentity, removeExactTree, unlinkExactPath,
   tightenLegacyPrivateDirectory } from '../src/file-integrity.mjs';
@@ -272,7 +272,8 @@ export function applyUserCleanup(input, { cwd = process.cwd(), authorization, st
   const plan = validatePlan(input), root = realpathSync(repoRoot(cwd)), policyResolver = options.resolvePolicy ?? null;
   if (root !== plan.root || authorization !== `agentic-os:user-cleanup:${plan.planDigest}` || stopped !== true) refuse('explicit-authorization-required');
   return locked(root, () => {
-    refuseUnknownLaneBytes(plan.targetPath, root, { recovery: plan.mode === RECOVERY_MODE });
+    const interrupted = cleanRemovalInterrupted(plan);
+    if (!interrupted) refuseUnknownLaneBytes(plan.targetPath, root, { recovery: plan.mode === RECOVERY_MODE });
     const m = mechanics(plan), eligible = eligibility(plan);
     const policyOptions = { changeClass: plan.changeClass?.declared, successor: plan.successor };
     observePolicy(m, root, policyResolver, policyOptions); mergedState(plan, options);
@@ -284,21 +285,21 @@ export function applyUserCleanup(input, { cwd = process.cwd(), authorization, st
       cwd: root, observePolicy: configuredObservePolicy,
     }), removalIntegration = null, providerReview = null, removedClean = false, cleanRemovalObservation = null;
     if (!applied) {
-      if (now() < plan.issuedAt || now() >= plan.expiresAt) refuse('expired');
-      if (read(plan.targetPath, ['status', '--porcelain', '--untracked-files=all'])) refuse('target-not-clean');
-      const before = observeWorktreeCleanupTarget(m, {
+      if (!interrupted && (now() < plan.issuedAt || now() >= plan.expiresAt)) refuse('expired');
+      if (!interrupted && read(plan.targetPath, ['status', '--porcelain', '--untracked-files=all'])) refuse('target-not-clean');
+      const before = interrupted ? plan.observation : observeWorktreeCleanupTarget(m, {
         cwd: root, observePolicy: configuredObservePolicy,
       });
       if (!same(before, plan.observation)) refuse('observation-drift');
       try {
-        const authorizeEffects = () => { const time = now(); if (time < plan.issuedAt || time >= plan.expiresAt) refuse('expired'); observePolicy(m, root, policyResolver, policyOptions); return new Date(time).toISOString(); };
+        const authorizeEffects = () => { const time = now(); if (!interrupted && (time < plan.issuedAt || time >= plan.expiresAt)) refuse('expired'); observePolicy(m, root, policyResolver, policyOptions); return new Date(time).toISOString(); };
         const lane = plan.branch ? get(plan.branch, root) : null, current = plan.currentIntegration?.record ?? lane,
           reviewBound = plan.currentIntegration || plan.review?.branch === plan.branch && plan.review?.head === plan.head && plan.review?.pr === plan.pr
             && plan.review?.checks?.length === plan.requiredChecks.length && plan.review.checks.every((check, index) => check?.name === plan.requiredChecks[index] && check.conclusion === 'success'),
           removalRequested = plan.cleanupDisposition === 'remove-clean' || plan.cleanupDisposition === undefined && plan.mode !== RECOVERY_MODE, proof = removalRequested && before.cleanupMode === 'remove-clean' && before.cleanRemovalEligible && reviewBound && plan.branch && !plan.detachedHead ? exactCurrentIntegrationProof(plan.canonical, plan.branch, { cwd: root }) : null;
         removedClean = Boolean(proof && proof.head === plan.head && proof.baseHead === plan.canonical && current?.state === lane?.state && (plan.currentIntegration ? plan.currentIntegration.proof.head === plan.head && plan.currentIntegration.proof.baseHead === plan.canonical : current?.head === plan.head) && current?.baseSha && current?.pr === plan.pr);
         if (plan.cleanupDisposition === 'remove-clean' && !removedClean) refuse('remove-clean-not-eligible'); if (removedClean) { removalIntegration = plan.currentIntegration ?? { record: { state: current.state, head: current.head, baseSha: current.baseSha, pr: current.pr }, proof }; providerReview = plan.currentIntegration ? null : plan.review; cleanRemovalObservation = before; }
-        applied = plan.cleanupDisposition === 'quarantine' ? quarantineWorktreeTarget(m, before, { cwd: root, eligibility: eligible, observePolicy: configuredObservePolicy, authorizeEffects }) : removedClean ? removeCleanWorktreeTarget(m, before, { cwd: root, observePolicy: configuredObservePolicy, authorizeEffects, createReaderProbe: createRetirementOpenReaderProbe }) : quarantineWorktreeTarget(m, before, { cwd: root, eligibility: eligible, observePolicy: configuredObservePolicy, authorizeEffects });
+        applied = plan.cleanupDisposition === 'quarantine' ? quarantineWorktreeTarget(m, before, { cwd: root, eligibility: eligible, observePolicy: configuredObservePolicy, authorizeEffects }) : interrupted ? resumeCleanWorktreeRemoval(m, { cwd: root, authorizeEffects }) : removedClean ? removeCleanWorktreeTarget(m, before, { cwd: root, observePolicy: configuredObservePolicy, authorizeEffects, createReaderProbe: createRetirementOpenReaderProbe }) : quarantineWorktreeTarget(m, before, { cwd: root, eligibility: eligible, observePolicy: configuredObservePolicy, authorizeEffects });
       } catch (error) {
         Object.assign(error, { retainedOperation: true, operationResult: null,
           operationError: { reason: error.reason ?? null, message: error.message },
