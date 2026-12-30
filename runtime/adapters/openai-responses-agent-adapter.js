@@ -132,6 +132,7 @@ function dynamicInput(call) {
         workflow: call.workflow,
         branch: call.branch,
         task: call.input,
+        allowance: call.allowance,
       }),
     }],
   }];
