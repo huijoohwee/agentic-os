@@ -47,8 +47,9 @@ only to the measured feature boundary and retaining strict over-limit failures.
   capped at 540 seconds, concurrency stays four, and all input and receipt checks remain enabled.
 - BG-08: On macOS, `/usr/bin/git` is a launcher that finds the real Git on every call. On 2026-12-30 it
   doubled two START tests (27.4 to 14.0 seconds without it, 1,217 Git calls each) and ordinary checks ran
-  out of their 540 seconds twice. The runner finds Git once and places it directly before `/usr/bin` in each
-  check's `PATH`. Earlier entries, other platforms and Macs without developer tools are unchanged; the
+  out of their 540 seconds twice. The runner finds Git once and places a folder holding only Git's programs
+  directly before `/usr/bin` in each check's `PATH`. The first version placed the whole tools folder there, which
+  also replaced the C compiler launcher: later that day six GameXR firmware tests failed in local checks. Earlier entries, other platforms and Macs without developer tools are unchanged; the
   resulting `PATH` is part of the reuse digest. No time limit or test selection changes.
 - BG-09: Reading the lane cache's ref takes one Git command instead of three when that ref is direct. A
   missing, symbolic, dangling or malformed ref still takes the strict three-command path. One END fixture's

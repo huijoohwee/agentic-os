@@ -6,8 +6,8 @@ Estimates use recent measured durations when available and labeled defaults othe
 seconds are not a wall-clock completion promise. `npm run check` executes the plan with four concurrent
 checks in CI and four to eight locally, by core count, a nine-minute run ceiling and bounded per-command output. Evaluators precede behavior checks;
 packaging follows successful behavior checks. Interrupts terminate child process groups on POSIX.
-On macOS the runner looks up the real Git once and puts it ahead of the `/usr/bin/git` launcher for every
-check, because the launcher repeats that lookup on each call.
+On macOS the runner looks up the real Git once and puts a private folder holding only Git's programs ahead of
+the `/usr/bin/git` launcher for every check, because the launcher repeats that lookup on each call.
 
 The impact selector unions old and new dependency edges, so removed imports, deletions and renames
 retain their former consumers. `test/impact-contracts.json` declares non-import dependencies and shared
