@@ -386,5 +386,21 @@ test('UsageNotes rejects consumer renderers and visual forks even outside regist
   assert.throws(() => check(projection, commerce), /unverified UsageNotes/u);
   const oid = execFileSync('git', ['hash-object', '--stdin'], { input: Object.values(projection)[0], encoding: 'utf8' }).trim();
   const css = execFileSync('git', ['hash-object', '--stdin'], { input: '.registry {}', encoding: 'utf8' }).trim();
-  check(projection, commerce, [['agentic-design-system', 'site/usage-notes.js', oid], ['agentic-design-system', 'site/registry.css', css]]);
+  const owned = [['agentic-design-system', 'site/usage-notes.js', oid], ['agentic-design-system', 'site/registry.css', css]];
+  check(projection, commerce, owned);
+
+  // The owner's catalog previews the component in another file, which Commerce copies as it is.
+  const preview = 'const usageNotes = () => createUsageNotes(options);', folder = 'public/agentic-design-system/';
+  const previewed = execFileSync('git', ['hash-object', '--stdin'], { input: preview, encoding: 'utf8' }).trim();
+  const catalog = [...owned, ['agentic-design-system', 'site/registry-previews.js', previewed]];
+  check({ ...projection, [folder + 'registry-previews.js']: preview }, commerce, catalog);
+  for (const [files, repository, assets] of [
+    [{ [folder + 'registry-previews.js']: preview + ' // edited' }, commerce, catalog],
+    [{ [folder + 'renamed.js']: preview }, commerce, catalog],
+    [{ 'public/other/registry-previews.js': preview }, commerce, catalog],
+    [{ [folder + 'registry-previews.js']: preview }, commerce, owned],
+    [{ [folder + 'registry-previews.js']: preview }, commerce, [...owned, ['agentic-base', 'site/registry-previews.js', previewed]]],
+    [{ [folder + 'registry-previews.js']: preview }, 'github.com/huijoohwee/product', catalog],
+  ]) assert.throws(() => check({ ...(repository === commerce ? projection : {}), ...files }, repository, assets),
+    /without local variants or overrides/u, Object.keys(files)[0]);
 });
