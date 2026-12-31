@@ -1,16 +1,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { createHash } from 'node:crypto';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { checkChangedDesignStyles } from '../scripts/check-design-token-overrides.mjs';
+import { checkChangedDesignStyles } from '../lib/design-token-overrides.mjs';
 import { createRepositoryProfile } from '../src/governance.mjs';
-import {
-  validateMatrix, checkOwnerAuthenticity, checkValueEquivalence,
-  checkPaletteDerivation, checkIndirectConsumption, checkNoCentralOverrides,
-} from '../scripts/check-design-conformance.mjs';
 import {
   observe,
   PROTECTED_WORKFLOW_LIMITS,
@@ -131,16 +126,7 @@ test('a protected workflow read failure becomes incomplete provider observation'
   assert.ok(state.observationErrors.includes('protected-workflows'));
 });
 
-// Fleet design-token conformance gate (scripts/check-design-conformance.mjs).
-const dcSha = bytes => createHash('sha256').update(bytes).digest('hex');
-const dcOid = 'a'.repeat(40);
-const dcTarget = 'b'.repeat(40);
-const dcOwnerId = 'github.com/huijoohwee/agentic-design-system';
-const dcProjectionBytes = Buffer.from(':root{--agentic-row-height:38px}\n');
-const dcProjectionSha = `sha256:${dcSha(dcProjectionBytes)}`;
-const dcSourceBytes = Buffer.from('{"tokens":[]}\n');
-const dcSourceSha = `sha256:${dcSha(dcSourceBytes)}`;
-
+// The design gate that each product's own CI runs (lib/design-token-overrides.mjs).
 function dcRepo(t, files) {
   const root = mkdtempSync(join(tmpdir(), 'design-conformance-'));
   t.after(() => rmSync(root, { recursive: true, force: true }));
@@ -159,104 +145,30 @@ function dcRepo(t, files) {
   return { head, path: root, blob, text: file => blob(file).toString(), json: file => JSON.parse(blob(file).toString()) };
 }
 
-function dcMatrix() {
-  return {
-    schema: 'agentic-os/design-consumer-matrix/v1',
-    owner: 'github.com/huijoohwee/agentic-os',
-    designSystemOwner: dcOwnerId,
-    alignment: {
-      policy: 'unified-release-with-bounded-value-equivalent-skew',
-      targetRevision: dcTarget, sharedUiSourceSha256: dcSourceSha, sharedUiProjectionSha256: dcProjectionSha,
-      convergence: 'next-design-system-release', note: 'fixture',
-    },
-    consumers: [{
-      repository: 'github.com/huijoohwee/agentic-sheets', kind: 'vendored-pin',
-      pinPath: 'design/shared-ui-profile.pin.json', registryRevision: dcOid, alignment: 'value-equivalent-skew',
-      sharedUiProjectionPath: 'site/vendor/shared-ui-profile.css', ownedStylesheets: ['sheets/styles.css'],
-    }],
+test('each product keeps to its registered way of using the Design System', t => {
+  const repository = 'github.com/huijoohwee/product', git = (root, args) => execFileSync('git', ['-C', root, ...args]);
+  const check = (files, consumer, ownerAssets = []) => {
+    const repo = dcRepo(t, files);
+    checkChangedDesignStyles({ repository, root: repo.path, revision: repo.head, base: repo.head, git, ownerAssets,
+      matrix: { designSystemOwner: 'github.com/huijoohwee/agentic-design-system', consumers: [{ repository, ...consumer }] } });
   };
-}
+  const core = { 'src/core.mjs': 'export {}' }, headless = { kind: 'headless' };
+  check(core, headless);
+  assert.throws(() => check({ ...core, 'web/page.html': '<main></main>' }, headless), /browser surface in web\/page\.html/u);
 
-test('design consumer matrix self-check accepts a well-formed inventory and rejects drift', () => {
-  validateMatrix(dcMatrix());
-  const bad = dcMatrix();
-  bad.alignment.targetRevision = 'short';
-  assert.throws(() => validateMatrix(bad), /target revision/u);
-  const dup = dcMatrix();
-  dup.consumers.push({ ...dup.consumers[0] });
-  assert.throws(() => validateMatrix(dup), /duplicate consumer/u);
-  const policy = dcMatrix();
-  policy.alignment.policy = 'free-version-choice';
-  assert.throws(() => validateMatrix(policy), /alignment policy/u);
-  const legacy = dcMatrix();
-  legacy.consumers = [{ repository: 'github.com/huijoohwee/agentic-canvas-os', kind: 'indirect', via: 'github.com/huijoohwee/agentic-graph', consumptionPath: 'web/build.mjs', consumptionMarker: 'agentic-graph/observability-build/v1', legacyStylesheet: { path: 'web/styles.css', active: true, reachabilityEvidence: 'x' }, ownedStylesheets: [] }];
-  assert.throws(() => validateMatrix(legacy), /inactive with reachability evidence/u);
-});
+  const indirect = { kind: 'indirect', consumptionPath: 'web/build.mjs', consumptionMarker: 'views/v1' };
+  check({ 'web/build.mjs': "const schema = 'views/v1'" }, indirect);
+  assert.throws(() => check({ 'web/build.mjs': "const schema = 'other'" }, indirect), /must consume views\/v1/u);
 
-test('design owner authenticity rejects forked source or projection bytes', t => {
-  const owner = dcRepo(t, { 'site/tokens/shared-ui-profile.json': dcSourceBytes, 'site/vendor/shared-ui-profile.css': dcProjectionBytes });
-  const pin = { sourceRevision: owner.head, sourceSha256: dcSourceSha, sourcePath: 'site/tokens/shared-ui-profile.json', registryRevision: owner.head, projectionSha256: dcProjectionSha, projectionPath: 'site/vendor/shared-ui-profile.css' };
-  checkOwnerAuthenticity(owner, pin, 'sheets');
-  assert.throws(() => checkOwnerAuthenticity(owner, { ...pin, projectionSha256: `sha256:${dcSha(Buffer.from('fork'))}` }, 'sheets'), /projection differs/u);
-  assert.throws(() => checkOwnerAuthenticity(owner, { ...pin, sourceSha256: `sha256:${dcSha(Buffer.from('fork'))}` }, 'sheets'), /source differs/u);
-});
-
-test('design value equivalence rejects delivered-value drift', () => {
-  checkValueEquivalence(dcProjectionSha, dcProjectionSha, 'sheets');
-  assert.throws(() => checkValueEquivalence(`sha256:${dcSha(Buffer.from('other'))}`, dcProjectionSha, 'sheets'), /drift from the alignment target/u);
-});
-
-test('design palette derivation rejects local re-authoring and forked projection', t => {
-  const paletteBytes = Buffer.from('{"intents":{"primary":{"text":"text-blue-600 dark:text-blue-400"}}}\n');
-  const owner = dcRepo(t, { 'site/ui-intent-palette.json': paletteBytes });
-  const palette = { ownerPath: 'site/ui-intent-palette.json', projectionPath: 'grph-shared/src/ui/ui-intent-palette.json', pinPath: 'grph-shared/src/ui/ui-intent-palette.pin.json', derivationPath: 'grph-shared/src/ui/intentTokens.ts', forbiddenLiteral: 'text-blue-600' };
-  const pin = JSON.stringify({ owner: dcOwnerId, sourceRevision: owner.head, sourceSha256: `sha256:${dcSha(paletteBytes)}` });
-  const good = dcRepo(t, {
-    'grph-shared/src/ui/ui-intent-palette.json': paletteBytes,
-    'grph-shared/src/ui/ui-intent-palette.pin.json': pin,
-    'grph-shared/src/ui/intentTokens.ts': "import palette from './ui-intent-palette.json';\nexport const UI_INTENT_TOKENS = palette.intents;\n",
-  });
-  checkPaletteDerivation(owner, good, palette, owner.head, 'graph');
-  const reauthored = dcRepo(t, {
-    'grph-shared/src/ui/ui-intent-palette.json': paletteBytes,
-    'grph-shared/src/ui/ui-intent-palette.pin.json': pin,
-    'grph-shared/src/ui/intentTokens.ts': "export const UI_INTENT_TOKENS = { primary: { text: 'text-blue-600 dark:text-blue-400' } };\n",
-  });
-  assert.throws(() => checkPaletteDerivation(owner, reauthored, palette, owner.head, 'graph'), /re-authors central intent values/u);
-  const forked = dcRepo(t, {
-    'grph-shared/src/ui/ui-intent-palette.json': Buffer.from('{"intents":{}}\n'),
-    'grph-shared/src/ui/ui-intent-palette.pin.json': pin,
-    'grph-shared/src/ui/intentTokens.ts': "import palette from './ui-intent-palette.json';\nexport const UI_INTENT_TOKENS = palette.intents;\n",
-  });
-  assert.throws(() => checkPaletteDerivation(owner, forked, palette, owner.head, 'graph'), /vendored palette differs/u);
-});
-
-test('design indirect consumption rejects a reachable legacy stylesheet', t => {
-  const entry = { consumptionPath: 'web/build.mjs', consumptionMarker: 'agentic-graph/observability-build/v1', legacyStylesheet: { path: 'web/styles.css', active: false, reachabilityEvidence: 'unreferenced' } };
-  const good = dcRepo(t, { 'web/build.mjs': "const schema='agentic-graph/observability-build/v1';\n", 'web/index.html': '<link href="./app.css">', 'web/styles.css': ':root{--bg:#000}' });
-  checkIndirectConsumption(good, entry, 'canvas');
-  const reachable = dcRepo(t, { 'web/build.mjs': "const schema='agentic-graph/observability-build/v1';\n", 'web/index.html': '<link href="./styles.css">', 'web/styles.css': ':root{--bg:#000}' });
-  assert.throws(() => checkIndirectConsumption(reachable, entry, 'canvas'), /reachable/u);
-  const noMarker = dcRepo(t, { 'web/build.mjs': "const schema='other';\n", 'web/styles.css': ':root{--bg:#000}' });
-  assert.throws(() => checkIndirectConsumption(noMarker, entry, 'canvas'), /verified Graph output/u);
-});
-
-test('design central-variable override scan rejects redeclaration in authored stylesheets', t => {
-  const centralVars = new Set(['--agentic-row-height', '--agentic-font-size-body']);
-  const clean = dcRepo(t, { 'sheets/styles.css': ':root{--local-gap:12px}' });
-  checkNoCentralOverrides(clean, ['sheets/styles.css'], centralVars, 'sheets');
-  const override = dcRepo(t, { 'sheets/styles.css': ':root{--agentic-row-height:40px}' });
-  assert.throws(() => checkNoCentralOverrides(override, ['sheets/styles.css'], centralVars, 'sheets'), /redeclares centrally owned/u);
-});
-
-test('design conformance rejects nested surface overrides and escaped token names', t => {
-  const centralVars = new Set(['--agentic-font-size-body']);
-  const approved = dcRepo(t, { 'ui.css': '/* --agentic-font-size-body: 20px */ .report{font-size:var(--agentic-font-size-body)} .agentic-toolbar{grid-area:tools}' });
-  checkNoCentralOverrides(approved, ['ui.css'], centralVars, 'report');
-  const bad = dcRepo(t, { 'ui.css': '@media screen { .agentic-popover-surface { border-width: 5px } }' });
-  assert.throws(() => checkNoCentralOverrides(bad, ['ui.css'], centralVars, 'report'), /redefines a shared surface/u);
-  const escaped = dcRepo(t, { 'ui.css': String.raw`:root{--agentic-\66 ont-size-body: 20px}` });
-  assert.throws(() => checkNoCentralOverrides(escaped, ['ui.css'], centralVars, 'report'), /redeclares centrally owned --agentic-font-size-body/u);
+  const source = 'site/ui-intent-palette.json', projection = 'ui/ui-intent-palette.json', derivation = 'ui/tokens.ts';
+  const palette = '{"intents":{"primary":"text-blue-600"}}', derived = "import palette from './ui-intent-palette.json'";
+  const blob = execFileSync('git', ['hash-object', '--stdin'], { input: palette, encoding: 'utf8' }).trim();
+  const intents = (bytes, code) => check({ [projection]: bytes, [derivation]: code }, { kind: 'vendored-pin', intentPalette: {
+    ownerPath: source, projectionPath: projection, derivationPath: derivation, forbiddenLiteral: 'text-blue-600' } }, [['agentic-design-system', source, blob]]);
+  intents(palette, derived);
+  assert.throws(() => intents('{"intents":{}}', derived), /altered the central intent palette/u);
+  assert.throws(() => intents(palette, 'export {}'), /must derive its intents/u);
+  assert.throws(() => intents(palette, derived + "; const primary = 'text-blue-600'"), /must derive its intents/u);
 });
 
 test('fleet design gate rejects new CSS overrides and accepts a geometry input', t => {
@@ -331,12 +243,7 @@ test('shared theme requires the owner import and rejects inherited local declara
   assert.throws(() => checkChangedDesignStyles({ ...options, revision }), /must import agentic-design-system\/graph-theme\.css once/u);
 });
 
-test('relative shared theme imports require an enrolled owner projection', t => {
-  const matrix = JSON.parse(readFileSync(new URL('../catalog/design-consumer-matrix.json', import.meta.url)));
-  const commerce = matrix.consumers.find(entry => entry.repository.endsWith('/agentic-commerce-os'));
-  validateMatrix(matrix);
-  delete commerce.deliveredCss['public/local-first/graph-theme.css'];
-  assert.throws(() => validateMatrix(matrix), /shared theme binding/u);
+test('a relative shared theme import counts, and a commented one does not', t => {
   const repo = dcRepo(t, { 'workspace.css': '@import "./graph-theme.css";\n' });
   const options = { repository: 'github.com/huijoohwee/agentic-commerce-os', root: repo.path, base: repo.head,
     git: (root, args) => execFileSync('git', ['-C', root, ...args], { stdio: ['ignore', 'pipe', 'pipe'] }),

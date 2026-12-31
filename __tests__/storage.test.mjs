@@ -3,10 +3,11 @@ import assert from 'node:assert/strict';
 import { execFileSync, spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { existsSync, mkdtempSync, mkdirSync, readFileSync, writeFileSync, realpathSync,
-  rmSync, symlinkSync, readlinkSync, chmodSync, linkSync, lstatSync } from 'node:fs';
+  rmSync, renameSync, symlinkSync, readlinkSync, chmodSync, linkSync, lstatSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { planStorage, applyStorage, runStorage } from '../bin/agentic-os-storage.mjs';
+import { inventoryRecovery } from '../bin/agentic-os-storage-recovery.mjs';
 import { observeQuarantineManifest } from '../src/cleanup-manifest.mjs';
 import { acquireOperationLock, finishOperationLock } from '../src/git.mjs';
 
@@ -425,4 +426,76 @@ test('exact untracked directory compression keeps generated data online and reje
     assert.ok(receipt.netBytesReclaimed > 0);
     assert.deepEqual(observeQuarantineManifest(target, LIMITS), before);
     assert.equal(s.apply(plan).replayed, true);
+  });
+const LATER = NOW + 3600000;
+/** One installed package whose compression stops before the swap, or right after it. */
+function failedCompression(s, swapped = false, extra = {}) {
+  const target = join(s.root, 'node_modules'), pkg = join(target, '@scope/pkg'), lockPath = join(s.root, 'package-lock.json');
+  mkdirSync(pkg, { recursive: true }); mkdirSync(join(target, '.vite')); writeFileSync(join(target, '.vite/state'), 'tool cache');
+  writeFileSync(join(pkg, 'package.json'), '{"name":"@scope/pkg","version":"1.0.0"}');
+  writeFileSync(join(pkg, 'index.js'), 'export const x = "compressible";\n'.repeat(100000));
+  for (const [path, body] of Object.entries(extra)) { mkdirSync(join(target, path, '..'), { recursive: true }); writeFileSync(join(target, path), body); }
+  writeFileSync(join(s.root, 'package.json'), '{"private":true}\n');
+  const lock = version => writeFileSync(lockPath, JSON.stringify({ packages: { 'node_modules/@scope/pkg': { version } } }));
+  const commit = () => { git(s.root, ['add', 'package.json', 'package-lock.json']); git(s.root, ['commit', '-qm', 'lock']); return git(s.root, ['rev-parse', 'HEAD']); };
+  lock('1.0.0'); const locked = commit(), plan = s.plan('worktree-dependencies');
+  assert.throws(() => s.apply(plan, { progress(message) {
+    if (!swapped) lock('2.0.0');
+    else if (message.startsWith('Dependency swap complete;')) throw Error('simulated interruption');
+  } }), /drift-before-swap|simulated interruption/);
+  const operation = join(s.root, '.git/agentic-os-storage', plan.planDigest);
+  const discard = (options = {}, now = LATER) => planStorage({ cwd: s.root, kind: 'discard', operation: plan.planDigest, ...options }, now);
+  return { target, plan, operation, copy: join(operation, swapped ? 'original' : 'compressed'), lock, commit, locked, discard };
+}
+test('an expired failed copy is discarded only with proof and consent, and the inventory then closes it',
+  { skip: process.platform !== 'darwin' }, t => {
+    const s = fixture(t), f = failedCompression(s), before = inventoryRecovery({ cwd: s.root });
+    assert.ok(before.unclassifiedAllocatedBytes > 0 && before.retainedAllocatedBytes === 0);
+    assert.throws(() => f.discard({}, LATER - 1), /discard-not-expired/);
+    assert.equal(f.discard().proof.kind, 'duplicate-of-target');
+    writeFileSync(join(f.target, 'later-install'), 'changed');
+    const plan = f.discard();
+    assert.deepEqual([plan.proof.kind, plan.proof.commit, plan.proof.packages, plan.payload], ['locked-packages', f.locked, 1, 'compressed']);
+    const refused = [[{ authorization: 'agentic-os:storage:other' }, /authorization/], [{ stopped: false }, /authorization/],
+      [{ resume: true }, /arguments/], [{ now: LATER + 3600000 }, /expired/]];
+    for (const [options, reason] of refused) assert.throws(() => s.apply(plan, { now: LATER, ...options }), reason);
+    assert.ok(existsSync(f.copy));
+    const receipt = s.apply(plan, { now: LATER });
+    assert.deepEqual([receipt.discarded, receipt.contentPreserved, receipt.bytesReclaimed], [true, false, plan.allocatedBytes]);
+    assert.ok(!existsSync(f.copy) && existsSync(join(f.operation, 'plan.json')) && existsSync(join(f.target, 'later-install')));
+    const after = inventoryRecovery({ cwd: s.root });
+    assert.deepEqual([after.operations[0].state, after.unclassifiedAllocatedBytes], ['completed-no-payload', 0]);
+    assert.throws(() => f.discard(), /discard-phase/);
+  });
+test('a failed copy that nothing proves rebuildable stays',
+  { skip: process.platform !== 'darwin' }, t => {
+    const s = fixture(t), f = failedCompression(s); rmSync(f.target, { recursive: true });
+    const newer = f.commit();
+    assert.throws(() => f.discard({ rebuildFrom: newer }), /discard-unlocked-node_modules\/@scope\/pkg/);
+    assert.equal(f.discard({ rebuildFrom: f.locked }).proof.commit, f.locked);
+    const loose = git(s.root, ['commit-tree', `${f.locked}^{tree}`, '-m', 'on no ref']);
+    assert.throws(() => f.discard({ rebuildFrom: loose }), /discard-commit-unretained/);
+    writeFileSync(join(f.copy, 'notes.txt'), 'authored'); assert.throws(() => f.discard(), /discard-content/);
+    rmSync(join(f.copy, 'notes.txt')); writeFileSync(join(f.operation, 'unknown'), ''); assert.throws(() => f.discard(), /discard-phase/);
+    assert.ok(existsSync(join(f.copy, '@scope/pkg/index.js')));
+    assert.throws(() => planStorage({ cwd: s.root, kind: 'git', rebuildFrom: f.locked }, NOW), /arguments/);
+  });
+test('a copy with other files, or a package from another source, is not rebuildable',
+  { skip: process.platform !== 'darwin' }, t => {
+    const record = resolved => JSON.stringify({ packages: { 'node_modules/@scope/pkg': { version: '1.0.0', resolved } } });
+    for (const extra of [{ '.cache/proof.png': 'only copy' }, { '.package-lock.json': record('https://example.invalid/other.tgz') }]) {
+      const s = fixture(t), f = failedCompression(s, false, extra); rmSync(f.target, { recursive: true });
+      assert.throws(() => f.discard(), /discard-unlocked-node_modules\//);
+      assert.ok(existsSync(join(f.copy, Object.keys(extra)[0])));
+    }
+  });
+test('an interrupted removal can finish, and a checkout without its packages keeps the copy',
+  { skip: process.platform !== 'darwin' }, t => {
+    const s = fixture(t), f = failedCompression(s, true), aside = join(s.root, 'aside');
+    renameSync(f.target, aside); assert.throws(() => f.discard(), /discard-target-absent/); renameSync(aside, f.target);
+    const plan = f.discard(); assert.deepEqual([plan.payload, plan.proof.kind], ['original', 'duplicate-of-target']);
+    writeFileSync(join(f.operation, 'discard.json'), JSON.stringify(plan)); rmSync(join(f.copy, '@scope'), { recursive: true });
+    assert.throws(() => s.apply(plan, { now: LATER }), /plan-drift/);
+    assert.equal(s.apply(f.discard(), { now: LATER }).discarded, true);
+    assert.ok(!existsSync(f.copy) && existsSync(join(f.target, '@scope/pkg/index.js')));
   });

@@ -119,7 +119,12 @@ function observed(plan) {
     : ['artifact-archive', 'artifact-compression'].includes(plan.kind) ? artifactState(plan.root, plan.artifact).state : dependencySelection(plan, Object.hasOwn(plan.before, 'objectAlternates') ? where.objectAlternates : undefined).state;
 }
 export function planStorage({ cwd = process.cwd(), kind, quarantine = null, artifact = null,
-  operation, store, destination, resumeFrom = null }, now = Date.now()) {
+  operation, store, destination, resumeFrom = null, rebuildFrom = null }, now = Date.now()) {
+  if (kind === 'discard') {
+    if ([quarantine, artifact, resumeFrom].some(value => value !== null) || store !== undefined || destination !== undefined) fail('arguments');
+    return planDiscard({ cwd, operation, rebuildFrom }, now);
+  }
+  if (rebuildFrom !== null) fail('arguments');
   if (RECOVERY_KINDS.includes(kind)) {
     if (quarantine !== null || artifact !== null || resumeFrom !== null) fail('arguments');
     return planRecovery({ cwd, kind, operation, store, destination }, now);
@@ -332,7 +337,91 @@ function storageReceipt(plan, operation, detail) {
   const receiptPath = join(operation, 'receipt.json'); durableJson(receiptPath, result);
   return { ...result, receiptPath };
 }
+const DISCARD_SCHEMA = 'agentic-os/storage-discard-plan/v1';
+/** An unfinished compression holds one copy: `compressed` before the swap or `original` after it. Other states stay blocked. */
+function unfinishedCompression(common, operation) {
+  if (!/^[a-f0-9]{64}$/u.test(operation ?? '')) fail('discard-operation-id');
+  const directory = direct(join(direct(join(common, 'agentic-os-storage')), operation)), names = readdirSync(directory);
+  const origin = JSON.parse(readBoundedStableFile(join(directory, 'plan.json'), 64000, 'storage-plan'));
+  const { planDigest, ...draft } = origin, copies = names.filter(name => ['compressed', 'original'].includes(name));
+  if (origin.schema !== SCHEMA || planDigest !== operation || digest(draft) !== operation || origin.common !== common) fail('discard-origin');
+  const known = ['compressed', 'original', 'plan.json', 'swap.json', 'verified.json', 'discard.json'];
+  if (copies.length > 1 || names.some(name => !known.includes(name))) fail('discard-phase');
+  const payload = copies[0] ?? null;
+  // The checkout may still need this copy back when a stopped swap left it without its own.
+  if (payload === 'original' && existsSync(origin.root) && !existsSync(origin.target)) fail('discard-target-absent');
+  const started = names.includes('discard.json') ? JSON.parse(readBoundedStableFile(join(directory, 'discard.json'), 64000, 'storage-discard')) : null;
+  if (started) { const { planDigest: bound, ...body } = started; if (body.schema !== DISCARD_SCHEMA || body.operation !== operation || digest(body) !== bound) fail('discard-journal'); }
+  return { directory, origin, payload, started };
+}
+const REBUILT_ENTRIES = ['.bin', '.package-lock.json', '.vite', '.vite-temp'];
+/** Counts installed packages, or refuses the first entry a new install would not restore. npm's own record names each package's exact source. */
+function lockedPackages(folder, prefix, locked) {
+  const record = join(folder, '.package-lock.json');
+  const installed = prefix === 'node_modules' && existsSync(record) ? JSON.parse(readBoundedStableFile(record, MAX_OUTPUT, 'installed-lockfile')).packages ?? {} : null;
+  let count = 0;
+  const visit = (path, key) => {
+    for (const entry of readdirSync(path, { withFileTypes: true })) {
+      const child = join(path, entry.name), name = `${key}/${entry.name}`, manifest = join(child, 'package.json');
+      if (REBUILT_ENTRIES.includes(entry.name)) continue;
+      if (entry.isSymbolicLink() && locked[name]?.link) continue;
+      if (!entry.isDirectory()) fail(`discard-unlocked-${name}`);
+      if (entry.name.startsWith('@')) { visit(child, name); continue; }
+      const version = existsSync(manifest) ? JSON.parse(readBoundedStableFile(manifest, MAX_OUTPUT, 'installed-package')).version : null;
+      if (!version || locked[name]?.version !== version
+        || installed && ['resolved', 'integrity'].some(key => installed[name]?.[key] !== locked[name][key])) fail(`discard-unlocked-${name}`);
+      count++;
+      if (existsSync(join(child, 'node_modules'))) visit(join(child, 'node_modules'), `${name}/node_modules`);
+    }
+  };
+  visit(folder, prefix); return count;
+}
+function discardProof(root, origin, copy, rebuildFrom) {
+  const manifest = origin.before.dependencies ?? origin.before.artifactManifest;
+  if (!same(storageManifest(copy), manifest)) fail('discard-content');
+  if (existsSync(origin.target)) try { if (same(storageManifest(origin.target), manifest)) return { kind: 'duplicate-of-target' }; } catch { /* A changed target proves nothing. */ }
+  const prefix = origin.kind === 'worktree-dependencies' ? 'node_modules' : origin.kind === 'artifact-compression' ? origin.artifact : '';
+  if (basename(prefix) !== 'node_modules') fail('discard-unproven');
+  const commit = git(root, ['rev-parse', '--verify', '--end-of-options', `${rebuildFrom ?? origin.before.checkoutHead}^{commit}`]).trim();
+  if (!git(root, ['for-each-ref', '--count=1', `--contains=${commit}`, '--format=%(refname)']).trim()) fail('discard-commit-unretained');
+  const lockfile = git(root, ['show', `${commit}:package-lock.json`]);
+  return { kind: 'locked-packages', commit, lockfileDigest: hash(lockfile), packages: lockedPackages(copy, prefix, JSON.parse(lockfile).packages ?? {}) };
+}
+function planDiscard({ cwd, operation, rebuildFrom = null }, now) {
+  const { root, common } = location(cwd), { directory, origin, payload, started } = unfinishedCompression(common, operation);
+  if (now < origin.expiresAt) fail('discard-not-expired');
+  // An interrupted removal leaves part of a copy that was already proven.
+  const proof = started?.proof ?? (payload ? discardProof(root, origin, join(directory, payload), rebuildFrom) : { kind: 'no-copy' });
+  const draft = { schema: DISCARD_SCHEMA, root, common, kind: 'discard', operation, target: origin.target, payload,
+    allocatedBytes: payload ? allocated(join(directory, payload)) : 0, proof, issuedAt: now, expiresAt: now + 3600000 };
+  return { ...draft, planDigest: digest(draft) };
+}
+function applyDiscard(plan, { authorization, stopped, now }) {
+  if (authorization !== `agentic-os:storage:${plan.planDigest}` || stopped !== true) fail('authorization');
+  const lock = acquireOperationLock('agentic-os-worktree-cleanup', plan.root);
+  if (!lock) fail('busy');
+  let result, error;
+  try {
+    locksAbsent(plan.common);
+    if (now < plan.issuedAt || now >= plan.expiresAt) fail('expired');
+    if (!same(planDiscard({ cwd: plan.root, operation: plan.operation, rebuildFrom: plan.proof.commit }, plan.issuedAt), plan)) fail('plan-drift');
+    const { directory, origin, payload, started } = unfinishedCompression(plan.common, plan.operation);
+    if (payload) {
+      const copy = join(directory, payload);
+      idleWorktree({ kind: 'artifact-compression', target: copy, common: plan.common });
+      if (!started) durableJson(join(directory, 'discard.json'), plan);
+      rmSync(copy, { recursive: true }); flushDirectory(directory);
+    }
+    const receiptPath = join(directory, 'receipt.json');
+    result = { schema: 'agentic-os/storage-receipt/v1', planDigest: plan.operation, kind: origin.kind, target: origin.target,
+      discarded: true, discardPlanDigest: plan.planDigest, payload, proof: plan.proof, bytesReclaimed: plan.allocatedBytes,
+      contentPreserved: false, completedAt: new Date().toISOString(), authority: 'explicit-user-consent', providerAuthority: false };
+    durableJson(receiptPath, result); result = { ...result, receiptPath };
+  } catch (caught) { error = caught; }
+  return finishOperationLock(lock, { label: 'storage', result, error });
+}
 export function applyStorage(plan, { authorization, stopped = false, resume = false, now = Date.now(), progress = () => {} } = {}) {
+  if (plan.kind === 'discard') return resume ? fail('arguments') : applyDiscard(plan, { authorization, stopped, now });
   if (RECOVERY_KINDS.includes(plan.kind)) return applyRecovery(plan, { authorization, stopped, resume, now, progress });
   validate(plan);
   if (authorization !== `agentic-os:storage:${plan.planDigest}` || stopped !== true
@@ -393,7 +482,7 @@ export function runStorage(argv) {
     args[match[1]] = match[2] ?? true;
   }
   const allowed = action === 'report' ? ['repository', 'directory', 'lane-cache', 'name', 'deep', 'category', 'max-entries', 'max-ms', 'max-roots']
-    : action === 'plan' ? ['repository', 'kind', 'quarantine', 'artifact', 'operation', 'store', 'destination', 'resume-from']
+    : action === 'plan' ? ['repository', 'kind', 'quarantine', 'artifact', 'operation', 'store', 'destination', 'resume-from', 'rebuild-from']
       : action === 'apply' ? ['plan', 'authorize', 'stopped', 'resume'] : action === 'inventory' ? ['repository', 'store', 'summary'] : ['repository', 'store'];
   if (Object.keys(args).some(k => !allowed.includes(k))) fail('arguments');
   let result;
@@ -417,10 +506,10 @@ export function runStorage(argv) {
     result = args.summary === true ? summarizeRecoveryInventory(inventoryRecovery({ cwd: args.repository, store: args.store })) : (action === 'configure' ? configureRecovery : inventoryRecovery)({ cwd: args.repository, store: args.store });
   } else if (action === 'plan') {
     if (typeof args.repository !== 'string' || typeof args.kind !== 'string' || args.quarantine !== undefined && typeof args.quarantine !== 'string'
-      || ['artifact', 'operation', 'store', 'destination'].some(key => args[key] !== undefined && typeof args[key] !== 'string')) fail('arguments');
+      || ['artifact', 'operation', 'store', 'destination', 'rebuild-from'].some(key => args[key] !== undefined && typeof args[key] !== 'string')) fail('arguments');
     result = planStorage({ cwd: args.repository, kind: args.kind, quarantine: args.quarantine ?? null,
       artifact: args.artifact ?? null, operation: args.operation, store: args.store, destination: args.destination,
-      resumeFrom: args['resume-from'] ?? null });
+      resumeFrom: args['resume-from'] ?? null, rebuildFrom: args['rebuild-from'] ?? null });
   } else {
     if (typeof args.plan !== 'string' || typeof args.authorize !== 'string' || args.stopped !== true || args.resume !== undefined && args.resume !== true) fail('arguments');
     const plan = JSON.parse(readBoundedStableFile(resolve(args.plan), 64000, 'storage-plan'));
@@ -438,6 +527,7 @@ function summarizeRecoveryInventory(inventory) {
   return { schema: 'agentic-os/storage-inventory-summary/v1', repository: inventory.repository, store: inventory.store,
     automaticDeletion: false, verification: inventory.verification, summary: { operationCount: operations.length,
       countsByState: Object.fromEntries(Object.entries(counts).sort()), knownRetainedAllocatedBytes: inventory.retainedAllocatedBytes,
+      unclassifiedAllocatedBytes: inventory.unclassifiedAllocatedBytes,
       detailCount: exceptions.length, details, detailsTruncated: exceptions.length > details.length }, operationsOmitted: true, grantsAuthority: false };
 }
 

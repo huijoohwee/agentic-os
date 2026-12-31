@@ -52,6 +52,31 @@ test('canonical-sync apply rejects a plan outside the active profile target', (t
   assert.equal(target.run(['rev-parse', 'HEAD']), before);
 });
 
+test('a manual sync of a clean checkout copies nothing and says when packages are out of date', (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'agentic-os-manual-sync-')), run = args => git(args, { cwd: dir });
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  run(['init', '--quiet', '--initial-branch=main']); run(['config', 'user.name', 'ADLC Test']);
+  run(['config', 'user.email', 'test@example.invalid']); run(['config', 'core.autocrlf', 'false']);
+  const commit = (path, body) => { write(join(dir, path), body); run(['add', path]); run(['commit', '--quiet', '-m', path]); return run(['rev-parse', 'HEAD']); };
+  write(join(dir, '.gitignore'), 'node_modules/\n'); run(['add', '.gitignore']);
+  const local = commit('package-lock.json', '{}\n'), packages = commit('package-lock.json', '{"packages":{}}\n'), source = commit('source.txt', 'later\n');
+  run(['reset', '--quiet', '--hard', local]); write(join(dir, 'node_modules/pkg/index.js'), 'installed');
+  const policy = { protectedBranch: 'main', protectedRef: 'refs/remotes/origin/main' }, printed = { stdout: '', stderr: '' };
+  const sync = target => {
+    run(['update-ref', policy.protectedRef, target]);
+    for (const name of ['stdout', 'stderr']) { printed[name] = ''; t.mock.method(process[name], 'write', text => { printed[name] += text; return true; }); }
+    try {
+      assert.equal(runCanonicalSync(dir, ['plan'], policy), 0);
+      const plan = JSON.parse(printed.stdout);
+      return applyCanonicalSync(plan, { cwd: dir, authorization: plan.authorization, exclusive: plan.exclusiveAuthorization });
+    } finally { t.mock.restoreAll(); }
+  };
+  const receipt = sync(packages);
+  assert.deepEqual([receipt.mode, receipt.copiedBytes, receipt.quarantinePath, receipt.sourceRetired, receipt.copyOnly], ['clean-fast-forward', 0, undefined, true, false]);
+  assert.match(printed.stderr, /package-lock\.json changed\. Run npm ci in /);
+  sync(source); assert.equal(printed.stderr, ''); assert.equal(run(['rev-parse', 'HEAD']), source);
+});
+
 function fixture({ dirty = true } = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'agentic-os-canonical-sync-'));
   const run = (args, options = {}) => git(args, { cwd: dir, ...options });
