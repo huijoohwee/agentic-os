@@ -34,8 +34,8 @@
         "pinPath": "sheets/owner.json",
         "directory": "sheets/dist",
         "manifest": "artifact-manifest.json",
-        "revision": "6886d316b03244660cf435021317a6d0f7739a4a",
-        "manifestSha256": "a4d3134377deee01f6f747a1bf05101bc5499957e8fcda8e4c8a0be085982d8c"
+        "revision": "0ca1595100aaf0d2326122586e335c99e62c1695",
+        "manifestSha256": "70dcda28f59e56d4edf8998daca49b67442ac2c32204bd298a58ced61027297a"
       }
     },
     {
