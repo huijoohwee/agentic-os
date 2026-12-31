@@ -51,7 +51,7 @@ remove` without `--force`. An active reader or incomplete reader scan blocks cle
 uncertain byte inventory use the existing recoverable quarantine. The receipt names the observed route.
 END selects this route itself for a merged lane with nothing left but installed packages, and uses the
 quarantine when removal is not eligible or the reader scan refuses. An interrupted END finishes only while the branch still holds the
-exact commit. Another lane's test logs and index do not count as drift, and END looks again up to three times
+exact commit. Another lane's test logs and index do not count as drift, nor do passing lock files in shared Git folders, and END looks again up to three times
 when shared refs, objects or registrations change before the removal. Local-consent and historical-recovery remain quarantine-only. Archive mode separately accepts clean attached
 unpublished `archive/*` refs unmerged from main; it creates no lane record or merge, claim or deployment
 authority. The reader guard scans descriptors and snapshots process CWDs; incomplete scans block, and canonical paths prevent symlink alias escapes. Scratch clones stay outside this command; move the whole
