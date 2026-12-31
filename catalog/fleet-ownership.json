@@ -260,6 +260,21 @@
       "consumers": ["github.com/huijoohwee/agentic-gateway"],
       "reuse": [{"consumer":"github.com/huijoohwee/agentic-gateway","manifest":"package.json","package":"agentic-geo"}],
       "discovery": {"kinds":["catalog"],"summary":"LTA rail stations in Singapore as transit-stops/v1, with source, licence and date.","transport":"source"}},
+    {"id": "geo-place-records", "owner": "github.com/huijoohwee/agentic-geo", "source": "src/place-records.mjs",
+      "consumers": ["github.com/huijoohwee/agentic-data","github.com/huijoohwee/agentic-database","github.com/huijoohwee/agentic-graph"],
+      "reuse": [
+        {"consumer":"github.com/huijoohwee/agentic-data","manifest":"package.json","package":"agentic-geo","entry":"test/manifests.test.mjs","specifier":"agentic-geo/place-records"},
+        {"consumer":"github.com/huijoohwee/agentic-database","manifest":"package.json","package":"agentic-geo","entry":"src/directory.mjs","specifier":"agentic-geo/place-records"},
+        {"consumer":"github.com/huijoohwee/agentic-graph","manifest":"canvas/package.json","package":"agentic-geo","entry":"canvas/src/features/geospatial/localPoiDirectoryModel.ts","specifier":"agentic-geo/place-records"}
+      ],
+      "discovery": {"kinds":["contract"],"summary":"Shared place-records/v1 reader for shops, venues and other places: ID, name, category, area, geometry and source credit.","transport":"module"}},
+    {"id": "geo-malaysia-areas", "owner": "github.com/huijoohwee/agentic-geo", "source": "src/malaysia-areas.mjs",
+      "consumers": ["github.com/huijoohwee/agentic-data","github.com/huijoohwee/msme-launch"],
+      "reuse": [
+        {"consumer":"github.com/huijoohwee/agentic-data","manifest":"package.json","package":"agentic-geo","entry":"src/malaysia-position.mjs","specifier":"agentic-geo/malaysia-areas"},
+        {"consumer":"github.com/huijoohwee/msme-launch","snapshot":"owners.json"}
+      ],
+      "discovery": {"kinds":["catalog","contract"],"summary":"IDs, ISO state codes and other spellings for Malaysia's 16 states and federal territories and 160 districts.","transport":"module"}},
     {"id": "geo-dataset-manifest", "owner": "github.com/huijoohwee/agentic-geo", "source": "src/dataset-manifest.mjs",
       "consumers": ["github.com/huijoohwee/agentic-data","github.com/huijoohwee/msme-launch","github.com/huijoohwee/agentic-database"],
       "reuse": [{"consumer":"github.com/huijoohwee/agentic-data","manifest":"package.json","package":"agentic-geo","entry":"test/manifests.test.mjs","specifier":"agentic-geo/dataset-manifest"},{"consumer":"github.com/huijoohwee/msme-launch","snapshot":"owners.json"}],
