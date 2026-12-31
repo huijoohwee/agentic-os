@@ -73,8 +73,11 @@ only to the measured feature boundary and retaining strict over-limit failures.
   all others. Test logs and index files of other lanes no longer count. Their identity and locks still do, as do
   shared refs and objects; after such a change END makes a fresh plan, at most three in all, and removes nothing
   on a refusal.
+- BG-15: Closing BG-14's own lane was still refused once, after the lane had moved: a lock file changed the shared Git
+  folder's timestamp during the last look. In shared folders END now compares the folder's identity and the names and
+  contents it selects, not its timestamps. The lane's own files keep the strict comparison.
 
-Shared-skill disposition: no-change — BG-08 to BG-14 change the check runner, one cache read, END's local cleanup and tests, not a portable skill.
+Shared-skill disposition: no-change — BG-08 to BG-15 change the check runner, one cache read, END's local cleanup and tests, not a portable skill.
 
 ## TAD
 
