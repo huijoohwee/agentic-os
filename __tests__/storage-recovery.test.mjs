@@ -89,7 +89,10 @@ test('inventory is read-only, retains unknown operations and refuses missing con
   writeFileSync(join(partial, 'original'), 'recover me');
   const inventory = inventoryRecovery({ cwd: s.root });
   assert.equal(inventory.operations.find(x => x.operation === a.operation).state, 'retained-local');
-  assert.equal(inventory.operations.find(x => x.operation === 'b'.repeat(64)).state, 'retained-unclassified');
+  const unknown = inventory.operations.find(x => x.operation === 'b'.repeat(64));
+  assert.equal(unknown.state, 'retained-unclassified'); assert.ok(unknown.allocatedBytes > 0);
+  assert.equal(inventory.unclassifiedAllocatedBytes, unknown.allocatedBytes);
+  assert.equal(inventory.retainedAllocatedBytes, inventory.operations.find(x => x.operation === a.operation).allocatedBytes);
   rmSync(join(s.store, 'records'), { recursive: true });
   assert.throws(() => inventoryRecovery({ cwd: s.root })); assert.ok(!existsSync(join(s.store, 'records')));
   assert.equal(readFileSync(join(partial, 'original'), 'utf8'), 'recover me');

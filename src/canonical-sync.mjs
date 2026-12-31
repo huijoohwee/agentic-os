@@ -1,5 +1,5 @@
 /** Recovery-backed canonical sync: read-only plan, durable snapshot, then protected SHA-CAS. */
-import { lstatSync, readFileSync, realpathSync } from 'node:fs';
+import { existsSync, lstatSync, readFileSync, realpathSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { join, resolve } from 'node:path';
 import { advanceCleanCanonicalTree, cleanFastForwardEligible, abortCanonicalIndex, installStagedEntries, prepareCanonicalIndex, publishCanonicalIndex, removeStagedTree, stageTreeEntries } from './canonical-staging.mjs';
@@ -249,7 +249,8 @@ function copyProjection(cwd, projection) { const budget = { bytes: 0 };
       maxManifestChunks: CANONICAL_SYNC_LIMITS.quarantineManifestChunks, maxAggregateManifestBytes: CANONICAL_SYNC_LIMITS.aggregateQuarantineManifestBytes },
   );
 }
-export function applyCanonicalSync(value, { cwd = process.cwd(), authorization = null, exclusive = null } = {}) {
+export function applyCanonicalSync(value, { cwd = process.cwd(), authorization = null, exclusive = null,
+  notice = message => process.stderr.write(`${message}\n`) } = {}) {
   const plan = assertPlan(value);
   if (authorization !== plan.authorization) refuse('blocked-authorization', { expected: plan.authorization });
   if (exclusive !== plan.exclusiveAuthorization) refuse('blocked-exclusive-authorization', { expected: plan.exclusiveAuthorization });
@@ -258,12 +259,13 @@ export function applyCanonicalSync(value, { cwd = process.cwd(), authorization =
   const lock = acquireOperationLock('agentic-os-canonical-sync', root);
   if (!lock) refuse('blocked-exclusive-lock-held');
   const artifacts = createCanonicalArtifacts(plan);
-  let recovery = null, quarantine = null, retirement = null, staging = null, canonicalIndex = null, result, operationError = null;
+  let recovery = null, quarantine = null, retirement = null, staging = null, canonicalIndex = null, result, operationError = null, packagesChanged = false;
   try {
     assertUnchanged(plan, root);
     const targetTree = treeEntries(plan.expectedTargetSha, root);
     const sourceTree = treeEntries(plan.expectedLocalSha, root);
     const delta = canonicalDeltaEntries(sourceTree, targetTree);
+    packagesChanged = [delta.source, delta.target].some(side => side.has('package-lock.json')) && existsSync(join(root, 'node_modules'));
     if (cleanFastForwardEligible(plan, [sourceTree, targetTree], root)) {
       advanceCleanCanonicalTree(plan, root, effect => {
         if (effect.recoveryRefCreated) recovery = { commit: plan.expectedLocalSha, tree: git(['rev-parse', `${plan.expectedLocalSha}^{tree}`], { cwd: root }) };
@@ -278,7 +280,7 @@ export function applyCanonicalSync(value, { cwd = process.cwd(), authorization =
         inventoryDigest: plan.inventoryDigest, inventoryCount: 0, recoveryRef: plan.recoveryRef,
         recoveryCommit: recovery.commit, recoveryTree: recovery.tree, recoveryRefObservedBeforeReceipt: true,
         ignoredPathsDigest: after.ignoredPathsDigest, ignoredPathCount: after.ignoredPathCount,
-        copiedBytes: 0, quarantineEntryCount: 0, quarantinedUntracked: [], exclusiveContract: plan.exclusiveAuthorization,
+        copyOnly: false, sourceRetired: true, copiedBytes: 0, quarantineEntryCount: 0, quarantinedUntracked: [], exclusiveContract: plan.exclusiveAuthorization,
         visibleStatusClean: true, ignoredPathsPreservedInPlace: true,
         ...(after.retainedUntracked ? { retainedUntracked: after.retainedUntracked, retainedUntrackedCount: after.retainedUntracked.length } : {}) };
     } else {
@@ -431,5 +433,7 @@ export function applyCanonicalSync(value, { cwd = process.cwd(), authorization =
         cause: error.reason ?? error.message,
       }, error);
   }
-  return finishCanonicalOperation(lock, { result, error: operationError, artifacts });
+  const receipt = finishCanonicalOperation(lock, { result, error: operationError, artifacts });
+  if (packagesChanged) notice(`package-lock.json changed. Run npm ci in ${root} to update its installed packages.`);
+  return receipt;
 }

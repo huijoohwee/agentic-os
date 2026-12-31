@@ -208,8 +208,26 @@ idle readers. It may also resume a pre-swap stage only when the directory contai
 `compressed`, the target and sources still match, the staged manifest is exact, and no original or swap journal
 exists. It repeats idle and same-volume checks, journals, swaps and runs the existing finalizer without recopying
 or discarding the stage. Altered, incomplete, expired or unfamiliar states remain preserved and blocked; missing
-copies and partial deletion remain manual recovery. For Git, restore the verified pack/index named in `backup.json`
+copies and partial deletion remain manual recovery, apart from the discard below. For Git, restore the verified pack/index named in `backup.json`
 with writers stopped; saved refs/logs are evidence, never overwrite instructions.
+
+A failed compression can leave one full copy that no later run can resume, because its plan expired or
+its worktree is gone. Discard that copy with its own plan and authorization:
+
+```sh
+node bin/agentic-os-storage.mjs plan --repository=/absolute/repository --kind=discard \
+  --operation=<planDigest> [--rebuild-from=<commit>] > /private/discard-plan.json
+node bin/agentic-os-storage.mjs apply --plan=/private/discard-plan.json \
+  --authorize=agentic-os:storage:<discardPlanDigest> --stopped
+```
+
+The copy must still match its recorded manifest. It must also equal the target that is still in place, or be
+a `node_modules` folder whose every package is in the `package-lock.json` of a commit that a ref retains, at
+the same version and, where npm recorded it, from the same source. Beside packages, only `.bin`, `.package-lock.json`,
+`.vite` and `.vite-temp` are accepted. The default commit is the one the failed plan recorded. The check does not compare package
+contents with the registry, so it cannot see a hand edit inside an installed package. Apply repeats every
+check, refuses open files, keeps the plan and journals and writes the receipt. An interrupted removal can be
+planned again. A swap that left its checkout without the target is refused, because that copy may be needed.
 
 Use fresh plans when loose-object storage grows materially; do not create a timer or compact on every
 agent invocation. Keep retired ledger writers retired, reuse the existing coordination store, and
@@ -303,7 +321,8 @@ node bin/agentic-os-storage.mjs inventory --repository=/absolute/repository --su
 
 ADR: keep one inventory owner and the existing 2,000-operation bound. Summary results state
 `operationsOmitted:true`, `grantsAuthority:false`, and use `knownRetainedAllocatedBytes`; unclassified
-records remain explicit details and do not become reclaimable. Operators needing a specific record or
+records remain explicit details and do not become reclaimable. Their size is reported separately as
+`unclassifiedAllocatedBytes`, or `null` when it cannot be read. Operators needing a specific record or
 full inventory use the default output. No persistence, automatic cleanup, new module, dependency or
 always-load guidance is added.
 
