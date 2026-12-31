@@ -147,7 +147,7 @@ export function runCanonicalSync(root, argv, policy) {
   if (action === 'plan') {
     out(JSON.stringify(planCanonicalSync({
       cwd: root, branch: policy.protectedBranch, targetRef: policy.protectedRef,
-      integrationReceiptDigest: option(argv, 'integration-receipt'),
+      integrationReceiptDigest: option(argv, 'integration-receipt'), fastForwardClean: true,
     }), null, 2));
     return 0;
   }
@@ -198,7 +198,7 @@ export async function runReconcile(root, argv, policy) {
     const { planCanonicalSync } = await import('../src/canonical-sync.mjs');
     out(JSON.stringify(planCanonicalSync({
       cwd: root, branch: policy.protectedBranch, targetRef: policy.protectedRef,
-      integrationReceiptDigest,
+      integrationReceiptDigest, fastForwardClean: true,
     }), null, 2));
     return 0;
   }

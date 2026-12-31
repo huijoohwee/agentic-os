@@ -349,11 +349,16 @@ export function inventoryRecovery({ cwd, store: requested }) {
       return { operation, kind: origin.kind, state: present(join(directory, 'relocation-plan.json'))
         ? 'relocation-incomplete' : 'retained-local', retention: 'hold', payload: origin.source, allocatedBytes: allocated(origin.source) };
     } catch (error) {
-      return { operation, state: error.message === 'blocked-storage-recovery-no-completed-payload'
-        ? 'completed-no-payload' : 'retained-unclassified', reason: error.message };
+      if (error.message === 'blocked-storage-recovery-no-completed-payload') return { operation, state: 'completed-no-payload', reason: error.message };
+      // Null means the size could not be read. It never means empty.
+      let allocatedBytes = null;
+      try { allocatedBytes = allocated(directory); } catch { /* The record itself stays listed. */ }
+      return { operation, state: 'retained-unclassified', reason: error.message, allocatedBytes };
     }
   });
+  const unclassified = operations.filter(entry => entry.state === 'retained-unclassified');
   return { schema: 'agentic-os/storage-inventory/v1', repository: where.root,
     store: store?.path ?? null, automaticDeletion: false, verification: 'metadata-only; apply rehashes payloads', operations,
-    retainedAllocatedBytes: operations.reduce((sum, entry) => sum + (entry.allocatedBytes ?? 0), 0) };
+    retainedAllocatedBytes: operations.reduce((sum, entry) => sum + (unclassified.includes(entry) ? 0 : entry.allocatedBytes ?? 0), 0),
+    unclassifiedAllocatedBytes: unclassified.some(entry => entry.allocatedBytes === null) ? null : unclassified.reduce((sum, entry) => sum + entry.allocatedBytes, 0) };
 }
