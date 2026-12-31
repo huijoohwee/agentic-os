@@ -186,6 +186,17 @@ function observeBoundRegistrationManifest(root, expected) {
   const limits = { byteCeiling: expected.bytes, entryCeiling: expected.entries, retainedHardlinks: true };
   for (const observe of [observeQuarantineManifest, observeRegistrationManifest]) { try { const manifest = observe(root, limits); if (exactManifest(manifest, expected)) return manifest; } catch { /* Exact fallback only. */ } } return null;
 }
+/** Reading a checkout can refresh the file times cached in its index. Accept only that: no staged, hidden, added or lost entry. */
+function observeRefreshedIndexManifest(root, projection, registration, head, expected) {
+  const directory = realpathSync(mkdtempSync(join(tmpdir(), 'agentic-os-refreshed-index-'))), indexFile = join(directory, 'index'), common = realpathSync(commonDir(root));
+  try {
+    const limits = { byteCeiling: 16 * 1024 ** 2, entryCeiling: expected.entries, retainedHardlinks: true }, attempt = observe => { try { return observe(registration, limits); } catch { return null; } },
+      manifest = [observeRegistrationManifest, observeQuarantineManifest].map(attempt).find(value => value?.entries === expected.entries);
+    writeFileSync(indexFile, readBoundedStableFile(join(registration, 'index'), limits.byteCeiling, 'refreshed-index'), { flag: 'wx', mode: 0o600 });
+    const read = args => observeGit(args, { cwd: projection, raw: true, repositoryContext: { commonDirectory: common, gitDirectory: common, worktree: projection, indexFile } });
+    return manifest && read(['diff-index', '--cached', '--name-only', head]) === '' && read(['ls-files', '-v']).split('\n').every(line => !line || line.startsWith('H ')) ? observeBoundRegistrationManifest(registration, manifest) : null;
+  } catch { return null; } finally { rmSync(directory, { recursive: true, force: true }); }
+}
 function retainedTargetPath(registration) {
   const backlink = UTF8.decode(readBoundedStableFile(join(registration, 'gitdir'), 8192, 'retained-worktree-backlink'));
   if (!backlink.endsWith('/.git\n')) fail('blocked-cleanup-retained-artifact', 'retained worktree backlink does not identify a direct checkout');
@@ -258,11 +269,13 @@ export function observeRetainedQuarantineEvidence(root, ref, head, coordinate = 
           const originalRegistrationManifest = binding.registration,
             candidate = reconciliation !== null ? reconciliationCandidate(reconciliation, { originalReceipt, originalRegistrationManifest, ref, head, coordinate: entry.name }) : null;
         const projection = observeQuarantineManifest(join(operation, 'projection'), { byteCeiling: binding.projection.bytes, entryCeiling: binding.projection.entries, retainedHardlinks: true }),
-          retained = retirementTarget ? observeBoundRegistrationManifest(registration, candidate?.currentRegistrationManifest ?? originalRegistrationManifest)
+          bound = retirementTarget ? observeBoundRegistrationManifest(registration, candidate?.currentRegistrationManifest ?? originalRegistrationManifest) : null,
+          refreshed = retirementTarget && !bound && !candidate ? observeRefreshedIndexManifest(root, join(operation, 'projection'), registration, head, originalRegistrationManifest) : null,
+          retained = retirementTarget ? bound ?? refreshed
             : observeRegistrationManifest(registration, { byteCeiling: candidate?.currentRegistrationManifest.bytes ?? binding.registration.bytes,
               entryCeiling: candidate?.currentRegistrationManifest.entries ?? binding.registration.entries });
         if (!retained) continue;
-        const registrationMatches = exactManifest(retained, originalRegistrationManifest);
+        const registrationMatches = retained === refreshed || exactManifest(retained, originalRegistrationManifest);
         const basis = !registrationMatches && candidate !== null
           ? reconciliationMatches(candidate, retained) : null;
         if (projection.digest === binding.projection.digest && projection.bytes === binding.projection.bytes
