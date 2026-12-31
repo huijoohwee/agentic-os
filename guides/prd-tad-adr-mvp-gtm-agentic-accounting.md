@@ -1,8 +1,8 @@
 ---
 title: "Merchant month-end accounting review"
 doc_type: "PRD-TAD-ADR-MVP-GTM"
-version: "0.2.1"
-revision: "0.2.1"
+version: "0.2.2"
+revision: "0.2.2"
 date: "2026-12-31"
 updated_date: "2026-12-31"
 lang: "en-US"
@@ -21,7 +21,7 @@ load_policy: "on-demand"
 
 ## PRD
 
-All sections, criteria and coverage decisions consume `ACCOUNTING-REVIEW-001@0.2.1`. One proprietor records sales and costs on a phone and compares receipts with a plan. The owner pays and an independent reviewer benefits. Today the owner rekeys totals or shares a backup containing notes. The goal is to explain one period without changing the original.
+All sections, criteria and coverage decisions consume `ACCOUNTING-REVIEW-001@0.2.2`. One proprietor records sales and costs on a phone and compares receipts with a plan. The owner pays and an independent reviewer benefits. Today the owner rekeys totals or shares a backup containing notes. The goal is to explain one period without changing the original.
 
 **Zero.** A controlled round trip changed displayed receipts from 180 to 430. Customer incidence, urgency and willingness to pay remain unvalidated. **One.** Over a seven-day pilot one proprietor can verify one month in one currency, trace every reported total or exception, repeat the import with no change and share only selected evidence. Target first review within ten minutes. Observe completion, then payment, then a second month separately.
 
@@ -99,7 +99,7 @@ Illustrative economics in SGD, assuming same-period fulfillment and collection, 
 | E2 | Commerce 9204e346295173897be3908681b7e853d7947155 · accounting-review.mjs, Sheets f6ddbf3e96af3da329f966167dd90e40bd3d5bef · facade and workbook model, Database c7dc8f0033269f9036da81144ec515b7a53f9b74 · table source | `test/local-first/accounting-review.test.mjs` passed with the local owners attached. Sheets reopened 25,000 less 4,000 as 21,000 minor units. Gateway returned the same totals. Altered CSV and expired review access were refused. Sheets passed 97 tests. Its later candidate c1dd0755eedcccce9920ae489e2faf1fab1b234a adds abort-signal registration. Commerce retains the verified f6ddbf3 projection. |
 | E3 | Gateway 885cbdc16108d061d89ba7815524ddac59e1805d · mcp/profiles.mjs, Skills 3c8b51abcd2e45dad84608ffdeb3a5fc4bc4c578 · catalog/skills.json, OS local candidate · catalog/invocation.json | Gateway passed 770 tests, Skills 29 and OS 48 focused tests. The exact skill digest agrees across the two catalogs. Missing evidence produces no tool dispatch. OS documentation manifest was refreshed with the generated index. The committed candidate 2f48f79ba3101a6c4884148a79c7816a89041598 passed 238 suites and the evaluator against base c709d57e522e5573813698a069a0eef571cc8aee. |
 
-These are local candidate commits. Owner promotion and consumer publication remain pending. Commerce integration passed types, domain, unit, workers and local-first checks. The container browser check requires a verified local workerd override and remains blocked. No external Accounting session, production deployment or real merchant data was tested.
+These are local candidate commits. Owner promotion and consumer publication remain pending. Commerce integration passed types, domain, unit, workers and local-first checks. The container browser check passed with the verified Darwin ARM64 workerd build from release podman-649aa72a91e4 and the running agentic-dev Podman machine. The browser suite passed 22 tests and the local checkout loop passed one. The owned Podman lock was released. Archive SHA-256 28c0ddc9c663680f14deedcedea2b5cc838c8e52bf38db55e8b937346a72991d. Binary SHA-256 0d9f91f3eb904c8a857867bd114f3224006235f51490b8c83c5ba669a6529ec3. The local browser log SHA-256 is b9fb7a742753fe124a912126f0aaac9b38f68d93f092348aa50c11dd41d65f49. No external Accounting session, production deployment or real merchant data was tested.
 
 Use Commerce’s existing opt-in WebMCP summary and `/planning.explain.actuals @planning #actuals` for their respective scopes. Gateway MCP’s tables profile uses the existing Database reader and Data Package contract. Host discovery uses `/skill.discover` and `/skill.load`. Keep Base record operations, Graph vendor splits and Canvas presentation with their respective owners. No second posting store. The local Sheets candidate is projected through the existing owner functions. Recheck protected owner revisions and consumer pins before promotion.
 
