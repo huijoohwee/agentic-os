@@ -15,7 +15,7 @@ adr_revision: "0.2.3"
 mvp_revision: "0.2.3"
 gtm_revision: "0.2.3"
 guideline_revision: "3.6.0"
-guideline_source: "https://github.com/huijoohwee/huijoohwee.github.io/blob/d34118c89ea2ec70929a5c917734599e4dd63b56/guidelines/prd-tad-adr-mvp-gtm-guidelines.md"
+guideline_source: "https://github.com/huijoohwee/agentic-gateway/blob/e35e291fefb82a85f43c399cf1381d6a73b6e233/references/README.md#guidelineprd-tad-adr-mvp-gtm"
 demand_status: "unvalidated"
 record_key: "merchant-month-review"
 lane: "authoring"
@@ -100,7 +100,7 @@ Illustrative economics in SGD, assuming same-period fulfillment and collection, 
 
 ## Reference implementation
 
-[Authoring contract v3.6.0](https://github.com/huijoohwee/huijoohwee.github.io/blob/d34118c89ea2ec70929a5c917734599e4dd63b56/guidelines/prd-tad-adr-mvp-gtm-guidelines.md) and the Accounting 1.0.1 skill’s bookkeeping, review and reconciliation criteria informed this record. The skill provides guidance. The host supplies evidence and access.
+[Authoring contract v3.6.0](https://github.com/huijoohwee/agentic-gateway/blob/e35e291fefb82a85f43c399cf1381d6a73b6e233/references/README.md#guidelineprd-tad-adr-mvp-gtm) and the Accounting 1.0.1 skill’s bookkeeping, review and reconciliation criteria informed this record. The skill provides guidance. The host supplies evidence and access.
 
 | Evidence | Grounded owner and base | Check and current result |
 |---|---|---|
