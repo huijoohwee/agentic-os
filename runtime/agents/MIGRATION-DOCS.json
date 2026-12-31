@@ -143,7 +143,7 @@
       "projectionSourceSha256": "9374636586330212598a5e0c31df1adcf698010aa93c42242d0c50240c6de811",
       "destination": "runtime/agents/docs/SKILLS.md",
       "export": "./agent-docs/SKILLS.md",
-      "sha256": "77295986ad25deef716478788a9e88d4ad6dcf74321327e8bcf74c710acfdd0f"
+      "sha256": "a4c5ddc472daf4563f15627e5fb1ef8d32b9d47c495ce77375a44ccf1c0f39d0"
     },
     {
       "source": "docs/PROMPT-PRESETS.md",
