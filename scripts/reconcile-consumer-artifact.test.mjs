@@ -4,7 +4,8 @@ import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { reconcileCommerceGraphView, waitForGraph } from './reconcile-consumer-artifact.mjs';
+import { gunzipSync, gzipSync } from 'node:zlib';
+import { reconcileCommerceBaseView, reconcileCommerceGraphView, reconcileGraphTokens, selectGraphBase, waitFor } from './reconcile-consumer-artifact.mjs';
 
 const design = 'd'.repeat(40), older = 'e'.repeat(40), graph = 'a'.repeat(40);
 const digest = bytes => createHash('sha256').update(bytes).digest('hex');
@@ -15,14 +16,14 @@ const manifestOf = (inputs, outputs, change = {}) => JSON.stringify({ sourceRevi
   outputs: Object.entries(outputs).map(([path, text]) => ({ path, sha256: digest(text) })), ...change });
 
 // Commerce ships `shipped`; its view was built from `embedded`, and Graph main builds from `current`.
-function commerce(t, { shipped, embedded, current = shipped, pin = design, change, tamper }) {
+function commerce(t, { shipped, embedded, current = shipped, pin = design, embeddedChange, change, tamper }) {
   const root = mkdtempSync(join(tmpdir(), 'commerce-view-'));
   t.after(() => rmSync(root, { recursive: true, force: true }));
   const write = (base, file, text) => { mkdirSync(dirname(join(base, file)), { recursive: true }); writeFileSync(join(base, file), text); };
   for (const [file, text] of Object.entries(shipped)) write(root, 'public/agentic-design-system/' + file, text);
   const before = Object.fromEntries(names.map(name => [name, 'old ' + name]));
   for (const [name, text] of Object.entries(before)) write(root, 'public/local-first/' + name, text);
-  write(root, 'config/graph-data-view.json', manifestOf(embedded, before));
+  write(root, 'config/graph-data-view.json', manifestOf(embedded, before, embeddedChange));
   const after = { ...before, 'graph-data-view.js': 'new js', 'graph-data-view.css': 'new css' };
   const calls = [], plan = { files: ['public/agentic-design-system/toolbar.css'] };
   let temp;
@@ -65,6 +66,15 @@ for (const file of ['toolbar.css', 'icons.json']) {
   });
 }
 
+test('a view that takes React from the Base artifact is rebuilt the same way', t => {
+  const drift = { shipped: { 'toolbar.css': 'new' }, embedded: { 'toolbar.css': 'old' } }, shared = { baseModule: './base.js' };
+  const built = ({ calls }) => calls.find(([exe]) => exe === 'node').slice(4);
+  const alone = commerce(t, drift), together = commerce(t, { ...drift, embeddedChange: shared, change: shared });
+  for (const view of [alone, together]) assert.deepEqual(view.reconcile(), { ready: true });
+  assert.deepEqual([built(alone), built(together)], [[], ['--base-module=./base.js']]);
+  assert.throws(commerce(t, { ...drift, embeddedChange: shared }).reconcile, /selected Graph revision/u, 'a second React never slips back in');
+});
+
 test('Commerce waits for Graph only when a stylesheet differs', t => {
   t.mock.method(console, 'log', () => {});
   for (const pin of [older, 'main']) {
@@ -79,7 +89,6 @@ test('Commerce waits for Graph only when a stylesheet differs', t => {
   assert.deepEqual(reconcile(), { ready: true }, 'the rest of the update goes ahead');
   assert.deepEqual(calls.map(([exe]) => exe), ['main', 'read']);
   assert.equal(plan.files.length, 1);
-  assert.deepEqual(waitForGraph(), { changed: false, status: 'waiting-for-agentic-graph' });
 });
 
 test('a view that does not prove its source never reaches Commerce', t => {
@@ -97,4 +106,101 @@ test('a view that does not prove its source never reaches Commerce', t => {
     assert.equal(read('public/local-first/graph-data-view.js'), 'old graph-data-view.js');
     assert.equal(existsSync(temp()), false);
   }
+});
+
+// Commerce ships the stylesheet `shipped`; its Base view was built with `embedded`, and Base main builds with `current`.
+function commerceBase(t, { shipped, embedded, current = shipped, contract = 'view/v1', tamper }) {
+  const root = mkdtempSync(join(tmpdir(), 'commerce-base-view-')), base = 'b'.repeat(40), calls = [], plan = { files: [] };
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const source = 'packages/views-react/', input = text => [{ path: source + 'src/browser/shared-ui-profile.css', sha256: digest(text) }];
+  const write = (file, bytes) => { mkdirSync(dirname(join(root, file)), { recursive: true }); writeFileSync(join(root, file), bytes); };
+  const read = file => readFileSync(join(root, file));
+  write('public/local-first/shared-ui-profile.css', shipped);
+  write('public/local-first/view.js.gz', gzipSync('old js'));
+  write('public/local-first/view.css', 'old css');
+  write('config/agentic-base-data-view.json', JSON.stringify({ source: { package: 'views', revision: older }, contract: { source: 'view/v1', export: 'mount' },
+    build: { esbuild: '1.0.0' }, inputs: input(embedded), outputs: ['js', 'css'].map(type => ({ path: 'view.' + type, sourcePath: 'browser.' + type })) }));
+  const built = { 'browser.js': 'new js', 'browser.css': 'new css' }, owner = { ...built, 'browser-data-view.manifest.json': JSON.stringify({
+    sourceContract: contract, bundle: { esbuild: '2.0.0' }, inputs: input(current), outputs: Object.entries(built).map(([path, text]) => ({ path, sha256: digest(text) })) }) };
+  const reconcile = () => reconcileCommerceBaseView(root, plan, { baseMain: name => { calls.push(name); return base; }, readBase: (revision, path) => {
+    calls.push(path.split('/').at(-1));
+    assert.equal(revision, base, 'every file comes from the selected revision');
+    return Buffer.from(calls.at(-1) === tamper ? 'changed later' : owner[path.replace(source + 'dist/', '')]);
+  } });
+  return { plan, calls, reconcile, read, base, owner };
+}
+
+test('Commerce keeps its Base view while the shared stylesheet still matches', t => {
+  const { plan, calls, reconcile } = commerceBase(t, { shipped: 'same', embedded: 'same' });
+  assert.deepEqual(reconcile(), { ready: true });
+  assert.deepEqual([plan.files, calls], [[], []], 'no revision lookup or download');
+});
+
+test('a new shared stylesheet brings in the view that Base built with it', t => {
+  const { plan, calls, reconcile, read, base, owner } = commerceBase(t, { shipped: 'new', embedded: 'old' });
+  assert.deepEqual(reconcile(), { ready: true });
+  assert.deepEqual(plan.files, ['public/local-first/view.js.gz', 'public/local-first/view.css', 'config/agentic-base-data-view.json']);
+  assert.equal(gunzipSync(read('public/local-first/view.js.gz')).toString(), 'new js');
+  assert.equal(read('public/local-first/view.js.gz')[9], 255, 'every platform packs the same bytes');
+  assert.equal(read('public/local-first/view.css').toString(), 'new css');
+  const pin = JSON.parse(read('config/agentic-base-data-view.json'));
+  assert.deepEqual(pin.source, { package: 'views', revision: base, buildManifestSha256: digest(owner['browser-data-view.manifest.json']) });
+  assert.deepEqual([pin.contract.export, pin.build.esbuild, pin.inputs[0].sha256], ['mount', '2.0.0', digest('new')]);
+  assert.deepEqual(pin.outputs[1], { path: 'view.css', sourcePath: 'browser.css', bytes: 7, sha256: digest('new css') });
+  calls.length = 0;
+  assert.deepEqual(reconcile(), { ready: true });
+  assert.deepEqual(calls, [], 'a second pass has nothing to fetch');
+});
+
+test('Commerce waits for Base, and refuses a view that Base did not prove', t => {
+  t.mock.method(console, 'log', () => {});
+  const waiting = commerceBase(t, { shipped: 'new', embedded: 'old', current: 'old' });
+  assert.deepEqual(waiting.reconcile(), { ready: false });
+  assert.deepEqual([waiting.plan.files, waiting.calls], [[], ['huijoohwee/agentic-base', 'browser-data-view.manifest.json']]);
+  for (const [options, reason] of [[{ contract: 'view/v2' }, /another contract/u], [{ tamper: 'browser.css' }, /differs from its manifest: browser\.css/u]]) {
+    const { plan, reconcile, read } = commerceBase(t, { shipped: 'new', embedded: 'old', ...options });
+    assert.throws(reconcile, reason);
+    assert.deepEqual([plan.files, read('public/local-first/view.css').toString()], [[], 'old css'], 'nothing is half written');
+  }
+});
+
+test('Graph moves its Base package only to a Base main that uses its new stylesheet', t => {
+  const root = mkdtempSync(join(tmpdir(), 'graph-base-')), name = '@agentic-base/views-react', main = 'b'.repeat(40), calls = [];
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  mkdirSync(join(root, 'canvas/src/styles'), { recursive: true });
+  writeFileSync(join(root, 'canvas/src/styles/shared-ui-profile.css'), 'new');
+  writeFileSync(join(root, 'package.json'), JSON.stringify({ dependencies: { [name]: `https://codeload.github.com/huijoohwee/agentic-base/tar.gz/${older}` } }));
+  const select = stylesheets => {
+    calls.length = 0;
+    return selectGraphBase(root, { baseMain: repository => { calls.push(repository); return main; },
+      readBase: (revision, path) => { calls.push(path); return Buffer.from(stylesheets[revision]); } });
+  };
+  const stylesheet = 'packages/views-react/src/browser/shared-ui-profile.css';
+  assert.deepEqual(select({ [older]: 'new', [main]: 'newer' }), { ready: true, pins: {} });
+  assert.deepEqual(calls, [stylesheet], 'a package that still matches is left alone');
+  assert.deepEqual(select({ [older]: 'old', [main]: 'new' }), { ready: true, pins: { [name]: main } });
+  assert.deepEqual(calls, [stylesheet, 'huijoohwee/agentic-base', stylesheet]);
+  assert.deepEqual(select({ [older]: 'old', [main]: 'old' }), { ready: false });
+});
+
+test('Graph derives its run-time token values again only after a token file moved', () => {
+  const ui = 'grph-shared/src/ui/', derived = [ui + 'design-runtime-profile.json', ui + 'graph-profile.pin.json'], calls = [];
+  const run = changed => (...command) => { calls.push(command.flat().join(' ')); return calls.at(-1).startsWith('git diff') ? changed.join('\n') : ''; };
+  const untouched = { files: ['package.json', ui + 'graph-profile.pin.json'] };
+  reconcileGraphTokens('', untouched, run(derived));
+  assert.deepEqual([calls, untouched.files.length], [[], 2]);
+  for (const file of ['shared-ui-profile.json', 'graph-profile.json']) {
+    const plan = { files: [ui + file, ui + 'graph-profile.pin.json'] };
+    reconcileGraphTokens('', plan, run(derived));
+    assert.equal(calls.shift(), 'node scripts/derive-design-runtime-profile.mjs');
+    assert.deepEqual(plan.files, [ui + file, derived[1], derived[0]], 'each file is listed once');
+    calls.length = 0;
+  }
+  assert.throws(() => reconcileGraphTokens('', { files: [ui + 'graph-profile.json'] }, run(['package.json'])), /Unexpected generated file: package\.json/u);
+});
+
+test('a waiting product reports which owner it waits for and changes nothing', t => {
+  const log = t.mock.method(console, 'log', () => {});
+  assert.deepEqual(waitFor('agentic-base', 'agentic-graph'), { changed: false, status: 'waiting-for-agentic-base' });
+  assert.match(log.mock.calls[0].arguments[0], /^agentic-graph waits: agentic-base main/u);
 });

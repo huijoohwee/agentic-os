@@ -78,11 +78,6 @@ export function sheetsBaseViews(root, plan, catalog, { readOwnerBlob, mainRevisi
       projectSheets, process.env.AOS_SHEETS_BASE_REVISION) });
 }
 
-export function waitForBase() {
-  console.log('agentic-sheets waits: agentic-base main does not embed the selected Design System profile yet. A later run retries after the agentic-base pin PR merges.');
-  return { changed: false, status: 'waiting-for-agentic-base' };
-}
-
 export function verifyPaths(files) {
   if (!files.includes(snapshotPath) || files.some(file => !paths.has(file))) {
     throw new Error('Expected only registered Sheets invocation projection paths');
