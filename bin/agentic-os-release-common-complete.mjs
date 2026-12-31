@@ -5,7 +5,8 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { currentBranch, observeGit, worktreeInventory } from '../src/git.mjs'; import { governanceDigest } from '../src/governance.mjs';
 import { loadRepositoryProfile } from '../src/git-repository.mjs';
 import { readBoundedStableFile, releaseInstalledPackages } from '../src/cleanup-manifest.mjs';
-import { gh, observeGitHubReview } from '../src/github-provider.mjs';
+import { gh, graphQlUnavailable, observeGitHubReview } from '../src/github-provider.mjs';
+import { restSquashMerge } from '../src/github-rest.mjs';
 import { inferMergedReviewWorkflow, observeMergedReview, githubRead } from './agentic-os-cleanup-review.mjs';
 import { NO_CI_MODE, RECOVERY_MODE, sameHeadSuccessorPredecessor } from './agentic-os-cleanup-recovery.mjs';
 import { applyUserCleanup, createRetirementOpenReaderProbe, planUserCleanup } from './agentic-os-cleanup-user.mjs';
@@ -144,12 +145,16 @@ export async function runSourcePromotion({ root, argv, profile,
       || before?.base?.repo?.full_name !== repository || before?.base?.sha !== plan.base)
     promotionFail('pre-effect-drift', 'source or base moved before the protected merge effect');
   if (plan.mode === 'auto') {
-    out(JSON.stringify(requestSourcePromotionAutoMerge({ plan, profile, root, provider, api, reviewObserver })));
-    return 0;
+    const requested = requestSourcePromotionAutoMerge({ plan, profile, root, provider, api, reviewObserver });
+    out(JSON.stringify(requested));
+    return requested.state === 'waiting' ? 2 : 0;
   }
   let mergeResult;
-  try { mergeResult = provider(['pr', 'merge', String(plan.pr), '--repo', repository,
-    '--squash', '--match-head-commit', plan.head], false); } catch { mergeResult = null; }
+  try {
+    mergeResult = provider(['pr', 'merge', String(plan.pr), '--repo', repository,
+      '--squash', '--match-head-commit', plan.head], false);
+    if (mergeResult === null && graphQlUnavailable()) mergeResult = restSquashMerge(provider, repository, plan.pr, plan.head);
+  } catch { mergeResult = null; }
   if (mergeResult === null) {
     const observed = api(`repos/${repository}/pulls/${plan.pr}`);
     if (observed?.merged === true && observed?.head?.sha === plan.head) {

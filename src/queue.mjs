@@ -1,7 +1,7 @@
 /** Profile-driven GitHub protected-integration observation and handoff. */
 import { remoteTransport } from './git.mjs';
 import { enqueue as providerEnqueue, gh, ghAvailable, isAbsentClassicProtection,
-  graphQlRateLimited, lastError, lastHttpStatus } from './github-provider.mjs';
+  graphQlUnavailable, lastError, lastHttpStatus } from './github-provider.mjs';
 import { restOpenPullRequests, restRepositoryProjection } from './github-rest.mjs';
 import {
   INTEGRATION_METHOD_POLICY,
@@ -57,7 +57,7 @@ export function observe({
   if (!providerAvailable()) return { available: false };
   const errors = [];
   const call = (args) => provider(args, { cwd });
-  const restFallback = () => provider === gh && graphQlRateLimited();
+  const restFallback = () => provider === gh && graphQlUnavailable();
   const remote = policy.protectedRef.match(/^refs\/remotes\/([^/]+)\//u)?.[1];
   const transport = remoteTransport(remote, cwd), selectedRemoteUrl = transport.fetchUrl;
   const graphqlRepo = selectedRemoteUrl

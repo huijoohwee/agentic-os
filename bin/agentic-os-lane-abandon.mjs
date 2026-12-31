@@ -15,7 +15,7 @@ import { get as getLaneRecord } from '../src/lane-records.mjs';
 import { isLaneRef } from '../src/lane-id.mjs';
 import { trustedRepositoryProfile } from './agentic-os-auxiliary.mjs';
 import { createRetirementOpenReaderProbe } from './agentic-os-cleanup-user.mjs';
-import { gh } from '../src/github-provider.mjs';
+import { gh, listReviews } from '../src/github-provider.mjs';
 import { readBoundedStableFile } from '../src/cleanup-manifest.mjs';
 import { privateDirectoryIdentity, assertPrivateDirectoryIdentity, readPrivateFile,
   writePrivateFileExclusive } from '../src/file-integrity.mjs';
@@ -50,9 +50,8 @@ function observeGitStatus(root, allowUntracked) {
   return observeGit(['status', '--porcelain', allowUntracked ? '--untracked-files=no' : '--untracked-files=all'], { cwd: root });
 }
 function providerHasPullRequest(root, profile, ref) {
-  const repository = profile.repository.replace(/^github\.com\//u, ''), rows = gh(
-    ['pr', 'list', '--repo', repository, '--state', 'all', '--head', ref, '--json', 'number,headRefName'],
-    { cwd: root, timeoutMs: 15_000 });
+  const repository = profile.repository.replace(/^github\.com\//u, ''),
+    rows = listReviews(ref, { cwd: root, repository, limit: 1, fields: 'number' });
   if (!Array.isArray(rows)) fail('provider-observation', 'GitHub could not prove that this lane has no pull request');
   if (rows.length !== 0) fail('published', 'a pull request exists for this lane');
 }
@@ -71,8 +70,7 @@ function assertAbandonable(root, profile, ref) {
     fail('lane-binding', 'only an unpublished lane or an exact closed review can be abandoned');
   const repository = profile.repository.replace(/^github\.com\//u, ''), pull = gh(
     ['api', `repos/${repository}/pulls/${record.pr}`, '--hostname', 'github.com'], { cwd: root });
-  const open = gh(['pr', 'list', '--repo', repository, '--state', 'open', '--head', ref,
-    '--limit', '1', '--json', 'number'], { cwd: root });
+  const open = listReviews(ref, { cwd: root, repository, state: 'open', limit: 1, fields: 'number' });
   if (!Array.isArray(open) || open.length) fail('closed-review', 'the lane must have no open review');
   const remote = /^refs\/remotes\/([^/]+)\//u.exec(profile.canonical.remoteRef ?? '')?.[1];
   const transport = remote && remoteTransport(configuredRemote(remote, root), root);
