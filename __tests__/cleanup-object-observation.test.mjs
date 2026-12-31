@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
+import { once } from 'node:events';
 import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, linkSync, lstatSync, rmSync, realpathSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -30,7 +31,7 @@ test('retained hardlink reads bind bytes and link counts without relaxing defaul
   assert.throws(()=>observeQuarantineManifest(objects,{...limits,byteCeiling:1,retainedHardlinks:true}), /ceiling/);
   assert.equal(readFileSync(alias,'utf8'),'modified'); assert.equal(lstatSync(object).nlink,3);
 });
-test('cleanup observes actual local-clone shared objects but refuses a hardlinked projection', t => {
+test('cleanup observes actual local-clone shared objects but refuses a hardlinked projection', async t => {
   const parent = temporary(t), root = join(parent,'repo'), target = join(parent,'lane'); mkdirSync(root);
   git(root,'init','--quiet','--initial-branch=main');
   git(root,'config','user.name','Fixture'); git(root,'config','user.email','fixture@example.invalid');
@@ -55,6 +56,20 @@ test('cleanup observes actual local-clone shared objects but refuses a hardlinke
     registrationEntryCeiling:1000,sharedStateByteCeiling:1000000,sharedStateEntryCeiling:1000};
   const observed = observeWorktreeCleanupTarget(plan,{cwd:root});
   assert.ok(observed.sharedStateBytes > 0); assert.equal(lstatSync(object).nlink,2);
+  // Git makes and removes lock files all the time: beside the shared store, and beside another lane's index.
+  git(root,'worktree','add','--quiet','-b','agent/device/peer',join(parent,'peer'),'main');
+  const peerAdmin = git(join(parent,'peer'),'rev-parse','--absolute-git-dir'), calm = observeWorktreeCleanupTarget(plan,{cwd:root});
+  const locks = spawn(process.execPath,['-e',`const fs = require('fs'); console.log(1);
+    for (;;) for (const path of process.argv.slice(1)) { fs.writeFileSync(path, ''); fs.rmSync(path); }`,
+    join(root,'.git/index.lock'),join(peerAdmin,'index.lock')],{stdio:['ignore','pipe','inherit']});
+  t.after(()=>locks.kill()); await once(locks.stdout,'data');
+  for (let look = 0; look < 5; look += 1) assert.deepEqual(observeWorktreeCleanupTarget(plan,{cwd:root}),calm);
+  locks.kill(); await once(locks,'exit'); for (const path of [join(root,'.git/index.lock'),join(peerAdmin,'index.lock')]) rmSync(path,{force:true});
+  writeFileSync(join(peerAdmin,'locked'),'held\n');
+  assert.notEqual(observeWorktreeCleanupTarget(plan,{cwd:root}).peerRegistrationDigest,calm.peerRegistrationDigest);
+  rmSync(join(peerAdmin,'locked')); writeFileSync(join(root,'.git/MERGE_HEAD'),`${head}\n`);
+  assert.notEqual(observeWorktreeCleanupTarget(plan,{cwd:root}).sharedRefDigest,calm.sharedRefDigest);
+  rmSync(join(root,'.git/MERGE_HEAD'));
   linkSync(join(target,'file'),join(parent,'projection-alias'));
   assert.throws(()=>observeWorktreeCleanupTarget(plan,{cwd:root}), /unsupported bytes|inventory|unsafe|hardlink/);
 });

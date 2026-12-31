@@ -47,7 +47,7 @@ test('every shared custom property belongs to the owner, including ones that do 
     assert.equal(designTokenOverrides(`:root { --agentic-${name}: 1px }`).length, 1, name);
   // A host supplies geometry inputs, and Base owns its data-view theme.
   for (const name of ['--agentic-section-offset', '--agentic-table-frame-max-block-size', '--agentic-floating-panel-bottom-offset',
-    '--agentic-base-border', '--product-gap'])
+    '--agentic-widget-card-padding', '--agentic-base-border', '--product-gap'])
     assert.deepEqual(designTokenOverrides(`:root { ${name}: 1px }`), [], name);
   assert.deepEqual(designTokenOverrides('.report { color: var(--agentic-text-subtle) }'), []);
   assert.deepEqual(designTokenOverrides('/* --agentic-text-subtle: red */ .report { gap: 1px }'), []);

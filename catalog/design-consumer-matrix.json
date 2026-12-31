@@ -136,7 +136,6 @@
       "ownedStylesheets": [
         "canvas/src/components/AnimaticCanvas.css",
         "canvas/src/components/DashboardCanvas/dashboardWidgetFlip.css",
-        "canvas/src/components/StoryboardWidget/widgetSelectionChrome.css",
         "canvas/src/components/timeline/TimelinePlayhead.css",
         "canvas/src/components/timeline/TimelineTransportControls.css",
         "canvas/src/components/timeline/TimelineTransportControlsMermaidGantt.css",
