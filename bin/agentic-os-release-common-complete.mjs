@@ -417,7 +417,14 @@ export async function runReleaseCommonLocalCleanup({
     const cleanupOptions = { now, api, resolvePolicy, ...(!noCI && !integratedSource && { observeRemote: () => `${current.canonical}\trefs/heads/main` }) };
     const planWorkflow = inheritedReview || integratedSource ? null : workflow;
     const createReaderProbe = () => createRetirementOpenReaderProbe({ launchers: launcherProcesses() });
-    const attempt = disposition => {
+    const attempt = async (disposition, tries = 3) => {
+      // Another session can commit or fetch between plan and removal. These refusals precede every effect, so look again.
+      try { return attemptOnce(disposition); } catch (error) {
+        if (tries <= 1 || !['observation-drift', 'blocked-clean-removal-drift'].includes(error.reason)) throw error;
+      }
+      await delay(250); return attempt(disposition, tries - 1);
+    };
+    const attemptOnce = disposition => {
     const plan = planUserCleanup({ cwd: root, target: status.lane.path, pr, requiredChecks: [...current.requiredChecks].sort(), workflow: planWorkflow, noCI,
       recovery: !noCI, cleanupDisposition: disposition, ...((inheritedReview || integratedSource) && { currentIntegrationRecord: { state: cleanupRecord.state, head: cleanupRecord.head, baseSha: cleanupRecord.baseSha, pr: cleanupRecord.pr } }),
     }, { ...cleanupOptions, maxContentEntries: current.limits.projectionEntryCeiling });
@@ -439,10 +446,10 @@ export async function runReleaseCommonLocalCleanup({
     const removable = automatic && mode === 'remove-clean' && !packages.inUse && observeGit(['status', '--porcelain',
       '--untracked-files=all', '--ignored=traditional'], { cwd: status.lane.path }) === '';
     let receipt;
-    try { receipt = attempt(removable ? 'remove-clean' : cleanupDisposition); } catch (error) {
+    try { receipt = await attempt(removable ? 'remove-clean' : cleanupDisposition); } catch (error) {
       // Each of these refusals precedes every effect, so the recoverable route stays available.
       if (!removable || !['remove-clean-not-eligible', 'retirement-open-files', 'retirement-open-scan'].includes(error.reason)) throw error;
-      receipt = attempt(undefined);
+      receipt = await attempt(undefined);
     }
     out(JSON.stringify(receipt));
     return 0;
