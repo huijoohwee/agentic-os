@@ -1,6 +1,6 @@
 # Start
 
-External artifacts alone need no Git lane or END.
+External artifacts alone need no Git lane or END. Private files go in `~/.agentic/private/`.
 Run `npm run lane -- <scope> --write=<paths> [--plan=<PRD-path>]` from canonical.
 Edit only in the registered checkout printed by START.
 Every environment uses sibling `.worktrees/<repo>/<device>--<lane>`; the root is
@@ -12,15 +12,15 @@ Routine work needs no mission; navigation enrolls none. END uses bound workflows
 Resume open unqueued PRs with history intact; expand scope explicitly.
 [Fleet rules](../guides/prd-tad-adr-mvp-gtm-fleet-registry.md#operator-rules).
 
-END closes listed lanes before new work; defer consumers. See
-[coordinated END](../guides/prd-tad-adr-mvp-gtm-coordinated-repo-closeout.md#cross-repository-end-runner).
+[Coordinated END](../guides/prd-tad-adr-mvp-gtm-coordinated-repo-closeout.md#cross-repository-end-runner) closes
+listed lanes before new work; defer consumers.
 
-For material work, use a protected PRD or `.workspace/.artifacts/plans/<name>.md` draft. Bind repo/base/path/bytes;
+Material work uses a protected PRD or `.workspace/.artifacts/plans/<name>.md` draft. Bind repo/base/path/bytes;
 plans grant no effects. Resume via `--mission`. A native allocation can recover a missing cache row; conflicts or
 unknown bytes need recovery. Keep plan hash fixed; recover scope drift. Put source docs in owner lanes.
 
 At capacity, reconcile allocations; obey the repo limit.
 
-Use `local-readmit` only for clean stopped lanes with disjoint paths. After checks: `npm run land`.
+Use `local-readmit` only for clean stopped lanes with disjoint paths.
 
 Workspace, memory, fleet, recovery and deployment are on demand.
