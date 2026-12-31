@@ -1,13 +1,22 @@
 ---
 title: "Merchant month-end accounting review"
 doc_type: "PRD-TAD-ADR-MVP-GTM"
-version: "0.2.2"
-revision: "0.2.2"
+version: "0.2.3"
+revision: "0.2.3"
 date: "2026-12-31"
 updated_date: "2026-12-31"
 lang: "en-US"
 owner: "Commerce product lead"
 continuity_id: "ACCOUNTING-REVIEW-001"
+frontmatter_contract: "required"
+prd_revision: "0.2.3"
+tad_revision: "0.2.3"
+adr_revision: "0.2.3"
+mvp_revision: "0.2.3"
+gtm_revision: "0.2.3"
+guideline_revision: "3.6.0"
+guideline_source: "https://github.com/huijoohwee/huijoohwee.github.io/blob/d34118c89ea2ec70929a5c917734599e4dd63b56/guidelines/prd-tad-adr-mvp-gtm-guidelines.md"
+demand_status: "unvalidated"
 record_key: "merchant-month-review"
 lane: "authoring"
 universal_scope: false
@@ -21,7 +30,7 @@ load_policy: "on-demand"
 
 ## PRD
 
-All sections, criteria and coverage decisions consume `ACCOUNTING-REVIEW-001@0.2.2`. One proprietor records sales and costs on a phone and compares receipts with a plan. The owner pays and an independent reviewer benefits. Today the owner rekeys totals or shares a backup containing notes. The goal is to explain one period without changing the original.
+All sections, criteria and coverage decisions consume `ACCOUNTING-REVIEW-001@0.2.3`. One proprietor records sales and costs on a phone and compares receipts with a plan. The owner pays and an independent reviewer benefits. Today the owner rekeys totals or shares a backup containing notes. The goal is to explain one period without changing the original.
 
 **Zero.** A controlled round trip changed displayed receipts from 180 to 430. Customer incidence, urgency and willingness to pay remain unvalidated. **One.** Over a seven-day pilot one proprietor can verify one month in one currency, trace every reported total or exception, repeat the import with no change and share only selected evidence. Target first review within ten minutes. Observe completion, then payment, then a second month separately.
 
