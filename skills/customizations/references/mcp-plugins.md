@@ -75,6 +75,9 @@ hosts without duplicating `SKILL.md` files or embedding secrets:
 - **`plugins/<slug>/plugin.json`:** Neutral bundle manifest indexing packaged `skills`, MCP
   entrypoints, and single-domain metadata.
 - **`.claude-plugin/plugin.json` and `.cursor-plugin/plugin.json`:** Host-specific plugin
-  wrappers pointing directly to `"skills": "./skills"` and `"mcpServers": "./.mcp.json"`.
+  wrappers pointing directly to `"skills": "./skills"`. An installed server starts in the user's
+  folder, so a relative script path fails there. In `.claude-plugin/plugin.json`, write
+  `mcpServers` inline with `${CLAUDE_PLUGIN_ROOT}/` before the script path. Reuse the server name
+  from `.mcp.json`, so that this entry replaces it.
 - **`.mcp.json`:** Workspace MCP server map invoking the local binary with argument arrays
   (`"--stdio"`, optional `"--profile=readOnly"`) and zero hardcoded machine paths or tokens.

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { cpSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { tmpdir } from 'node:os';
@@ -118,6 +118,20 @@ test('software-forensics-skill covers interactive verification, shared-owner reu
   verify(skill);
   assert.throws(() => verify(skill.replace('`extend-owner`:', '`fork-owner`:')), /extend-owner/u);
   assert.throws(() => verify(skill.replace('--output=<empty-directory>', '--unknown=<dir>')), /AssertionError/u);
+});
+
+test('the Claude plugin starts its server from any folder', () => {
+  const servers = rel => JSON.parse(readFileSync(join(root, rel), 'utf8')).mcpServers;
+  const plugin = servers('.claude-plugin/plugin.json'), project = servers('.mcp.json');
+  // Claude also loads the root .mcp.json. The same name lets the plugin's entry replace it.
+  assert.deepEqual(Object.keys(plugin), Object.keys(project));
+  const { command, args } = plugin['agentic-os'], [script, ...flags] = project['agentic-os'].args;
+  assert.deepEqual(args, ['${CLAUDE_PLUGIN_ROOT}/' + script, ...flags]);
+  const hello = { jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2025-11-25', capabilities: {}, clientInfo: { name: 'install-check', version: '1' } } };
+  const run = spawnSync(command === 'node' ? process.execPath : command, args.map(arg => arg.replace('${CLAUDE_PLUGIN_ROOT}', root)),
+    { cwd: tmpdir(), input: `${JSON.stringify(hello)}\n`, encoding: 'utf8', timeout: 20_000 });
+  assert.ok(run.stdout, run.stderr);
+  assert.equal(JSON.parse(run.stdout.split('\n', 1)[0]).result.serverInfo.name, 'agentic-os');
 });
 
 test('customizations and orchestration skills enforce neutral progressive-disclosure contracts', () => {
