@@ -10,7 +10,7 @@ import { trustedRepositoryProfile } from './agentic-os-auxiliary.mjs';
 import { inspectCompletionStatus } from './agentic-os-completion-status.mjs';
 import { providerPolicy } from '../src/queue.mjs';
 import { RECOVERY_LIMITS } from './agentic-os-cleanup-recovery.mjs';
-import { gh } from '../src/github-provider.mjs';
+import { listReviews } from '../src/github-provider.mjs';
 import { collectRecoveryInventory } from '../src/recovery-inventory.mjs';
 
 const SCAFFOLD_SCHEMA = 'agentic-os/completion-bundle-scaffold/v1';
@@ -40,10 +40,8 @@ function reviewIdentity(status) {
 function observeIntegratedReview(root, status) {
   const repo = reviewIdentity(status);
   if (!repo || !status.lane.head) return null;
-  const rows = gh([
-    'pr', 'list', '--state', 'merged', '--head', status.ref, '--limit', '20',
-    '--json', 'number,url,state,headRefName,headRefOid,mergeCommit,baseRefName', '--repo', repo,
-  ], { cwd: root, json: true });
+  const rows = listReviews(status.ref, { cwd: root, repository: repo, limit: 20,
+    fields: 'number,url,state,headRefName,headRefOid,mergeCommit,baseRefName' });
   if (!Array.isArray(rows)) return null;
   const exact = rows.filter((entry) => entry?.state === 'MERGED'
     && entry?.headRefName === status.ref
