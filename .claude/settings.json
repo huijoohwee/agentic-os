@@ -1,0 +1,13 @@
+{
+  "extraKnownMarketplaces": {
+    "agentic-skills": {
+      "source": {
+        "source": "git",
+        "url": "https://github.com/huijoohwee/agentic-skills.git"
+      }
+    }
+  },
+  "enabledPlugins": {
+    "agentic-skills@agentic-skills": true
+  }
+}
