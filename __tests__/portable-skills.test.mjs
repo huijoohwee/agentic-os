@@ -12,7 +12,7 @@ import { loadCatalog, readPortableAgent } from '../bin/agentic-os-invocation.mjs
 import { validateCommandArguments } from '../bin/agentic-os-argv.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
-const sharedSkills = ['build-prd-core', 'build-prd-product', 'code-review', 'web-app'];
+const sharedSkills = ['accounting-review', 'build-prd-core', 'build-prd-product', 'code-review', 'web-app'];
 const skills = ['canvas', 'customizations', 'esp-idf', 'lifecycle', 'orchestration', 'software-forensics', 'trading', ...sharedSkills];
 const forbiddenTermsPattern = new RegExp(
   ['https?:', '//'].join('') + '|' + ['', 'Users', ''].join('/') + '|\\b' + ['TO', 'DO'].join('') + '\\b|\\b' + ['np', 'x'].join('') + '\\b',
@@ -225,7 +225,7 @@ test('the offline package export and standalone skill resolve without repository
   assert.equal(pins['code-review'].revision, 'a1c6ffb327e533e56443fa7c4788a4ccb2ac87ff');
   assert.equal(pins['code-review'].sha256, '29adc9082762cad484eb314c8f64ff6990eec4fcb4301ebdd7fc70558e33b21e');
   assert.match(execFileSync(process.execPath, [join(root, 'scripts/project-portable-skill.mjs'), '--check'], { encoding: 'utf8' }),
-    /^Verified offline: build-prd-core, build-prd-product, code-review, web-app\./u);
+    /^Verified offline: accounting-review, build-prd-core, build-prd-product, code-review, web-app\./u);
   const directory = mkdtempSync(join(tmpdir(), 'agentic-os-skill-consumer-'));
   t.after(() => rmSync(directory, { recursive: true, force: true }));
   const run = (command, args, cwd = directory) => execFileSync(command, args, {

@@ -10,6 +10,19 @@ import { handleRequest, MODERN_VERSION, resolveProfileTools, toolArguments } fro
 
 const cli = fileURLToPath(new URL('../bin/agentic-os.mjs', import.meta.url));
 const run = (...args) => execFileSync(process.execPath, [cli, ...args], { encoding: 'utf8' });
+test('accounting discovery exposes one shared procedure and never grants ledger access', () => {
+  for (const query of ['accounting', 'bank reconciliation', 'bookkeeping', 'invoice']) {
+    const result = readPortableSkill('discover', null, query);
+    assert.deepEqual(result.descriptors.map(item => item.id), ['accounting-review']);
+    assert.equal(result.descriptors[0].owner, 'github.com/huijoohwee/agentic-skills');
+    assert.equal(result.content, undefined);
+    assert.deepEqual(result.grants, []);
+  }
+  const loaded = readPortableSkill('load', 'accounting-review');
+  assert.equal(loaded.authority, false);
+  assert.match(loaded.content, /read-only report/);
+});
+
 const links = [{ agent: 'code-reviewer', skill: 'code-review' }];
 
 test('offline discovery matches all terms, ranks exact IDs, and lists only relevant links', () => {
