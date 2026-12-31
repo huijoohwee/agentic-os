@@ -11,7 +11,7 @@ concurrency:
 jobs:
   canary:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
         with:
@@ -25,4 +25,6 @@ jobs:
           git config --global user.name "ADLC CI"
           git config --global init.defaultBranch main
       - run: npm ci --ignore-scripts --no-audit --no-fund
-      - run: npm run check:all
+      # Runs every suite and proves that a file it reads would select it in a pull request. Suites that copy or scan
+      # the repository cannot be proven this way, so they only run.
+      - run: node scripts/audit-suite-inputs.mjs

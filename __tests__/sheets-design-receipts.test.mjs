@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { reconcileProjectionReceipts } from './promote-consumer-pin.mjs';
-import { verifyPaths } from './prepare-sheets-pin-projection.mjs';
+import { reconcileProjectionReceipts } from '../scripts/promote-consumer-pin.mjs';
+import { verifyPaths } from '../scripts/prepare-sheets-pin-projection.mjs';
 
 const digest = bytes => 'sha256:' + createHash('sha256').update(bytes).digest('hex');
 const older = 'a'.repeat(40), prior = 'b'.repeat(40), target = 'c'.repeat(40);

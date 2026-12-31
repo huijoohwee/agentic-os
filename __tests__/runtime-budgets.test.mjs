@@ -59,7 +59,7 @@ test('this repository is inside its own documentation budget', (t) => {
   const root = fileURLToPath(new URL('..', import.meta.url));
   const { found, total } = docViolations();
   assert.deepEqual(found, [], `doc budget violations: ${JSON.stringify(found, null, 2)}`);
-  assert.equal(total, 35071, 'update this exact cost to expose every always-load byte delta');
+  assert.equal(total, 35067, 'update this exact cost to expose every always-load byte delta');
   assert.ok(total <= DOC_BUDGET.alwaysLoadBytes);
   assert.equal(alwaysLoadFiles(root).includes(join(root, 'guides/AUTONOMOUS-GOAL-PURSUIT.md')), false);
   const fixture = mkdtempSync(join(tmpdir(), 'agentic-os-lazy-load-'));
@@ -196,6 +196,8 @@ test('ADLC binds lean time-to-production, budgets, and diff-only integration at 
       'Set ETA and time/byte/module caps. Refresh on drift. For waits give the blocker and recheck, no ETA.',
       'One owner per effect. Pin its protected revision.',
       'Reuse [checks](../guides/VALIDATION-ECONOMY-EXECUTION.md) on exact inputs and scope. Check gaps once.',
+      'Repair every failed check before pushing. A retry, skip or longer timeout is no repair.',
+      'Speed up CI from [its history](../guides/PIPELINE-WATCH.md), largest cause first.',
       'LAND one PR per scope. Get independent [review](../guides/REVIEW-PREVIEW.md) and green CI on the exact head.',
       '[END](RELEASE-WORKFLOW.md) from canonical. Reuse valid grants. Ask only for uncovered effects.',
       'Verify protected push CI and any served revision. Resume on events.',
@@ -313,7 +315,7 @@ test('rule-identity distinguishes the pinned universal guidelines from the agent
   const upstream = registry.references.find(row => row.id === 'guideline/adlc');
   const assets = registry.assets.filter(([owner, path]) => owner === upstream.owner && path === upstream.path);
   // This immutable blob carries the external title, scope and owner used by the offline comparison.
-  assert.deepEqual(assets, [['huijoohwee.github.io', 'guidelines/adlc-guidelines.md', 'e6c19cf1f97553fa6c9631e248d6ead02fa29389']]);
+  assert.deepEqual(assets, [['huijoohwee.github.io', 'guidelines/adlc-guidelines.md', '2241a8b18e9604a642914ab8febcb8b2c58d7828']]);
   const identities = [rules, { title: 'ADLC Guidelines', owner: 'Orchestrator function', universal_scope: 'true' }];
   assert.equal(new Set(identities.map(rule => rule.title)).size, identities.length);
   assert.ok(identities.every(rule => rule.owner.trim()));

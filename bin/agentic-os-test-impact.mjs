@@ -1,4 +1,5 @@
 /** Conservative source impact with exact reviewed import-route contracts. No execution. */
+import { isBuiltin } from 'node:module';
 import { posix } from 'node:path';
 
 export const IMPACT_VERSION = 'agentic-os/test-impact/v2', CONTRACT_PATH = 'test/impact-contracts.json', TEST_SUITE_LIMIT = 262;
@@ -9,12 +10,18 @@ function knownPackageScriptChange(before, after) { try { const a = JSON.parse(be
 export function validateContracts(value, files) {
   const fail = () => { throw new Error('blocked-test-impact-contracts'); };
   if (!value || value.schema !== 'agentic-os/test-impact-contracts/v1'
-    || !/^broad,(?:closed,)?(?:deferred,)?dependencies,(?:inert,)?(?:isolated,)?packaging,rules,schema,sentinels$/u.test(Object.keys(value).sort().join())) fail();
+    || !/^broad,dependencies,(?:inert,)?(?:isolated,)?packaging,(?:readers,)?rules,schema,sentinels(?:,slowSeconds)?$/u.test(Object.keys(value).sort().join())) fail();
   const paths = list => Array.isArray(list) && list.length <= 256 && list.every(path =>
     typeof path === 'string' && path.length > 0 && path.length <= 256 && !/[\\\x00-\x1f]/u.test(path)
     && !path.startsWith('/') && !path.split('/').includes('..')) && new Set(list).size === list.length;
   const tests = list => paths(list) && list.every(name => isTest(testPath(name)) && files.has(testPath(name)));
-  if (value.isolated !== undefined && !tests(value.isolated)) fail(); if (value.inert !== undefined && (Array.isArray(value.inert) || Object.entries(value.inert).some(([path, list]) => !files.has(path) || !list.length || !paths(list) || !list.every(input => references(path, files.get(path).text, files).dependencies.has(input))))) fail(); // inert: quoted paths that are data, not reads
+  if (value.isolated !== undefined && !tests(value.isolated)) fail();
+  // inert: quoted paths that are data, not reads. "all" keeps only the file's own imports.
+  if (value.inert !== undefined && (Array.isArray(value.inert) || Object.entries(value.inert).some(([path, list]) => !files.has(path)
+    || list !== 'all' && (!list.length || !paths(list) || !list.every(input => references(path, files.get(path).text, files).dependencies.has(input)))))) fail();
+  // slowSeconds: typical CI time of the longest suites. It only sets their start order, never whether they run.
+  const slow = value.slowSeconds ?? {};
+  if (Array.isArray(slow) || !tests(Object.keys(slow)) || Object.values(slow).some(n => !Number.isInteger(n) || n < 1 || n > 1_200)) fail();
   if (!tests(value.sentinels) || !value.sentinels.length || !tests(value.packaging)
     || !paths(value.broad) || !Array.isArray(value.rules) || value.rules.length > 64
     || new Set(value.rules.map(rule => rule.id)).size !== value.rules.length) fail();
@@ -27,11 +34,15 @@ export function validateContracts(value, files) {
   for (const [path, inputs] of Object.entries(value.dependencies))
     if (!files.has(path) || !paths(inputs) || !inputs.length || inputs.some(input =>
       ![...files.keys()].some(candidate => matches(candidate, input)))) fail();
-  const deferred = value.deferred ?? [], closed = value.closed ?? [];
-  const validRoutes = (routes, lazy) => Array.isArray(routes) && routes.length <= 32 && routes.every(edge => { const refs = edge && files.has(edge.importer) ? references(edge.importer, files.get(edge.importer).text, files) : null; return edge && typeof edge === 'object' && !Array.isArray(edge) && Object.keys(edge).sort().join() === 'dependency,importer,tests' && files.has(edge.dependency) && tests(edge.tests) && edge.tests.length > 0 && (lazy ? refs?.lazyDependencies.has(edge.dependency) : refs?.dependencies.has(edge.dependency) && !refs.lazyDependencies.has(edge.dependency)); });
-  if (!validRoutes(deferred, true) || !validRoutes(closed, false) || closed.some(edge => deferred.some(route => route.importer === edge.importer && route.dependency === edge.dependency))) fail();
+  // readers: a file that many modules may load on demand, and every suite that uses it through one of them.
+  if (value.readers !== undefined && (!value.readers || Array.isArray(value.readers) || Object.keys(value.readers).length > 64
+    || Object.entries(value.readers).some(([path, list]) => !files.has(path) || !tests(list)))) fail();
   return value;
 }
+
+/** Expected milliseconds of the recorded slow suites, by check name. */
+export const slowSuites = files => Object.fromEntries(Object.entries(JSON.parse(files.get(CONTRACT_PATH).text).slowSeconds ?? {})
+  .map(([name, seconds]) => [testPath(name), seconds * 1000]));
 
 // A superset of imports: also includes literal file reads, subprocess entrypoints and re-exports.
 // Undeclared computed imports are opaque; no changed input is assumed independent of them.
@@ -44,30 +55,32 @@ function basenameIndex(files) {
   }
   return index;
 }
-export function references(path, text, files, exports = {}, names = basenameIndex(files)) {
-  const dependencies = new Set(), lazyDependencies = new Set(), unresolved = [];
+export function references(path, text, files, exports = {}, names = basenameIndex(files), importsOnly = false) {
+  const dependencies = new Set(), imports = new Set(), unresolved = [];
   const exportedPath = name => name === 'agentic-os' ? exports['.']
     : name.startsWith('agentic-os/') ? exports[`./${name.slice(11)}`] : null;
-  const addReference = (original, target = dependencies) => {
+  const addReference = (original, found = dependencies) => {
     const specifier = original.split(/[?#]/u)[0];
     if (specifier.includes('${') || specifier.includes('\\')) return;
     const exported = exportedPath(specifier);
+    // A path ends in the name of a known file. That rules out nearly every string before any path is built.
+    if (typeof exported !== 'string' && !names.has(specifier.slice(specifier.lastIndexOf('/') + 1))) return;
     const candidates = [specifier, posix.normalize(posix.join(posix.dirname(path), specifier))];
     if (typeof exported === 'string') candidates.push(exported.replace(/^\.\//u, ''));
     if (!specifier.includes('/') && /\.(?:mjs|json|md|txt)$/u.test(specifier))
       candidates.push(...(names.get(specifier) ?? []));
-    for (const candidate of candidates) if (candidate !== path && files.has(candidate)) target.add(candidate);
+    for (const candidate of candidates) if (candidate !== path && files.has(candidate)) found.add(candidate);
   };
-  for (const match of text.matchAll(/(["'`])((?:\\[\s\S]|(?!\1)[^\\\r\n])*)\1/gu)) addReference(match[2]);
-  for (const match of text.matchAll(/\bimport\s*\(\s*(['"])([^'"\n]+)\1\s*\)/gu)) addReference(match[2], lazyDependencies);
+  if (!importsOnly) for (const match of text.matchAll(/(["'`])((?:\\[\s\S]|(?!\1)[^\\\r\n])*)\1/gu)) addReference(match[2]);
   const modulePatterns = [
     /\b(?:import|export)\s+(?:[^;]*?\s+from\s*)?['"]([^'"\n]+)['"]/gu,
     /\b(?:import|require)\s*\(\s*['"]([^'"\n]+)['"]/gu,
   ];
   for (const pattern of modulePatterns) for (const match of text.matchAll(pattern)) {
     const specifier = match[1].split(/[?#]/u)[0];
-    if (specifier.startsWith('node:')) continue;
+    if (isBuiltin(specifier)) continue;
     addReference(specifier);
+    if (pattern === modulePatterns[0]) addReference(specifier, imports); // Loaded together with this file, not on demand.
     const target = posix.normalize(posix.join(posix.dirname(path), specifier));
     const self = exportedPath(specifier);
     if (specifier.startsWith('.') ? !files.has(target) : typeof self !== 'string' || !files.has(self.replace(/^\.\//u, '')))
@@ -76,7 +89,7 @@ export function references(path, text, files, exports = {}, names = basenameInde
   if (/\b(?:import|require)\s*\(\s*[^'"\s]/u.test(text)) unresolved.push('computed-module-load');
   if (/\bimport\.meta\.resolve\s*\(\s*[^'"\s]/u.test(text)) unresolved.push('computed-module-resolution');
   if (/\b(?:import|export|require)\s*\/[/*]/u.test(text)) unresolved.push('comment-separated-module-load');
-  return { dependencies, lazyDependencies, unresolved };
+  return { dependencies, imports, unresolved };
 }
 
 function reverseGraph(files, contracts) {
@@ -84,13 +97,18 @@ function reverseGraph(files, contracts) {
   let exports = {}; try { exports = JSON.parse(files.get('package.json')?.text ?? '{}').exports ?? {}; } catch { opaque.add('package.json'); }
   const link = (dependency, consumer) => { if (!graph.has(dependency)) graph.set(dependency, new Set()); graph.get(dependency).add(consumer); };
   for (const [path, file] of files) {
-    if (!path.endsWith('.mjs')) continue;
-    const found = references(path, file.text, files, exports, names);
-    // Deferred and closed import contracts attach only their declared suites below.
-    for (const dependency of found.dependencies) if (!contracts.inert?.[path]?.includes(dependency) && !contracts.deferred?.some(edge => edge.importer === path && edge.dependency === dependency && found.lazyDependencies.has(dependency)) && !contracts.closed?.some(edge => edge.importer === path && edge.dependency === dependency)) link(dependency, path);
+    if (!/\.[cm]?js$/u.test(path)) continue;
+    const inert = contracts.inert?.[path], found = references(path, file.text, files, exports, names, inert === 'all');
+    for (const dependency of found.dependencies) {
+      // Outside the test folder, naming a suite is not using it. A file with declared readers leads to those suites and to
+      // the modules that always import it, not to those that may load it on demand or only name it.
+      if (!path.startsWith('__tests__/') && (isTest(dependency)
+        || Object.hasOwn(contracts.readers ?? {}, dependency) && !found.imports.has(dependency))) continue;
+      if (!inert?.includes(dependency)) link(dependency, path);
+    }
     if (found.unresolved.length && !Object.hasOwn(contracts.dependencies, path)) opaque.add(path);
   }
-  for (const edge of [...(contracts.deferred ?? []), ...(contracts.closed ?? [])]) for (const name of edge.tests) link(edge.dependency, testPath(name));
+  for (const [dependency, names] of Object.entries(contracts.readers ?? {})) for (const name of names) link(dependency, testPath(name));
   for (const [consumer, inputs] of Object.entries(contracts.dependencies))
     for (const path of files.keys()) if (inputs.some(input => matches(path, input)) && path !== consumer) link(path, consumer);
   return { graph, opaque };
@@ -116,7 +134,7 @@ export function selectTests({ before, after, changed, forceAll = false }) {
       rule.tests.forEach(name => add(testPath(name), `contract:${rule.id}`));
   }
   // Union old and new edges so removed imports and deleted/renamed modules retain their consumers.
-  const graphs = [reverseGraph(before, contracts), reverseGraph(after, contracts)];
+  const current = reverseGraph(after, contracts), graphs = before === after ? [current] : [reverseGraph(before, contracts), current];
   if (changed.length) for (const { opaque } of graphs) for (const path of opaque) {
     if (isTest(path)) add(path, 'opaque-test-inputs');
     else broadReasons.push(`opaque-dependency:${path}`);
@@ -133,7 +151,7 @@ export function selectTests({ before, after, changed, forceAll = false }) {
       }
     }
     const mapped = isTest(origin) || contracts.rules.some(rule => rule.inputs.some(input => matches(origin, input)))
-      || [...visited].some(isTest) || contracts.broad.some(input => matches(origin, input));
+      || [...visited].some(path => isTest(path) && after.has(path)) || contracts.broad.some(input => matches(origin, input));
     if (!mapped) broadReasons.push(`unmapped:${origin}`);
   }
   if (broadReasons.length) tests.forEach(path => add(path, 'broad-impact'));
@@ -149,11 +167,12 @@ export function selectTests({ before, after, changed, forceAll = false }) {
 
 /** Candidate inputs only. Discovery, unknown loaders and packaging require whole-source identity. */
 export function checkInputs(files, path) { return checkInputResolver(files)(path); }
-export function checkInputResolver(files) {
-  const { contracts, forward, opaque } = inputGraph(files);
+/** Without `rules`, only imports and declared inputs count. A rule selects a suite for its own files, not for what those import. */
+export function checkInputResolver(files, { rules = true } = {}) {
+  const { contracts, forward, opaque } = inputGraph(files, rules);
   return path => resolveCheckInputs(files, path, contracts, forward, opaque);
 }
-function inputGraph(files) {
+function inputGraph(files, rules) {
   const contracts = validateContracts(JSON.parse(files.get(CONTRACT_PATH)?.text ?? 'null'), files);
   const { graph, opaque } = reverseGraph(files, contracts), forward = new Map();
   const link = (consumer, dependency) => {
@@ -161,7 +180,7 @@ function inputGraph(files) {
     forward.get(consumer).add(dependency);
   };
   for (const [dependency, consumers] of graph) for (const consumer of consumers) link(consumer, dependency);
-  for (const rule of contracts.rules) for (const name of rule.tests)
+  if (rules) for (const rule of contracts.rules) for (const name of rule.tests)
     for (const candidate of files.keys()) if (rule.inputs.some(input => matches(candidate, input)))
       link(testPath(name), candidate);
   return { contracts, forward, opaque };

@@ -28,6 +28,8 @@ lifecycle_status: active
 
 - One owner per effect. Pin its protected revision. Remove replaced code. Reject forks and overrides.
 - Reuse [checks](../guides/VALIDATION-ECONOMY-EXECUTION.md) on exact inputs and scope. Check gaps once.
+- Repair every failed check before pushing. A retry, skip or longer timeout is no repair.
+- Speed up CI from [its history](../guides/PIPELINE-WATCH.md), largest cause first.
 - LAND one PR per scope. Get independent [review](../guides/REVIEW-PREVIEW.md) and green CI on the exact head.
 - [END](RELEASE-WORKFLOW.md) from canonical. Reuse valid grants. Ask only for uncovered effects.
 - Clear build output before END. Commits are the archive, not [copies](../guides/STORAGE.md).

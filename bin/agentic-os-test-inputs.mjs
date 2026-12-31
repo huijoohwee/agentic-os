@@ -59,7 +59,8 @@ export function executionEnvironment(environment = process.env) {
 }
 export function readGit(root, args, { input, binary = false } = {}) {
   const env = Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith('GIT_')));
-  Object.assign(env, { GIT_OPTIONAL_LOCKS: '0', GIT_NO_REPLACE_OBJECTS: '1', GIT_NO_LAZY_FETCH: '1' });
+  const PATH = directGitPath(process.env);
+  Object.assign(env, { ...(PATH === undefined ? {} : { PATH }), GIT_OPTIONAL_LOCKS: '0', GIT_NO_REPLACE_OBJECTS: '1', GIT_NO_LAZY_FETCH: '1' });
   try {
     return execFileSync('git', ['-c', 'core.fsmonitor=false', '-c', 'core.untrackedCache=false',
       '-c', 'diff.external=', ...args], { cwd: root, env, input, timeout: LIMITS.gitMs,

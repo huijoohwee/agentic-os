@@ -1,11 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { localConcurrency, parseArguments, runTests, validationChecks, runCheckPool, boundCiCoverage } from '../bin/agentic-os-tests.mjs';
+import { failureReport, localConcurrency, parseArguments, runTests, validationChecks, runCheckPool, boundCiCoverage } from '../bin/agentic-os-tests.mjs';
 import { LIMITS, snapshot } from '../bin/agentic-os-test-inputs.mjs';
 import { executeCommand, lockReceipts, receiptDirectory, previousCheck, writeReceipt } from '../bin/agentic-os-test-receipt.mjs';
 import { createRepositoryProfile } from '../src/governance.mjs';
@@ -252,6 +252,69 @@ test('passing siblings survive a failed batch and only the corrected check rerun
   assert.equal(await f.invoke(), 0);
   assert.equal(f.receipt().results.find(result => result.name === passed.name).reused, true);
   assert.equal(f.receipt().results.find(result => result.name === '__tests__/failure.test.mjs').reused, false);
+});
+
+test('one round names every broken suite, in every stage, and shows only their failing tests', async t => {
+  localEnvironment(t);
+  const f = fixture(t), suite = (name, body) => writeFileSync(join(f.root, `__tests__/${name}.test.mjs`),
+    `import test from 'node:test'; test('${name} fine', () => {}); ${body}\n`);
+  const broken = name => suite(name, `test('${name} broken', () => { throw Error('${name} reason'); });`);
+  for (const name of ['alpha', 'beta', 'packed']) broken(name);
+  suite('omega', '');
+  writeFileSync(join(f.root, 'test/impact-contracts.json'), JSON.stringify({ ...JSON.parse(readFileSync(join(f.root, 'test/impact-contracts.json'))),
+    packaging: ['packed.test.mjs'] }));
+  assert.equal(await f.invoke(['--concurrency=1']), 1);
+  const receipt = f.receipt(), exits = Object.fromEntries(receipt.results.map(result => [basename(result.name), result.exitCode]));
+  assert.equal(receipt.outcome, 'failed');
+  assert.deepEqual(exits, { evaluators: 0, 'alpha.test.mjs': 1, 'beta.test.mjs': 1, 'omega.test.mjs': 0, 'packed.test.mjs': 1, 'small.test.mjs': 0 });
+  const printed = f.messages.join('\n');
+  assert.equal(f.messages.at(-1), 'failed checks (3): __tests__/alpha.test.mjs __tests__/beta.test.mjs __tests__/packed.test.mjs');
+  for (const name of ['alpha', 'beta', 'packed']) assert.match(printed, new RegExp(`${name} reason`, 'u'));
+  assert.doesNotMatch(printed, /ok \d+ - \w+ fine/u, 'passing tests stay out of the failure output');
+});
+test('a failure report shows the tests, what the file printed, and otherwise the end of the output', () => {
+  const block = ['    not ok 2 - inner', '      ---', "      error: 'broken'", '      ...'];
+  const tap = ['TAP version 13', '# Subtest: outer', '    ok 1 - fine', ...block, 'not ok 1 - outer', '  ---', '  ...', 'ok 2 - other', '# fail 1'];
+  assert.equal(failureReport(tap.join('\n')), [...block, 'not ok 1 - outer', '  ---', '  ...'].join('\n'));
+  assert.equal(failureReport('SyntaxError: bad\nexit', 4), 'exit');
+  assert.equal(failureReport(tap.join('\n'), 10).length, 10);
+  // Node names a file that cannot load, or breaks outside a test, only as "test failed". The cause is in comment lines.
+  const file = ['not ok 1 - lost.test.mjs', '  ---', "  error: 'test failed'", '  ...'], cause = '# SyntaxError: no export named gone';
+  const counters = ['1..1', '# tests 1', '# pass 0', '# fail 1', '# duration_ms 42.8'];
+  assert.equal(failureReport([cause, '# Subtest: lost.test.mjs', ...file, ...counters].join('\n')), [...file, cause].join('\n'));
+});
+test('a suite that cannot load reports why', async t => {
+  localEnvironment(t);
+  const f = fixture(t);
+  writeFileSync(join(f.root, '__tests__/lost.test.mjs'), "import { gone } from 'node:fs'; import test from 'node:test'; test('never', () => gone);\n");
+  assert.equal(await f.invoke(['--concurrency=1']), 1);
+  assert.match(f.messages.join('\n'), /does not provide an export named 'gone'/u);
+});
+test('recorded slow suites start first when nothing has been measured', async t => {
+  localEnvironment(t);
+  const f = fixture(t), contracts = JSON.parse(readFileSync(join(f.root, 'test/impact-contracts.json')));
+  for (const name of ['a', 'z']) writeFileSync(join(f.root, `__tests__/${name}.test.mjs`), "import test from 'node:test'; test('fine', () => {});\n");
+  writeFileSync(join(f.root, 'test/impact-contracts.json'), JSON.stringify({ ...contracts, slowSeconds: { 'z.test.mjs': 40 } }));
+  assert.equal(await f.invoke(['--concurrency=1']), 0);
+  assert.deepEqual(f.messages.filter(line => line.startsWith('running __tests__/')).map(line => basename(line)), ['z.test.mjs', 'a.test.mjs', 'small.test.mjs']);
+});
+test('a cancelled run starts no further suite and records the interruption', async t => {
+  localEnvironment(t);
+  const f = fixture(t), started = join(f.root, '.git/suite-started');
+  for (const name of ['a', 'b', 'c']) writeFileSync(join(f.root, `__tests__/${name}.test.mjs`),
+    "import { writeFileSync } from 'node:fs'; import test from 'node:test'; writeFileSync('.git/suite-started', '');\n"
+    + "test('slow', () => new Promise(resolve => setTimeout(resolve, 20_000)));\n");
+  const runner = new URL('../bin/agentic-os-tests.mjs', import.meta.url).href;
+  const child = spawn(process.execPath, ['--input-type=module', '-e',
+    `import { runTests } from ${JSON.stringify(runner)}; process.exitCode = await runTests(['affected', '--base=HEAD', '--concurrency=1'], { root: process.cwd() });`],
+  { cwd: f.root, stdio: ['ignore', 'pipe', 'inherit'] });
+  let output = ''; child.stdout.on('data', bytes => { output += bytes; });
+  const wait = setInterval(() => { if (existsSync(started)) { clearInterval(wait); child.kill('SIGTERM'); } }, 50);
+  t.after(() => clearInterval(wait));
+  assert.equal(await new Promise(resolve => child.once('close', resolve)), 1);
+  assert.equal(output.match(/running __tests__\//gu).length, 1);
+  assert.equal(f.receipt().outcome, 'interrupted');
+  assert.doesNotMatch(output, /failed checks/u, 'an interrupted suite is not a broken one');
 });
 
 test('release check pool fills freed slots, bounds concurrency and preserves stage failure', async () => {

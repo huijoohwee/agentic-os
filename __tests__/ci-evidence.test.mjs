@@ -290,7 +290,7 @@ test('only an ordinary push to main can rely on a pull request test', t => {
 test('the CI job skips only its test run, and only on a proven match', t => {
   const workflow = readFileSync(new URL('../.github/workflows/ci.yml', import.meta.url), 'utf8');
   const job = workflow.slice(workflow.indexOf('\n  test:\n'), workflow.indexOf('\n  budgets:\n'));
-  const steps = job.split(/\n      - /u).slice(1), gated = steps.filter(step => step.includes("if: steps.tested.outputs.reused != 'true'"));
+  const steps = job.split(/\n      - /u).slice(1), gated = steps.filter(step => step.includes("if: ${{ !cancelled() && steps.tested.outputs.reused != 'true' }}"));
   assert.deepEqual(gated.map(step => /run: (.+)/u.exec(step)[1]), ['npm ci --ignore-scripts --no-audit --no-fund', 'npm run check:ci']);
   const lookup = steps.find(step => step.includes('id: tested'));
   assert.match(lookup, /if: github\.event_name == 'push'/u);
