@@ -3,7 +3,7 @@
   "id": "web-app",
   "repository": "github.com/huijoohwee/agentic-skills",
   "path": "skills/web-app/SKILL.md",
-  "revision": "a1c6ffb327e533e56443fa7c4788a4ccb2ac87ff",
+  "revision": "acdaca44e1ba2fcdd67eb8e9796086d66a0850de",
   "sha256": "775fc412f5d3d1cc45300fb30311222aad988a7033f9c0fc0a6338800d1ab1c4",
   "compatibilityPath": "skills/web-app/portable/SKILL.md",
   "loadPolicy": "on-demand",

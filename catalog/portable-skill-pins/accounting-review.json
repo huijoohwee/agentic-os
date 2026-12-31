@@ -1,0 +1,11 @@
+{
+  "schema": "agentic-os/portable-skill-pin/v1",
+  "id": "accounting-review",
+  "repository": "github.com/huijoohwee/agentic-skills",
+  "path": "skills/accounting-review/SKILL.md",
+  "revision": "acdaca44e1ba2fcdd67eb8e9796086d66a0850de",
+  "sha256": "32c4399728a1e786b8924d8e422f2da67617e49efa3dee23d0b7b3dfcf946b28",
+  "compatibilityPath": "skills/accounting-review/portable/SKILL.md",
+  "loadPolicy": "on-demand",
+  "license": "MIT"
+}
