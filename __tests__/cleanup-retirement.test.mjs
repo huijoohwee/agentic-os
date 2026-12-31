@@ -11,7 +11,7 @@ import { commonDir } from '../src/git.mjs';
 import { ensureRepositoryTrust } from '../src/git-repository.mjs';
 import { CACHE_LIMITS, load, newRecord, put, save } from '../src/lane-records.mjs';
 import { observeQuarantineManifest } from '../src/cleanup-manifest.mjs';
-import { applyQuarantineRetirement, createRetirementOpenReaderProbe, planQuarantineRetirement } from '../bin/agentic-os-cleanup-user.mjs';
+import { applyQuarantineRetirement, createRetirementOpenReaderProbe, launcherProcesses, planQuarantineRetirement } from '../bin/agentic-os-cleanup-user.mjs';
 import { applyLaneAbandonment, planLaneAbandonment, closedLaneReviewBinding, laneAbandonmentAuthorization } from '../bin/agentic-os-lane-abandon.mjs';
 import { deriveCloseoutVerdict, inspectCompletionStatus } from '../bin/agentic-os-completion-status.mjs';
 import { applyLaneRebind, planLaneRebind } from '../bin/agentic-os-admission.mjs';
@@ -478,4 +478,16 @@ test('closed-review END requires explicit stopped cleanup without merge authorit
   assert.equal(validate(['--stopped']), null);
   assert.match(validate(['--stopped', '--authority-head=' + 'a'.repeat(40)]), /no merge authority/u);
   assert.match(validate(['--stopped', '--effects=merge']), /default END/u);
+});
+test('only a launcher that merely waits in the folder is left out of the reader scan', () => {
+  const target = '/tmp/repo/lane', cwds = 'p42\nfcwd\nn/tmp/repo\np7\nfcwd\nn/tmp/repo/lane\n';
+  const scan = (open, launchers, folders = cwds) => () => createRetirementOpenReaderProbe({ pid: 42, launchers,
+    execute: args => args.includes('+D') ? { status: open ? 0 : 1, stdout: open, stderr: '' } : folders })(target);
+  assert.doesNotThrow(scan('p7\nfcwd\nn/tmp/repo/lane\n', [7, 6]));
+  for (const [open, launchers, folders] of [['p7\nfcwd\nn/tmp/repo/lane\n', []], ['p7\nfcwd\nn/tmp/repo/lane\nf3\nn/tmp/repo/lane/notes.txt\n', [7]],
+    ['p8\nfcwd\nn/tmp/repo/lane\n', [7]], ['', [7], `${cwds}p8\nfcwd\nn/tmp/repo/lane/part\n`]])
+    assert.throws(scan(open, launchers, folders), { reason: 'retirement-open-files' });
+  assert.deepEqual(launcherProcesses({ pid: 42, execute: () => '  42 7\n 7 6\n 6 1\n 9 6\n' }), [7, 6]);
+  for (const listing of ['', undefined, '42 42\n']) assert.deepEqual(launcherProcesses({ pid: 42, execute: () => listing }), []);
+  assert.equal(launcherProcesses()[0], process.ppid);
 });

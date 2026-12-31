@@ -526,7 +526,7 @@ test('release-common local cleanup preserves inherited review evidence for a sam
 });
 
 /** A merged lane with installed packages, closed through END's own local cleanup. */
-function installedLane(t, { projection = 'remove-clean', laterEdit = false } = {}) {
+function installedLane(t, { projection = 'remove-clean', laterEdit = false, installed = true } = {}) {
   const subject = completeFixture(t, 'MERGED', { ...profile().cleanup, worktreeProjection: projection, worktreeRegistration: projection });
   const { root, lane, ref } = subject, outside = join(dirname(root), 'outside.txt');
   writeFileSync(join(lane, '.gitignore'), 'node_modules/\nruntime/\n');
@@ -542,10 +542,10 @@ function installedLane(t, { projection = 'remove-clean', laterEdit = false } = {
   git(['update-ref', 'refs/remotes/origin/main', 'HEAD'], { cwd: root });
   put({ ...get(ref, root), head }, root);
   writeFileSync(outside, 'not part of the lane\n');
-  for (const folder of ['node_modules/tool', 'packages/part/node_modules/tool']) {
+  if (installed) for (const folder of ['node_modules/tool', 'packages/part/node_modules/tool']) {
     mkdirSync(join(lane, folder), { recursive: true }); writeFileSync(join(lane, folder, 'index.js'), 'installed\n');
   }
-  symlinkSync(outside, join(lane, 'node_modules/linked.txt'));
+  if (installed) symlinkSync(outside, join(lane, 'node_modules/linked.txt'));
   const pull = { number: 41, state: 'closed', merged: true, merged_at: '2026-09-20T00:00:20Z', merge_commit_sha: merged,
     html_url: 'https://github.com/owner/repo/pull/41', base: { ref: 'main', repo: { full_name: 'owner/repo' } },
     head: { ref, sha: head, repo: { full_name: 'owner/repo' } } };
@@ -557,16 +557,28 @@ function installedLane(t, { projection = 'remove-clean', laterEdit = false } = {
     head_repository: { full_name: 'owner/repo' }, event: 'pull_request', path: '.github/workflows/ci.yml', status: 'completed', run_attempt: 1 };
   const api = path => path.endsWith('/pulls/41') ? pull : path.includes('/check-runs?') ? { total_count: 2, check_runs }
     : path.endsWith('/actions/runs/501') ? run : assert.fail(`unexpected review API path: ${path}`);
-  const close = async cleanupDisposition => {
-    const output = [], errors = [], code = await runReleaseCommonLocalCleanup({ root, ref, api, cleanupDisposition,
-      profile: profile({ ...profile().cleanup, worktreeProjection: projection, worktreeRegistration: projection }),
+  const selected = profile({ ...profile().cleanup, worktreeProjection: projection, worktreeRegistration: projection });
+  /** Runs the same cleanup as a command started by a shell that stays in the lane, as agents do. */
+  const fromInside = () => {
+    const script = join(dirname(root), 'end.mjs'), url = name => JSON.stringify(new URL(`../bin/${name}`, import.meta.url).href);
+    writeFileSync(script, `import { runReleaseCommonLocalCleanup } from ${url('agentic-os-release-common-complete.mjs')};
+      const answers = ${JSON.stringify([['/pulls/41', pull], ['/check-runs?', { total_count: 2, check_runs }], ['/actions/runs/501', run]])};
+      process.exitCode = await runReleaseCommonLocalCleanup({ root: ${JSON.stringify(root)}, ref: ${JSON.stringify(ref)},
+        profile: ${JSON.stringify(selected)}, api: path => answers.find(([part]) => path.includes(part))[1] });`);
+    const result = spawnSync('bash', ['-c', 'cd "$1" && (cd "$2" && "$3" "$4"); exit $?', '_', lane, root, process.execPath, script], { encoding: 'utf8' });
+    return [result.status, result.stdout.trim().split('\n').filter(Boolean).map(line => JSON.parse(line)), result.stderr.trim().split('\n').filter(Boolean)];
+  };
+  const close = async (cleanupDisposition, inside = false) => {
+    let output = [], errors = [], code;
+    if (inside) [code, output, errors] = fromInside();
+    else code = await runReleaseCommonLocalCleanup({ root, ref, api, cleanupDisposition, profile: selected,
       out: line => output.push(JSON.parse(line)), err: line => errors.push(line) });
     assert.equal(code, 0, errors.join('\n'));
     assert.equal(existsSync(lane), false); assert.equal(git(['rev-parse', ref], { cwd: root }), head, 'the branch keeps the work');
     assert.equal(readFileSync(outside, 'utf8'), 'not part of the lane\n', 'a linked file outside the lane is never followed');
     const receipt = output.at(-1); assert.equal(receipt.schema, 'agentic-os/user-cleanup-receipt/v1');
     const kept = receipt.projectionQuarantinePath;
-    return { plan: output.at(-2), receipt, kept, packages: folder => existsSync(join(kept, folder, 'tool/index.js')) };
+    return { errors, plan: output.at(-2), receipt, kept, packages: folder => existsSync(join(kept, folder, 'tool/index.js')) };
   };
   const retry = plan => applyUserCleanup(plan, { cwd: root, authorization: `agentic-os:user-cleanup:${plan.planDigest}`, stopped: true, api,
     resolvePolicy: () => resolveCloseoutCleanupPolicy(root, profile({ ...profile().cleanup, worktreeProjection: projection, worktreeRegistration: projection })),
@@ -582,6 +594,17 @@ test('an END interrupted after removing the lane can finish, but only while the 
   assert.deepEqual([again.result, again.worktreeRemoved, again.targetPath], ['removed-clean', true, receipt.targetPath]);
   git(['update-ref', `refs/heads/${lane.ref}`, `${lane.head}^`], { cwd: lane.root });
   assert.throws(() => lane.retry(plan), { reason: 'remove-clean-not-eligible' });
+});
+test('END launched by a shell that stays in the lane still removes it', async t => {
+  const { receipt, errors } = await installedLane(t).close(undefined, true);
+  assert.equal(receipt.result, 'removed-clean'); assert.deepEqual(errors, []);
+});
+test('END keeps a copy, instead of stopping, when another program uses a clean lane', async t => {
+  const lane = installedLane(t, { installed: false }), user = spawn(process.execPath, ['-e', 'console.log(1); setInterval(() => {}, 1000)'],
+    { cwd: lane.lane, stdio: ['ignore', 'pipe', 'ignore'] });
+  t.after(() => user.kill()); await once(user.stdout, 'data');
+  const { receipt, kept } = await lane.close();
+  assert.equal(receipt.result, 'quarantined'); assert.equal(readFileSync(join(kept, 'candidate.txt'), 'utf8'), 'candidate\n');
 });
 test('END quarantines other ignored files without the installed packages', async t => {
   const lane = installedLane(t); mkdirSync(join(lane.lane, 'runtime')); writeFileSync(join(lane.lane, 'runtime/state.db'), 'local data\n');

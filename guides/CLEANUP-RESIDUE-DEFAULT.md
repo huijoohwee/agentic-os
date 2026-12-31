@@ -13,6 +13,8 @@ status: active
 - On END, remove the exact clean worktree and Git registration when current `main` contains its lane changes.
 - Before that check, END removes installed packages: `node_modules` folders in which Git ignores every file and that a
   committed `package-lock.json` in the same or a parent folder can rebuild. Everything else stays for the check.
+- The processes that launched END do not count as using the lane while they only wait there. Every other program
+  does, and so does a launcher with an open file in it. END then keeps a copy and says why.
 - Packages stay in place while a program uses the lane, or when `--cleanup-disposition=quarantine` asks for a full copy.
 - Use `agentic-os cleanup auto --target=<worktree>` for a clean lane. It proves current Git inclusion and delegates to ordinary `git worktree remove` without force.
 - Retain local and remote-tracking branch refs, reflogs, and Git objects; do not prune or garbage-collect them as part of cleanup.

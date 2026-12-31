@@ -50,7 +50,7 @@ bytes, the shared owner scans for open files and process working directories, th
 remove` without `--force`. An active reader or incomplete reader scan blocks cleanup; local-only bytes or an
 uncertain byte inventory use the existing recoverable quarantine. The receipt names the observed route.
 END selects this route itself for a merged lane with nothing left but installed packages, and uses the
-quarantine when removal is not eligible. An interrupted END finishes only while the branch still holds the
+quarantine when removal is not eligible or the reader scan refuses. An interrupted END finishes only while the branch still holds the
 exact commit. Local-consent and historical-recovery remain quarantine-only. Archive mode separately accepts clean attached
 unpublished `archive/*` refs unmerged from main; it creates no lane record or merge, claim or deployment
 authority. The reader guard scans descriptors and snapshots process CWDs; incomplete scans block, and canonical paths prevent symlink alias escapes. Scratch clones stay outside this command; move the whole

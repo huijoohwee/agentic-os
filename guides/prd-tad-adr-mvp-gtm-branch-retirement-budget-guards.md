@@ -63,8 +63,11 @@ only to the measured feature boundary and retaining strict over-limit failures.
   a clean lane. END now removes rebuildable packages before its inventory and removes a lane with nothing else left.
   A lane in use, without a committed lockfile, with other ignored files, or no longer matching `main` keeps the
   quarantine route. The END tests cover each case, an explicit quarantine request and an interrupted removal.
+- BG-12: The first END with BG-11 still kept its packages, because the shell that launched it was waiting in the
+  lane and counted as a user. A clean lane without packages would even have stopped END. END now leaves out its own
+  launchers while they only wait there, and quarantines instead of stopping when any other program uses the lane.
 
-Shared-skill disposition: no-change — BG-08 to BG-11 change the check runner, one cache read, END's local cleanup and tests, not a portable skill.
+Shared-skill disposition: no-change — BG-08 to BG-12 change the check runner, one cache read, END's local cleanup and tests, not a portable skill.
 
 ## TAD
 

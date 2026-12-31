@@ -9,7 +9,7 @@ import { gh, graphQlUnavailable, observeGitHubReview } from '../src/github-provi
 import { restSquashMerge } from '../src/github-rest.mjs';
 import { inferMergedReviewWorkflow, observeMergedReview, githubRead } from './agentic-os-cleanup-review.mjs';
 import { NO_CI_MODE, RECOVERY_MODE, sameHeadSuccessorPredecessor } from './agentic-os-cleanup-recovery.mjs';
-import { applyUserCleanup, createRetirementOpenReaderProbe, planUserCleanup } from './agentic-os-cleanup-user.mjs';
+import { applyUserCleanup, createRetirementOpenReaderProbe, launcherProcesses, planUserCleanup } from './agentic-os-cleanup-user.mjs';
 import { inspectCompletionStatus } from './agentic-os-completion-status.mjs';
 import { cleanupWorkflowContext, releaseCommonLocalCleanupPolicy, removeInactiveProgressiveCompletionTarget, runReleaseCommonSuccessorComplete } from '../src/cleanup.mjs';
 export { runReleaseCommonSuccessorComplete };
@@ -416,6 +416,7 @@ export async function runReleaseCommonLocalCleanup({
     const resolvePolicy = (policyRoot, mode) => { if (policyRoot !== root || mode !== current.mode) fail('blocked-release-common-local-cleanup-policy', 'local cleanup policy drifted'); return resolveCloseoutCleanupPolicy(root, profile, { allowUntrackedCanonical }); };
     const cleanupOptions = { now, api, resolvePolicy, ...(!noCI && !integratedSource && { observeRemote: () => `${current.canonical}\trefs/heads/main` }) };
     const planWorkflow = inheritedReview || integratedSource ? null : workflow;
+    const createReaderProbe = () => createRetirementOpenReaderProbe({ launchers: launcherProcesses() });
     const attempt = disposition => {
     const plan = planUserCleanup({ cwd: root, target: status.lane.path, pr, requiredChecks: [...current.requiredChecks].sort(), workflow: planWorkflow, noCI,
       recovery: !noCI, cleanupDisposition: disposition, ...((inheritedReview || integratedSource) && { currentIntegrationRecord: { state: cleanupRecord.state, head: cleanupRecord.head, baseSha: cleanupRecord.baseSha, pr: cleanupRecord.pr } }),
@@ -427,19 +428,20 @@ export async function runReleaseCommonLocalCleanup({
       cwd: root,
       authorization: `agentic-os:user-cleanup:${plan.planDigest}`,
       stopped: true,
-      ...cleanupOptions,
+      ...cleanupOptions, createReaderProbe,
     });
     };
     // Only an explicit quarantine request keeps installed packages; a committed lockfile rebuilds them.
     const mode = profile.cleanup?.worktreeProjection, automatic = cleanupDisposition === undefined && !noCI;
     const packages = automatic && ['quarantine', 'remove-clean'].includes(mode)
-      ? releaseInstalledPackages(status.lane.path, { createReaderProbe: createRetirementOpenReaderProbe }) : null;
+      ? releaseInstalledPackages(status.lane.path, { createReaderProbe }) : null;
+    if (packages?.inUse) err('agentic-os: kept the installed packages, because a program still uses the lane');
     const removable = automatic && mode === 'remove-clean' && !packages.inUse && observeGit(['status', '--porcelain',
       '--untracked-files=all', '--ignored=traditional'], { cwd: status.lane.path }) === '';
     let receipt;
     try { receipt = attempt(removable ? 'remove-clean' : cleanupDisposition); } catch (error) {
-      // The refusal precedes every effect, so the recoverable route stays available.
-      if (!removable || error.reason !== 'remove-clean-not-eligible') throw error;
+      // Each of these refusals precedes every effect, so the recoverable route stays available.
+      if (!removable || !['remove-clean-not-eligible', 'retirement-open-files', 'retirement-open-scan'].includes(error.reason)) throw error;
       receipt = attempt(undefined);
     }
     out(JSON.stringify(receipt));
