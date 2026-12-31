@@ -1,4 +1,4 @@
-/** Bounded REST fallback projections after an authenticated GraphQL quota refusal. */
+/** Bounded REST fallback for when GraphQL is out of quota or refused. REST cannot report merge-queue entries. */
 const repositoryName = (value) => typeof value === 'string' ? value : value?.nameWithOwner ?? null;
 const branchName = (value) => typeof value === 'string' && /^[A-Za-z0-9][A-Za-z0-9._/-]{0,254}$/u.test(value)
   && !value.includes('..') && !value.includes('//') && !value.includes('@{') && !value.endsWith('/')
@@ -43,7 +43,8 @@ function restReview(value) {
   return { number, state, url: value.html_url, mergeStateStatus: null, headRefOid: value.head.sha,
     headRefName: value.head.ref, baseRefName: value.base.ref, body: typeof value.body === 'string' ? value.body : '',
     headRepository, baseRepository, isCrossRepository: headRepository.nameWithOwner !== baseRepository.nameWithOwner,
-    autoMergeRequest: null, mergeQueueEntry: null };
+    mergeCommit: state === 'MERGED' && value.merge_commit_sha ? { oid: value.merge_commit_sha } : null,
+    autoMergeRequest: value.auto_merge ?? null, mergeQueueEntry: null };
 }
 export function restReviewNumber(url, target) {
   try {
@@ -71,6 +72,11 @@ export function restWriteReview(call, target, suffix, method, fields) {
   const args = ['api', `repos/${target.name}/pulls${suffix}`, '--method', method, '--hostname', target.host];
   for (const [key, value] of fields) args.push('-f', `${key}=${value}`);
   return call(args);
+}
+/** GitHub rejects this when the head moved or protection is unmet, as `gh pr merge --match-head-commit` does. */
+export function restSquashMerge(call, repository, number, head) {
+  return call(['api', `repos/${repository}/pulls/${number}/merge`, '--method', 'PUT', '--hostname', 'github.com',
+    '-f', 'merge_method=squash', '-f', `sha=${head}`]);
 }
 export function restOpenPullRequests(repository, host, call) {
   const value = call(['api', `repos/${repository}/pulls?state=open&per_page=100`, '--hostname', host]);

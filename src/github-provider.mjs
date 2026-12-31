@@ -59,8 +59,10 @@ export function ghAvailable({ timeoutMs = 2_000 } = {}) {
 
 export let lastError = null, lastHttpStatus = null;
 
-export function graphQlRateLimited(message = lastError) {
-  return /graphql:\s*(?:api\s+)?rate limit (?:already )?exceeded/iu.test(message ?? '');
+/** GraphQL refused the last call before any effect, for quota or because the host blocks it; REST can still answer. */
+export function graphQlUnavailable(message = lastError, status = lastHttpStatus) {
+  return /graphql:\s*(?:api\s+)?rate limit (?:already )?exceeded/iu.test(message ?? '')
+    || status === 403 && /\bgraphql (?:api )?is (?:not available|unavailable|disabled)\b/iu.test(message ?? '');
 }
 
 export function providerHttpStatus(error) {
@@ -97,6 +99,14 @@ export function gh(args, { cwd = process.cwd(), json = true, input, timeoutMs = 
   lastError = result.ok ? null : result.error;
   lastHttpStatus = result.ok ? null : result.httpStatus;
   return result.ok ? result.value : null;
+}
+
+/** `gh pr list` for one lane ref, answered over REST when GraphQL is unavailable. */
+export function listReviews(ref, { cwd, repository, state = 'all', limit, fields }) {
+  const rows = gh(['pr', 'list', '--repo', repository, '--state', state, '--head', ref,
+    '--limit', String(limit), '--json', fields], { cwd });
+  return Array.isArray(rows) || !graphQlUnavailable() ? rows
+    : restListReviews(args => gh(args, { cwd }), repositoryIdentity(`github.com/${repository}`), ref, { state, limit });
 }
 
 function identityExact(review, {
@@ -174,7 +184,7 @@ export function enqueue(ref, {
   if (typeof preserveExistingText !== 'boolean') throw new TypeError('review text preservation must be boolean');
   const reviewIdentity = { ref, expectedHead, expectedRepository, baseBranch };
   const call = (args, json = true) => provider(args, { cwd, json });
-  const restFallback = () => provider === gh && graphQlRateLimited();
+  const restFallback = () => provider === gh && graphQlUnavailable();
   const target = repositoryIdentity(expectedRepository);
   const sourceBranch = branchName(ref);
   const revision = /^[0-9a-f]{40}(?:[0-9a-f]{24})?$/u.test(expectedHead ?? '');
@@ -347,7 +357,7 @@ export function observeGitHubReview({
     'pr', 'list', '--state', 'all', '--head', ref, '--limit', '2', '--json', FIELDS,
   ]), { cwd: repository, json: true });
   const listed = Array.isArray(supplied) ? JSON.parse(canonicalJson(supplied))
-    : provider === gh && graphQlRateLimited()
+    : provider === gh && graphQlUnavailable()
       ? restListReviews((args) => provider(args, { cwd: repository, json: true }), target, ref) : null;
   const matching = listed ? listed.filter((review) => identityExact(review, {
     ref, expectedHead, expectedRepository: profile.repository, baseBranch,
@@ -380,6 +390,9 @@ export function assertOpenReviewUpdate(input, observe = observeGitHubReview) {
   const review = observe === observeGitHubReview && result?.sourceHeadBound
     ? reviewSnapshot(result.review.url, (args, json = true) => gh(args, { cwd: input.cwd, json }), repositoryIdentity(input.profile.repository), () => false)
     : result?.review;
+  if (result?.sourceHeadBound && !review && graphQlUnavailable()) throw Object.assign(
+    new Error('Update needs the PR merge-queue state, which only GitHub GraphQL reports and is unavailable here; rerun land where GraphQL works'),
+    { reason: 'blocked-publication-review-queue-unknown' });
   if (result?.sourceHeadBound !== true || review?.state !== 'OPEN' || review.headRefOid !== input.expectedHead || input.expectedPr != null && review.number !== input.expectedPr
     || review.mergeQueueEntry != null || review.mergeStateStatus === 'QUEUED')
     throw Object.assign(new Error('Update requires the same exact open, unqueued PR with auto-merge disabled'),
