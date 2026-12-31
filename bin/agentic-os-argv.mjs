@@ -110,8 +110,9 @@ export function validateCommandArguments(command, argv) {
     case 'workflow': return argv[0] === 'targets' ? exact(argv, { min: 1 })
       : ['collect', 'export', 'recommend', 'trace'].includes(argv[0]) ? exact(argv, { min: 1, options: argv[0] === 'export' ? ['input', 'offset', 'format'] : ['input'], requiredOptions: ['input'] })
         : 'workflow requires targets, collect, export, recommend, or trace';
-    case 'pipeline': return exact(argv, { options: ['repo', 'run', 'head', 'attempt', 'timeout-ms'],
-      requiredOptions: ['repo', 'run', 'head', 'attempt'] });
+    case 'pipeline': return argv[0] === 'history'
+      ? exact(argv, { min: 1, options: ['repo', 'workflow', 'runs', 'branch', 'split'], requiredOptions: ['repo'] })
+      : exact(argv, { options: ['repo', 'run', 'head', 'attempt', 'timeout-ms'], requiredOptions: ['repo', 'run', 'head', 'attempt'] });
     case 'help': return exact(argv, { flags: ['advanced'] });
     case '--help': return exact(argv, {});
     case 'setup': return exact(argv, { flags: ['adopt'] });

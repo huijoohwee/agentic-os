@@ -23,6 +23,49 @@ hash all bytes and recheck file identity. No digest or authority carries over to
 Rollback by reverting the affected owner change and restoring the last verified consumer pin.
 Keep protected push, Dev readback, deployment and rollback evidence separate.
 
+## Affected selection and complete rounds (ADLC-CI-001@0.1.0)
+
+The `test` job runs the suites that a change can affect, and one round reports every broken suite.
+[Pipeline history](PIPELINE-WATCH.md#read-a-workflows-history) measures the result.
+
+**Selection.** `bin/agentic-os-test-impact.mjs` follows imports and quoted paths through `.mjs`, `.js`
+and `.cjs` files. `test/impact-contracts.json` corrects it where text misleads:
+
+| Entry | Use |
+|---|---|
+| `sentinels` | Suites that run for every change: the safety core, those that check which files may exist, and the selector's own test |
+| `dependencies` | Files a suite or module reads through a computed path |
+| `readers` | A file that modules load on demand, with the suites that use it that way. Modules that always import it still count; the others are not followed |
+| `inert` | Quoted paths that are data. `"all"` keeps only the imports of a file |
+| `rules`, `broad` | Folders tied to named suites, or to every suite |
+| `slowSeconds` | Usual CI time of the longest suites. They start first; it never decides whether a suite runs |
+
+A file that no import, quoted path or entry reaches still selects every suite, and so does any change to
+the contract itself. A module that names a suite does not depend on it. Publishing fixtures are ordinary
+suites, so the required `test` check covers them and the publishing workflows need no pull request jobs.
+
+**Input audit.** A selector that skips work must keep proving that it may. Each week the canary runs
+`node scripts/audit-suite-inputs.mjs`: every suite runs once in a private clone, and file access times
+show what it read, including through child processes. A read that would not select the suite fails the
+canary and names the file; add it to the contract. A suite that copies, packs or scans the repository
+reads a fifth of it or more, so its reads do not show use. The audit runs these suites too but lists them
+as `unchecked`: declare by hand what they use on purpose. The required `budgets` job repeats the checks of
+the whole repository (document and module sizes, readiness claims, packed files) for every change. A file
+that must not exist leaves no access time either, so a suite that forbids files belongs in `sentinels`.
+After adding `readers`, commit and run the audit by hand: it measures the last commit.
+
+**Complete rounds.** A failed suite no longer stops the others, in any stage, and a failed reuse check
+in the `test` job no longer hides them. The first eight failed suites print their failing tests and what
+the file reported itself; the last line lists every failed suite, ready for `node --test`. A failed
+evaluator still stops a local run before the suites. A cancelled run starts nothing more and does not list
+what it interrupted. Fix all listed suites before pushing again.
+
+**Local cost.** The runner proves the source and the workflow once per finished suite, which also serves
+the next one. Workflow settings come from one Git read, and a plan at a fixed commit stays in process
+memory (at most 16 plans; a commit ID and path never change meaning).
+
+Roll back by reverting the contract with its selector. Without `readers` the selection only widens.
+
 ## Diagnostic escalation economy
 
 The [repository validation owner](REPOSITORY-VALIDATION.md) binds V09. Before another expensive

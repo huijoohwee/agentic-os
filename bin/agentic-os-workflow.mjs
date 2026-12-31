@@ -19,19 +19,27 @@ const PHASE_SCHEMAS = Object.freeze({ preparation: 'agentic-os/flight-observatio
   synchronization: 'agentic-os-canonical-sync-receipt/v2', runtime: 'agentic-local-runtime-readiness/v1' });
 const json = value => `${JSON.stringify(value, null, 2)}\n`;
 const selectionKey = (repository, kind, id) => `agentic-os.workflow-${kind}-${hash(json([repository, id]))}`;
-const selection = (root, key) => { const value = observeGit(['config', '--local', '--get-all', key], { cwd: root, allowFail: true });
-  if (value !== null && (!value || /[\r\n\x00]/u.test(value))) fail('selection-locator'); return value; };
+/** The workflow settings of a clone from one Git read. A key without exactly one plain value is refused when it is used. */
+function selections(root) {
+  const found = new Map(), rows = observeGit(['config', '--local', '--null', '--get-regexp', '^agentic-os\\.(workflow|workspaceroot$)'], { cwd: root, allowFail: true, raw: true });
+  for (const row of rows?.split('\0').slice(0, -1) ?? []) {
+    const [key, value = ''] = row.split(/\n([\s\S]*)/u);
+    found.set(key, found.has(key) ? '' : value.trim());
+  }
+  return (key, reason = 'selection-locator') => { const value = found.get(key.toLowerCase()) ?? null;
+    if (value !== null && (!value || /[\r\n\x00]/u.test(value))) fail(reason); return value; };
+}
+const selection = (root, key) => selections(root)(key);
 function retainSelection(root, repository, selected) {
   const { manifest, path, members } = selected;
   git(['config', '--local', selectionKey(repository, 'owner', manifest.id), path], { cwd: root });
   for (const member of members.filter(row => row.child.source.repository === repository)) git(['config', '--local', selectionKey(repository, 'member', member.child.context.worktreeId), path], { cwd: root });
   for (const row of manifest.allocations ?? []) git(['config', '--local', selectionKey(repository, 'ref', row.ref), path], { cwd: root });
 }
-export function workflowPaths(root, repository) {
+export function workflowPaths(root, repository, settings = selections(root)) {
   const common = commonDir(root);
   if (basename(common) !== '.git') fail('canonical-layout');
-  const parent = dirname(dirname(common)), configured = observeGit(['config', '--local', '--get-all', 'agentic-os.workspaceRoot'], { cwd: root, allowFail: true });
-  if (configured !== null && (!configured || /[\r\n\x00]/u.test(configured))) fail('workspace-root');
+  const parent = dirname(dirname(common)), configured = settings('agentic-os.workspaceRoot', 'workspace-root');
   const workspace = configured === null ? join(parent, '.workspace') : resolve(dirname(common), configured);
   assertDirectoryAncestors(join(workspace, 'entry'), sep, { allowMissing: true });
   return { workspace, targets: join(parent, '.worktrees'), storage: join(workspace, '.artifacts', 'workflows', hash(repository).slice(0, 24)) };
@@ -140,12 +148,12 @@ export function startWorkflow(root, repository, { revision, planningPath, worktr
     boundary: 'start', members: [{ id: worktreeId, file: child.manifest, digest: child.digest }], releaseTargets }, inputPath, content);
 }
 export function readSelectedWorkflow(root, repository, { input = null, required = false, worktreeId = null, ref = null, navigation = true } = {}) {
-  const key = [ref && selectionKey(repository, 'ref', ref), worktreeId && selectionKey(repository, 'member', worktreeId)]
-    .find(key => key && selection(root, key)) ?? (navigation ? 'agentic-os.workflowManifest' : null);
-  const selected = key && selection(root, key);
+  const chosen = selections(root), key = [ref && selectionKey(repository, 'ref', ref), worktreeId && selectionKey(repository, 'member', worktreeId)]
+    .find(key => key && chosen(key)) ?? (navigation ? 'agentic-os.workflowManifest' : null);
+  const selected = key && chosen(key);
   if (!input && !selected) { if (required && navigation) fail('selection-required'); return null; }
   let path = resolve(input ?? selected), bytes = read(path, 32000), manifest = JSON.parse(bytes);
-  const ownerKey = selectionKey(repository, 'owner', manifest.id), owner = selection(root, ownerKey);
+  const ownerKey = selectionKey(repository, 'owner', manifest.id), owner = chosen(ownerKey);
   if (owner && resolve(owner) !== path) {
     if (input) fail('selection-stale');
     const latest = JSON.parse(read(resolve(owner), 32000));
@@ -153,7 +161,7 @@ export function readSelectedWorkflow(root, repository, { input = null, required 
     path = resolve(owner); bytes = read(path, 32000); manifest = latest;
   }
   const digest = hash(bytes);
-  const paths = workflowPaths(root, repository);
+  const paths = workflowPaths(root, repository, chosen);
   if (!inside(join(paths.workspace, '.artifacts', 'workflows'), path)
     || basename(path) !== 'manifest.json' || basename(dirname(path)) !== digest) fail('selection-digest');
   if (manifest.schema !== WORKFLOW_GROUP || manifest.source?.repository !== repository) {
@@ -167,7 +175,7 @@ export function readSelectedWorkflow(root, repository, { input = null, required 
   if (!/^[a-f0-9]{40}$/u.test(manifest.source.revision ?? '')
     || observeGit(['rev-parse', `${manifest.source.revision}^{tree}`], { cwd: root }) !== manifest.source.tree) fail('source-binding');
   validatePlanning(root, repository, manifest.planning, true, manifest.planning?.source === 'working-tree' ? read(join(dirname(path), 'planning.md'), 128000) : null, true); verifyGroupRelease(manifest, path);
-  const load = groupLoader(root, repository);
+  const load = groupLoader(paths);
   workflowGroup(manifest, load, { adviceOnly: true });
   const members = manifest.members.map(ref => {
     const loaded = load(ref), child = loaded.manifest;
@@ -189,7 +197,8 @@ export function readSelectedWorkflow(root, repository, { input = null, required 
   else validateAllocations(manifest.allocations, members, [], root);
   if (key !== 'agentic-os.workflowManifest' && !members.some(row => row.child.context.worktreeId === worktreeId)
     && !manifest.allocations?.some(row => row.ref === ref)) fail('selection-member-binding');
-  if ((!owner || key !== 'agentic-os.workflowManifest') && selection(root, key) !== selected || selection(root, ownerKey) !== owner)
+  const latest = selections(root);
+  if ((!owner || key !== 'agentic-os.workflowManifest') && latest(key) !== selected || latest(ownerKey) !== owner)
     fail('selection-drift');
   return { manifest, path, digest, members };
 }
@@ -307,7 +316,7 @@ export function exportWorkflow(root, repository, input, operation, offset) {
   if (manifest.schema === WORKFLOW_GROUP) {
     if (basename(dirname(path)) !== hash(manifestBytes)) fail('archive-manifest-digest');
     verifyGroupRelease(manifest, path);
-    const result = workflowGroup(manifest, groupLoader(root, repository), {offset, adviceOnly:operation==='recommend'});
+    const result = workflowGroup(manifest, groupLoader(workflowPaths(root, repository)), {offset, adviceOnly:operation==='recommend'});
     return operation === 'recommend' ? {...result,currentRevision:observeGit(['rev-parse','HEAD'],{cwd:root}),
       sourceMatches:observeGit(['rev-parse','HEAD'],{cwd:root})===manifest.source.revision,manifestDigest:hash(manifestBytes)} : decorate(result);
   }
@@ -327,8 +336,8 @@ export function exportWorkflow(root, repository, input, operation, offset) {
   }
   return decorate(result);
 }
-function groupLoader(root, repository) {
-  const paths=workflowPaths(root,repository), archiveRoot=join(paths.workspace,'.artifacts','workflows');
+function groupLoader(paths) {
+  const archiveRoot=join(paths.workspace,'.artifacts','workflows');
   return ref=>{
     const path=resolve(paths.workspace,ref.file);
     if(!inside(archiveRoot,path) || basename(path)!=='manifest.json')fail('member-path');
@@ -355,19 +364,30 @@ function planningDocument(path, text) {
   const frontmatter = text.slice(4, end);
   return /^doc_type:[\t ]*(?:"PRD-TAD-ADR-MVP-GTM"|'PRD-TAD-ADR-MVP-GTM'|PRD-TAD-ADR-MVP-GTM)[\t ]*$/mu.test(frontmatter);
 }
+// A full commit ID and a path always name the same bytes, so entries cannot go stale. Process memory only, 16 plans.
+const COMMITTED_PLANS = new Map();
+function committedPlan(root, revision, path) {
+  const key = JSON.stringify([root, revision, path]), kept = COMMITTED_PLANS.get(key);
+  if (kept) return kept;
+  const tracked = observeGit(['ls-tree', revision, '--', path], { cwd: root }), regular = /^100644 blob [a-f0-9]{40}\t/u.test(tracked);
+  const plan = { tracked, text: regular ? observeGit(['cat-file', 'blob', `${revision}:${path}`], { cwd: root }) : null };
+  if (COMMITTED_PLANS.size >= 16) COMMITTED_PLANS.clear();
+  if (regular && Buffer.byteLength(plan.text) <= 128000) COMMITTED_PLANS.set(key, plan);
+  return plan;
+}
 function validatePlanning(root, repository, planning, checkDigest = true, snapshotContent = null, allowLegacyDraft = false) {
   const path = planning?.path;
   if (!planning || planning.repository !== repository || !/^[a-f0-9]{40}$/u.test(planning.revision ?? '')
     || typeof path !== 'string' || /[\\\x00-\x1f]/u.test(path) || path.startsWith('/')
     || path.split('/').some(part => !part || part === '..' || part === '.')) fail('planning-binding');
-  const workspaceDraft = path.startsWith('.workspace/.artifacts/plans/'), workspacePath = workspaceDraft ? path.slice('.workspace/'.length) : null, planningRoot = workspaceDraft ? workflowPaths(root, repository).workspace : root, tracked = workspaceDraft ? '' : observeGit(['ls-tree', planning.revision, '--', path], { cwd: root }), draft = planning?.source === 'working-tree' || planning?.source === undefined && tracked === '';
+  const workspaceDraft = path.startsWith('.workspace/.artifacts/plans/'), workspacePath = workspaceDraft ? path.slice('.workspace/'.length) : null, planningRoot = workspaceDraft ? workflowPaths(root, repository).workspace : root, committed = workspaceDraft ? { tracked: '' } : committedPlan(root, planning.revision, path), { tracked } = committed, draft = planning?.source === 'working-tree' || planning?.source === undefined && tracked === '';
   if (checkDigest && !/^[a-f0-9]{64}$/u.test(planning.digest ?? '') || planning.source !== undefined && planning.source !== 'working-tree'
     || draft && (planning.source === 'working-tree' ? planning.snapshotFile !== 'planning.md' : planning.snapshotFile !== undefined)
     || !draft && planning.snapshotFile !== undefined) fail('planning-binding');
   if (draft && (!workspaceDraft || !path.endsWith('.md')) && !allowLegacyDraft) fail('planning-location');
-  if (draft ? tracked !== '' : !/^100644 blob [a-f0-9]{40}\t/u.test(tracked ?? '')) fail('planning-file');
+  if (draft ? tracked !== '' : committed.text === null) fail('planning-file');
   let file; try { file = draft && snapshotContent === null ? readRegular(planningRoot, workspacePath, 128000) : null; } catch { fail('planning-file'); }
-  const content = draft ? snapshotContent ?? file.text : null, planned = draft ? content : observeGit(['show', `${planning.revision}:${path}`], { cwd: root });
+  const content = draft ? snapshotContent ?? file.text : null, planned = draft ? content : committed.text;
   if (Buffer.byteLength(planned) > 128000 || !planningDocument(path, planned)) fail('planning-binding');
   if (file && hash(content) !== file.digest) fail('planning-encoding'); if (checkDigest && hash(planned) !== planning.digest) fail('planning-digest');
   return { planning: { repository, revision: planning.revision, path, digest: hash(planned), ...(draft ? { source: 'working-tree', snapshotFile: 'planning.md' } : {}) }, content };
@@ -471,7 +491,7 @@ function assertGroupSuccessor(root, manifest, older, members, load, checkSequenc
   const resolvedMembers = members.map(ref => ({ ref, child: load(ref).manifest })); validateWorkflowExecution(manifest.execution, resolvedMembers, older.execution); validateAllocations(manifest.allocations, resolvedMembers, older.allocations, root);
 }
 function collectGroup(root, repository, manifest, inputPath, draftText = null) {
-  const paths=workflowPaths(root,repository),load=groupLoader(root,repository),files=new Map(),previous=manifest.previous&&{...manifest.previous,file:relative(paths.workspace,resolve(dirname(inputPath),manifest.previous.file))},
+  const paths=workflowPaths(root,repository),load=groupLoader(paths),files=new Map(),previous=manifest.previous&&{...manifest.previous,file:relative(paths.workspace,resolve(dirname(inputPath),manifest.previous.file))},
     older=previous&&load(previous).manifest,sequence=older?older.sequence+1:1,originalPlanning=manifest.planning,draft=originalPlanning?.source==='working-tree';
   if(draft&&draftText===null&&older)draftText=older.planning?.snapshotFile==='planning.md'?load(previous).read('planning.md'):fail('planning-binding'); const resolved=validatePlanning(root,repository,originalPlanning,true,draftText,Boolean(older)),planning=resolved.planning;if(resolved.content!==null)files.set(planning.snapshotFile,resolved.content);
   if(!Array.isArray(manifest.members))fail('members'); const members=manifest.members.map(ref=>{

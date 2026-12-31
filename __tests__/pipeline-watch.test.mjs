@@ -1,7 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { githubSnapshot, watchPipeline, validateTarget } from '../bin/agentic-os-pipeline.mjs';
+import { chmodSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { delimiter, dirname, join } from 'node:path';
+import { compareWaits, githubSnapshot, pipelineHistory, watchPipeline, validateTarget } from '../bin/agentic-os-pipeline.mjs';
 import { validateCommandArguments } from '../bin/agentic-os-argv.mjs';
 
 const target = { repo: 'owner/repo', run: 123, head: 'a'.repeat(40), attempt: 2 };
@@ -158,4 +161,107 @@ test('invalid inputs are rejected before provider access', async () => {
   assert.equal(child.status, 1);
   assert.match(child.stderr, /pipeline_invalid_head/);
   assert.doesNotMatch(child.stderr, /not inside a git repository/);
+});
+
+// One run of a workflow with a slow `test` job and a quick `lint` job. Times are seconds after the run was created.
+const minute = n => new Date(Date.UTC(2026, 11, 1) + n * 60_000), later = (from, seconds) => new Date(from.getTime() + seconds * 1000).toISOString();
+function historyRun(id, { event = 'pull_request', branch = `change-${id}`, test = 300, conclusion = 'success', attempts = [conclusion] } = {}) {
+  const at = minute(id), jobs = attempts.flatMap((result, index) => {
+    const start = 10 + index * 1000, step = (name, from, to) => ({ name, started_at: later(at, from), completed_at: later(at, to) });
+    return [{ name: 'test', runner_id: 7, run_attempt: index + 1, conclusion: result, created_at: later(at, start - 10), started_at: later(at, start),
+      completed_at: later(at, start + 20 + test), steps: [step('install', start, start + 15), step('suites', start + 20, start + 20 + test)] },
+    ...(index ? [] : [{ name: 'lint', runner_id: 8, run_attempt: 1, conclusion: 'success', created_at: later(at, 0), started_at: later(at, 5),
+      completed_at: later(at, 35), steps: [step('eslint', 10, 35)] }])];
+  });
+  return [{ id, event, head_branch: branch, created_at: at.toISOString(), run_attempt: attempts.length, conclusion: attempts.at(-1) }, jobs];
+}
+const history = (rows, split) => pipelineHistory(rows.map(row => row[0]).reverse(), new Map(rows.map(([run, jobs]) => [run.id, jobs])), split);
+
+test('history splits the wait at the longest step of the job that ended last, per event', () => {
+  const report = history([historyRun(1), historyRun(2, { test: 400 }), historyRun(3, { test: 500 }), historyRun(4, { event: 'push', test: 3 })]);
+  assert.deepEqual(report.wait.pull_request, { runs: 3, medianMs: 430_000, slowest5PercentMs: 530_000 });
+  assert.deepEqual(report.wait.push, { runs: 1, medianMs: 35_000, slowest5PercentMs: 35_000 });
+  assert.deepEqual(report.slowestPath[0], { event: 'pull_request', job: 'test', longestStep: 'suites', runs: 3,
+    queueMs: 10_000, beforeStepMs: 20_000, stepMs: 400_000, afterStepMs: 0 });
+  assert.equal(report.slowestPath[1].job, 'lint', 'on main the short job sets the wait');
+  assert.equal(report.runs, 4); assert.equal(Object.hasOwn(report, 'split'), false);
+});
+
+test('history looks past a short job that only waited for the slow one', () => {
+  const [run, jobs] = historyRun(1), end = 10 + 20 + 300, at = minute(1);
+  const gate = { name: 'gate', runner_id: 9, run_attempt: 1, conclusion: 'success', created_at: later(at, end + 1), started_at: later(at, end + 4), completed_at: later(at, end + 9),
+    steps: [{ name: 'summary', started_at: later(at, end + 5), completed_at: later(at, end + 8) }] };
+  const report = history([[run, [...jobs, gate]]]);
+  assert.equal(report.wait.pull_request.medianMs, (end + 9) * 1000);
+  assert.deepEqual([report.slowestPath[0].job, report.slowestPath[0].longestStep], ['test', 'suites']);
+  const quick = [1, 2, 3].map(seconds => ({ ...gate, name: `quick-${seconds}`, created_at: later(at, 0), started_at: later(at, 0), completed_at: later(at, seconds) }));
+  assert.equal(history([[run, quick]]).slowestPath[0].job, 'quick-3', 'short jobs that start together never loop');
+  const late = { ...gate, name: 'late', created_at: later(at, end - 30), started_at: later(at, end - 20), completed_at: later(at, end + 2) };
+  assert.equal(history([[run, [...jobs, gate, late]]]).slowestPath[0].job, 'test', 'a job that ended after the gate was created did not hold it back');
+});
+
+test('history counts rounds, spent minutes and a job that only passed when repeated', () => {
+  const report = history([historyRun(1, { branch: 'a', conclusion: 'failure' }), historyRun(2, { branch: 'a', conclusion: 'cancelled' }),
+    historyRun(3, { branch: 'a' }), historyRun(4, { branch: 'b', attempts: ['failure', 'success'] })]);
+  assert.deepEqual(report.rounds, { changes: 2, perChange: 2, most: 3, withFailure: 2 });
+  assert.deepEqual(report.passedOnRerun, [{ job: 'test', count: 1 }]);
+  assert.deepEqual(report.jobMinutes, { total: 28.7, failed: 10.7, cancelled: 5.3, rerun: 5.3, unstarted: 0 });
+  assert.equal(report.wait.pull_request.runs, 1, 'a failed, cancelled or repeated run shows no ordinary wait');
+  assert.deepEqual(history([historyRun(1, { attempts: ['failure', 'success', 'success'] })]).passedOnRerun, [{ job: 'test', count: 1 }], 'one failure counts once');
+  assert.deepEqual(history([historyRun(1, { attempts: ['cancelled', 'success'] })]).passedOnRerun, [], 'a run stopped on purpose is not a failure');
+});
+
+test('a job that no machine took counts as waiting, and is named instead of the job that reported it', () => {
+  const [run, jobs] = historyRun(1, { attempts: ['cancelled', 'success'] }), at = minute(1), stuck = jobs[0];
+  Object.assign(stuck, { runner_id: 0, steps: [], started_at: stuck.created_at, completed_at: later(new Date(stuck.created_at), 900) });
+  const gate = (attempt, conclusion, from) => ({ name: 'gate', runner_id: 9, run_attempt: attempt, conclusion, created_at: later(at, from), started_at: later(at, from), completed_at: later(at, from + 6), steps: [] });
+  const report = history([[run, [...jobs, gate(1, 'failure', 900), gate(2, 'success', 1400)]]]);
+  assert.deepEqual(report.jobMinutes, { total: 6, failed: 0.1, cancelled: 0, rerun: 5.4, unstarted: 15 });
+  assert.deepEqual(report.passedOnRerun, [{ job: 'test', count: 1 }]);
+});
+
+test('a job that may fail leaves an ordinary wait, and merge queue runs are not extra rounds', () => {
+  const [run, jobs] = historyRun(1); jobs[1].conclusion = 'failure';
+  const report = history([[run, jobs], historyRun(2, { event: 'merge_group', branch: 'gh-readonly-queue/main/pr-1' })]);
+  assert.equal(report.wait.pull_request.runs, 1); assert.equal(report.wait.merge_group.runs, 1);
+  assert.deepEqual(report.rounds, { changes: 1, perChange: 1, most: 1, withFailure: 0 });
+});
+
+test('history leaves out unavailable times and accepts a workflow with no runs', () => {
+  const [run, jobs] = historyRun(1); jobs[0].started_at = null; jobs[0].steps = [];
+  assert.equal(history([[run, jobs]]).wait.pull_request, undefined);
+  assert.deepEqual(pipelineHistory([], new Map()).rounds, { changes: 0, perChange: null, most: 0, withFailure: 0 });
+});
+
+test('a change counts as faster only when enough comparable runs show it', () => {
+  const side = (from, seconds) => Array.from({ length: 6 }, (_, i) => historyRun(from + i, { test: seconds + i }));
+  const split = minute(10).getTime();
+  assert.equal(history([...side(1, 300), ...side(10, 200)], split).split.verdict, 'faster');
+  assert.equal(history([...side(1, 200), ...side(10, 300)], split).split.verdict, 'slower');
+  assert.equal(history([...side(1, 300), ...side(10, 300)], split).split.verdict, 'no-clear-change');
+  assert.equal(compareWaits([9, 9, 9, 9], [1, 1, 1, 1, 1]), 'too-few-runs');
+  for (const event of ['push', 'merge_group']) assert.equal(history([...side(1, 300), ...side(10, 200).map(([run, jobs]) => [{ ...run, event }, jobs])], split).split.verdict,
+    'too-few-runs', `${event} runs are not compared with pull requests`);
+});
+
+test('history arguments are explicit and refused before provider access', () => {
+  assert.equal(validateCommandArguments('pipeline', ['history', '--repo=owner/repo', '--workflow=ci.yml', '--runs=80', '--split=2026-12-31T00:00:00Z', '--branch=agent/']), null);
+  assert.match(validateCommandArguments('pipeline', ['history']), /missing --repo/);
+  assert.match(validateCommandArguments('pipeline', ['history', '--repo=owner/repo', '--run=1']), /unknown/);
+  for (const [flag, reason] of [['--repo=owner', 'invalid_repository'], ['--workflow=../ci.yml', 'invalid_workflow'],
+    ['--runs=0', 'invalid_bound'], ['--runs=201', 'invalid_bound'], ['--split=yesterday', 'invalid_split']]) {
+    const child = spawnSync(process.execPath, [new URL('../bin/agentic-os.mjs', import.meta.url).pathname, 'pipeline', 'history',
+      ...(flag.startsWith('--repo') ? [] : ['--repo=owner/repo']), flag], { cwd: '/tmp', encoding: 'utf8', env: { ...process.env, PATH: '/nonexistent' } });
+    assert.equal(child.status, 1); assert.match(child.stderr, new RegExp(`pipeline_${reason}`, 'u'));
+  }
+});
+
+test('watching keeps its documented output cap; only the history may read larger pages', t => {
+  const bin = mkdtempSync(join(tmpdir(), 'agentic-os-gh-')); t.after(() => rmSync(bin, { recursive: true, force: true }));
+  writeFileSync(join(bin, 'gh'), "#!/usr/bin/env node\nprocess.stdout.write(JSON.stringify({ workflow_runs: [], pad: 'x'.repeat(600_000) }));\n"); chmodSync(join(bin, 'gh'), 0o755);
+  const run = (...args) => spawnSync(process.execPath, [new URL('../bin/agentic-os.mjs', import.meta.url).pathname, 'pipeline', ...args, '--repo=owner/repo'],
+    { cwd: bin, encoding: 'utf8', env: { ...process.env, PATH: [bin, dirname(process.execPath), process.env.PATH].join(delimiter) } });
+  const watched = run('--run=123', `--head=${'a'.repeat(40)}`, '--attempt=1'), read = run('history');
+  assert.equal(watched.status, 1); assert.match(watched.stderr, /pipeline_provider_unavailable/u);
+  assert.equal(read.status, 0, read.stderr); assert.equal(JSON.parse(read.stdout).runs, 0);
 });

@@ -5,7 +5,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { gunzipSync, gzipSync } from 'node:zlib';
-import { reconcileCommerceBaseView, reconcileCommerceGraphView, reconcileGraphTokens, selectGraphBase, waitFor } from './reconcile-consumer-artifact.mjs';
+import { reconcileCommerceBaseView, reconcileCommerceGraphView, reconcileGraphTokens, selectGraphBase, waitFor } from '../scripts/reconcile-consumer-artifact.mjs';
 
 const design = 'd'.repeat(40), older = 'e'.repeat(40), graph = 'a'.repeat(40);
 const digest = bytes => createHash('sha256').update(bytes).digest('hex');

@@ -1,4 +1,9 @@
-# Observe an exact pipeline run
+# Observe pipeline runs
+
+`pipeline` watches one run. `pipeline history` reads many and shows
+[where CI time goes](#read-a-workflows-history). Both only read.
+
+## Watch an exact run
 
 Use this lazy command while compilation, integration, runtime checks or CI are
 running. It emits JSON Lines only on run/job changes and at the end of the
@@ -40,3 +45,47 @@ alone is not progress. These are executable limits, not claims of measured end-t
 `release-common complete` applies the same 60-second / 12-observation ceiling and unchanged-state
 handoff to exact reviews. Its default is 60 seconds. Late merge observations cannot start closeout;
 merged receipts still pass the existing independent cleanup and retirement checks.
+
+## Read a workflow's history
+
+Run this before changing a workflow and again once the change has landed. It answers three
+questions: where does the wait go, what is spent without a result, and did the last change help?
+
+```sh
+agentic-os pipeline history --repo=owner/repository [--workflow=ci.yml] [--runs=60] [--branch=<prefix>] [--split=<ISO time>]
+```
+
+It makes one request per 50 runs and one per run, for at most 200 runs and two minutes. Times
+that GitHub does not report are left out, never counted as zero.
+
+| Field | Meaning |
+|---|---|
+| `wait` | Start of the run to the end of its last job, per event, for first attempts that passed |
+| `slowestPath` | The longest job on the path that set the wait, split at its longest step: queue, before the step, the step, after it |
+| `jobMinutes` | Machine time in total, and the part in failed, cancelled and repeated jobs. GitHub also cancels a job at its time limit. `unstarted` is time spent waiting for a machine that never came |
+| `rounds` | Runs per pull request branch. Many failed rounds mean that a run reports too little at once |
+| `passedOnRerun` | The longest job of a failed attempt that passed when repeated, without a new commit: a sign of an unreliable test or machine |
+| `split` | Pull request waits before and after one moment, with a verdict |
+
+The verdict needs five runs on each side. It stays `no-clear-change` while chance could explain the
+difference. Runner speed alone moved the same 238 suites here between 250 and 432 seconds, so
+compare one kind of change with itself: `--branch=agent/owner-catalog-` selects catalog updates.
+
+### Fix the largest cause
+
+Change one cause per pull request, starting with the largest measured part.
+
+| Largest part | Look at first |
+|---|---|
+| Queue | Runs that continue after a newer push; many small jobs per change |
+| Before the longest step | Repeated installs and set-up; separate checks that could run at the same time |
+| The longest step | Checks the change cannot affect; the slowest suites; the order they start in |
+| Unstarted | A machine type that is often unavailable: use one that is not |
+| Rounds | Runs that stop at the first failure; checks that only CI can run |
+| Passed on rerun | The test or its machine: repair the cause |
+
+A retry, a longer timeout, a skipped test or fewer tests before a merge is not a speed fix. A larger
+runner or a paid service is a spending decision for the owner. Afterwards compare the suites that
+ran, not only the time: `agentic-os` CI prints them in its proof, and a weekly
+[input audit](VALIDATION-ECONOMY-EXECUTION.md#affected-selection-and-complete-rounds-adlc-ci-001010)
+shows that none is left out by mistake.

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { readFileSync, readdirSync, readlinkSync, chmodSync, mkdirSync, mkdtempSync, renameSync, rmSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -238,4 +238,13 @@ test('CI evaluator allocation requires the exact budgets owner and current provi
     workflow.replace('    name: budgets', '    name: budgets\n    continue-on-error: true')])
     assert.throws(() => ciEvaluatorAllocation(changed, env, revision), /evaluator-owner/);
   assert.throws(() => ciEvaluatorAllocation(workflow, env, 'b'.repeat(40)), /evaluator-owner/);
+});
+test('the CI entry really loads the test runner that its own modules import', t => {
+  const { root } = fixture(t), entry = new URL('../bin/agentic-os-test-ci.mjs', import.meta.url), event = join(root, 'event.json');
+  const head = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: new URL('..', import.meta.url), encoding: 'utf8' }).trim();
+  // The runner is loaded before this foreign revision is refused, so no suite starts.
+  writeFileSync(event, JSON.stringify({ before: head, after: 'f'.repeat(40) }));
+  const run = spawnSync(process.execPath, [entry.pathname], { encoding: 'utf8', timeout: 30_000,
+    env: { ...process.env, GITHUB_ACTIONS: 'true', GITHUB_EVENT_NAME: 'push', GITHUB_EVENT_PATH: event, GITHUB_SHA: head } });
+  assert.equal(run.stderr.trim(), 'blocked-test-ci-revision'); assert.equal(run.status, 1);
 });

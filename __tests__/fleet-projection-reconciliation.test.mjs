@@ -1,16 +1,16 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { isAtOrBefore, planOwnerProjections, planProjectionImports, protectedRevision, reconcileProjectionReceipts, reconcileWorkspacePins, reconcileInstalledDependencyHooks, planOwnerLockPin } from './promote-consumer-pin.mjs';
-import { refreshBaseViews, selectBaseRevision, sheetCopyEnrollments, verifyPaths } from './prepare-sheets-pin-projection.mjs';
-import { COMMERCE_NATIVE_RECEIPTS, findPublisherCandidate, genericReceipts, hasNewerPin, reconcileCommerceAssets, reconcilePlanningSnapshot, selectChangedConsumers } from './publish-consumer-pin.mjs';
-import { enrolledPackageDrift, planEnrolledPackages } from './consumer-pin-inputs.mjs';
+import { isAtOrBefore, planOwnerProjections, planProjectionImports, protectedRevision, reconcileProjectionReceipts, reconcileWorkspacePins, reconcileInstalledDependencyHooks, planOwnerLockPin } from '../scripts/promote-consumer-pin.mjs';
+import { refreshBaseViews, selectBaseRevision, sheetCopyEnrollments, verifyPaths } from '../scripts/prepare-sheets-pin-projection.mjs';
+import { COMMERCE_NATIVE_RECEIPTS, findPublisherCandidate, genericReceipts, hasNewerPin, reconcileCommerceAssets, reconcilePlanningSnapshot, selectChangedConsumers } from '../scripts/publish-consumer-pin.mjs';
+import { enrolledPackageDrift, planEnrolledPackages } from '../scripts/consumer-pin-inputs.mjs';
 import { readFileSync, mkdtempSync, mkdirSync, writeFileSync, rmSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { gunzipSync, gzipSync } from 'node:zlib';
-import { reconcileBaseBrowserArtifact } from './reconcile-consumer-artifact.mjs';
+import { reconcileBaseBrowserArtifact } from '../scripts/reconcile-consumer-artifact.mjs';
 
 test('consumer launch hooks reuse one installed dependency verifier without duplicating aliases', () => {
   const guard = 'node node_modules/agentic-os/bin/installed-dependencies.mjs';
@@ -132,7 +132,7 @@ test('the promote job uses only the Base commit chosen by the projection job', (
 test('version updates go out once a day or by hand, never because of a merge', () => {
   const workflow = readFileSync(new URL('../.github/workflows/promote-consumer-pins.yml', import.meta.url), 'utf8');
   const triggers = workflow.slice(workflow.indexOf('\non:\n'), workflow.indexOf('\npermissions:\n'));
-  assert.deepEqual([...triggers.matchAll(/^  ([a-z_]+):$/gmu)].map(match => match[1]), ['pull_request', 'schedule', 'workflow_dispatch']);
+  assert.deepEqual([...triggers.matchAll(/^  ([a-z_]+):$/gmu)].map(match => match[1]), ['schedule', 'workflow_dispatch']);
   assert.deepEqual([...triggers.matchAll(/cron: '([^']+)'/gu)].map(match => match[1]), ['43 4 * * 1-6', '43 4 * * 0'],
     'together the two entries name each day once');
   assert.doesNotMatch(workflow, /workflow_run/u);
