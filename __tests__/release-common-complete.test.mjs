@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
 import { startWorkflow } from '../bin/agentic-os-workflow.mjs';
 import { fileURLToPath } from 'node:url';
-import { applyUserCleanup, createRetirementOpenReaderProbe } from '../bin/agentic-os-cleanup-user.mjs';
+import { applyUserCleanup, createRetirementOpenReaderProbe, launcherProcesses } from '../bin/agentic-os-cleanup-user.mjs';
 import { releaseInstalledPackages } from '../src/cleanup-manifest.mjs';
 import { validateCommandArguments } from '../bin/agentic-os-argv.mjs';
 import { git } from '../src/git.mjs';
@@ -599,6 +599,18 @@ test('END launched by a shell that stays in the lane still removes it', async t 
   const { receipt, errors } = await installedLane(t).close(undefined, true);
   assert.equal(receipt.result, 'removed-clean'); assert.deepEqual(errors, []);
 });
+test('END removes a lane that another program only watches, and names a program that uses it', async t => {
+  const start = async (code, folder) => {
+    const child = spawn(process.execPath, ['-e', `${code}; console.log(1); setInterval(() => {}, 1000)`, folder], { cwd: tmpdir(), stdio: ['ignore', 'pipe', 'ignore'] });
+    t.after(() => child.kill()); await once(child.stdout, 'data'); return child;
+  };
+  const watched = installedLane(t); await start("require('fs').openSync(process.argv[1], 'r')", watched.lane);
+  assert.equal((await watched.close()).receipt.result, 'removed-clean');
+  const used = installedLane(t), user = await start("require('fs').openSync(process.argv[1] + '/node_modules/tool/index.js', 'r')", used.lane);
+  const { receipt, errors, packages } = await used.close();
+  assert.equal(receipt.result, 'quarantined'); assert.equal(packages('node_modules'), true);
+  assert.match(errors.join(), new RegExp(`because \\S+ ${user.pid} still uses the lane`, 'u'));
+});
 test('END keeps a copy, instead of stopping, when another program uses a clean lane', async t => {
   const lane = installedLane(t, { installed: false }), user = spawn(process.execPath, ['-e', 'console.log(1); setInterval(() => {}, 1000)'],
     { cwd: lane.lane, stdio: ['ignore', 'pipe', 'ignore'] });
@@ -619,7 +631,7 @@ test('END keeps the packages when a full copy is requested', async t => {
 test('installed packages stay without a committed lockfile, while a program uses them, or beside tracked files', async t => {
   const root = realpathSync(mkdtempSync(join(tmpdir(), 'agentic-os-packages-'))); t.after(() => rmSync(root, { recursive: true, force: true }));
   const has = folder => existsSync(join(root, folder, 'index.js')), g = (...args) => git(args, { cwd: root });
-  const release = () => releaseInstalledPackages(root, { createReaderProbe: createRetirementOpenReaderProbe });
+  const release = () => releaseInstalledPackages(root, { createReaderProbe: () => createRetirementOpenReaderProbe({ launchers: launcherProcesses() }) });
   g('init', '--quiet'); g('config', 'user.name', 'Fixture'); g('config', 'user.email', 'fixture@example.invalid');
   writeFileSync(join(root, '.gitignore'), 'node_modules/\n');
   for (const folder of ['node_modules/tool', 'part/node_modules/own']) {
@@ -631,7 +643,7 @@ test('installed packages stay without a committed lockfile, while a program uses
   const user = spawn(process.execPath, ['-e', 'console.log(1); setInterval(() => {}, 1000)'],
     { cwd: join(root, 'node_modules/tool'), stdio: ['ignore', 'pipe', 'ignore'] });
   t.after(() => user.kill()); await once(user.stdout, 'data');
-  assert.deepEqual(release(), { released: [], inUse: true }); assert.equal(has('node_modules/tool'), true);
+  const { users: [found], ...refused } = release(); assert.deepEqual(refused, { released: [], inUse: true }); assert.match(found, new RegExp(` ${user.pid}$`, 'u')); assert.equal(has('node_modules/tool'), true);
   user.kill(); await once(user, 'exit');
   assert.deepEqual(release(), { released: ['node_modules'], inUse: false });
   assert.deepEqual([has('node_modules/tool'), has('part/node_modules/own')], [false, true], 'tracked files are never removed');

@@ -435,7 +435,7 @@ export async function runReleaseCommonLocalCleanup({
     const mode = profile.cleanup?.worktreeProjection, automatic = cleanupDisposition === undefined && !noCI;
     const packages = automatic && ['quarantine', 'remove-clean'].includes(mode)
       ? releaseInstalledPackages(status.lane.path, { createReaderProbe }) : null;
-    if (packages?.inUse) err('agentic-os: kept the installed packages, because a program still uses the lane');
+    if (packages?.inUse) err(`agentic-os: kept the installed packages, because ${packages.users.join(', ') || 'a program'} still uses the lane`);
     const removable = automatic && mode === 'remove-clean' && !packages.inUse && observeGit(['status', '--porcelain',
       '--untracked-files=all', '--ignored=traditional'], { cwd: status.lane.path }) === '';
     let receipt;

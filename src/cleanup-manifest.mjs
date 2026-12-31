@@ -153,7 +153,7 @@ export function releaseInstalledPackages(target, { createReaderProbe } = {}) {
     .filter(path => basename(path) === 'node_modules' && lstatSync(join(target, path)).isDirectory() && rebuildable(path));
   if (!folders.length) return { released: [], inUse: false };
   observeGit(['fsmonitor--daemon', 'stop'], { cwd: target, allowFail: true });
-  try { createReaderProbe()(target); } catch { return { released: [], inUse: true }; }
+  try { createReaderProbe()(target); } catch (error) { return { released: [], inUse: true, users: error.users ?? [] }; }
   for (const path of folders) rmSync(join(target, path), { recursive: true });
   return { released: folders, inUse: false };
 }

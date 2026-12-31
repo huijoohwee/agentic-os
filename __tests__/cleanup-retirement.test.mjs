@@ -479,11 +479,14 @@ test('closed-review END requires explicit stopped cleanup without merge authorit
   assert.match(validate(['--stopped', '--authority-head=' + 'a'.repeat(40)]), /no merge authority/u);
   assert.match(validate(['--stopped', '--effects=merge']), /default END/u);
 });
-test('only a launcher that merely waits in the folder is left out of the reader scan', () => {
+test('only a waiting launcher and a folder watcher are left out of the reader scan', () => {
   const target = '/tmp/repo/lane', cwds = 'p42\nfcwd\nn/tmp/repo\np7\nfcwd\nn/tmp/repo/lane\n';
   const scan = (open, launchers, folders = cwds) => () => createRetirementOpenReaderProbe({ pid: 42, launchers,
     execute: args => args.includes('+D') ? { status: open ? 0 : 1, stdout: open, stderr: '' } : folders })(target);
   assert.doesNotThrow(scan('p7\nfcwd\nn/tmp/repo/lane\n', [7, 6]));
+  assert.doesNotThrow(scan('p8\ncgit\nf5\ntDIR\nn/tmp/repo/lane\n', [7]), 'a folder that is only open is being watched');
+  assert.throws(scan('p8\ncgit\nf5\ntDIR\nn/tmp/repo/lane\nf6\ntREG\nn/tmp/repo/lane/notes.txt\n', [7]), { reason: 'retirement-open-files', users: ['git 8'] });
+  assert.throws(scan('p8\ncgit\nf5\ntDIR\nn/tmp/repo/lane\n', []), { reason: 'retirement-open-files' }, 'other cleanup commands stay strict');
   for (const [open, launchers, folders] of [['p7\nfcwd\nn/tmp/repo/lane\n', []], ['p7\nfcwd\nn/tmp/repo/lane\nf3\nn/tmp/repo/lane/notes.txt\n', [7]],
     ['p8\nfcwd\nn/tmp/repo/lane\n', [7]], ['', [7], `${cwds}p8\nfcwd\nn/tmp/repo/lane/part\n`]])
     assert.throws(scan(open, launchers, folders), { reason: 'retirement-open-files' });

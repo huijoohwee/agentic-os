@@ -29,8 +29,12 @@ const LIMITS = Object.freeze({ projectionByteCeiling: 16 * 1024 * 1024, projecti
   sharedStateByteCeiling: 256 * 1024 * 1024, sharedStateEntryCeiling: 100000 });
 const read = (cwd, args, options = {}) => observeGit(args, { cwd, maxBuffer: 65536, ...options });
 const same = (a, b) => canonicalJson(a) === canonicalJson(b); function holders(output) {
-  let pid = null; const rows = [];
-  for (const line of output.split('\n')) { if (line.startsWith('p')) pid = line.slice(1); else if (line.startsWith('f')) rows.push({ pid, fd: line.slice(1) }); }
+  let pid = null, name = null; const rows = [];
+  for (const line of output.split('\n')) {
+    const value = line.slice(1);
+    if (line[0] === 'p') pid = value; else if (line[0] === 'c') name = value;
+    else if (line[0] === 'f') rows.push({ pid, name, fd: value, type: null }); else if (line[0] === 't' && rows.length) rows.at(-1).type = value;
+  }
   return rows;
 }
 /** The processes that started this one and wait for it, nearest first. Unknown means none, which keeps the strict scan. */
@@ -40,9 +44,12 @@ export function launcherProcesses({ pid = process.pid, execute = () => spawnSync
   return chain;
 }
 export function createRetirementOpenReaderProbe({ execute = args => spawnSync('lsof', args, { encoding: 'utf8', timeout: 120000 }), pid = process.pid, launchers = [] } = {}) { let cwdReaders; const waiting = new Set(launchers.map(String)); const read = args => { try { const result = execute(args); if (typeof result === 'string') return result; if (result.error || result.stderr?.length || result.status !== 0 && !(args.includes('+D') && result.status === 1)) refuse('retirement-open-scan'); return result.stdout ?? ''; } catch (error) { if (args[0] === '-t' && error.status === 1 && !error.stderr?.length && !error.stdout?.length) return ''; refuse('retirement-open-scan'); } }, parse = output => { let currentPid = null, cwd = false, callerObserved = false; const rows = []; for (const line of output.split('\n')) { if (line.startsWith('p')) { currentPid = line.slice(1); cwd = false; } else if (line === 'fcwd') cwd = true; else if (line.startsWith('f')) cwd = false; else if (line.startsWith('n') && cwd && currentPid && isAbsolute(line.slice(1))) { callerObserved ||= currentPid === String(pid); rows.push({ pid: currentPid, path: line.slice(1) }); } } if (!callerObserved) refuse('retirement-open-scan'); return rows; }, within = (root, path) => { const canonical = value => { try { return realpathSync(value); } catch { return resolve(value.replace(/ \(deleted\)$/u, '')); } }, rel = relative(canonical(root), canonical(path)); return rel === '' || rel !== '..' && !rel.startsWith(`..${sep}`) && !isAbsolute(rel); }; return path => {
-  // A launcher that only has its working folder here is waiting for this command; any file it opened still counts.
-  const open = waiting.size ? holders(read(['-nP', '-Fpfn', '+D', path])).some(row => !(waiting.has(row.pid) && row.fd === 'cwd')) : read(['-t', '+D', path]).trim();
-  if (open) refuse('retirement-open-files'); if (!cwdReaders) cwdReaders = parse(read(['-nP', '-Fpcfn', '-d', 'cwd'])); if (cwdReaders.some(row => !waiting.has(row.pid) && within(path, row.path))) refuse('retirement-open-files'); }; }
+  // Working here counts, and so does any open file. Two holds do not: a launcher waiting for this command in its working
+  // folder, and a folder that is merely open, which is how editors and agents watch for changes.
+  const uses = row => row.fd === 'cwd' ? !waiting.has(row.pid) : row.type !== 'DIR';
+  const users = waiting.size ? [...new Set(holders(read(['-nP', '-Fpcftn', '+D', path])).filter(uses).map(row => `${row.name ?? 'process'} ${row.pid}`))] : [];
+  if (users.length) try { refuse('retirement-open-files'); } catch (error) { throw Object.assign(error, { users }); }
+  if (!waiting.size && read(['-t', '+D', path]).trim()) refuse('retirement-open-files'); if (!cwdReaders) cwdReaders = parse(read(['-nP', '-Fpcfn', '-d', 'cwd'])); if (cwdReaders.some(row => !waiting.has(row.pid) && within(path, row.path))) refuse('retirement-open-files'); }; }
 function refuseUnknownLaneBytes(targetPath, root, { recovery = false } = {}) {
   const branch = currentBranch(targetPath), record = branch && isLaneRef(branch) ? get(branch, root) : null, d = record?.recovery?.disposition;
   if (record?.recovery?.dirtyState === 'unobservable-at-missing-path' && !(recovery && record.ref === branch && record.worktree === targetPath && record.head === d?.head && d?.schema === 'agentic-os/lane-recovery-disposition/v1' && d.outcome === 'unrecoverable-accepted' && d.ref === branch && d.worktree === targetPath && d.preserveCheckout === true && d.preserveRef === true && d.cleanupAuthorized === false && d.deploymentAuthorized === false)) refuse('lane-dirty-state-unknown', 'reconstructed lane bytes remain unresolved; preserve and disposition them before cleanup');
