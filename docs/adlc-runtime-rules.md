@@ -30,6 +30,7 @@ lifecycle_status: active
 - Reuse [checks](../guides/VALIDATION-ECONOMY-EXECUTION.md) on exact inputs and scope. Check gaps once.
 - LAND one PR per scope. Get independent [review](../guides/REVIEW-PREVIEW.md) and green CI on the exact head.
 - [END](RELEASE-WORKFLOW.md) from canonical. Reuse valid grants. Ask only for uncovered effects.
+- Clear build output before END. Commits are the archive, not [copies](../guides/STORAGE.md).
 - Verify protected push CI and any served revision. Resume on events.
 - Pass ref, diff, checks, risk and next action. [Deploy](../guides/DEPLOY-WORKFLOW.md) separately.
 - Require authority and receipts per merge, sync, retirement, cleanup, deploy and rollback.

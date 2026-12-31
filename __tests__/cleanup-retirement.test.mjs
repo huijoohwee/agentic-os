@@ -33,7 +33,7 @@ function registrationManifest(path) {
 }
 function fixture(t, { registrationMode = 0o700, projectionFiles = 0, projectionHardlink = false,
   eligibilitySchema = 'agentic-os/user-cleanup-eligibility/v1', detached = false,
-  legacyRegistrationManifest = false } = {}) {
+  legacyRegistrationManifest = false, checkout: withIndex = false } = {}) {
   const parent = realpathSync(mkdtempSync(join(tmpdir(), 'agentic-os-retirement-')));
   t.after(() => rmSync(parent, { recursive: true, force: true }));
   const root = join(parent, 'repo'); mkdirSync(root);
@@ -55,6 +55,10 @@ function fixture(t, { registrationMode = 0o700, projectionFiles = 0, projectionH
   writeFileSync(join(registration, 'HEAD'), detached ? `${head}\n` : `ref: refs/heads/${branch}\n`, { mode: 0o600 });
   const checkout = detached ? `checkout: moving from ${branch} to ${head}` : `checkout: moving from main to ${branch}`;
   writeFileSync(join(registration, 'logs', 'HEAD'), `${'0'.repeat(40)} ${head} Fixture <fixture@example.invalid> 1791676800 +0000\t${checkout}\n`, { mode: 0o600 });
+  const readThrough = (index, ...args) => execFileSync('git', args, { cwd: projection, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'],
+    env: { ...process.env, GIT_DIR: common, GIT_WORK_TREE: projection, GIT_INDEX_FILE: index, GIT_OPTIONAL_LOCKS: '0' } });
+  const retainedGit = (...args) => readThrough(join(registration, 'index'), ...args); retainedGit.on = readThrough;
+  if (withIndex) { writeFileSync(join(projection, 'base.txt'), 'base\n', { mode: 0o644 }); retainedGit('read-tree', head); }
   const projectionManifest = observeQuarantineManifest(projection, {
     byteCeiling: 16 * 1024 ** 2, entryCeiling: 10_000, retainedHardlinks: projectionHardlink,
   });
@@ -78,7 +82,7 @@ function fixture(t, { registrationMode = 0o700, projectionFiles = 0, projectionH
   }), { mode: 0o600 });
   const plan = planQuarantineRetirement({ cwd: root, coordinate, now: () => NOW });
   const authorization = `agentic-os:quarantine-retirement:${plan.planDigest}`;
-  return { root, coordinate, operationPath, projection, registration, branch, head, plan, authorization };
+  return { root, coordinate, operationPath, projection, registration, branch, head, plan, authorization, retainedGit };
 }
 function apply(state, extra = {}) {
   return applyQuarantineRetirement(state.plan, { cwd: state.root,
@@ -493,4 +497,19 @@ test('only a waiting launcher and a folder watcher are left out of the reader sc
   assert.deepEqual(launcherProcesses({ pid: 42, execute: () => '  42 7\n 7 6\n 6 1\n 9 6\n' }), [7, 6]);
   for (const listing of ['', undefined, '42 42\n']) assert.deepEqual(launcherProcesses({ pid: 42, execute: () => listing }), []);
   assert.equal(launcherProcesses()[0], process.ppid);
+});
+test('a checkout whose index was only refreshed by reading it can still be retired', t => {
+  const state = fixture(t, { checkout: true }), index = join(state.registration, 'index'), before = readFileSync(index);
+  const replan = () => planQuarantineRetirement({ cwd: state.root, coordinate: state.coordinate, now: () => NOW });
+  const copy = join(state.operationPath, '..', '..', 'index-copy'); writeFileSync(copy, before);
+  state.retainedGit.on(copy, 'diff', '--quiet'); assert.deepEqual(readFileSync(index), before, 'reading through a copy leaves the record alone'); rmSync(copy);
+  state.retainedGit('diff', '--quiet'); const refreshed = readFileSync(index);
+  assert.notDeepEqual(refreshed, before, 'plain git diff rewrites the index');
+  state.plan = replan(); state.authorization = `agentic-os:quarantine-retirement:${state.plan.planDigest}`;
+  const refused = why => assert.throws(replan, /retirement-evidence/u, why);
+  state.retainedGit('update-index', '--assume-unchanged', 'base.txt'); refused('a hidden entry');
+  state.retainedGit('update-index', '--no-assume-unchanged', 'base.txt'); state.retainedGit('update-index', '--force-remove', 'base.txt'); refused('a staged change');
+  writeFileSync(index, refreshed); writeFileSync(join(state.registration, 'note.txt'), 'x'); refused('an added file'); rmSync(join(state.registration, 'note.txt'));
+  const file = join(state.projection, 'base.txt'); writeFileSync(file, 'edit\n'); refused('an edited checkout'); writeFileSync(file, 'base\n');
+  assert.equal(apply(state).bytesDeleted, true); assert.equal(existsSync(state.projection), false);
 });

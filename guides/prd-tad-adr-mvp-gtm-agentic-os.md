@@ -1,18 +1,18 @@
 ---
 title: "Lean Git-native agentic harness: invariants only, ship what consumers run"
 doc_type: "PRD-TAD-ADR-MVP-GTM"
-version: "0.5.1"
-revision: "0.5.1"
-date: "2026-12-30"
+version: "0.5.2"
+revision: "0.5.2"
+date: "2026-12-31"
 lang: "en-US"
 frontmatter_contract: "required"
 owner: "ADLC pipeline architecture"
 continuity_id: "MINIMAL-HARNESS-001"
-prd_revision: "0.5.1"
-tad_revision: "0.5.1"
-adr_revision: "0.5.1"
-mvp_revision: "0.5.1"
-gtm_revision: "0.5.1"
+prd_revision: "0.5.2"
+tad_revision: "0.5.2"
+adr_revision: "0.5.2"
+mvp_revision: "0.5.2"
+gtm_revision: "0.5.2"
 local_rung: "spec-complete"
 delivered_rung: "undocumented"
 lifecycle_status: "proposed"
@@ -192,7 +192,7 @@ Each row names the tool that already guarantees part of the invariant and the re
 | MH-N2 | Checks and approvals apply to the exact candidate; protected branch takes changes only by reviewed PR | Host rulesets, required checks, and merge queue | MOVE-TO-TOOL: a read-only `doctor` diffs the live ruleset against the profile. KEEP exact-candidate binding only where the host cannot (stale evidence after a new commit) |
 | MH-N3 | Evaluator differs from implementer | Host required approvals work for teams; the model provider cannot attest authorship | KEEP: report the actual reviewer identity and never infer independence. The README default lets a solo maintainer self-approve by turning on auto-merge, and this repository requires zero approvals, so the host does not enforce the separation here |
 | MH-N4 | Missing, unknown, or stale evidence blocks; each effect has authority and its own receipt | Environment reviewers cover merge and deploy, not local cleanup or retire | KEEP the receipt shape and typed refusal; locally valid is never sufficient |
-| MH-N5 | Cleanup requires exact integration proof and preserves recovery state | Git `branch -d` refuses unmerged; `update-ref -d <ref> <old>` is compare-and-delete; squash merge drops ancestry | KEEP exact-tree proof per changed path and quarantine of dirty worktrees; branch mechanics are MOVE-TO-TOOL. Human authorization of retirement stays |
+| MH-N5 | Cleanup requires exact integration proof and preserves recovery state | Git `branch -d` refuses unmerged; `update-ref -d <ref> <old>` is compare-and-delete; squash merge drops ancestry | KEEP exact-tree proof per changed path and quarantine of dirty worktrees. END removes rebuildable packages first, then the clean worktree with `git worktree remove`; branch mechanics are MOVE-TO-TOOL. Human authorization of retirement stays |
 | MH-N6 | Spend is USD 0 and verified before an effect | Provider billing caps and quotas | MOVE-TO-TOOL: the provider enforces the cap. The harness keeps the `actual` or `null` record and refuses unknown cost. A metered plan qualifies only inside the [free allowance](./COSTS.md#free-allowance): every account meter at or below 50%. That margin lowers the risk of a bill; it is not a cap |
 | MH-N7 | Clone-common trust anchor; human review above a risk threshold | None (Git has no notion of which clone supplies policy) | KEEP |
 | MH-N8 | Consumer pin bump is a fast-forward of the owner's main | Package-manager lock integrity covers archive bytes; Git covers ancestry; host protection gates each pin pull request | KEEP only the two checks split between them: lock entry equals the pinned commit, and the pin is a descendant |
@@ -303,6 +303,10 @@ Read at `bb71395e0b12a5aca2cfebff42bb84e5504bac76`. *Run* means reproduced with 
 
 **Status:** Accepted for the allowance, implemented 2026-12-30; proposed for matching guidance. **Decision:** give each step a read-only view of its remaining limits, and choose shorter or longer instructions per model from recorded comparisons. Scope checks, reviews and receipts stay the same for every model. **Alternative:** one unrestricted command tool with no approval. **Reason rejected:** it breaks scoped writes and reviewed merges. **Revisit:** after MH-R9 has results.
 
+### MH-A11 — Let commits be the archive of finished lanes
+
+**Status:** Accepted; implemented 2026-12-31 ([PR 1131](https://github.com/huijoohwee/agentic-os/pull/1131), [PR 1144](https://github.com/huijoohwee/agentic-os/pull/1144), [PR 1145](https://github.com/huijoohwee/agentic-os/pull/1145)). **Existing tool:** Git keeps the branch and its objects; `git worktree remove` removes a clean checkout. **Decision:** END removes packages that a committed lockfile rebuilds, then removes a merged lane with nothing else left. It keeps a copy only for bytes Git does not hold. **Evidence:** whole copies of finished lanes grew by about 27 GiB a day. **Alternative:** sweep old copies on a timer. **Reason rejected:** age does not show whether bytes are unique, and the store had grown back within five days of a manual sweep. **Consequence:** build output left in a lane still causes a small copy. **Revisit:** if copies still accumulate once consumers run this version.
+
 ## MVP
 
 The next slice gathers evidence; it is not a new harness implementation. Storage triage, the test cut and pin convergence are complete.
@@ -330,6 +334,7 @@ The only evidenced user is the maintainer. There is no recorded outside adopter,
 | Repeated package storage | 158,832 KiB by `du -sk` across 19 installs; 8,360 KiB each at the current pin | Local workspace only; directory usage |
 | Delivered package | 572 files, 7,802,880 bytes uncompressed as a Git archive at `444f3dd7` | Size measurement, not a performance benchmark |
 | Realized storage reduction | 40,856 KiB (33%) across the ten installs measured on both dates | One workspace; no monetary value assigned |
+| Retained checkouts | 107.3 GiB in 196 finished lanes on 2026-12-30, about 27 GiB a day; 194 (107.3 GiB) retired after merge proof by 2026-12-31 | One workspace; [Storage](STORAGE.md) owns the method; later growth not yet measured |
 | Build and support time | Unmeasured | Record active time per evidence slice |
 | Runtime dependency and model cost | Zero runtime dependencies; this plan makes no model call | Actual total ownership cost remains unknown |
 | Revenue, conversion, retention, ROI | No evidence | Remain unvalidated; no commercial claim |
