@@ -66,8 +66,11 @@ only to the measured feature boundary and retaining strict over-limit failures.
 - BG-12: The first END with BG-11 still kept its packages, because the shell that launched it was waiting in the
   lane and counted as a user. A clean lane without packages would even have stopped END. END now leaves out its own
   launchers while they only wait there, and quarantines instead of stopping when any other program uses the lane.
+- BG-13: Closing BG-12's own lane still kept its packages. Claude Code watches every lane a session visits by
+  keeping the folder open, and the scan counted that as use. END now ignores a program that only holds folders open
+  and names any program it does find. Checked on a lane with a real watcher attached, not only in fixtures.
 
-Shared-skill disposition: no-change — BG-08 to BG-12 change the check runner, one cache read, END's local cleanup and tests, not a portable skill.
+Shared-skill disposition: no-change — BG-08 to BG-13 change the check runner, one cache read, END's local cleanup and tests, not a portable skill.
 
 ## TAD
 
