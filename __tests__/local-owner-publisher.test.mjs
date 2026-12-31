@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { fallbackDecision, installEntry, launchAgentXml } from './local-owner-publisher.mjs';
+import { fallbackDecision, installEntry, launchAgentXml } from '../scripts/local-owner-publisher.mjs';
 
 test('local publication only follows the hosted owner publication failure', () => {
   const run = (status, conclusion, event = 'schedule') => ({ status, conclusion, event });

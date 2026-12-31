@@ -1,16 +1,7 @@
 name: Refresh enrolled owner catalog
 
+# Its fixtures run in the required CI test job, which selects them from the changed files.
 on:
-  pull_request:
-    paths:
-      - .github/workflows/refresh-owner-catalog.yml
-      - scripts/check-owner-reuse.mjs
-      - scripts/refresh-owner-catalog.mjs
-      - scripts/refresh-owner-catalog.test.mjs
-      - scripts/publish-owner-catalog.mjs
-      - scripts/local-owner-publisher.mjs
-      - scripts/local-owner-publisher.test.mjs
-      - catalog/owner-reuse.json
   schedule:
     - cron: '17 3 * * *'
   repository_dispatch:
@@ -26,24 +17,12 @@ permissions:
   contents: read
 
 concurrency:
-  group: refresh-enrolled-owner-catalog-${{ github.event_name == 'pull_request' && github.event.pull_request.number || 'publish' }}
+  group: refresh-enrolled-owner-catalog-publish
   cancel-in-progress: false
 
 jobs:
-  owner-catalog-fixtures:
-    if: github.event_name == 'pull_request'
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
-        with:
-          node-version: 22
-      - run: node --test scripts/refresh-owner-catalog.test.mjs scripts/check-owner-reuse.test.mjs scripts/local-owner-publisher.test.mjs
   refresh:
-    if: github.event_name != 'pull_request' && github.repository == 'huijoohwee/agentic-os' && vars.AOS_FLEET_PIN_APP_CLIENT_ID != ''
+    if: github.repository == 'huijoohwee/agentic-os' && vars.AOS_FLEET_PIN_APP_CLIENT_ID != ''
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:

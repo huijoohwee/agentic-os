@@ -7,13 +7,13 @@ import { observeGit, worktrees } from '../src/git.mjs';
 import { loadRepositoryProfile } from '../src/git-repository.mjs';
 import { checkoutId } from '../src/canonical-resources.mjs';
 import { createWorkflowEffectGuard } from './agentic-os-workflow.mjs';
-import { checkInputResolver, IMPACT_VERSION, selectTests } from './agentic-os-test-impact.mjs';
+import { checkInputResolver, IMPACT_VERSION, selectTests, slowSuites } from './agentic-os-test-impact.mjs';
 import { hash, LIMITS, manifestDigest, snapshotReader } from './agentic-os-test-inputs.mjs';
 import { executeCommand, lockReceipts, receiptDirectory, previousCheck, writeCheck, writeReceipt } from './agentic-os-test-receipt.mjs';
 import { ciBudgetsJobIsExact } from './agentic-os-doc-budget.mjs';
 import { outsideReservation } from '../src/worktree.mjs';
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
-const CI_CONCURRENCY = 4, MAX_CONCURRENCY = 8;
+const CI_CONCURRENCY = 4, MAX_CONCURRENCY = 8, DETAILED_FAILURES = 8;
 /** CI keeps one fixed width. A larger local machine uses its cores, less four left for other work. */
 export const localConcurrency = (cores = availableParallelism()) =>
   Math.min(MAX_CONCURRENCY, Math.max(CI_CONCURRENCY, cores - 4));
@@ -103,7 +103,7 @@ export function validationChecks(observed, plan) {
   });
 }
 
-/** Fill idle slots without crossing stage barriers; stop new work after any failure. */
+/** Fill idle slots without crossing stage barriers. A thrown error or a false result stops new work. */
 export async function runCheckPool(checks, run, concurrency = CI_CONCURRENCY) {
   if (!Number.isSafeInteger(concurrency) || concurrency < 1 || concurrency > MAX_CONCURRENCY) throw Error('invalid-check-concurrency');
   const pending = [...checks].sort((a,b) => (b.estimatedMs ?? 0) - (a.estimatedMs ?? 0) || a.name.localeCompare(b.name));
@@ -116,6 +116,20 @@ export async function runCheckPool(checks, run, concurrency = CI_CONCURRENCY) {
     }
   }));
   if (failure) throw failure;
+}
+
+/** The failing tests of a TAP report, then what the file printed itself, or the end of the output when it names no failure. */
+export function failureReport(output, limit = 16_000) {
+  const tests = [], printed = []; let end = null;
+  for (const line of output.split('\n')) {
+    const failed = /^( *)not ok \d/u.exec(line);
+    if (failed) end = `${failed[1]}  ...`;
+    if (end !== null) tests.push(line);
+    // A file that cannot load, or breaks outside a test, only gets "test failed". Its cause is a comment line.
+    else if (/^# (?!Subtest: |(?:tests|suites|pass|fail|cancelled|skipped|todo|duration_ms) [\d.]+$)/u.test(line)) printed.push(line);
+    if (line === end) end = null;
+  }
+  return tests.length ? [tests.join('\n').slice(0, limit), printed.join('\n').slice(-limit / 4)].filter(Boolean).join('\n') : output.slice(-limit);
 }
 
 /** Allocate evaluator coverage to the unchanged required CI job; this is not passed evidence. */
@@ -177,7 +191,7 @@ export async function runTests(argv, { root = ROOT, out = console.log, ci = fals
     process.env, observed.identity.headRevision)] : [];
   const directory = receiptDirectory(root), checks = validationChecks(observed, plan)
     .filter(check => !ci || check.stage !== 'evaluators');
-  const previousIdentity = readPreviousIdentity(directory);
+  const previousIdentity = readPreviousIdentity(directory), slow = slowSuites(observed.after);
   const ciRun = options['ci-run'] ?? (/^[1-9][0-9]{0,15}$/u.test(process.env.AGENTIC_OS_CI_RUN ?? '')
     ? process.env.AGENTIC_OS_CI_RUN : null);
   let coverage = null;
@@ -191,8 +205,8 @@ export async function runTests(argv, { root = ROOT, out = console.log, ci = fals
   const decorate = check => {
     const prior = previousCheck(directory, check, Date.now(), { allowFailure: true });
     return { ...check, prior, reuse: Boolean(canReuse && prior?.outcome === 'passed' && prior.fingerprint === check.fingerprint),
-      estimatedMs: prior?.result.elapsedMs ?? (check.stage === 'evaluators' ? 10_000 : check.stage === 'packaging' ? 30_000 : 3_000),
-      estimateSource: prior ? 'previous-check' : 'default-budget-estimate' };
+      estimatedMs: prior?.result.elapsedMs ?? slow[check.name] ?? (check.stage === 'evaluators' ? 10_000 : check.stage === 'packaging' ? 30_000 : 3_000),
+      estimateSource: prior ? 'previous-check' : slow[check.name] ? 'recorded-slow-suite' : 'default-budget-estimate' };
   };
   const preview = checks.map(decorate), summary = {
     selected: plan.suites.length, skipped: plan.available - plan.suites.length,
@@ -204,7 +218,8 @@ export async function runTests(argv, { root = ROOT, out = console.log, ci = fals
     out(JSON.stringify({ identity: observed.identity, ...plan, cost: summary,
       checks: preview.map(({ prior, ...check }) => check) }, null, 2)); return 0;
   }
-  const release = lockReceipts(directory), started = performance.now();
+  const release = lockReceipts(directory), started = performance.now(), failed = [];
+  let cancelled = false;
   const receipt = { schema: 'agentic-os/test-receipt/v2', authority: false,
     identity: observed.identity, plan, cost: summary, externalRequiredChecks, outcome: 'running', exitCode: null,
     startedAt: Date.now(), results: [] };
@@ -235,22 +250,18 @@ export async function runTests(argv, { root = ROOT, out = console.log, ci = fals
           validatedAt: receipt.startedAt });
       }
     } else for (const stage of ['evaluators', 'behavior', 'packaging']) {
-      const pending = [];
-      for (const original of checks.filter(check => check.stage === stage)) {
-        const check = decorate(original);
-        if (check.reuse) {
-          assertWorkflowCurrent();
-          receipt.results.push({ name: check.name, stage, ...check.prior.result,
-            reused: true, validatedAt: check.prior.finishedAt });
-          out(`reused local check: ${check.name}`);
-        } else pending.push(check);
+      const staged = checks.filter(check => check.stage === stage).map(decorate);
+      // No time passes between this proof and the first checks, or between the one after a check and the next in its slot.
+      if (staged.length) stable();
+      for (const check of staged.filter(check => check.reuse)) {
+        receipt.results.push({ name: check.name, stage, ...check.prior.result,
+          reused: true, validatedAt: check.prior.finishedAt });
+        out(`reused local check: ${check.name}`);
       }
-      await runCheckPool(pending, async check => {
-        stable();
+      await runCheckPool(staged.filter(check => !check.reuse), async check => {
         const remaining = summary.timeBudgetMs - (performance.now() - started);
         if (remaining <= 0) throw new Error('blocked-test-time-budget');
         out(`running ${check.name}`);
-        assertWorkflowCurrent();
         const result = await executeCommand(root, check.command, check.args,
           { timeoutMs: Math.min(remaining, stage === 'evaluators' ? 60_000 : LIMITS.testMs) });
         if (stage !== 'evaluators' && result.exitCode === 0 && (!result.counts.tests
@@ -259,13 +270,17 @@ export async function runTests(argv, { root = ROOT, out = console.log, ci = fals
         const saved = writeCheck(directory, check, result);
         receipt.results.push({ name: check.name, stage, ...saved.result, reused: false, validatedAt: saved.finishedAt });
         out(`${check.name}: exit ${result.exitCode}, ${(result.elapsedMs / 1000).toFixed(2)}s, ${JSON.stringify(result.counts)}`);
-        if (result.exitCode !== 0 || result.reason) {
-          receipt.outcome = result.reason ? 'interrupted' : 'failed'; receipt.exitCode = 1;
-          out(result.output.slice(-16_000)); return false;
-        }
+        if (result.exitCode === 0 && !result.reason) return true;
+        if (receipt.outcome === 'running') receipt.outcome = result.reason ? 'interrupted' : 'failed';
+        receipt.exitCode = 1;
+        // A cancelled run starts nothing more, and what it interrupted is not a broken suite.
+        if (result.reason === 'cancelled') { cancelled = true; return false; }
+        // Finish the other suites, so one round names every broken one.
+        failed.push(check.name);
+        if (failed.length <= DETAILED_FAILURES) out(failureReport(result.output));
         return true;
       }, options.concurrency);
-      if (receipt.outcome !== 'running') break;
+      if (cancelled || stage === 'evaluators' && receipt.outcome !== 'running') break;
     }
     stable();
     if (receipt.outcome === 'running') { receipt.outcome = 'passed'; receipt.exitCode = 0; }
@@ -285,6 +300,7 @@ export async function runTests(argv, { root = ROOT, out = console.log, ci = fals
     out(`agentic-os-ci-proof:${Buffer.from(JSON.stringify(proof)).toString('base64')}`);
   }
   out(`validation receipt: ${join(directory, 'last.json')}`);
+  if (failed.length) out(`${process.env.GITHUB_ACTIONS ? '::error::' : ''}failed checks (${failed.length}): ${failed.sort().join(' ')}`);
   return receipt.exitCode;
 }
 if (process.argv[1] && import.meta.url === pathToFileURL(realpathSync(resolve(process.argv[1]))).href) {

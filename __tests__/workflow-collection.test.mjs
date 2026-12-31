@@ -6,7 +6,7 @@ import { dirname, join } from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { assertWorkflowEffect, collectWorkflow, collectWorkflowValue, WORKFLOW_PHASES, readSelectedWorkflow, readWorkflowManifestPage,
-  startWorkflow, validateWorkflowPlanning } from '../bin/agentic-os-workflow.mjs';
+  startWorkflow, validateWorkflowPlanning, workflowPaths } from '../bin/agentic-os-workflow.mjs';
 import { readmissionPredecessors, successorRecordPlan } from '../src/lane-state.mjs';
 
 test('collection stores native lifecycle routes and measurement coverage in one immutable root',t=>{
@@ -291,4 +291,24 @@ test('published-head reconciliation permits a bound same-ref alignment readmit',
  assert.deepEqual(prepared.manifest.allocations[0].headReconciliation,reconciliation);assert.equal(prepared.members[0].child.source.revision,candidate);
  const {previousWriteDigest,...completed}=pending;completed.state='active';collect([completed],[memberRef]);
  assert.equal(selected().manifest.allocations[0].state,'active');assert.equal(selected().members[0].child.source.revision,candidate);
+});
+
+test('an ambiguous or empty workflow setting is refused, and a plan must be a committed file', t => {
+  const parent = realpathSync(mkdtempSync(join(tmpdir(), 'workflow-settings-'))), root = join(parent, 'repo'); mkdirSync(join(root, 'plans/folder.md'), { recursive: true });
+  t.after(() => rmSync(parent, { recursive: true, force: true }));
+  const git = (...args) => execFileSync('git', args, { cwd: root, encoding: 'utf8' }).trim();
+  git('init', '--quiet', '--initial-branch=main'); git('config', 'user.name', 'Test'); git('config', 'user.email', 'test@example.invalid');
+  writeFileSync(join(root, 'plans/folder.md/note.md'), '# Note\n'); git('add', '.'); git('-c', 'commit.gpgsign=false', 'commit', '--quiet', '-m', 'base');
+  const repository = 'github.com/example/settings', select = () => readSelectedWorkflow(root, repository);
+  assert.equal(select(), null); assert.equal(workflowPaths(root, repository).workspace, join(parent, '.workspace'));
+  git('config', 'agentic-os.workspaceRoot', '../elsewhere'); assert.equal(workflowPaths(root, repository).workspace, join(parent, 'elsewhere'));
+  git('config', 'agentic-os.workspaceRoot', '  ../elsewhere\n'); assert.equal(workflowPaths(root, repository).workspace, join(parent, 'elsewhere'));
+  git('config', '--add', 'agentic-os.workspaceRoot', '../second'); assert.throws(() => workflowPaths(root, repository), /blocked-workflow-workspace-root/);
+  for (const values of [[''], ['  '], ['/one', '/two'], ['/one\n/two']]) {
+    for (const value of values) git('config', '--add', 'agentic-os.workflowManifest', value);
+    assert.throws(select, /blocked-workflow-selection-locator/, JSON.stringify(values));
+    git('config', '--unset-all', 'agentic-os.workflowManifest');
+  }
+  git('config', '--unset-all', 'agentic-os.workspaceRoot');
+  assert.throws(() => validateWorkflowPlanning(root, repository, { revision: git('rev-parse', 'HEAD'), planningPath: 'plans/folder.md' }), /blocked-workflow-planning-file/);
 });

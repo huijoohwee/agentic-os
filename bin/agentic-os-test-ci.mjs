@@ -2,7 +2,6 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { resolve } from 'node:path';
-import { runTests } from './agentic-os-tests.mjs';
 import { readGit } from './agentic-os-test-inputs.mjs';
 
 export function ciArguments(event, name, checkout, parents = []) {
@@ -29,6 +28,8 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
     const head = readGit(root, ['rev-parse', 'HEAD']).trim();
     const parents = readGit(root, ['show', '-s', '--format=%P', head]).trim().split(' ');
     if (process.env.GITHUB_SHA !== head) throw new Error('blocked-test-ci-checkout');
+    // Others import ciArguments from this file; only a direct run needs the whole test runner.
+    const { runTests } = await import('./agentic-os-tests.mjs');
     process.exitCode = await runTests(ciArguments(JSON.parse(bytes), process.env.GITHUB_EVENT_NAME, head, parents), { ci: true });
   } catch (error) { console.error(error.message); process.exitCode = 1; }
 }

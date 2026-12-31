@@ -1,16 +1,7 @@
 name: Promote Agentic OS consumer pins
 
+# Its fixtures run in the required CI test job, which selects them from the changed files.
 on:
-  pull_request:
-    paths:
-      - scripts/publish-consumer-pin.mjs
-      - scripts/promote-consumer-pin.mjs
-      - scripts/prepare-sheets-pin-projection.mjs
-      - scripts/reconcile-consumer-artifact.mjs
-      - scripts/reconcile-consumer-artifact.test.mjs
-      - scripts/fleet-projection-reconciliation.test.mjs
-      - scripts/sheets-design-receipts.test.mjs
-      - .github/workflows/promote-consumer-pins.yml
   # Once a day, not after every merge: a round opens a pull request in each enrolled repository whose inputs
   # changed, and every one of them runs CI. Start this workflow by hand to send a change sooner.
   schedule:
@@ -28,27 +19,14 @@ permissions:
   actions: read
 
 concurrency:
-  group: promote-agentic-os-consumer-pins-${{ github.event.pull_request.number || 'publish' }}
+  group: promote-agentic-os-consumer-pins-publish
   cancel-in-progress: false
 
 jobs:
-  projection-fixtures:
-    if: github.event_name == 'pull_request'
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
-        with:
-          node-version: 22
-      - run: node --test scripts/fleet-projection-reconciliation.test.mjs scripts/sheets-design-receipts.test.mjs scripts/reconcile-consumer-artifact.test.mjs
-
   fleet:
     if: >-
       github.repository == 'huijoohwee/agentic-os' && github.ref == 'refs/heads/main' &&
-      github.event_name != 'pull_request' && vars.AOS_FLEET_PIN_APP_CLIENT_ID != ''
+      vars.AOS_FLEET_PIN_APP_CLIENT_ID != ''
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:

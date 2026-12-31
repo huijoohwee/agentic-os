@@ -1,39 +1,45 @@
 {
   "schema": "agentic-os/test-impact-contracts/v1",
-  "sentinels": ["lane-state.test.mjs", "governance-contract.test.mjs", "completion.test.mjs", "authority-evidence.test.mjs"],
+  "sentinels": ["lane-state.test.mjs", "governance-contract.test.mjs", "completion.test.mjs", "authority-evidence.test.mjs",
+    "composition-architecture.test.mjs", "context-runtime.test.mjs", "runtime-budgets.test.mjs", "test-impact.test.mjs"],
   "isolated": ["lane-state.test.mjs", "governance-contract.test.mjs", "completion.test.mjs", "authority-evidence.test.mjs", "canonical-sync-delta.test.mjs"],
   "packaging": ["clonability.test.mjs", "packed-setup.test.mjs", "space-path-entrypoints.test.mjs", "setup-trust-ordering.test.mjs", "public-api.test.mjs", "adoption-path.test.mjs", "published-surface.test.mjs", "upgrade-path.test.mjs"],
   "broad": [
     "package.json", "package-lock.json", ".npmrc", ".gitignore", ".gitattributes", ".agentic-os.json",
-    ".github/", ".githooks/", "test/impact-contracts.json", "docs/adlc-runtime-rules.md", "bin/agentic-os-test", "bin/agentic-os-tests.mjs",
+    ".github/actions/", ".github/workflows/ci.yml", ".githooks/", "test/impact-contracts.json", "bin/agentic-os-test", "bin/agentic-os-tests.mjs",
     "src/git.mjs", "src/git-tracked.mjs", "src/governance.mjs", "src/lane-state.mjs", "src/worktree.mjs",
     "src/git-repository.mjs", "src/guard-main.mjs", "src/catalog-input.mjs"
   ],
   "rules": [
     {
       "id": "pipeline-adoption",
-      "inputs": ["src/local-provider.mjs", "bin/agentic-os-local.mjs", "bin/agentic-os-profile.mjs", "bin/agentic-os-pin.mjs", "bin/composition-pin.mjs", "scripts/pack-pipeline.mjs", "guides/FORK.md"],
+      "inputs": ["src/local-provider.mjs", "bin/agentic-os-local.mjs", "bin/agentic-os-profile.mjs", "bin/agentic-os-pin.mjs", "bin/composition-pin.mjs", "scripts/pack-pipeline.mjs", "skills/lifecycle/", "guides/FORK.md"],
       "tests": ["adoption-path.test.mjs", "published-surface.test.mjs", "upgrade-path.test.mjs"]
     },
     {
       "id": "runtime-and-document-contracts",
       "inputs": ["AGENTS.md", "README.md", "DOCUMENTS.md", "FLEET.md", "docs/", "guides/", "templates/", "skills/", "audit/", "scripts/instruction-audit.mjs"],
-      "tests": ["runtime-budgets.test.mjs", "evidence-doc.test.mjs", "portable-skills.test.mjs", "composition-architecture.test.mjs", "central-test-assets.test.mjs"]
+      "tests": ["evidence-doc.test.mjs", "portable-skills.test.mjs", "central-test-assets.test.mjs"]
+    },
+    {
+      "id": "workflow-files",
+      "inputs": [".github/"],
+      "tests": ["authority-enrollment.test.mjs", "ci-evidence.test.mjs", "fleet-projection-reconciliation.test.mjs", "integration-method-policy.test.mjs", "readiness-proof.test.mjs", "transition-workflow.test.mjs"]
     },
     {
       "id": "packaged-runtime",
-      "inputs": ["README.md", "templates/", ".githooks/", "bin/agentic-os-hooks.mjs", "bin/agentic-os-hook-runtime.mjs", "bin/agentic-os-config.mjs", "bin/agentic-os-profile.mjs", "bin/agentic-os-pin.mjs", "__tests__/fixtures/"],
+      "inputs": ["README.md", "templates/", ".githooks/", "bin/agentic-os-hooks.mjs", "bin/agentic-os-hook-runtime.mjs", "bin/agentic-os-config.mjs", "bin/agentic-os-profile.mjs", "bin/agentic-os-pin.mjs", "bin/agentic-os-mcp.mjs", "bin/agentic-os-transition.mjs", "lib/content-security-policy.mjs", "lib/mcp-http.mjs", "runtime/adapters/", "runtime/agents/", "runtime/planning/", "__tests__/fixtures/"],
       "tests": ["clonability.test.mjs", "packed-setup.test.mjs", "space-path-entrypoints.test.mjs", "setup-trust-ordering.test.mjs", "public-api.test.mjs", "hook-runtime-trust.test.mjs"]
     },
     {
       "id": "catalog-and-exported-assets",
       "inputs": ["catalog/", "test/"],
-      "tests": ["central-test-assets.test.mjs", "frontmatter.test.mjs", "invocation-core.test.mjs", "invocation.test.mjs", "composition-architecture.test.mjs", "composition-runtime-check.test.mjs", "rank.test.mjs", "rank-security.test.mjs"]
+      "tests": ["central-test-assets.test.mjs", "frontmatter.test.mjs", "invocation-core.test.mjs", "invocation.test.mjs", "composition-runtime-check.test.mjs", "rank.test.mjs", "rank-security.test.mjs"]
     },
     {
       "id": "source-budget-and-readiness",
       "inputs": ["src/", "bin/agentic-os-doc-budget.mjs", "bin/agentic-os-module-budget.mjs"],
-      "tests": ["runtime-budgets.test.mjs", "readiness-proof.test.mjs"]
+      "tests": ["readiness-proof.test.mjs"]
     },
     {
       "id": "local-review-cli",
@@ -51,94 +57,112 @@
       "tests": ["model-providers.test.mjs"]
     }
   ],
-  "deferred": [
-    {
-      "importer": "bin/agentic-os.mjs",
-      "dependency": "bin/agentic-os-admission.mjs",
-      "tests": [
-        "admission-economy.test.mjs",
-        "doctor-start-regressions.test.mjs",
-        "land-cache-recovery.test.mjs",
-        "lane-alignment.test.mjs",
-        "lane-rebind.test.mjs",
-        "lean-sprint-completion.test.mjs",
-        "mcp-server.test.mjs",
-        "operation-lock-integrity.test.mjs",
-        "provider-cli-profile.test.mjs",
-        "startup-memory.test.mjs",
-        "status-regressions.test.mjs",
-        "workspace-startup.test.mjs"
-      ]
-    },
-    {
-      "importer": "bin/agentic-os.mjs",
-      "dependency": "bin/agentic-os-pin.mjs",
-      "tests": [
-        "clonability.test.mjs"
-      ]
-    },
-    {
-      "importer": "bin/agentic-os-checks.mjs",
-      "dependency": "bin/composition-runtime-check.mjs",
-      "tests": [
-        "check-discovery.test.mjs",
-        "clonability.test.mjs",
-        "composition-architecture.test.mjs",
-        "composition-read-efficiency.test.mjs",
-        "composition-runtime-check.test.mjs"
-      ]
-    },
-    {
-      "importer": "bin/agentic-os.mjs",
-      "dependency": "bin/agentic-os-lane-alignment.mjs",
-      "tests": [
-        "lane-alignment.test.mjs",
-        "release-common-complete.test.mjs"
-      ]
-    }
-  ],
-  "closed": [
-    {
-      "importer": "bin/agentic-os-tests.mjs",
-      "dependency": "bin/agentic-os-doc-budget.mjs",
-      "tests": [
-        "command-resource-observation.test.mjs",
-        "test-inputs.test.mjs",
-        "test-runner.test.mjs"
-      ]
-    }
-  ],
+  "readers": {
+    ".agentic-os/github-transition-policy.json": [],
+    "bin/agentic-os-admission.mjs": [
+      "adoption-path.test.mjs", "land-cache-recovery.test.mjs", "lean-sprint-completion.test.mjs", "material-workspace.test.mjs",
+      "operation-lock-integrity.test.mjs", "packed-setup.test.mjs", "provider-cli-profile.test.mjs", "published-surface.test.mjs",
+      "space-path-entrypoints.test.mjs", "startup-memory.test.mjs", "upgrade-path.test.mjs", "workspace-startup.test.mjs"
+    ],
+    "bin/agentic-os-completion-close.mjs": [
+      "governance-contract.test.mjs", "packed-setup.test.mjs", "release-common-complete.test.mjs", "space-path-entrypoints.test.mjs"
+    ],
+    "bin/agentic-os-completion-status.mjs": [
+      "cleanup-object-observation.test.mjs", "cleanup.test.mjs", "closed-quarantine-end.test.mjs", "evidence-doc.test.mjs",
+      "governance-contract.test.mjs", "graphql-unavailable.test.mjs", "lean-sprint-completion.test.mjs", "packed-setup.test.mjs",
+      "public-api.test.mjs", "release-common-complete.test.mjs", "source-promotion.test.mjs", "space-path-entrypoints.test.mjs",
+      "worktree-inventory.test.mjs"
+    ],
+    "bin/agentic-os-fleet.mjs": [
+      "coordination-scheduler.test.mjs", "evidence-doc.test.mjs", "fleet.test.mjs", "published-surface.test.mjs", "readiness-proof.test.mjs",
+      "runtime-budgets.test.mjs", "space-path-entrypoints.test.mjs"
+    ],
+    "bin/agentic-os-lane-alignment.mjs": [
+      "packed-setup.test.mjs", "space-path-entrypoints.test.mjs"
+    ],
+    "bin/agentic-os-pin.mjs": [
+      "doctor-start-regressions.test.mjs"
+    ],
+    "bin/agentic-os-publication.mjs": [
+      "adoption-path.test.mjs", "land-cache-recovery.test.mjs", "land-receipt-integrity.test.mjs", "lean-sprint-completion.test.mjs",
+      "lifecycle-flight.test.mjs", "patch-identity.test.mjs", "provider-cli-profile.test.mjs", "provider-handoff-edge.test.mjs",
+      "publication-early-preflight.test.mjs", "published-surface.test.mjs", "runtime-budgets.test.mjs", "sprint-preflight.test.mjs",
+      "trusted-profile-race.test.mjs", "upgrade-path.test.mjs"
+    ],
+    "bin/agentic-os-release-common-complete.mjs": [
+      "completion-close.test.mjs", "graphql-unavailable.test.mjs", "release-common-complete.test.mjs", "runtime-budgets.test.mjs",
+      "source-promotion.test.mjs"
+    ],
+    "bin/agentic-os-tests.mjs": [],
+    "bin/composition-runtime-check.mjs": [
+      "central-test-assets.test.mjs", "check-discovery.test.mjs", "check-failure-plan.test.mjs", "packed-setup.test.mjs",
+      "space-path-entrypoints.test.mjs"
+    ],
+    "catalog/design-consumer-matrix.json": [
+      "fleet.test.mjs", "land-cache-recovery.test.mjs", "land-receipt-integrity.test.mjs",
+      "lean-sprint-completion.test.mjs", "patch-identity.test.mjs", "provider-cli-profile.test.mjs", "provider-handoff-edge.test.mjs",
+      "publication-early-preflight.test.mjs", "refresh-owner-catalog.test.mjs", "tool-search.test.mjs", "trusted-profile-race.test.mjs"
+    ],
+    "catalog/fleet-ownership.json": [
+      "admission-economy.test.mjs", "doctor-start-regressions.test.mjs", "land-cache-recovery.test.mjs", "land-receipt-integrity.test.mjs",
+      "lane-alignment.test.mjs", "lean-sprint-completion.test.mjs", "material-workspace.test.mjs", "operation-lock-integrity.test.mjs", "patch-identity.test.mjs",
+      "provider-cli-profile.test.mjs", "provider-handoff-edge.test.mjs", "publication-early-preflight.test.mjs", "simplification.test.mjs",
+      "space-path-entrypoints.test.mjs", "startup-memory.test.mjs", "status-regressions.test.mjs", "trusted-profile-race.test.mjs",
+      "workspace-startup.test.mjs"
+    ],
+    "catalog/owner-reuse.json": [
+      "consumer-pin-inputs.test.mjs", "workflow-bounds.test.mjs"
+    ],
+    "lib/dev-release.mjs": [
+      "closed-quarantine-end.test.mjs", "governance-contract.test.mjs", "graphql-unavailable.test.mjs", "release-common-complete.test.mjs",
+      "simplification.test.mjs", "source-promotion.test.mjs"
+    ],
+    "scripts/check-fleet-reuse.mjs": [
+      "admission-economy.test.mjs", "adoption-path.test.mjs", "coordination-scheduler.test.mjs",
+      "doctor-start-regressions.test.mjs", "evidence-doc.test.mjs", "land-cache-recovery.test.mjs", "land-receipt-integrity.test.mjs",
+      "lane-alignment.test.mjs", "lean-sprint-completion.test.mjs", "lifecycle-flight.test.mjs", "material-workspace.test.mjs",
+      "operation-lock-integrity.test.mjs", "patch-identity.test.mjs", "provider-cli-profile.test.mjs", "provider-handoff-edge.test.mjs",
+      "publication-early-preflight.test.mjs", "published-surface.test.mjs", "refresh-owner-catalog.test.mjs", "simplification.test.mjs",
+      "space-path-entrypoints.test.mjs", "sprint-preflight.test.mjs", "startup-memory.test.mjs", "status-regressions.test.mjs",
+      "tool-search.test.mjs", "trusted-profile-race.test.mjs", "upgrade-path.test.mjs", "workspace-startup.test.mjs"
+    ]
+  },
+  "slowSeconds": { "lane-alignment.test.mjs": 110, "admission-economy.test.mjs": 97, "successor-closeout.test.mjs": 51, "release-common-complete.test.mjs": 38, "user-cleanup-recovery.test.mjs": 37, "lean-sprint-completion.test.mjs": 31, "test-runner.test.mjs": 30, "workspace-sync.test.mjs": 25 },
   "inert": {
     "__tests__/fixtures/authority-cli-fixture.mjs": ["README.md"],
-    "src/autonomy-class.mjs": ["AGENTS.md", "bin/agentic-os-doc-budget.mjs"]
+    "src/autonomy-class.mjs": "all"
   },
   "dependencies": {
     "src/readiness-proof.mjs": ["src/"],
     "bin/agentic-os-hook-runtime.mjs": [".githooks/", "__tests__/fixtures/"],
+    "__tests__/agent-doc-assets.test.mjs": ["runtime/agents/", "guides/DURABLE-WORKFLOWS.md", "__tests__/agent-workflow-graph.test.mjs"],
+    "__tests__/agent-doc-history.test.mjs": ["runtime/agents/", "catalog/fleet-ownership.json"],
     "__tests__/github-transition-client.test.mjs": ["bin/agentic-os-transition.mjs"],
     "__tests__/invocation-core.test.mjs": ["catalog/dictionaries/"],
     "__tests__/hook-runtime-trust.test.mjs": ["__tests__/fixtures/"],
-    "__tests__/composition-architecture.test.mjs": ["src/compat/"],
-    "__tests__/portable-skills.test.mjs": ["skills/", "lib/portable-agent.mjs", "scripts/project-portable-agent.mjs", "catalog/portable-agent-pins/", "runtime/agents/docs/SKILLS.md"],
+    "__tests__/portable-skills.test.mjs": ["skills/", "bin/agentic-os-mcp.mjs", "lib/portable-agent.mjs", "scripts/project-portable-agent.mjs", "catalog/portable-agent-pins/", "catalog/portable-skill-pins/", "runtime/agents/docs/SKILLS.md"],
     "__tests__/invocation.test.mjs": ["bin/agentic-os-argv.mjs", "bin/agentic-os-invocation.mjs", "catalog/invocation.json"],
-    "__tests__/model-providers.test.mjs": ["src/local-review.mjs", "bin/agentic-os-invocation.mjs", "lib/portable-agent.mjs"],
+    "__tests__/model-providers.test.mjs": ["src/local-review.mjs", "bin/agentic-os-invocation.mjs", "lib/portable-agent.mjs", "catalog/portable-skill-pins/", "skills/code-review/"],
+    "__tests__/planning-input-bounds.test.mjs": ["runtime/planning/", "runtime/adapters/upstream-dependency-admission.js"],
+    "__tests__/portable-discovery.test.mjs": ["catalog/portable-agent-pins/", "catalog/portable-skill-pins/", "skills/"],
+    "__tests__/rank.test.mjs": ["bin/agentic-os.mjs", "docs/MCP.md", "src/mcp-server.mjs", "src/mcp-stdio.mjs", "src/patch-identity.mjs"],
+    "__tests__/rank-security.test.mjs": ["bin/agentic-os.mjs", "docs/MCP.md", "src/mcp-server.mjs", "src/mcp-stdio.mjs", "src/patch-identity.mjs"],
     "__tests__/central-test-assets.test.mjs": ["test/"],
     "__tests__/check-discovery.test.mjs": ["bin/agentic-os-checks.mjs", "test/repositories.json"],
     "__tests__/clonability.test.mjs": ["bin/agentic-os-hooks.mjs", "bin/composition-runtime-check.mjs"],
     "__tests__/dev-checkout.test.mjs": ["lib/dev-checkout.mjs", "lib/dev-release.mjs", "lib/review-preview.mjs"],
     "__tests__/completion-close.test.mjs": ["bin/agentic-os-completion-close.mjs", "lib/dev-release.mjs", "src/governance.mjs", "src/lane-records.mjs", "src/patch-identity.mjs", "runtime/agents/running-agent-contract.js", "package.json"],
     "__tests__/lean-sprint-completion.test.mjs": ["bin/agentic-os.mjs", "src/lane-records.mjs"],
-    "__tests__/doctor-start-regressions.test.mjs": ["src/git-repository.mjs", "bin/agentic-os-admission.mjs", "bin/agentic-os-auxiliary.mjs"],
+    "__tests__/doctor-start-regressions.test.mjs": ["src/git-repository.mjs", "bin/agentic-os-admission.mjs", "bin/agentic-os-auxiliary.mjs", "package.json"],
     "__tests__/fleet.test.mjs": ["bin/agentic-os-fleet.mjs"],
-    "__tests__/packed-setup.test.mjs": ["src/governance.mjs", "bin/agentic-os-hook-runtime.mjs", "__tests__/fixtures/"],
-    "__tests__/setup-trust-ordering.test.mjs": ["bin/agentic-os-hooks.mjs"],
+    "__tests__/packed-setup.test.mjs": ["src/governance.mjs", "bin/agentic-os-hook-runtime.mjs", "__tests__/fixtures/", "bin/agentic-os-doc-budget.mjs", "bin/agentic-os-module-budget.mjs",
+      "scripts/check-content-security-policy.mjs", "scripts/sync-prompt-presets.mjs", "bin/agentic-os.mjs"],
+    "__tests__/setup-trust-ordering.test.mjs": ["bin/agentic-os.mjs", "bin/agentic-os-hooks.mjs"],
+    "__tests__/guards-and-budgets.test.mjs": ["src/"],
     "__tests__/public-api.test.mjs": ["package.json"],
-    "__tests__/doctor-start-regressions.test.mjs": ["package.json"],
     "__tests__/release-common-complete.test.mjs": ["package.json"],
-    "__tests__/runtime-budgets.test.mjs": ["package.json"],
     "__tests__/evidence-doc.test.mjs": ["package.json", "scripts/instruction-audit.mjs"],
     "__tests__/tracked-file-integrity.test.mjs": ["src/git-tracked.mjs"],
-    "__tests__/test-impact.test.mjs": ["bin/agentic-os-test-impact.mjs", "bin/agentic-os-test-inputs.mjs"],
     "src/catalog-input.mjs": ["src/catalog-input.mjs"]
   }
 }

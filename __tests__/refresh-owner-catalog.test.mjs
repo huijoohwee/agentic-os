@@ -5,9 +5,9 @@ import { createHash } from 'node:crypto';
 import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { ownerAssets } from './check-owner-reuse.mjs';
-import { planLocalProjections, planPresetPins, refreshOwnerCatalog } from './refresh-owner-catalog.mjs';
-import { discoverOwners, hasDiscussion, relevantOwnerPaths } from './publish-owner-catalog.mjs';
+import { ownerAssets } from '../scripts/check-owner-reuse.mjs';
+import { planLocalProjections, planPresetPins, refreshOwnerCatalog } from '../scripts/refresh-owner-catalog.mjs';
+import { discoverOwners, hasDiscussion, relevantOwnerPaths } from '../scripts/publish-owner-catalog.mjs';
 
 test('advance only relevant protected owner inputs and retain their Git history', t => {
   const workspace = mkdtempSync(join(tmpdir(), 'owner-refresh-'));

@@ -4,8 +4,8 @@ Run `npm run check:plan` before validation to inspect the base/candidate revisio
 selected checks and reasons, skipped suite count, reusable checks, and estimated command-seconds.
 Estimates use recent measured durations when available and labeled defaults otherwise; parallel command
 seconds are not a wall-clock completion promise. `npm run check` executes the plan with four concurrent
-checks in CI and four to eight locally, by core count, a nine-minute run ceiling and bounded per-command output. Evaluators precede behavior checks;
-packaging follows successful behavior checks. Interrupts terminate child process groups on POSIX.
+checks in CI and four to eight locally, by core count, a nine-minute run ceiling and bounded per-command output. Evaluators precede behavior checks,
+and packaging follows them. A failed suite does not stop the others; a failed evaluator or an interrupt does. Interrupts terminate child process groups on POSIX.
 On macOS the runner looks up the real Git once and puts a private folder holding only Git's programs ahead of
 the `/usr/bin/git` launcher for every check, because the launcher repeats that lookup on each call.
 

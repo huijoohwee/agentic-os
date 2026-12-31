@@ -35,17 +35,14 @@ exact authorization and observed strict fresh-base checks or a selected queue wi
 ## Default integration and controlled fallback
 
 Use [the integration guide](../guides/INTEGRATION-METHODS.md): squash by default, an explicitly
-justified merge commit as backup, and provider rebase by explicit revision-bound choice.
-Existing squash-only profiles retain their strict semantics.
+justified merge commit as backup, and provider rebase by revision-bound choice.
 
 ## Provider-owned queue tuning
 
 Queue batch size, wait time, grouping strategy, build concurrency, and response timeout are
-consumer-owned provider tuning. The universal contract does not prescribe or audit those values.
+consumer-owned provider tuning. This contract neither prescribes nor audits them.
 When `integration-method:squash` or `integration-method:squash-preferred` is selected, the GitHub
-adapter verifies only that the queue uses
-`SQUASH`. When linear history is selected without squash, `REBASE` or `SQUASH` remains compatible;
-otherwise the adapter does not invent a merge method.
+adapter verifies only that the queue uses `SQUASH`. Linear history without squash also allows `REBASE`.
 
 ## Cross-tool concurrency
 

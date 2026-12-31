@@ -4,7 +4,8 @@ import { readFileSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { checkInputResolver, checkInputs, references, selectTests, TEST_SUITE_LIMIT, validateContracts } from '../bin/agentic-os-test-impact.mjs';
+import { checkInputResolver, checkInputs, references, selectTests, slowSuites, TEST_SUITE_LIMIT, validateContracts } from '../bin/agentic-os-test-impact.mjs';
+import { inputGaps } from '../scripts/audit-suite-inputs.mjs';
 import { snapshot, LIMITS } from '../bin/agentic-os-test-inputs.mjs';
 import { writeReceipt } from '../bin/agentic-os-test-receipt.mjs';
 
@@ -41,6 +42,9 @@ function fixture() {
   return { before, after: new Map(before), contracts };
 }
 const paths = plan => plan.suites.map(suite => suite.path);
+// This repository's own files, read once for all tests. No test changes them.
+let observed;
+const repository = () => observed ??= snapshot({ root: fileURLToPath(new URL('..', import.meta.url)), base: 'HEAD' });
 
 test('basename lookup retains ambiguous old and new inputs without leaking between snapshots', () => {
   const f = fixture(), suite = '__tests__/other.test.mjs';
@@ -185,15 +189,16 @@ test('mixed quotes and query/fragment imports cannot hide a module dependency', 
     'export { value } from "./a.mjs";',
   ]) assert.ok(references('src/b.mjs', text, f.after).dependencies.has('src/a.mjs'), text);
   assert.ok(references('src/b.mjs', 'await import("missing-package")', f.after).unresolved.length);
+  assert.deepEqual(references('src/b.mjs', `require("fs"); await import("node:fs/promises");`, f.after).unresolved, [], 'built-in modules are known');
 });
 test('actual source covers known budget/packaging regressions and preserves a small independent module', () => {
-  const root = fileURLToPath(new URL('..', import.meta.url)), s = snapshot({ root, base: 'HEAD' });
+  const s = repository();
   const select = changed => selectTests({ before: s.after, after: s.after, changed });
   assert.equal(checkInputs(s.after, '__tests__/canonical-sync-delta.test.mjs').scope, 'inputs');
   const fleet = select(['bin/agentic-os-fleet.mjs']);
   assert.ok(paths(fleet).includes('__tests__/fleet.test.mjs'));
-  assert.ok(paths(fleet).includes('__tests__/mcp-server.test.mjs'));
   assert.ok(paths(fleet).includes('__tests__/space-path-entrypoints.test.mjs'));
+  assert.ok(fleet.suites.length < fleet.available / 3, 'a list of authority paths does not make its readers depend on every path');
   const localReview = select(['bin/agentic-os-review.mjs']);
   assert.equal(localReview.mode, 'affected');
   assert.ok(paths(localReview).includes('__tests__/model-providers.test.mjs'));
@@ -208,58 +213,105 @@ test('actual source covers known budget/packaging regressions and preserves a sm
   assert.ok(independent.suites.length < independent.available / 3);
   assert.deepEqual(independent.stages[1].tests, []);
   const docs = select(['docs/adlc-runtime-rules.md']);
-  assert.ok(paths(docs).includes('__tests__/runtime-budgets.test.mjs'));
-  assert.ok(paths(docs).includes('__tests__/packed-setup.test.mjs'));
+  assert.equal(docs.mode, 'affected');
+  for (const name of ['runtime-budgets', 'evidence-doc', 'fleet']) assert.ok(paths(docs).includes(`__tests__/${name}.test.mjs`), name);
   const hook = select(['.githooks/pre-push']); assert.equal(hook.suites.length, hook.available);
   const contract = JSON.parse(readFileSync(new URL('../test/impact-contracts.json', import.meta.url)));
   assert.ok(contract.packaging.includes('space-path-entrypoints.test.mjs'));
 });
 
-test('reviewed lazy entrypoints select their route owners and bind deferred bytes', () => {
-  const root = fileURLToPath(new URL('..', import.meta.url)), source = snapshot({ root, base: 'HEAD' });
-  const contract = JSON.parse(source.after.get('test/impact-contracts.json').text);
-  const select = changed => selectTests({ before: source.after, after: source.after, changed });
-  const inputs = checkInputResolver(source.after);
-  for (const edge of contract.deferred) {
-    const impact = select([edge.dependency]);
-    for (const name of edge.tests) {
-      assert.ok(paths(impact).includes(`__tests__/${name}`));
-      assert.ok(inputs(`__tests__/${name}`).paths.includes(edge.dependency));
-    }
+test('declared readers replace the modules that may load a file on demand, never those that always import it', () => {
+  const f = fixture();
+  f.after.set('src/hub.mjs', file("if (name === 'command') await import('./command.mjs');"));
+  f.after.set('src/command.mjs', file("import './deep.mjs';")); f.after.set('src/deep.mjs', file(''));
+  f.after.set('__tests__/hub.test.mjs', file("import '../src/hub.mjs';"));
+  f.after.set('__tests__/process.test.mjs', file("import '../src/hub.mjs'; spawn(node, [hub, 'command']);"));
+  f.after.set('__tests__/direct.test.mjs', file("import '../src/command.mjs';"));
+  const select = (readers, changed) => {
+    f.after.set('test/impact-contracts.json', file(JSON.stringify({ ...f.contracts, ...(readers ? { readers } : {}) })));
+    return paths(selectTests({ before: f.after, after: f.after, changed: [changed] }));
+  };
+  const all = ['direct', 'hub', 'process', 'safety'].map(name => `__tests__/${name}.test.mjs`), used = all.filter(path => !path.includes('hub'));
+  assert.deepEqual(select(null, 'src/command.mjs'), all);
+  const readers = { 'src/command.mjs': ['process.test.mjs'] };
+  for (const changed of ['src/command.mjs', 'src/deep.mjs']) assert.deepEqual(select(readers, changed), used, changed);
+  assert.deepEqual(select(readers, 'src/hub.mjs'), ['__tests__/hub.test.mjs', '__tests__/process.test.mjs', '__tests__/safety.test.mjs']);
+  assert.ok(checkInputs(f.after, '__tests__/process.test.mjs').paths.includes('src/deep.mjs'), 'local reuse binds the same files');
+  f.after.set('src/always.mjs', file("export { run } from './command.mjs';")); f.after.set('__tests__/always.test.mjs', file("import '../src/always.mjs';"));
+  assert.ok(select(readers, 'src/deep.mjs').includes('__tests__/always.test.mjs'), 'a new static import needs no declaration');
+  for (const invalid of [[], { 'src/missing.mjs': [] }, { 'src/command.mjs': ['missing.test.mjs'] }, { 'src/command.mjs': 'process.test.mjs' }])
+    assert.throws(() => validateContracts({ ...f.contracts, readers: invalid }, f.after), /contracts/);
+});
+
+test('a suite deleted in the same change does not cover the file it used', () => {
+  const f = fixture(), T = '__tests__/isolated.test.mjs'; f.after.delete(T);
+  assert.deepEqual(selectTests({ ...f, changed: [T, 'src/isolated.mjs'] }).reasons, ['unmapped:src/isolated.mjs']);
+  assert.equal(selectTests({ before: f.before, after: f.before, changed: ['src/isolated.mjs'] }).mode, 'affected');
+});
+
+test('runtime .js modules carry their imports, so a shared contract reaches every suite above it', () => {
+  const f = fixture();
+  f.after.set('runtime/shared.js', file('export const shared = 1;'));
+  f.after.set('runtime/middle.js', file("export { shared } from './shared.js';"));
+  f.after.set('__tests__/runtime.test.mjs', file("import '../runtime/middle.js';"));
+  const plan = selectTests({ before: f.after, after: f.after, changed: ['runtime/shared.js'] });
+  assert.equal(plan.mode, 'affected'); assert.ok(paths(plan).includes('__tests__/runtime.test.mjs'));
+});
+
+test('a change in this repository reaches the suites that really use the file, also those that scan or copy everything', () => {
+  const source = repository().after;
+  for (const [changed, names] of Object.entries({
+    'runtime/agents/running-agent-contract.js': ['agent-cost-record.test.mjs', 'agent-swarm.test.mjs', 'function-calling.test.mjs', 'lane-records.test.mjs', 'workflow-archive.test.mjs'],
+    'runtime/agents/docs/AGENT-SWARM.md': ['agent-doc-assets.test.mjs', 'agent-doc-history.test.mjs'], 'guides/DURABLE-WORKFLOWS.md': ['agent-doc-assets.test.mjs'],
+    'lib/mcp-http.mjs': ['portable-skills.test.mjs'], 'bin/agentic-os-module-budget.mjs': ['packed-setup.test.mjs'], 'catalog/fleet-ownership.json': ['agent-doc-history.test.mjs', 'doctor-start-regressions.test.mjs'] })) {
+    const plan = selectTests({ before: source, after: source, changed: [changed] });
+    assert.equal(plan.mode, 'affected', changed);
+    for (const name of names) assert.ok(paths(plan).includes(`__tests__/${name}`), `${changed} must run ${name}`);
   }
-  const admission = select(['bin/agentic-os-admission.mjs']);
-  const admissionOwners = contract.deferred.find(edge => edge.dependency === 'bin/agentic-os-admission.mjs').tests
-    .map(name => `__tests__/${name}`);
-  assert.ok(admissionOwners.every(path => paths(admission).includes(path)));
-  assert.ok(paths(admission).includes('__tests__/release-common-complete.test.mjs'),
-    'CLI subprocess consumers stay in the conservative dependency impact');
-  assert.ok(checkInputs(source.after, '__tests__/doctor-start-regressions.test.mjs').paths
-    .includes('bin/agentic-os-admission.mjs'));
-  assert.ok(checkInputs(source.after, '__tests__/release-common-complete.test.mjs').paths
-    .includes('bin/agentic-os-admission.mjs'));
+  // Suites that forbid files or count them see a new file in no other way, and a file that nothing uses yet runs everything.
+  const added = path => selectTests({ before: source, after: new Map([...source, [path, file('')]]), changed: [path] });
+  for (const name of ['composition-architecture.test.mjs', 'context-runtime.test.mjs', 'runtime-budgets.test.mjs'])
+    assert.ok(paths(added('src/unused-module.mjs')).includes(`__tests__/${name}`), `a new module must run ${name}`);
+  // The name is built here, because quoting a path counts as using it.
+  for (const path of ['bin', 'lib', 'runtime', 'scripts'].map(folder => `${folder}/unused-module.mjs`)) assert.deepEqual(added(path).reasons, [`unmapped:${path}`]);
+});
 
-  const alignment = select(['bin/agentic-os-lane-alignment.mjs']);
-  assert.ok(paths(alignment).includes('__tests__/lane-alignment.test.mjs'));
-  assert.ok(paths(alignment).includes('__tests__/provider-lane-rebind.test.mjs'));
-  assert.ok(paths(alignment).includes('__tests__/release-common-complete.test.mjs'),
-    'CLI subprocess coverage stays conservative across the lazy route');
-  assert.ok(!paths(alignment).includes('__tests__/admission-economy.test.mjs'),
-    'the provider-refresh route must not pull every general CLI consumer');
+test('naming a suite or listing paths as data adds no dependency', () => {
+  const f = fixture();
+  f.after.set('src/list.mjs', file("import './b.mjs'; export const owned = ['src/isolated.mjs', '__tests__/a.test.mjs'];"));
+  f.after.set('__tests__/list.test.mjs', file("import '../src/list.mjs';"));
+  const select = (inert, changed) => {
+    f.after.set('test/impact-contracts.json', file(JSON.stringify({ ...f.contracts, ...(inert ? { inert } : {}) })));
+    return paths(selectTests({ before: f.after, after: f.after, changed: [changed] }));
+  };
+  const list = '__tests__/list.test.mjs';
+  assert.ok(!select(null, '__tests__/a.test.mjs').includes(list));
+  assert.ok(select(null, 'src/isolated.mjs').includes(list));
+  assert.ok(!select({ 'src/list.mjs': 'all' }, 'src/isolated.mjs').includes(list));
+  assert.ok(select({ 'src/list.mjs': 'all' }, 'src/a.mjs').includes(list), 'its own imports still count');
+});
 
-  const docs = select(['docs/START-WORKFLOW.md']);
-  assert.ok(paths(docs).includes('__tests__/runtime-budgets.test.mjs'));
-  assert.ok(paths(docs).includes('__tests__/composition-runtime-check.test.mjs'));
-  assert.ok(!paths(docs).includes('__tests__/workspace-startup.test.mjs'));
-  assert.throws(() => validateContracts({ ...contract, deferred: [{
-    importer: 'bin/agentic-os.mjs', dependency: 'bin/agentic-os-argv.mjs', tests: ['admission-economy.test.mjs'],
-  }] }, source.after), /contracts/);
-  const deferred = { ...contract, deferred: [...(contract.deferred ?? []), {
-    importer: 'bin/agentic-os.mjs', dependency: 'bin/agentic-os-pin.mjs', tests: ['clonability.test.mjs'],
-  }] };
-  const after = new Map(source.after); after.set('test/impact-contracts.json', file(JSON.stringify(deferred)));
-  const pin = selectTests({ before: after, after, changed: ['bin/agentic-os-pin.mjs'] });
-  assert.ok(paths(pin).includes('__tests__/clonability.test.mjs'));
-  assert.ok(!paths(pin).includes('__tests__/lane-rebind.test.mjs'));
+test('recorded slow suites set an order only and must exist', () => {
+  const f = fixture(), contracts = { ...f.contracts, slowSeconds: { 'a.test.mjs': 90 } };
+  assert.equal(validateContracts(contracts, f.after), contracts);
+  for (const slowSeconds of [{ 'missing.test.mjs': 9 }, { 'a.test.mjs': 0 }, { 'a.test.mjs': 1.5 }, []])
+    assert.throws(() => validateContracts({ ...f.contracts, slowSeconds }, f.after), /contracts/);
+  f.after.set('test/impact-contracts.json', file(JSON.stringify(contracts)));
+  assert.deepEqual(slowSuites(f.after), { '__tests__/a.test.mjs': 90_000 });
+  assert.deepEqual(paths(selectTests({ ...f, before: f.after, changed: [] })), ['__tests__/safety.test.mjs']);
+});
+
+test('the input audit names a read that would not select its suite and leaves out whole-repository readers', () => {
+  const f = fixture();
+  for (let index = 0; index < 40; index++) f.after.set(`guides/${index}.md`, file(''));
+  const T = '__tests__/a.test.mjs', reads = extra => new Map([[T, [T, 'src/a.mjs', 'src/b.mjs', 'package.json', ...extra]]]);
+  assert.deepEqual(inputGaps(f.after, reads([])), [], 'declared inputs and shared configuration are covered');
+  assert.deepEqual(inputGaps(f.after, reads(['docs/a.md'])), [{ suite: T, missing: ['docs/a.md'] }]);
+  assert.deepEqual(inputGaps(f.after, new Map([[T, [...f.after.keys()]]])), []);
+  f.after.set('src/ruled.mjs', file("import './hidden.mjs';")); f.after.set('src/hidden.mjs', file(''));
+  f.after.set('__tests__/other.test.mjs', file("import '../src/ruled.mjs';"));
+  f.after.set('test/impact-contracts.json', file(JSON.stringify({ ...f.contracts, rules: [{ id: 'ruled', inputs: ['src/ruled.mjs'], tests: ['a.test.mjs'] }] })));
+  assert.deepEqual(inputGaps(f.after, reads(['src/ruled.mjs', 'src/hidden.mjs'])), [{ suite: T, missing: ['src/hidden.mjs'] }], 'a rule covers its own files only');
 });
 
 test('150 mapped planning edits select document checks without path-count escalation', () => {
@@ -312,7 +364,7 @@ test('code examples in data assets bind bytes without pretending to execute disc
 });
 
 test('completion-close declares its computed inputs: unrelated docs skip it and every other opaque suite still runs', () => {
-  const root = fileURLToPath(new URL('..', import.meta.url)), s = snapshot({ root, base: 'HEAD' });
+  const s = repository();
   const T = '__tests__/completion-close.test.mjs', select = changed => paths(selectTests({ before: s.after, after: s.after, changed }));
   const declared = JSON.parse(s.after.get('test/impact-contracts.json').text).dependencies[T];
   // The only opaque cause is the `${source}/...` loads; every one must be declared, with the unparsed .js and package.json reads.
@@ -330,18 +382,18 @@ test('completion-close declares its computed inputs: unrelated docs skip it and 
   const opaque = [...s.after.keys()].filter(path => /^__tests__\/[^/]+\.test\.mjs$/u.test(path) && path !== T
     && references(path, s.after.get(path).text, s.after, JSON.parse(s.after.get('package.json').text).exports).unresolved.length
     && !Object.hasOwn(JSON.parse(s.after.get('test/impact-contracts.json').text).dependencies, path));
-  assert.ok(opaque.length >= 13);
+  assert.ok(opaque.length >= 12);
   const unrelated = select(['docs/LANE.md']);
   for (const path of opaque) assert.ok(unrelated.includes(path), `${path} must stay selected`);
 });
 
 test('README.md is inert in the authority-cli fixture: its fake tree entries stop pulling in fixture consumers, real readers and packaging stay', () => {
-  const root = fileURLToPath(new URL('..', import.meta.url)), s = snapshot({ root, base: 'HEAD' });
+  const s = repository();
   const FIXTURE = '__tests__/fixtures/authority-cli-fixture.mjs', contracts = JSON.parse(s.after.get('test/impact-contracts.json').text);
-  const budgetPath = 'bin/agentic-os-doc-budget.mjs', authorityPaths = 'src/autonomy-class.mjs';
+  const budgetPath = 'bin/agentic-os-doc-budget.mjs';
   const select = changed => selectTests({ before: s.after, after: s.after, changed }).suites.map(suite => suite.path);
   // The edge is a real quoted path in the fixture (fake git tree entries); a stale declaration must fail loud.
-  assert.deepEqual(contracts.inert, { [FIXTURE]: ['README.md'], [authorityPaths]: ['AGENTS.md', budgetPath] });
+  assert.deepEqual(contracts.inert, { [FIXTURE]: ['README.md'], 'src/autonomy-class.mjs': 'all' });
   assert.ok(references(FIXTURE, s.after.get(FIXTURE).text, s.after).dependencies.has('README.md'));
   assert.throws(() => validateContracts({ ...contracts, inert: { [FIXTURE]: ['AGENTS.md'] } }, s.after), /contracts/);
   assert.throws(() => validateContracts({ ...contracts, inert: [] }, s.after), /contracts/);
@@ -350,24 +402,27 @@ test('README.md is inert in the authority-cli fixture: its fake tree entries sto
   for (const name of ['authority-cli', 'admission-economy', 'cleanup', 'lane-alignment'])
     assert.ok(!readme.includes(`__tests__/${name}.test.mjs`), `${name} must not depend on README.md`);
   // Packaged README, direct readers and opaque suites still run.
-  for (const name of ['packed-setup', 'clonability', 'public-api', 'runtime-budgets', 'readiness-proof', 'published-surface', 'storage'])
+  for (const name of ['packed-setup', 'clonability', 'public-api', 'runtime-budgets', 'readiness-proof', 'published-surface', 'workflow-trace'])
     assert.ok(readme.includes(`__tests__/${name}.test.mjs`), `${name} must stay selected by README.md`);
   // The hub itself is untouched: editing the fixture still selects every consumer.
   const hub = select([FIXTURE]);
   for (const name of ['authority-cli', 'hook-runtime-trust', 'packed-setup', 'admission-economy'])
     assert.ok(hub.includes(`__tests__/${name}.test.mjs`), `${name} must stay selected by the fixture`);
-  // Closed input and import contracts bound documentation checks while opaque
-  // suites and unrelated broad source hubs retain their conservative coverage.
-  assert.deepEqual(contracts.closed, [{ importer: 'bin/agentic-os-tests.mjs', dependency: budgetPath,
-    tests: ['command-resource-observation.test.mjs', 'test-inputs.test.mjs', 'test-runner.test.mjs'] }]);
+  // Only a direct run of the CI entry file loads the test runner, so commands do not depend on the documentation checker.
   const promptSuites = select(['AGENTS.md']), budgetSuites = select([budgetPath]);
-  assert.ok(promptSuites.length < 30, 'AGENTS.md must stay inside its closed suite set');
-  assert.ok(budgetSuites.length < 30, `${budgetPath} must stay inside its closed suite set`);
+  for (const path of ['AGENTS.md', budgetPath]) {
+    // Suites that run for every change are not part of a file's own set.
+    const own = selectTests({ before: s.after, after: s.after, changed: [path] }).suites
+      .filter(suite => suite.reasons.some(reason => !['opaque-test-inputs', 'safety-sentinel'].includes(reason)));
+    assert.ok(own.length < 16, `${path} must stay inside its closed suite set: ${own.map(suite => suite.path).join(' ')}`);
+  }
   for (const name of ['evidence-doc', 'runtime-budgets', 'space-path-entrypoints', 'test-impact',
     'command-resource-observation', 'test-inputs', 'test-runner'])
     assert.ok(promptSuites.includes(`__tests__/${name}.test.mjs`), `${name} must stay selected for AGENTS.md`);
   for (const name of ['runtime-budgets', 'readiness-proof', 'space-path-entrypoints', 'test-impact',
     'command-resource-observation', 'test-inputs', 'test-runner'])
     assert.ok(budgetSuites.includes(`__tests__/${name}.test.mjs`), `${name} must stay selected for ${budgetPath}`);
-  assert.ok(select(['src/cleanup.mjs']).length >= 100, 'unbounded source hubs must retain broad coverage');
+  const cleanupSuites = select(['src/cleanup.mjs']);
+  for (const name of ['cleanup', 'closed-quarantine-end', 'release-common-complete', 'source-promotion', 'worktree-inventory', 'public-api'])
+    assert.ok(cleanupSuites.includes(`__tests__/${name}.test.mjs`), `${name} loads src/cleanup.mjs`);
 });

@@ -1,18 +1,18 @@
 ---
 title: "Repository Validation PRD-TAD-ADR-MVP-GTM"
 doc_type: "PRD-TAD-ADR-MVP-GTM"
-version: "1.1.3"
+version: "1.2.0"
 owner: "agentic-os"
-date: "2026-10-09"
+date: "2026-12-31"
 lang: "en-US"
 frontmatter_contract: "required"
 load_policy: "on-demand"
 continuity_id: "REPOSITORY-VALIDATION-001"
-prd_revision: "1.1.3"
-tad_revision: "1.1.3"
-adr_revision: "1.1.3"
-mvp_revision: "1.1.3"
-gtm_revision: "1.1.3"
+prd_revision: "1.2.0"
+tad_revision: "1.2.0"
+adr_revision: "1.2.0"
+mvp_revision: "1.2.0"
+gtm_revision: "1.2.0"
 status: "implementation"
 ---
 
@@ -23,7 +23,7 @@ the consumer check-input, receipt-reuse and validation authority contract.
 
 ## PRD
 
-`REPOSITORY-VALIDATION-001@1.1.3`: a solo maintainer changes one source concern and
+`REPOSITORY-VALIDATION-001@1.2.0`: a solo maintainer changes one source concern and
 runs the checks affected by its declared inputs and dependencies through the pinned
 Agentic OS owner. Context: repeated whole-repository checks delay delivery. Intent:
 reduce avoidable execution without changing test assertions or protected authority.
@@ -47,17 +47,18 @@ remains the reusable policy and native OS test-runner guide.
 | V08 | Every actual command updates bounded private cost observations. Learned order preserves selected coverage, prerequisites and mandatory precedence; stale or incompatible observations restore declared order. Reuse never counts as new execution. |
 | V09 | Before an expensive diagnostic retry, inspect retained evidence, identify the unanswered question and bind its incremental work to source/context and explicit limits. Partial traces, sampled cutoffs and unavailable resources remain qualified; fresh CI and mandatory coverage remain intact. |
 | V10 | Readiness proof inspection traverses the Markdown inventory once per invocation and reuses its count; it never reuses document bytes or proof results across invocations. |
-| V11 | A reviewed lazy-import edge narrows impact to declared route suites only when the exact importer/dependency pair is present and every listed suite's input fingerprint binds the deferred bytes. Missing or stale edge contracts fail closed. |
+| V11 | A file that modules load on demand narrows impact to its declared `readers` and to every module that always imports it. Each listed suite's input fingerprint binds the file's bytes. An unknown file or suite in a list fails closed, and the weekly input audit compares the lists with real reads. |
 
 V01–V06 are exercised by `__tests__/repository-validation*.test.mjs` and the existing
 `__tests__/test-{impact,runner}.test.mjs`; V10 is checked by
 `__tests__/readiness-proof.test.mjs`. V07 requires each consumer's reviewed
 package pin, script/workflow diff, protected checks and exact integration receipt. V11
-is checked by `__tests__/test-impact.test.mjs` against the repository's registered lazy edges.
+is checked by `__tests__/test-impact.test.mjs` and, against real file reads, by the weekly
+[input audit](VALIDATION-ECONOMY-EXECUTION.md#affected-selection-and-complete-rounds-adlc-ci-001010).
 
 ## TAD and ADR
 
-TAD `1.1.3` consumes PRD `1.1.3`; ADR `1.1.3` binds V01–V11. Agentic OS owns the
+TAD `1.2.0` consumes PRD `1.2.0`; ADR `1.2.0` binds V01–V11. Agentic OS owns the
 selector, process bounds, input observation and receipt reuse. Each consumer owns
 `.agentic-os-validation.json`: source input boundaries, prerequisite relationships,
 existing commands and conservative fallback. Do not copy the executor or add a
@@ -84,10 +85,10 @@ contracts in the boundaries. Use `reuse: never` for browser/provider checks,
 external files, ignored generated inputs and dependencies whose actual bytes are
 not bound. Installed dependencies are not fingerprinted by their lockfile alone.
 The native OS source runner retains its existing static-import and contract graph.
-Its `deferred` impact entries are an exact edge contract for source-literal dynamic
-imports: changed deferred modules select the listed route suites, and those suites
-bind the module bytes in their fingerprints. Do not defer an edge when its runtime
-consumers are unknown; ordinary static and undeclared dynamic edges stay conservative.
+Its `readers` entries name the suites that use a file which modules load on demand:
+a change to that file selects those suites, and they bind its bytes in their
+fingerprints. Add no entry when the file's users at run time are unknown; static
+imports and undeclared dynamic edges stay conservative.
 
 ### Diagnostic decision contract
 
@@ -104,10 +105,10 @@ Keep existing declared-input failure guards, command locks, deadlines, fresh CI 
 No new cache, profiler, watcher, controller, dependency or runtime assertion is added. Rollback reverts
 these two guide changes while preserving every prior diagnostic and release receipt.
 
-ADR V11 selects exact test-route contracts for reviewed lazy CLI imports over file-level fanout from
-every importer. The importer/dependency pair must exist in source, the listed suites must cover its
-runtime routes, and their check fingerprints must bind the deferred module bytes. All other imports
-keep their conservative edges; this cannot skip a required test or make local reuse authoritative for CI.
+ADR V11 selects a list of observed users, for a file that is loaded on demand, over file-level fanout from
+every module that can load it. A module that always imports the file needs no entry. A stale list can leave
+out a suite until the next weekly audit; that is the accepted cost, and the audit is the backstop. Local
+reuse stays without authority for CI.
 
 ### Continuous resource feedback
 
@@ -226,20 +227,18 @@ against arbitrary tools. Protected source integration and consumer adoption rema
 GTM V09: the retained compiler investigation is the free local pilot; compare compatible executed work
 before reporting savings. CPU, model tokens, cash cost, demand and willingness to pay stay unmeasured.
 
-## V11 — Exact lazy-route impact
+## V11 — Files loaded on demand
 
-The source selector now keeps each tested lazy CLI edge explicit. A change to a deferred module selects
-its declared route suites directly; every such suite's check-input fingerprint includes that module's
-bytes. An invalid, missing or changed importer/dependency pair fails before validation. Static imports,
-computed loaders and unreviewed dynamic imports retain the prior conservative behavior.
+The command entry points load most modules only when a command needs them. Following those edges made a
+small change run every suite that starts any command. `readers` in `test/impact-contracts.json` therefore
+names the suites that really use such a file, taken from observed reads. Static imports, computed loaders
+and undeclared dynamic imports keep the conservative behavior. A use that is missing from the list is
+found only by the weekly audit, so add it together with the code.
 
-Replay of the prior four-path admission/docs candidate planned 37 of 247 suites with the reviewed route
-contracts, versus 77 of 247 before this change: 40 fewer planned suites (52%). The prior runner estimated
-337 seconds of command time; no compatible after-run duration has been measured, so no elapsed-time or
-cash savings are claimed. The four changed files add no package, service, model call, token use or always-
-load bytes. Sprint cap: four files, 8 KiB additions, zero modules/dependencies, one `deferred` contract key,
-20 active minutes; protected CI remains fresh and mandatory. Rollback reverts the four-file source candidate
-and preserves receipts.
+[Validation economy](VALIDATION-ECONOMY-EXECUTION.md#affected-selection-and-complete-rounds-adlc-ci-001010)
+owns the mechanism and the [CI findings](prd-tad-adr-mvp-gtm-agentic-os.md#ci-findings-2026-12-31) hold the
+measurements. No package, service or paid capacity is involved. Rollback restores the previous contract
+together with its selector.
 
 GTM V11: use the free local maintainer loop to compare planned coverage first, then compatible elapsed
 command time on a later unchanged cohort. First-dollar conversion, demand, and willingness to pay remain

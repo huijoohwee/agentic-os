@@ -169,8 +169,8 @@ selects another baseline. A missing baseline fails with a diagnostic instead of 
 The graph conservatively includes literal imports/re-exports, self-package exports, file references
 and subprocess entrypoints. `test/impact-contracts.json` owns non-import dependencies and the
 packaging group. Changed tests run directly; deletion and rename use old edges too. Unknown paths,
-opaque affected module loads, changes to the selector/contracts/package/hooks/CI/shared lifecycle
-primitives, more than 128 changed files, or over 80% affected suites broaden to the source inventory.
+opaque affected module loads and changes to the selector/contracts/package/hooks/required CI workflow/shared
+lifecycle primitives broaden to the source inventory. The number of changed files or affected suites does not.
 Review computed imports, generated inputs and process boundaries in that map when adding them.
 
 Readiness/doc/module evaluators run first. Behavior and packaging are separate bounded stages;
@@ -178,8 +178,10 @@ packaging executes only if selected (clone/install, packed setup, space paths, s
 CI retains its required `test` and `budgets` jobs. The event baseline is PR base, merge-group base,
 or push-before; CI checks the actual merged/queued/pushed checkout with fresh execution. It runs no
 local full-suite precondition. `npm run check:all` explicitly runs every suite with fresh execution;
-the separate weekly/manual canary checks for missed contracts. Investigate any canary failure and
-add the missing edge or repair the owning behavior; do not relabel affected results as full coverage.
+the separate weekly/manual canary runs every suite and
+[audits what each one reads](VALIDATION-ECONOMY-EXECUTION.md#affected-selection-and-complete-rounds-adlc-ci-001010).
+Investigate any canary failure and add the missing edge or repair the owning behavior; do not relabel
+affected results as full coverage.
 
 The private worktree Git directory holds one last receipt and at most three logs. Receipts bind
 base/head revisions and trees, actual working bytes and executable modes, index, Git configuration
