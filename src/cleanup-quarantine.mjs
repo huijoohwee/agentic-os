@@ -41,8 +41,10 @@ function selectedManifest(root, names, limits, { allowMissing = false, label, re
   const rootAfter = lstatSync(root, { bigint: true, throwIfNoEntry: false }); if (!sameNode(rootBefore, rootAfter)) fail('blocked-cleanup-manifest', `${label} root changed during observation`);
   return frozen({ digest: governanceDigest({ schema: 'agentic-os/selected-manifest/v1', label, mode: modeOverride ?? (rootBefore.mode & 0o7777n).toString(8), items }), bytes, entries });
 }
-function observeRegistrationManifest(root, limits, modeOverride = null) {
-  const ignored = new Set(['fsmonitor--daemon', 'fsmonitor--daemon.ipc']);
+// Files another lane rewrites while it works. They say nothing about its identity, branch or locks.
+const PEER_ACTIVITY = ['agentic-os-tests', 'index', 'index.lock'], observePeerManifest = (root, limits) => observeRegistrationManifest(root, limits, null, PEER_ACTIVITY);
+function observeRegistrationManifest(root, limits, modeOverride = null, activity = []) {
+  const ignored = new Set(['fsmonitor--daemon', 'fsmonitor--daemon.ipc', ...activity]);
   const names = boundedDirectoryEntries(root, limits.entryCeiling, 'worktree registration').map((entry) => entry.name).filter((name) => !ignored.has(name));
   return selectedManifest(root, names, limits, { label: 'worktree-registration', modeOverride });
 }
@@ -56,7 +58,7 @@ function sharedState(common, worktrees, excludedAdminId, plan) {
   }
   const limits = { byteCeiling: plan.sharedStateByteCeiling, entryCeiling: plan.sharedStateEntryCeiling };
   const adminRoot = join(common, 'worktrees'), adminStat = lstatSync(adminRoot, { throwIfNoEntry: false }), adminNames = adminStat ? boundedDirectoryEntries(adminRoot, limits.entryCeiling, 'peer worktree admin').map((entry) => entry.name).filter((name) => name !== excludedAdminId) : worktrees.length === 1 ? [] : fail('blocked-cleanup-peer-admin', 'missing worktree admin root has unresolved peers');
-  const peerPhysical = adminStat ? selectedManifest(adminRoot, adminNames, limits, { label: 'peer-worktree-admin', observe: observeRegistrationManifest, modeOverride: adminNames.length ? null : 'no-peer-admins' }) : frozen({ digest: governanceDigest({ schema: 'agentic-os/selected-manifest/v1', label: 'peer-worktree-admin', mode: 'no-peer-admins', items: [] }), bytes: 0, entries: 0 });
+  const peerPhysical = adminStat ? selectedManifest(adminRoot, adminNames, limits, { label: 'peer-worktree-admin', observe: observePeerManifest, modeOverride: adminNames.length ? null : 'no-peer-admins' }) : frozen({ digest: governanceDigest({ schema: 'agentic-os/selected-manifest/v1', label: 'peer-worktree-admin', mode: 'no-peer-admins', items: [] }), bytes: 0, entries: 0 });
   const refs = selectedManifest(common, ['AUTO_MERGE', 'BISECT_HEAD', 'CHERRY_PICK_HEAD', 'FETCH_HEAD', 'HEAD', 'MERGE_HEAD', 'ORIG_HEAD', 'REBASE_HEAD', 'REVERT_HEAD', 'logs', 'packed-refs', 'refs', 'reftable'], limits, { allowMissing: true, label: 'shared-refs-reflogs' });
   const objects = selectedManifest(common, ['objects'], limits, { label: 'shared-object-store', retainedHardlinks: true });
   const sharedStateBytes = peerPhysical.bytes + refs.bytes + objects.bytes;

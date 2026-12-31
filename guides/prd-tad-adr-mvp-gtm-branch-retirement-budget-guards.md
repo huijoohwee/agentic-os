@@ -69,8 +69,12 @@ only to the measured feature boundary and retaining strict over-limit failures.
 - BG-13: Closing BG-12's own lane still kept its packages. Claude Code watches every lane a session visits by
   keeping the folder open, and the scan counted that as use. END now ignores a program that only holds folders open
   and names any program it does find. Checked on a lane with a real watcher attached, not only in fixtures.
+- BG-14: END compared every other lane's Git folder byte for byte, so one session running tests blocked cleanup for
+  all others. Test logs and index files of other lanes no longer count. Their identity and locks still do, as do
+  shared refs and objects; after such a change END makes a fresh plan, at most three in all, and removes nothing
+  on a refusal.
 
-Shared-skill disposition: no-change — BG-08 to BG-13 change the check runner, one cache read, END's local cleanup and tests, not a portable skill.
+Shared-skill disposition: no-change — BG-08 to BG-14 change the check runner, one cache read, END's local cleanup and tests, not a portable skill.
 
 ## TAD
 

@@ -568,17 +568,18 @@ function installedLane(t, { projection = 'remove-clean', laterEdit = false, inst
     const result = spawnSync('bash', ['-c', 'cd "$1" && (cd "$2" && "$3" "$4"); exit $?', '_', lane, root, process.execPath, script], { encoding: 'utf8' });
     return [result.status, result.stdout.trim().split('\n').filter(Boolean).map(line => JSON.parse(line)), result.stderr.trim().split('\n').filter(Boolean)];
   };
-  const close = async (cleanupDisposition, inside = false) => {
+  const close = async (cleanupDisposition, inside = false, { onPlan = () => {}, expected = 0 } = {}) => {
     let output = [], errors = [], code;
     if (inside) [code, output, errors] = fromInside();
     else code = await runReleaseCommonLocalCleanup({ root, ref, api, cleanupDisposition, profile: selected,
-      out: line => output.push(JSON.parse(line)), err: line => errors.push(line) });
-    assert.equal(code, 0, errors.join('\n'));
+      out: line => { const value = JSON.parse(line); output.push(value); if (value.schema === 'agentic-os/user-cleanup-plan/v1') onPlan(); }, err: line => errors.push(line) });
+    assert.equal(code, expected, errors.join('\n')); const plans = output.filter(value => value.schema === 'agentic-os/user-cleanup-plan/v1').length;
+    if (expected) return { errors, plans };
     assert.equal(existsSync(lane), false); assert.equal(git(['rev-parse', ref], { cwd: root }), head, 'the branch keeps the work');
     assert.equal(readFileSync(outside, 'utf8'), 'not part of the lane\n', 'a linked file outside the lane is never followed');
     const receipt = output.at(-1); assert.equal(receipt.schema, 'agentic-os/user-cleanup-receipt/v1');
     const kept = receipt.projectionQuarantinePath;
-    return { errors, plan: output.at(-2), receipt, kept, packages: folder => existsSync(join(kept, folder, 'tool/index.js')) };
+    return { errors, plans, plan: output.at(-2), receipt, kept, packages: folder => existsSync(join(kept, folder, 'tool/index.js')) };
   };
   const retry = plan => applyUserCleanup(plan, { cwd: root, authorization: `agentic-os:user-cleanup:${plan.planDigest}`, stopped: true, api,
     resolvePolicy: () => resolveCloseoutCleanupPolicy(root, profile({ ...profile().cleanup, worktreeProjection: projection, worktreeRegistration: projection })),
@@ -610,6 +611,26 @@ test('END removes a lane that another program only watches, and names a program 
   const { receipt, errors, packages } = await used.close();
   assert.equal(receipt.result, 'quarantined'); assert.equal(packages('node_modules'), true);
   assert.match(errors.join(), new RegExp(`because \\S+ ${user.pid} still uses the lane`, 'u'));
+});
+test('END finishes while another lane works, and looks again when shared Git state changes', async t => {
+  const busy = projection => {
+    const lane = installedLane(t, { projection }), peer = join(dirname(lane.root), 'peer'); git(['worktree', 'add', '--quiet', '-b', 'agent/test-device/peer', peer, 'main'], { cwd: lane.root });
+    const admin = git(['rev-parse', '--absolute-git-dir'], { cwd: peer }); let count = 0;
+    return { ...lane, peer, admin, commit: () => { writeFileSync(join(peer, 'work.txt'), `${count += 1}\n`); git(['add', '.'], { cwd: peer }); git(['commit', '--quiet', '-m', 'peer work'], { cwd: peer }); } };
+  };
+  for (const projection of ['remove-clean', 'quarantine']) {
+    const lane = busy(projection), { plans } = await lane.close(undefined, false, { onPlan: () => {
+      mkdirSync(join(lane.admin, 'agentic-os-tests'), { recursive: true }); writeFileSync(join(lane.admin, 'agentic-os-tests/run.log'), `${Date.now()}`);
+      writeFileSync(join(lane.peer, 'staged.txt'), 'x'); git(['update-index', '--add', '--cacheinfo', `100644,${git(['rev-parse', 'HEAD:base.txt'], { cwd: lane.peer })},staged.txt`], { cwd: lane.peer });
+    } });
+    assert.equal(plans, 1, `${projection}: test logs and a staged file in another lane change nothing`);
+  }
+  const once = busy('remove-clean'); let first = true;
+  assert.equal((await once.close(undefined, false, { onPlan: () => { if (first) once.commit(); first = false; } })).plans, 2, 'a commit elsewhere needs one fresh look');
+  const locked = busy('remove-clean'); let lock = true;
+  assert.equal((await locked.close(undefined, false, { onPlan: () => { if (lock) writeFileSync(join(locked.admin, 'locked'), 'held\n'); lock = false; } })).plans, 2, 'a lock on another lane still counts');
+  const never = busy('remove-clean'), stopped = await never.close(undefined, false, { onPlan: never.commit, expected: 1 });
+  assert.equal(stopped.plans, 3); assert.match(stopped.errors.join(), /drift/u); assert.equal(readFileSync(join(never.lane, 'candidate.txt'), 'utf8'), 'candidate\n', 'nothing was removed');
 });
 test('END keeps a copy, instead of stopping, when another program uses a clean lane', async t => {
   const lane = installedLane(t, { installed: false }), user = spawn(process.execPath, ['-e', 'console.log(1); setInterval(() => {}, 1000)'],
