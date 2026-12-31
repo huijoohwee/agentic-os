@@ -19,7 +19,7 @@ export function ciArguments(event, name, checkout, parents = []) {
   if (![base, expected, checkout].every(sha) || expected !== checkout) throw new Error('blocked-test-ci-revision');
   return ['affected', `--base=${base}`, `--head=${checkout}`, '--committed', '--fresh'];
 }
-if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
+async function main() {
   try {
     if (process.env.GITHUB_ACTIONS !== 'true' || !process.env.GITHUB_EVENT_PATH) throw new Error('blocked-test-ci-context');
     const bytes = readFileSync(process.env.GITHUB_EVENT_PATH);
@@ -33,3 +33,5 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
     process.exitCode = await runTests(ciArguments(JSON.parse(bytes), process.env.GITHUB_EVENT_NAME, head, parents), { ci: true });
   } catch (error) { console.error(error.message); process.exitCode = 1; }
 }
+// Not awaited: the runner's modules import this file, so waiting here for the runner would never end.
+if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) void main();
