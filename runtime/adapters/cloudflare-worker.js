@@ -33,7 +33,10 @@ import { isValidRoomId } from "./collab-room.js";
 
 export function createWorkerFetch(env = {}, publicFetch) {
   const mcpEndpoint = typeof env.AGENTIC_OS_MCP_ENDPOINT === "string" ? env.AGENTIC_OS_MCP_ENDPOINT : "";
-  const mcpOrigin = mcpEndpoint ? new URL(mcpEndpoint).origin : "";
+  const endpoint = mcpEndpoint ? new URL(mcpEndpoint) : null;
+  const policy = env.AGENTIC_OS_MCP_PRIVATE_ONLY;
+  if (policy !== undefined && !["0", "1", true, false].includes(policy)) throw Error("Invalid MCP private routing policy");
+  const privateOnly = policy === "1" || policy === true;
   const mcpService = env.AGENTIC_OS_MCP_SERVICE;
   return (req) => {
     const init = {
@@ -42,7 +45,15 @@ export function createWorkerFetch(env = {}, publicFetch) {
       body: JSON.stringify(req.body),
       signal: req.signal,
     };
-    if (mcpOrigin && new URL(req.url).origin === mcpOrigin && typeof mcpService?.fetch === "function") {
+    const target = new URL(req.url);
+    if (privateOnly) {
+      if (endpoint?.protocol !== "https:" || endpoint.username || endpoint.password || endpoint.hash ||
+          endpoint.search || target.href !== endpoint.href || typeof mcpService?.fetch !== "function") {
+        throw Error("MCP private service unavailable or endpoint mismatch");
+      }
+      init.redirect = "manual";
+    }
+    if (endpoint && target.origin === endpoint.origin && typeof mcpService?.fetch === "function") {
       return mcpService.fetch(new Request(req.url, init));
     }
     return (publicFetch || fetch)(req.url, init);
