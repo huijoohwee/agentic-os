@@ -122,7 +122,8 @@
         "design/dialog-shell.css": "site/dialog-shell.css",
         "design/rich-text.css": "site/rich-text.css",
         "design/command-ribbon.css": "site/command-ribbon.css",
-        "design/worksheet.css": "site/worksheet.css"
+        "design/worksheet.css": "site/worksheet.css",
+        "design/document-review.css": "site/document-review.css"
       },
       "projectedCss": {
         "sheets/dist/shared-ui-profile.css": "design/shared-ui-profile.css",
@@ -137,7 +138,8 @@
         "sheets/dist/dialog-shell.css": "design/dialog-shell.css",
         "sheets/dist/rich-text.css": "design/rich-text.css",
         "sheets/dist/command-ribbon.css": "design/command-ribbon.css",
-        "sheets/dist/worksheet.css": "design/worksheet.css"
+        "sheets/dist/worksheet.css": "design/worksheet.css",
+        "sheets/dist/document-review.css": "design/document-review.css"
       }
     },
     {
