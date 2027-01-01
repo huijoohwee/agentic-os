@@ -58,7 +58,7 @@ runs:
         if (fleet.repositories.some(row => row.id === identity)) {
           process.stdout.write('fleet');
         } else {
-          const [organization, name] = process.env.GITHUB_REPOSITORY.toLowerCase().split('/');
+          const [organization, name] = process.env.GITHUB_REPOSITORY.split('/');
           const policy = JSON.parse(readFileSync(resolve(root, 'catalog/owner-reuse.json'), 'utf8'));
           const digest = createHash('sha256').update(`${name}@${process.env.AUDITED_BASE}`).digest('hex');
           if (organization !== 'huijoohwee' || policy.baselines?.[name] !== digest) {
