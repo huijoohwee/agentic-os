@@ -57,7 +57,7 @@ test('every shared custom property belongs to the owner, including ones that do 
 test('a shared component keeps its look in a consumer, while layout and product classes stay free', () => {
   for (const selector of ['.agentic-action', '.agentic-field-error', '.agentic-switch', '.agentic-notice-title', '.page .agentic-region-message',
     '.agentic-progress', '.agentic-status', '.agentic-dialog-shell__title', '.agentic-panel-main--collapsed', '.agentic-toolbar-item',
-    '.agentic-form-controls input'])
+    '.agentic-form-controls input', '.agentic-ribbon-group', '.agentic-fill-handle', '.agentic-grid-filter', '.agentic-row-resize-handle', '.agentic-zoom-control'])
     assert.equal(designTokenOverrides(`${selector} { padding: 0 }`).length, 1, selector);
   assert.equal(designTokenOverrides('@media screen { .agentic-popover-surface { border-width: 5px } }').length, 1);
   for (const css of ['.agentic-action { grid-column: 2 }', '.agentic-formula-bar { color: red }', '.agentic-codebase { color: red }',
