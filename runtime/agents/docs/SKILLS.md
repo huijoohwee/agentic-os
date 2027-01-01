@@ -173,19 +173,16 @@ selected; shared skill content has no runtime network fetch and grants no author
 
 <!-- BEGIN GENERATED PORTABLE SKILL INDEX -->
 - `accounting-review` — owner source `github.com/huijoohwee/agentic-skills:skills/accounting-review/SKILL.md`
-  — revision `acdaca44e1ba2fcdd67eb8e9796086d66a0850de`; SHA-256 `32c4399728a1e786b8924d8e422f2da67617e49efa3dee23d0b7b3dfcf946b28`.
+  — revision `28b3b2dcce20477eee9da46e6cd608a422d92499`; SHA-256 `32c4399728a1e786b8924d8e422f2da67617e49efa3dee23d0b7b3dfcf946b28`.
   — local body `skills/accounting-review/portable/SKILL.md`, loaded on demand; no fetch or authority.
-- `build-prd-core` — owner source `github.com/huijoohwee/agentic-skills:skills/build-prd-core/SKILL.md`
-  — revision `acdaca44e1ba2fcdd67eb8e9796086d66a0850de`; SHA-256 `6c82ff458e30cdd235a4b18cd03d742daad9cba8aad5edd8ba0f5e76b1261aa1`.
-  — local body `skills/build-prd-core/portable/SKILL.md`, loaded on demand; no fetch or authority.
-- `build-prd-product` — owner source `github.com/huijoohwee/agentic-skills:skills/build-prd-product/SKILL.md`
-  — revision `acdaca44e1ba2fcdd67eb8e9796086d66a0850de`; SHA-256 `ad928ec5eb745a0dcf830b825e7cb070fa7d911231482eafdba0a8cd5e265494`.
-  — local body `skills/build-prd-product/portable/SKILL.md`, loaded on demand; no fetch or authority.
+- `build-prd` — owner source `github.com/huijoohwee/agentic-skills:skills/build-prd/SKILL.md`
+  — revision `28b3b2dcce20477eee9da46e6cd608a422d92499`; SHA-256 `7e4c3996a130e74b67411fd231c61e117807f43d1ed3fcd42c3fdb7ca02a082d`.
+  — local body `skills/build-prd/portable/SKILL.md`, loaded on demand; no fetch or authority.
 - `code-review` — owner source `github.com/huijoohwee/agentic-skills:skills/code-review/SKILL.md`
-  — revision `acdaca44e1ba2fcdd67eb8e9796086d66a0850de`; SHA-256 `29adc9082762cad484eb314c8f64ff6990eec4fcb4301ebdd7fc70558e33b21e`.
+  — revision `28b3b2dcce20477eee9da46e6cd608a422d92499`; SHA-256 `29adc9082762cad484eb314c8f64ff6990eec4fcb4301ebdd7fc70558e33b21e`.
   — local body `skills/code-review/portable/SKILL.md`, loaded on demand; no fetch or authority.
 - `web-app` — owner source `github.com/huijoohwee/agentic-skills:skills/web-app/SKILL.md`
-  — revision `acdaca44e1ba2fcdd67eb8e9796086d66a0850de`; SHA-256 `775fc412f5d3d1cc45300fb30311222aad988a7033f9c0fc0a6338800d1ab1c4`.
+  — revision `28b3b2dcce20477eee9da46e6cd608a422d92499`; SHA-256 `775fc412f5d3d1cc45300fb30311222aad988a7033f9c0fc0a6338800d1ab1c4`.
   — local body `skills/web-app/portable/SKILL.md`, loaded on demand; no fetch or authority.
 <!-- END GENERATED PORTABLE SKILL INDEX -->
 

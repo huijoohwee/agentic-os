@@ -284,7 +284,7 @@ The [CI plan](prd-tad-adr-mvp-gtm-ci.md) (`ADLC-CI-001@0.1.0`) owns MH-R14 to MH
 
 | Audit move | State on 2026-12-29 |
 |---|---|
-| Remove byte-identical skill copies; move domain skills to agentic-skills | Changed. agentic-skills owns `web-app`, `code-review`, `build-prd-core` and `build-prd-product`; this package ships digest-pinned copies so hosts can load them offline. Trading, ESP-IDF and Software Forensics remain here |
+| Remove byte-identical skill copies; move domain skills to agentic-skills | Changed. agentic-skills owns `web-app`, `code-review` and `build-prd`; this package ships digest-pinned copies so hosts can load them offline. Trading, ESP-IDF and Software Forensics remain here |
 | Move the guideline-conformance audit engine out | Done 2026-12-19: `scripts/alignment-audit/` in `huijoohwee.github.io` ([PR 957](https://github.com/huijoohwee/agentic-os/pull/957)) |
 | Split `runtime/` into its own package | Open. Commerce and Graph both import it, so the two-consumer condition is met; no destination is named |
 | Replace the hard source-line cap with a report | Partly done 2026-12-18 for `src/` ([PR 950](https://github.com/huijoohwee/agentic-os/pull/950)); `bin/` and `runtime/` caps remain |
@@ -384,4 +384,4 @@ Counts: 16/16 dispositioned; 9/15 applicable covered; 6 deferred; 1 not applicab
 
 Primary risk is breaking a consumer by removing an export or file that its exact revision uses. Mitigate with import mapping, exact source pins, and existing owner checks before any package mutation. Do not count package savings before exact consumers adopt the candidate pin. Other risks are treating an ablation as proof of quality, confusing local disk use with total fleet cost, and claiming provider parity from one host. All remain explicit unknowns.
 
-Shared-skill disposition: updated — agentic-skills/skills/ci-economy/SKILL.md
+Shared-skill disposition: updated — agentic-skills/skills/build-prd/SKILL.md
