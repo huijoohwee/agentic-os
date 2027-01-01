@@ -96,6 +96,29 @@ test('committed candidates reject direct routes, new copies, projection drift an
 });
 
 
+test('a recorded owner may change its source while a declared consumer holds the enrolled copy', t => {
+  const root = mkdtempSync(join(tmpdir(), 'owner-source-'));
+  t.after(() => rmSync(root, {recursive:true, force:true}));
+  const git = (...args) => execFileSync('git', args, {cwd:root, encoding:'utf8'}).trim();
+  const commit = () => {
+    git('add', '-A');
+    git('-c','user.name=fixture','-c','user.email=fixture@example.invalid','commit','--allow-empty','-qm','fixture');
+    return git('rev-parse','HEAD');
+  };
+  git('init', '-q');
+  const baseline = commit();
+  writeFileSync(join(root, 'engine.mjs'), 'export const engine = 1;\n');
+  writeFileSync(join(root, 'other.mjs'), 'export const engine = 1;\n');
+  const revision = commit(), hash = git('rev-parse', revision + ':engine.mjs');
+  const policy = {pins:{consumer:baseline}, references:[], assets:[['consumer','copy.mjs',hash]]};
+  const owned = consumerPath => ({responsibilities:[{owner:'github.com/huijoohwee/product', source:'engine.mjs',
+    reuse:[{consumer:'github.com/huijoohwee/consumer', projection:consumerPath}]}]});
+  const check = fleet => audit(root, 'product', baseline, revision, policy, {fleet}).errors;
+  assert.deepEqual(check(owned('copy.mjs')).map(error => error.split(':')[0]), ['other.mjs']);
+  assert.deepEqual(check(owned('elsewhere.mjs')).map(error => error.split(':')[0]).sort(), ['engine.mjs', 'other.mjs']);
+  assert.deepEqual(check({responsibilities:[]}).map(error => error.split(':')[0]).sort(), ['engine.mjs', 'other.mjs']);
+});
+
 test('a sealed mirror keeps published owner versions and rejects every broken seal', t => {
   const root = mkdtempSync(join(tmpdir(), 'owner-reuse-sealed-'));
   t.after(() => rmSync(root, {recursive:true, force:true}));

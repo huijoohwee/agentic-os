@@ -11,6 +11,7 @@ import { checkSharedOwnerBindings } from './check-fleet-reuse.mjs';
 const policyFile = new URL('../catalog/owner-reuse.json', import.meta.url);
 const readPolicy = () => JSON.parse(readFileSync(policyFile));
 const designMatrix = JSON.parse(readFileSync(new URL('../catalog/design-consumer-matrix.json', import.meta.url)));
+const fleetOwnership = JSON.parse(readFileSync(new URL('../catalog/fleet-ownership.json', import.meta.url)));
 const oid = /^[a-f\d]{40}$/;
 const bound = 16 * 1024 * 1024;
 const git = (cwd, args) => execFileSync('git', ['--no-replace-objects', ...args],
@@ -357,11 +358,18 @@ export function audit(root, repo, baseline, revision, policy = readPolicy(), opt
       } else enrolled.add(path);
     }
   }
+  // A consumer's copy is an enrolled asset too. The recorded owner changing its source is not copying that consumer.
+  const ownSources = new Map((options.fleet ?? fleetOwnership).responsibilities
+    .filter(row => row.owner === 'github.com/huijoohwee/' + repo)
+    .map(row => [row.source, new Set((row.reuse ?? []).filter(use => use.projection)
+      .map(use => use.consumer.split('/').at(-1) + '/' + use.projection))]));
   let copies = 0;
   for (const [path, current] of candidate) {
     if (embeddedFiles.has(path)) continue;
     const before = previous.get(path), now = byHash.get(current.hash), was = byHash.get(before?.hash);
     if (now?.has(repo + '/' + path) || was?.has(repo + '/' + path)) continue;
+    const declared = ownSources.get(path);
+    if (declared?.size && regular(current) && [...(now ?? []), ...(was ?? [])].every(key => declared.has(key))) continue;
     if (now) copies++;
     if (enrolled.has(path)) continue;
     // The seal explains an older version, never unknown bytes: the file must still be an exact owner version.
