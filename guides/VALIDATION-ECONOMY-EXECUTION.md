@@ -26,7 +26,8 @@ Keep protected push, Dev readback, deployment and rollback evidence separate.
 ## Affected selection and complete rounds (ADLC-CI-001@0.1.0)
 
 The `test` job runs the suites that a change can affect, and one round reports every broken suite.
-[Pipeline history](PIPELINE-WATCH.md#read-a-workflows-history) measures the result.
+[Pipeline history](PIPELINE-WATCH.md#read-a-workflows-history) measures the result, and the
+[CI plan](prd-tad-adr-mvp-gtm-ci.md) owns the requirements, findings and decisions.
 
 **Selection.** `bin/agentic-os-test-impact.mjs` follows imports and quoted paths through `.mjs`, `.js`
 and `.cjs` files. `test/impact-contracts.json` corrects it where text misleads:

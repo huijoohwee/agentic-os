@@ -236,7 +236,7 @@ and undeclared dynamic imports keep the conservative behavior. A use that is mis
 found only by the weekly audit, so add it together with the code.
 
 [Validation economy](VALIDATION-ECONOMY-EXECUTION.md#affected-selection-and-complete-rounds-adlc-ci-001010)
-owns the mechanism and the [CI findings](prd-tad-adr-mvp-gtm-agentic-os.md#ci-findings-2026-12-31) hold the
+owns the mechanism and the [CI findings](prd-tad-adr-mvp-gtm-ci.md#findings) hold the
 measurements. No package, service or paid capacity is involved. Rollback restores the previous contract
 together with its selector.
 
