@@ -265,10 +265,15 @@ function createGitHubOwnerWriter({ context, fetchImpl = globalThis.fetch, now = 
     if (source.repository !== context.repository.repository) fail('GitHub provider cannot target another evidence repository');
     return source; };
   const content = async (repository, path, revision, { absent = false, json = false } = {}) => {
-    const source = await request('GET', `${repository.path}/contents/${encodedPath(path)}?ref=${encodeURIComponent(revision)}`, undefined, { absent });
+    // Bound the transport separately so base64 expansion cannot exhaust a catalog string.
+    let bytes;
+    const project = ({ content: encoded, ...metadata }) => {
+      if (metadata.type !== 'file' || metadata.encoding !== 'base64') fail('GitHub content is not a base64 file');
+      bytes = decodeBase64(encoded, 'GitHub content body');
+      return metadata;
+    };
+    const source = await request('GET', `${repository.path}/contents/${encodedPath(path)}?ref=${encodeURIComponent(revision)}`, undefined, { absent, project });
     if (source === null) return null;
-    if (source.type !== 'file' || source.encoding !== 'base64') fail('GitHub content is not a base64 file');
-    const bytes = decodeBase64(source.content, 'GitHub content body');
     const value = json ? parseJsonBytes(bytes, 'GitHub content') : UTF8.decode(bytes);
     if (json && !bytes.equals(Buffer.from(canonicalJson(value), 'utf8')))
       fail('GitHub JSON content must use exact canonical bytes');
@@ -356,7 +361,9 @@ function createGitHubOwnerWriter({ context, fetchImpl = globalThis.fetch, now = 
   const proveEvidenceCommit = async ({ evidence, checked, rawPath, canonicalRevision, revision, expectedBlob }) => {
     const commit = await gitCommit(evidence, revision, { oneParent: true });
     if (commit.parentRevision !== canonicalRevision) fail('GitHub evidence commit is not a one-parent canonical child');
-    const comparison = jsonObject(await request('GET', `${evidence.path}/compare/${canonicalRevision}...${revision}`),
+    // The blob SHA binds the file. GitHub's optional patch can repeat the entire evidence record.
+    const project = (result) => ({ ...result, files: result.files.map(({ patch, ...file }) => file) });
+    const comparison = jsonObject(await request('GET', `${evidence.path}/compare/${canonicalRevision}...${revision}`, undefined, { project }),
       'GitHub compare');
     if (sha(comparison.merge_base_commit?.sha, 'GitHub compare merge base revision') !== canonicalRevision
       || text(comparison.status, 'GitHub compare status') !== 'ahead'

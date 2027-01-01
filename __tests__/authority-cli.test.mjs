@@ -173,6 +173,20 @@ test('authority rejects noncanonical local or committed policy bytes before publ
   assert.equal(remote.calls.some((call) => call.init.method !== 'GET'), false);
 });
 
+test('issuer reads large encoded evidence and compare patches without republishing', async (t) => {
+  const source = dispatch({ scope: Array.from({ length: 120 }, (_, i) => `path:${i}-${'x'.repeat(80)}`) });
+  const api = fixture(t, { source, includePatch: true });
+  const first = await api.run();
+  assert.equal(first.code, 0, first.stderr.values.join(''));
+  const issuance = validateGitHubAuthorityIssuance(JSON.parse(first.stdout.values.join('')));
+  const stored = Buffer.from(canonicalJson(issuance.storedBundle));
+  assert.ok(stored.length > MAX_STRING_BYTES && stored.length <= MAX_AUTHORITY_INPUT_BYTES);
+  const before = api.calls.length, replay = await api.run();
+  assert.equal(replay.code, 0, replay.stderr.values.join(''));
+  assert.deepEqual(replay.stdout.values, first.stdout.values);
+  assert.ok(api.calls.slice(before).every(({ init }) => init.method === 'GET'));
+});
+
 test('issues, replays, and live-verifies one GitHub-fenced authority issuance', async (t) => {
   const api = fixture(t), first = await api.run();
   assert.equal(first.code, 0, first.stderr.values.join('')); assert.deepEqual(first.stderr.values, []);
