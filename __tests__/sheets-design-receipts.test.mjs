@@ -42,6 +42,9 @@ test('a listed file stops the update when its bytes cannot be proven', () => {
 
 test('the Sheets patch admits design outputs and still refuses other files', () => {
   const snapshot = 'sheets/invocation-catalog.json';
+  // A pin move rebuilds these three, and the ribbon and dialog files follow the Design System.
+  assert.doesNotThrow(() => verifyPaths([snapshot, 'sheets/dist/artifact-digest.json', 'sheets/dist/artifact-manifest.json', 'sheets/dist/sw.js',
+    'sheets/dist/command-ribbon.css.gz', 'sheets/dist/dialog-shell.js', 'sheets/dist/worksheet.js.gz']));
   assert.doesNotThrow(() => verifyPaths([snapshot, 'sheets/dist/floating-panel.css.gz', 'sheets/dist/skills-commands.js',
     'sheets/dist/collection-layout.js.gz', 'sheets/dist/floating-panel.js.gz']));
   for (const file of ['sheets/dist/core.mjs', 'sheets/dist/index.html', 'scripts/build-sheets.mjs', 'design/floating-panel.css', 'package.json'])
