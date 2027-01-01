@@ -41,10 +41,12 @@ test('committed PR 493 recovery enrollment binds current merge facts and selecte
   assert.ok(validateGitHubTransitionPolicy(policy).historicalIntegrations.some(row => row.reviewLocator === locator));
 });
 
-test('committed policy selects the exact portable skill source and still refuses unlisted targets', () => {
-  const selected = 'github.com/huijoohwee/agentic-skills';
-  assert.ok(policy.targetRepositories.includes(selected));
-  assert.deepEqual(assertGitHubTransitionPolicyTarget(policy, selected).targetRepositories, policy.targetRepositories);
-  assert.throws(() => assertGitHubTransitionPolicyTarget(policy, 'github.com/huijoohwee/unlisted'),
-    /GitHub transition target is not authorized by committed policy/u);
+test('committed policy selects Skills and Gateway by exact repository identity', () => {
+  for (const selected of ['github.com/huijoohwee/agentic-skills', 'github.com/huijoohwee/agentic-gateway']) {
+    assert.deepEqual(assertGitHubTransitionPolicyTarget(policy, selected).targetRepositories, policy.targetRepositories);
+  }
+  for (const excluded of ['github.com/huijoohwee/unlisted', 'github.com/huijoohwee/agentic-gateway-copy']) {
+    assert.throws(() => assertGitHubTransitionPolicyTarget(policy, excluded),
+      /GitHub transition target is not authorized by committed policy/u);
+  }
 });
