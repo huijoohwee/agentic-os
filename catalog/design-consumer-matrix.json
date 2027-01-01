@@ -115,7 +115,14 @@
         "design/panel-section.css": "site/panel-section.css",
         "design/skills-commands.css": "site/skills-commands.css",
         "design/toolbar.css": "site/toolbar.css",
-        "design/shared-ui-profile.css": "site/vendor/shared-ui-profile.css"
+        "design/shared-ui-profile.css": "site/vendor/shared-ui-profile.css",
+        "design/popover-surface.css": "site/popover-surface.css",
+        "design/action.css": "site/action.css",
+        "design/field.css": "site/field.css",
+        "design/dialog-shell.css": "site/dialog-shell.css",
+        "design/rich-text.css": "site/rich-text.css",
+        "design/command-ribbon.css": "site/command-ribbon.css",
+        "design/worksheet.css": "site/worksheet.css"
       },
       "projectedCss": {
         "sheets/dist/shared-ui-profile.css": "design/shared-ui-profile.css",
@@ -123,7 +130,14 @@
         "sheets/dist/floating-panel.css": "design/floating-panel.css",
         "sheets/dist/panel-section.css": "design/panel-section.css",
         "sheets/dist/collection-layout.css": "design/collection-layout.css",
-        "sheets/dist/skills-commands.css": "design/skills-commands.css"
+        "sheets/dist/skills-commands.css": "design/skills-commands.css",
+        "sheets/dist/popover-surface.css": "design/popover-surface.css",
+        "sheets/dist/action.css": "design/action.css",
+        "sheets/dist/field.css": "design/field.css",
+        "sheets/dist/dialog-shell.css": "design/dialog-shell.css",
+        "sheets/dist/rich-text.css": "design/rich-text.css",
+        "sheets/dist/command-ribbon.css": "design/command-ribbon.css",
+        "sheets/dist/worksheet.css": "design/worksheet.css"
       }
     },
     {
