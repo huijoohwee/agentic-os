@@ -384,4 +384,7 @@ Counts: 16/16 dispositioned; 9/15 applicable covered; 6 deferred; 1 not applicab
 
 Primary risk is breaking a consumer by removing an export or file that its exact revision uses. Mitigate with import mapping, exact source pins, and existing owner checks before any package mutation. Do not count package savings before exact consumers adopt the candidate pin. Other risks are treating an ablation as proof of quality, confusing local disk use with total fleet cost, and claiming provider parity from one host. All remain explicit unknowns.
 
-Shared-skill disposition: updated — agentic-skills/skills/build-prd/SKILL.md
+The reuse check treats a repository recorded as a file's source owner in `catalog/fleet-ownership.json` as its
+owner, not as a copy of the consumers declared to reuse it. Undeclared copies are still refused.
+
+Shared-skill disposition: no-change — this corrects one ownership check and changes no portable procedure.
