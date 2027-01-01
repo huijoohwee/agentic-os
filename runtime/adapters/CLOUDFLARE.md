@@ -36,3 +36,12 @@ See [migration source records](MIGRATION-DEPLOYMENT.json).
 
 Platform contracts: [Durable Object migrations](https://developers.cloudflare.com/durable-objects/reference/durable-objects-migrations/)
 and [Worker rollback constraints](https://developers.cloudflare.com/workers/versions-and-deployments/rollbacks/).
+
+## Require a private MCP transport
+
+Set `AGENTIC_OS_MCP_PRIVATE_ONLY` to `1` only for a host that binds
+`AGENTIC_OS_MCP_SERVICE` and sets an exact HTTPS `AGENTIC_OS_MCP_ENDPOINT`.
+This confines the adapter transport to that endpoint. Missing services, changed
+paths and other origins fail before dispatch. Redirects remain manual. Keep model
+traffic on a separate approved transport. Verify the deployed service target and
+cost authorization independently before enabling this on a consumer.

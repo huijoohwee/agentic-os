@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createCloudflareWorker } from '../runtime/adapters/cloudflare-worker.js';
+import { createCloudflareWorker, createWorkerFetch } from '../runtime/adapters/cloudflare-worker.js';
 
 const request = path => new Request(`https://worker.example${path}`);
 
@@ -60,4 +60,26 @@ test('invalid extension contracts and responses fail without asset fallback', as
   }) });
   await assert.rejects(deniedReadiness.fetch(request('/ready'), env), /restoration failed/u);
   assert.equal(assetCalls, 0);
+});
+
+test('private MCP requires the exact endpoint and service without public fallback', async () => {
+  const url = 'https://agentic-mcp-dev.example/agentic-os/control-plane/mcp';
+  let service = 0, outbound = 0;
+  const env = { AGENTIC_OS_MCP_ENDPOINT: url, AGENTIC_OS_MCP_PRIVATE_ONLY: '1',
+    AGENTIC_OS_MCP_SERVICE: { fetch(request) {
+      service++;
+      assert.equal(request.url, url);
+      assert.equal(request.redirect, 'manual');
+      return Response.json({ ok: true });
+    } } };
+  const send = (overrides = {}, target = url) => createWorkerFetch({ ...env, ...overrides }, () => { outbound++; })(
+    { method: 'POST', url: target, body: { jsonrpc: '2.0' } });
+  for (const target of [url + '/other', url + '?token=x', url.replace('dev', 'other')]) {
+    assert.throws(() => send({}, target), /private service/);
+  }
+  assert.throws(() => send({ AGENTIC_OS_MCP_SERVICE: undefined }), /private service/);
+  assert.throws(() => send({ AGENTIC_OS_MCP_ENDPOINT: '' }), /private service/);
+  assert.throws(() => send({ AGENTIC_OS_MCP_PRIVATE_ONLY: 'yes' }), /policy/);
+  assert.equal((await send()).status, 200);
+  assert.deepEqual([service, outbound], [1, 0]);
 });
