@@ -21,7 +21,7 @@ lane: "authoring"
 universal_scope: false
 load_policy: "on-demand"
 guideline_revision: "3.6.0"
-guideline_source: "https://github.com/huijoohwee/huijoohwee.github.io/blob/e487282a10066d70a33c319d4487c49764ba525a/guidelines/prd-tad-adr-mvp-gtm-guidelines.md"
+guideline_source: "https://github.com/huijoohwee/agentic-gateway/blob/e35e291fefb82a85f43c399cf1381d6a73b6e233/references/README.md#guidelineprd-tad-adr-mvp-gtm"
 source_docs:
   - "agentic-os@38a17efa229cae642d438e4b81da9c0558c21653:.github/workflows/ci.yml"
   - "agentic-os@38a17efa229cae642d438e4b81da9c0558c21653:test/impact-contracts.json"
