@@ -278,6 +278,7 @@ function fixture(t, options = {}, root = sandbox(t)) {
         }],
         files: [{
           filename: evidencePath,
+          ...(options.includePatch ? { patch: '+' + canonicalJson(stored) } : {}),
           status: options.publicationFileStatus ?? 'added',
           sha: options.wrongPublicationBlobSha ? hash('0', 40) : BLOB,
           ...(options.publicationPreviousFilename ? {
