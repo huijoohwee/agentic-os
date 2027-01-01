@@ -35,8 +35,8 @@ test('offline discovery matches all terms, ranks exact IDs, and lists only relev
   assert.deepEqual(readPortableAgent('discover', 'code-reviewer').dependencies, links);
   assert.deepEqual(readPortableSkill('discover', 'code-review').dependencies, links);
   assert.deepEqual(readPortableSkill('discover', 'trading').dependencies, []);
-  assert.equal(readPortableSkill('discover', null, 'build-prd-product').descriptors[0].id, 'build-prd-product');
-  assert.deepEqual(readPortableSkill('discover', null, 'buyer PRD').descriptors.map(d => d.id), ['build-prd-product']);
+  assert.equal(readPortableSkill('discover', null, 'build-prd').descriptors[0].id, 'build-prd');
+  assert.deepEqual(readPortableSkill('discover', null, 'buyer PRD').descriptors.map(d => d.id), ['build-prd']);
   const missing = readPortableSkill('discover', null, 'review nomatch');
   assert.deepEqual(missing.descriptors, []);
   assert.deepEqual(missing.dependencies, []);

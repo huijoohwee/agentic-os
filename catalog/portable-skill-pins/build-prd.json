@@ -1,0 +1,11 @@
+{
+  "schema": "agentic-os/portable-skill-pin/v1",
+  "id": "build-prd",
+  "repository": "github.com/huijoohwee/agentic-skills",
+  "path": "skills/build-prd/SKILL.md",
+  "revision": "28b3b2dcce20477eee9da46e6cd608a422d92499",
+  "sha256": "7e4c3996a130e74b67411fd231c61e117807f43d1ed3fcd42c3fdb7ca02a082d",
+  "compatibilityPath": "skills/build-prd/portable/SKILL.md",
+  "loadPolicy": "on-demand",
+  "license": "MIT"
+}
