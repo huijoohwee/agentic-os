@@ -13,7 +13,7 @@ const designOutputs = [
   'floating-panel.js.gz', 'collection-layout.js.gz',
   'app.mjs', 'app.mjs.gz', 'browser-data-view.css', 'browser-data-view.css.gz',
   ...['action.css', 'command-ribbon.css', 'dialog-shell.css', 'field.css', 'hover.css', 'popover-surface.css', 'rich-text.css',
-    'shared-ui-profile.css', 'worksheet.css', 'document-review.css', 'document-review.js', 'action.js', 'color.js', 'command-menu.js', 'command-ribbon.js', 'dialog.js',
+    'shared-ui-profile.css', 'worksheet.css', 'document-review.css', 'document-review.js', 'slide-deck.css', 'slide-deck.js', 'action.js', 'color.js', 'command-menu.js', 'command-ribbon.js', 'dialog.js',
     'dialog-shell.js', 'dropdown-menu.js', 'field.js', 'hover-text.js', 'panel-section.js', 'toolbar-icons.js', 'worksheet.js',
     'zoom-control.js', 'skills-commands.js', 'icons.json'].flatMap(name => [name, `${name}.gz`]),
 ].map(name => `sheets/dist/${name}`);
