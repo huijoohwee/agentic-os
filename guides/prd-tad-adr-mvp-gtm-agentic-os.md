@@ -1,18 +1,18 @@
 ---
 title: "Lean Git-native agentic harness: invariants only, ship what consumers run"
 doc_type: "PRD-TAD-ADR-MVP-GTM"
-version: "0.6.0"
-revision: "0.6.0"
-date: "2026-12-31"
+version: "0.6.1"
+revision: "0.6.1"
+date: "2027-01-01"
 lang: "en-US"
 frontmatter_contract: "required"
 owner: "ADLC pipeline architecture"
 continuity_id: "MINIMAL-HARNESS-001"
-prd_revision: "0.6.0"
-tad_revision: "0.6.0"
-adr_revision: "0.6.0"
-mvp_revision: "0.6.0"
-gtm_revision: "0.6.0"
+prd_revision: "0.6.1"
+tad_revision: "0.6.1"
+adr_revision: "0.6.1"
+mvp_revision: "0.6.1"
+gtm_revision: "0.6.1"
 local_rung: "spec-complete"
 delivered_rung: "undocumented"
 lifecycle_status: "proposed"
@@ -43,8 +43,6 @@ source_docs:
   - "agentic-os@444f3dd758f05b10812f9f718c14a56e7cfc5b3e:guides/FORK.md"
   - "agentic-os@444f3dd758f05b10812f9f718c14a56e7cfc5b3e:catalog/fleet-ownership.json"
   - "agentic-os@444f3dd758f05b10812f9f718c14a56e7cfc5b3e:audit/INSTRUCTION-ABLATION-RESULTS.md"
-  - "agentic-os@9fd879ae28a2896d4acc9cd3f2a33e83d47faec1:.github/workflows/ci.yml"
-  - "agentic-os@9fd879ae28a2896d4acc9cd3f2a33e83d47faec1:test/impact-contracts.json"
   - "https://github.com/huijoohwee/agentic-gateway/blob/5f8f557393ff5dec011bfd207c4b7f96df17ceab/references/README.md#guidelineprd-tad-adr-mvp-gtm"
   - "81rv10@7d2458c35cd664a122983b1857949684328ad5b9:package-lock.json"
   - "GameXR@33c4572e45f16361a43e7ab22457ee844f1a4049:package-lock.json"
@@ -83,7 +81,7 @@ This joined record replaces `ADOPTABLE-PIPELINE-001@0.2.1` with a narrower quest
 | 4 | Fix the public package identity | No committed manifest here names a registry package this project does not control | **Done 2026-12-29** ([PR 1106](https://github.com/huijoohwee/agentic-os/pull/1106)). A publishable name is still to be chosen |
 | 5 | Test whether each invariant adds a gap | One violating fixture per invariant against a named host baseline and the current harness; no core cut before the gate | **Open.** The 3-of-5 threshold and the baseline still need owner approval |
 | 6 | Observe one outside adopter | One volunteer integrates a first change unaided, then a second within seven days; target at most 5 commands and 10 minutes | **Open.** Needs an authorized volunteer; otherwise the product stays internal |
-| 7 | Make CI faster and more complete | Causes measured on this repository's own runs; no test removed, retried or given more time; $0 | **Implemented 2026-12-31** (MH-R14 to MH-R19). The live saving is still to be measured |
+| 7 | Make CI faster and more complete | Causes measured on this repository's own runs; no test removed, retried or given more time; $0 | **Implemented 2026-12-31**; owned by the [CI plan](prd-tad-adr-mvp-gtm-ci.md) |
 
 The thresholds for ranks 5 and 6 are proposals, not completed tests. The 3-of-5 threshold can retain only invariants that individually pass; it cannot justify retaining a failing row.
 
@@ -115,7 +113,6 @@ Nineteen local repositories install the same lifecycle package. Pins used to dri
 | Consumer pins drift apart | Seven pins across ten installs on 2026-12-17; all 17 registered consumers shared one at the 2026-12-29 snapshot | Advance pins through protected pull requests from the owner's `main` | Delivered |
 | Broad package export surface | 178 exports, down from 197; 64 are named only by Canvas, whose production Worker is retired | Map each export to an owner, import, check and package file before removal | Count verified; redundancy unproven |
 | Instructions may load more text than a task needs | One ablation task opened 23 of 148 inventoried Markdown files; all nine diffs were empty and scored 0/10 | Keep optional guides on demand; use the existing prompt budget | Supports no quality claim or module deletion |
-| Changes wait on CI, some of them many times | The median wait was 309 s in 59 pull request runs from 2026-12-28 to 2026-12-31, 94% of it in one test step. On 2026-12-17 one change needed 16 rounds, because each run stopped at its first failure | Select tests by what they really use, report every failure at once, and measure from run history | Implemented; live saving unmeasured |
 | Default Git and host controls may leave a guarantee gap | Not compared by a bound fixture in this revision | Test each invariant independently before claiming differentiation | Hypothesis |
 
 ### Hypotheses and differentiation gate
@@ -155,8 +152,6 @@ These conditions define evidence. Only MH-V6 and MH-V9 have a recorded observati
 | Distinct pins across registered consumers | Seven across ten installs on 2026-12-17 | One | **Met** at the 2026-12-29 snapshot; pins differ briefly while a new one rolls out |
 | Export paths | 197 at `1853f17` | Derive from imports and owner contracts | 178; no target count accepted |
 | Runtime dependencies | 0 | 0 | Current package manifest |
-| CI test time per merged change | 245 s at the median; 813 minutes for the 226 merges from 2026-12-17 to 2026-12-31 | Shorter, with no suite left out that uses the change | 30 s and 380 minutes when the same merges are replayed. Live runs must confirm it |
-| Suites that read a file which would not have selected them | 117 of 223 | 0 | **Met** for 228 suites in this revision's audit; checked weekly. 15 more copy or scan the repository, so their inputs are declared by hand |
 | Model calls and spend | No model call or spend is part of this package change | 0 calls; USD 0 | Budget, not observed operating-cost evidence |
 | Outside adopters / payer | 0 recorded / none evidenced | One volunteer; payment remains out of scope | Demand unvalidated |
 
@@ -234,7 +229,7 @@ Unknown consumer use, missing fixture input, host unavailability, or drift block
 - Runtime dependencies: 0; new runtime modules: 0; model calls: 0; spend cap: USD 0.
 - `guides/SYSTEM-PROMPT-RUNTIME.md` is 1,000 bytes against the 1,000-byte prompt limit. `docs/adlc-runtime-rules.md` is on demand and must not count toward the prompt; do not raise the cap to 4,096 bytes.
 - Later evidence slices remain at most 90 active minutes, three alignment cycles, and one package-surface candidate each. Stop on drift or incomplete ownership.
-- This file remains below 600 lines and 64 KiB. This revision changes the test selector, the test runner, one read-only command and four workflows. It adds no dependency, export or always-load byte.
+- This file remains below 600 lines and 64 KiB. No code chunk or dependency changes are included.
 - Local identity records do not authenticate a distinct human. Hosted authority, integration, cleanup, deployment, and rollback each retain their existing owner and receipt.
 
 ### Runtime findings and proposed increments, 2026-12-30
@@ -259,16 +254,7 @@ Read at `bb71395e0b12a5aca2cfebff42bb84e5504bac76`. *Run* means reproduced with 
 
 ### CI findings, 2026-12-31
 
-Measured at `9fd879ae28a2896d4acc9cd3f2a33e83d47faec1` from 600 CI runs of this repository (2026-12-17 to 2026-12-31), one week of runs in 19 repositories, and a trace of every file each suite read. All rows are implemented by this revision. [Pipeline history](./PIPELINE-WATCH.md#read-a-workflows-history) repeats the measurement; [Validation economy](./VALIDATION-ECONOMY-EXECUTION.md#affected-selection-and-complete-rounds-adlc-ci-001010) owns the mechanism.
-
-| ID | Finding | Change in the existing owner | Evidence |
-|---|---|---|---|
-| MH-R14 | The test selector followed imports only in `.mjs` files. A change to `running-agent-contract.js` ran 21 suites while 110 load it; 104 code files had such a gap. For the same reason 17 of 28 suites could reuse an old local pass after a file they load had changed. One contract entry was lost because its key appeared twice | Follow `.js` and `.cjs`, declare computed reads, and compare the selection with real file reads every week | Run: file access times of all 238 suites in private clones |
-| MH-R15 | The selector also ran far too much. A routine catalog update ran about 120 suites for five minutes; few of them use the file | Name the suites that use a few files which commands load on demand, treat path lists as data, and drop one accidental import of the test runner | Run: 226 merges replayed, 813 to 380 test minutes, full runs from 53 to 23, and no suite lost that uses a changed file |
-| MH-R16 | A run stopped at its first failed suite, in alphabetical order. 15 of 23 follow-up failures were in suites that the previous round had selected but never started. In 10 of 69 failures a reuse check stopped the job before any suite ran | Finish the selected suites, also after a failed reuse check, print only what failed and list every failed suite last | Run: 69 failed runs read |
-| MH-R17 | The fixtures of both publishing workflows ran in jobs that no rule required, so a broken one could merge | Make them ordinary suites of the required test job and remove both jobs | Read, then run |
-| MH-R18 | Local checks could miss their nine-minute limit: in a lane, 79 Git calls ran around every suite, 17 for each of three workflow checks | One snapshot and one workflow check per suite, one Git read for the workflow settings, and the real Git instead of Apple's launcher | Run: 79 to 23 Git calls around a suite, 2.2 to 0.5 s on a busy Mac. START, LAND and END use the same read |
-| MH-R19 | Nothing compared runs over time, so CI savings were estimated by hand | `agentic-os pipeline history` splits the wait, counts rounds, repeated passes and jobs without a machine, and tests a change before and after | Run on this repository, agentic-commerce-os, agentic-graph, GameXR and msme-launch |
+The [CI plan](prd-tad-adr-mvp-gtm-ci.md) (`ADLC-CI-001@0.1.0`) owns MH-R14 to MH-R19 as CI-R1 to CI-R6, and MH-A12 as CI-A1.
 
 ## ADR
 
@@ -326,10 +312,6 @@ Measured at `9fd879ae28a2896d4acc9cd3f2a33e83d47faec1` from 600 CI runs of this 
 
 **Status:** Accepted; implemented 2026-12-31 ([PR 1131](https://github.com/huijoohwee/agentic-os/pull/1131), [PR 1144](https://github.com/huijoohwee/agentic-os/pull/1144), [PR 1145](https://github.com/huijoohwee/agentic-os/pull/1145)). **Existing tool:** Git keeps the branch and its objects; `git worktree remove` removes a clean checkout. **Decision:** END removes packages that a committed lockfile rebuilds, then removes a merged lane with nothing else left. It keeps a copy only for bytes Git does not hold. **Evidence:** whole copies of finished lanes grew by about 27 GiB a day. **Alternative:** sweep old copies on a timer. **Reason rejected:** age does not show whether bytes are unique, and the store had grown back within five days of a manual sweep. **Consequence:** build output left in a lane still causes a small copy. **Revisit:** if copies still accumulate once consumers run this version.
 
-### MH-A12 — Shorten CI by measured cause, and skip a suite only with standing proof
-
-**Status:** Accepted for this repository; implemented 2026-12-31. **Existing tool:** GitHub records every run, job and step, Git identifies tested content, and the disk records which files were read. **Decision:** pick CI work from run history, largest cause first, one cause per pull request. This first revision joins several, each measured on its own before the merge. A suite may stay out of a pull request only while the weekly audit shows that it reads none of the changed files. The 15 suites that copy or scan the repository cannot be shown this way: their inputs are declared by hand, the weekly run still executes them, and the `budgets` job repeats the checks of the whole repository on every change. A retry, a skip, a longer timeout or fewer tests is never a speed fix. **Evidence:** MH-R14 to MH-R19. **Alternative:** spread the test job over several runners, cache installs, or rent larger runners. **Reason rejected:** installs take one second here; several runners would repeat the wasted work and the set-up; larger runners cost money. **Consequence:** a new suite that uses a declared file only on demand belongs in the contract's `readers`. Until the next weekly audit, an omission is caught only by that audit. **Revisit:** if the median pull request wait is still above two minutes after 20 merges.
-
 ## MVP
 
 The next slice gathers evidence; it is not a new harness implementation. Storage triage, the test cut and pin convergence are complete.
@@ -339,7 +321,6 @@ The next slice gathers evidence; it is not a new harness implementation. Storage
 3. Record one named host baseline and one fixture for each of MH-N1 to MH-N5. Record whether the named tool already refuses the violation; a refusing tool turns that row into MOVE-TO-TOOL. Keep an unknown result as unknown.
 4. Only if MH-G1 passes, propose one further cut. Admit it when the archive is smaller, every required import resolves, the pin path is explicit and no existing check result changes.
 5. Keep the current behavior if the gate fails or realizable savings do not justify migration and maintenance.
-6. After 20 merges, run `agentic-os pipeline history` with `--split` at this revision's merge and replace the replayed CI numbers with measured ones.
 
 The named MH-V checks do not exist as automated tests. The observations above are dated measurements, not a standing gate.
 
@@ -360,7 +341,6 @@ The only evidenced user is the maintainer. There is no recorded outside adopter,
 | Realized storage reduction | 40,856 KiB (33%) across the ten installs measured on both dates | One workspace; no monetary value assigned |
 | Retained checkouts | 107.3 GiB in 196 finished lanes on 2026-12-30, about 27 GiB a day; 194 (107.3 GiB) retired after merge proof by 2026-12-31 | One workspace; [Storage](STORAGE.md) owns the method; later growth not yet measured |
 | Build and support time | Unmeasured | Record active time per evidence slice |
-| CI capacity | At least 3,140 workflow runs and 8,558 run minutes in 19 repositories in the week from 2026-12-24; 54% of the minutes were version updates, which go out once a day since 2026-12-30 | Run time from GitHub's records. Runners are free for public repositories; agentic-data is private and used 6 minutes |
 | Runtime dependency and model cost | Zero runtime dependencies; this plan makes no model call | Actual total ownership cost remains unknown |
 | Revenue, conversion, retention, ROI | No evidence | Remain unvalidated; no commercial claim |
 
@@ -376,7 +356,7 @@ The only evidenced user is the maintainer. There is no recorded outside adopter,
 | C04 | Product and experience | covered | CLI/package path and proposed first-change target stated; usability untested. Product owner; MH-V7. |
 | C05 | Architecture and data | covered | Current lifecycle/runtime/domain owners and no-move boundary recorded. Architecture owner; MH-V6. |
 | C06 | Quality, security, and AI | covered | Fail-closed boundaries, no model calls, and same-account limit stated. ADLC owner; fixture results. |
-| C07 | Decisions and tradeoffs | covered | Twelve ADRs include alternatives and revisit conditions; seven are accepted and MH-A10 in part. Product owner; resolve MH-Q1. |
+| C07 | Decisions and tradeoffs | covered | Eleven ADRs include alternatives and revisit conditions; six are accepted and MH-A10 in part. Product owner; resolve MH-Q1. |
 | C08 | Smallest validated slice | covered | Storage triage and the test cut have dated observations; the invariant gate has none. Product owner; MH-G1. |
 | C09 | Acquisition through retention | deferred | No channel, retention, or outreach evidence. GTM owner; after authorized pilot. |
 | C10 | Business operations | deferred | Support capacity and incident process unmeasured. Operations owner; after repeated use. |

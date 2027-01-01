@@ -25,6 +25,7 @@ Use the [Gateway reference index][gateway] for pinned planning guidelines, the J
 | Common YAML frontmatter | [Runtime frontmatter guidelines][frontmatter] |
 | Bounded parsed metadata API | [Shared frontmatter boundary](guides/FRONTMATTER.md) |
 | Markdown validation and template maintenance plan | [Documentation-management PRD/TAD/ADR/MVP/GTM](guides/prd-tad-adr-mvp-gtm-documentation-management.md) |
+| CI speed, reliability and cost plan | [CI PRD/TAD/ADR/MVP/GTM](guides/prd-tad-adr-mvp-gtm-ci.md) |
 | Native design enforcement plan behind the design export | [Design-enforcement PRD/TAD/ADR/MVP/GTM](guides/prd-tad-adr-mvp-gtm-design-enforcement.md) |
 | Completed spatial stabilization slice | [Spatial-stabilization PRD/TAD/ADR/MVP/GTM](guides/spatial-stabilization-prd-tad-adr-mvp-gtm.md) |
 | CID, RAO, SVO and specification fields | [`guideline/prd-tad-adr-mvp-gtm`][gateway], [shared semantic schema][semantics] |
