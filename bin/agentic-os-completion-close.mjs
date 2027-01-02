@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /** Provider-authenticated closeout and native zero-candidate lane quarantine. */
-import { realpathSync, mkdirSync, readdirSync } from 'node:fs'; import { join } from 'node:path'; import { pathToFileURL } from 'node:url'; import { TextDecoder } from 'node:util';
+import { realpathSync, mkdirSync, readdirSync } from 'node:fs'; import { setTimeout as delay } from 'node:timers/promises'; import { join } from 'node:path'; import { pathToFileURL } from 'node:url'; import { TextDecoder } from 'node:util';
 import { runAuthorizedCloseout, hasDevReleasePolicy, verifyDevRelease, verifyAutonomousMergeProtection, verifyCloseoutReviewBase } from '../lib/dev-release.mjs';
 export { runAuthorizedCloseout };
 import { canonicalJson, governanceDigest } from '../src/governance.mjs';
@@ -164,6 +164,19 @@ function closeoutEvidence(root, ref, head) {
   };
   return { read, save, directory };
 }
+// END waits for a concurrent closeout and for protected CI itself, so callers never script their own wait.
+const DEFAULT_CLOSEOUT_WAIT_MS = 300_000;
+const closeoutWaitMs = argv => Number(option(argv, 'timeout-ms') ?? DEFAULT_CLOSEOUT_WAIT_MS);
+export async function acquireCloseoutLock(root, waitMs, { sleep = delay, now = Date.now } = {}) {
+  const deadline = now() + waitMs;
+  for (;;) {
+    const lock = acquireOperationLock('agentic-os-closeout', root);
+    if (lock) return lock;
+    const remaining = deadline - now();
+    if (remaining <= 0) fail('blocked-closeout-concurrent', 'Another closeout owns this clone');
+    await sleep(Math.min(5_000, remaining));
+  }
+}
 export async function runCoreCloseout(options) {
   const { root, argv, profile, out = console.log } = options;
   const ref = option(argv, 'ref');
@@ -212,7 +225,7 @@ async function runCloseout({ root, argv, policy, profile, integrate, out = conso
   if (profile.adapters.provider.id === 'local')
     return runLocalRetainedCloseout({ root, argv, ref, expectedHead, effects, policy, profile, integrate, out, err });
   if (!profile.repository.startsWith('github.com/')) fail('blocked-closeout-provider', 'No default closeout adapter is registered for this provider');
-  const lock = acquireOperationLock('agentic-os-closeout', root); if (!lock) fail('blocked-closeout-concurrent', 'Another closeout owns this clone');
+  const lock = await acquireCloseoutLock(root, closeoutWaitMs(argv));
   let result, error;
   try {
     const journal = closeoutEvidence(root, ref, expectedHead);
@@ -283,7 +296,7 @@ async function runCloseout({ root, argv, policy, profile, integrate, out = conso
         sourceComplete: status.closeout.sourceState === 'source_complete', deliveryState: status.closeout.deliveryState };
     };
     const capture = callback => line => { const value = JSON.parse(line); callback(value); out(line); };
-    result = await runAuthorizedCloseout({ ref, expectedHead, effects, stopped: flag(argv, 'stopped'), authorityHead: option(argv, 'authority-head'), timeoutMs: Number(option(argv, 'timeout-ms') ?? 0), onStageMetric: flag(argv, 'timings') ? metric => err(JSON.stringify(metric)) : undefined,
+    result = await runAuthorizedCloseout({ ref, expectedHead, effects, stopped: flag(argv, 'stopped'), authorityHead: option(argv, 'authority-head'), timeoutMs: closeoutWaitMs(argv), onStageMetric: flag(argv, 'timings') ? metric => err(JSON.stringify(metric)) : undefined,
       verifyDev: hasDevReleasePolicy(profile.repository) ? (state, wait) => verifyDevRelease({
         repository: profile.repository.replace(/^github\.com\//u, ''), revision: state.revision, pr: state.pr,
         expectedHead, requiredChecks: profile.requiredChecks, cwd: root,
@@ -361,8 +374,7 @@ async function runCloseout({ root, argv, policy, profile, integrate, out = conso
   return finishOperationLock(lock, { label: 'closeout', result, error });
 }
 async function runLocalRetainedCloseout({ root, argv, ref, expectedHead, effects, policy, profile, integrate, out, err }) {
-  const lock = acquireOperationLock('agentic-os-closeout', root);
-  if (!lock) fail('blocked-closeout-concurrent', 'Another closeout owns this clone');
+  const lock = await acquireCloseoutLock(root, closeoutWaitMs(argv));
   let result, error;
   try {
     const journal = closeoutEvidence(root, ref, expectedHead);
