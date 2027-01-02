@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { checkChangedDesignStyles, verifyEmbeddedCss } from '../lib/design-token-overrides.mjs';
 import { checkSharedOwnerBindings } from './check-fleet-reuse.mjs';
+import { checkSignInOwnership } from '../lib/sign-in-ownership.mjs';
 
 const policyFile = new URL('../catalog/owner-reuse.json', import.meta.url);
 const readPolicy = () => JSON.parse(readFileSync(policyFile));
@@ -391,6 +392,7 @@ export function audit(root, repo, baseline, revision, policy = readPolicy(), opt
   const coherenceBase = resolveCoherenceBase(root, baseline, options);
   const coherenceFiles = coherenceBase === baseline ? previous : (coherenceBase === revision ? candidate : tree(root, coherenceBase));
   const beforeCoherence = checkOwnerPinCoherence(root, coherenceBase, coherenceFiles, repo);
+  errors.push(...checkSignInOwnership({ root, repo, base: coherenceBase, revision }));
   const afterCoherence = coherenceBase === revision ? beforeCoherence : checkOwnerPinCoherence(root, revision, candidate, repo);
   for (let i = 0; i < afterCoherence.discrepancies.length; i += 1) {
     const { owner, shas } = afterCoherence.discrepancies[i];

@@ -305,3 +305,43 @@ test('independent packages must agree on one exact shared owner in their own loc
   writePackage('third','b');
   assert.throws(check, /unregistered owner dependency/u);
 });
+
+test('only Gateway may hold a Google or GitHub sign-in, including one written from scratch', t => {
+  const root = mkdtempSync(join(tmpdir(), 'sign-in-owner-'));
+  t.after(() => rmSync(root, {recursive:true, force:true}));
+  const git = (...args) => execFileSync('git', args, {cwd:root, encoding:'utf8'}).trim();
+  const write = (path, data) => { mkdirSync(join(root, path, '..'), {recursive:true}); writeFileSync(join(root, path), data); };
+  const commit = () => {
+    git('add', '-A');
+    git('-c','user.name=fixture','-c','user.email=fixture@example.invalid','commit','-qm','fixture');
+    return git('rev-parse','HEAD');
+  };
+  const google = "const url = 'https://accounts.google.com/o/oauth2/v2/auth';\n";
+  const policy = {pins:{}, references:[], assets:[]};
+  git('init', '-q');
+  write('src/old-login.ts', google);
+  const base = commit();
+  const check = (revision, repo = 'product') => audit(root, repo, base, revision, policy, {coherenceBase:base}).errors;
+  assert.deepEqual(check(base), []);
+  // Descriptions, tests and other Google permissions are not sign-in code. Existing uses can shrink.
+  write('docs/login.md', google);
+  write('src/__tests__/login.ts', google);
+  write('src/login.test.ts', google);
+  write('src/drive.ts', "fetch('https://oauth2.googleapis.com/token'); const scope = 'https://www.googleapis.com/auth/drive.file';\n");
+  assert.deepEqual(check(commit()), []);
+  for (const [path, text] of [
+    ['src/old-login.ts', google + "const second = 'https://accounts.google.com/o/oauth2/auth';\n"],
+    ['src/login.ts', google],
+    ['web/index.html', '<script src="https://accounts.google.com/gsi/client"></script>\n'],
+    ['worker/keys.mjs', "fetch('https://www.googleapis.com/oauth2/v3/certs');\n"],
+    ['worker/github.py', "URL = 'https://github.com/login/oauth/authorize'\n"],
+    ['package.json', JSON.stringify({dependencies:{'@react-oauth/google':'1.0.0'}})],
+  ]) {
+    const clean = git('rev-parse', 'HEAD');
+    write(path, text);
+    const candidate = commit();
+    assert.deepEqual(check(candidate), [path + ': use agentic-gateway/connectors/identity-sign-in instead of a separate Google or GitHub sign-in']);
+    assert.deepEqual(check(candidate, 'agentic-gateway'), []);
+    git('reset', '-q', '--hard', clean);
+  }
+});
