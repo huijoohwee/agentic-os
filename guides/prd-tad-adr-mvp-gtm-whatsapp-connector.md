@@ -1,14 +1,14 @@
 ---
 title: "WhatsApp connector integration — reference implementation: host channel plugin and agentic-gateway"
 doc_type: "PRD-TAD-ADR-MVP-GTM"
-version: "0.2.2"
-revision: "0.2.2"
-prd_revision: "0.2.2"
-tad_revision: "0.2.2"
-adr_revision: "0.2.2"
-mvp_revision: "0.2.2"
-gtm_revision: "0.2.2"
-date: "2026-12-16"
+version: "0.2.3"
+revision: "0.2.3"
+prd_revision: "0.2.3"
+tad_revision: "0.2.3"
+adr_revision: "0.2.3"
+mvp_revision: "0.2.3"
+gtm_revision: "0.2.3"
+date: "2027-01-02"
 lang: "en-US"
 frontmatter_contract: "required"
 owner: "Integration Engineering"
@@ -17,7 +17,7 @@ local_rung: "spec-complete"
 delivered_rung: "undocumented"
 lane: "authoring"
 universal_scope: false
-worktree_id: "device-0232231d4a19--whatsapp-live-e2e-prep"
+worktree_id: "device-0232231d4a19--whatsapp-e12-recheck"
 agent_id: "qoder-desktop"
 runtime_readiness_policy: "fail-closed"
 lifecycle_status: "proposed"
@@ -34,7 +34,7 @@ source_docs:
 
 ## Context and authority
 
-**Join:** `whatsapp-connector-integration@0.2.2`. This lifecycle record joins one bounded cross-repository
+**Join:** `whatsapp-connector-integration@0.2.3`. This lifecycle record joins one bounded cross-repository
 capability: connecting a host IM channel plugin's delivery surface to the existing Gateway WhatsApp
 connector without creating a second messaging owner. It consumes — and does not restate or widen —
 `portable-capability-gateway-whatsapp-cloud@1.1.0` (product plan, `agentic-gateway/docs/prd-tad-adr-mvp-gtm-agentic-gateway-whatsapp-cloud.md`,
@@ -72,8 +72,11 @@ merged on 2026-12-16 under the operator's explicit END instruction (PR #915 → 
 At 0.2.2 the record adds the live-E2E receive-leg rehearsal (E11) and the host-binding placement state
 after the operator chose the live Meta E2E path; no live run, send, provider, or deployment authority is
 added.
+At 0.2.3 the record adds the post-reinstall G1 recheck and live QR-pairing receipt (E12) under the
+operator's full-live-integration instruction; no send, provider, or deployment authority is added and
+the authorization request below is pending.
 
-Shared-skill disposition: no-change — this revision records the live-E2E receive-leg rehearsal and host-binding placement state (E11) only; no portable skill source changes.
+Shared-skill disposition: no-change — E11–E12 receipts only; no portable skill source changes.
 
 **DIR-WA-01** — Context: the predecessor plan records local runtime proof for the WhatsApp Cloud connector
 while the host plugin surface is unverified and no fleet ownership join exists for the integration.
@@ -120,7 +123,7 @@ the confirmation contract; delivery and readback stay with the predecessor's gua
 | VCC | Condition | Stated check | Constraint / current state |
 |---|---|---|---|
 | VCC-1 | One owner per WhatsApp capability resolves through the existing fleet registry; no competing registration is introduced | `node bin/agentic-os-fleet.mjs --discover --query=whatsapp` plus `node --test __tests__/fleet.test.mjs` | Satisfied at registry-lane candidate `cf33e7ad` (E8): discovery total 2, both owned by `agentic-gateway`; fleet tests 31/31; protected merge pending |
-| VCC-2 | The plugin contract is recorded as verified schema or explicit gap; no invented tool names or arguments appear in the mapping | Session MCP discovery receipt (E1) reviewed against the mapping table; recheck receipts E7/E10 | Fail-closed: zero discovered tools at 0.1.0 and at the 2026-12-16 IMPLEMENT recheck; post-merge recheck E10 finds two app-only settings tools in the bundle and still no messaging contract ⇒ gap G1 stays open, mapping rows marked `unverified` |
+| VCC-2 | The plugin contract is recorded as verified schema or explicit gap; no invented tool names or arguments appear in the mapping | Session MCP discovery receipt (E1) reviewed against the mapping table; recheck receipts E7/E10/E12 | Fail-closed: zero discovered tools at 0.1.0 and 2026-12-16; E10/E12 (2027-01-02) find two app-only settings tools, no messaging contract ⇒ gap G1 stays open, mapping rows marked `unverified` |
 | VCC-3 | Every mapped route names an exact existing Gateway export or MCP tool at the inspected revision | Source inspection receipt (E3) against `connectors/whatsapp-cloud.mjs`, `connectors/whatsapp-webhook.mjs`, `mcp/tools-messaging.mjs` at `d5bf08c7` | No new interface is specified as implemented; F3/F4 are design-only |
 | VCC-4 | This record passes the owner's document and diagram checks at the lane candidate | `npm run docs:check`; `node scripts/check-diagram-canvas-render.mjs` (website owner) with projected counts recorded | Zero model calls; counts in the Diagram Register |
 
@@ -166,7 +169,7 @@ discovery pass instead of per-product re-inspection; savings stay unmeasured unt
 
 G1 plugin tool schema and credential/quota model; whether the host plugin and the Cloud connector target
 the same WhatsApp business number or distinct channels. Resolved at 0.2.0: predecessor V4 webhook recheck
-status at HEAD (passed, E6). Open at 0.2.2: host-binding placement reachable by the execution environment,
+status at HEAD (passed, E6). Open at 0.2.3: host-binding placement reachable by the execution environment,
 Meta webhook subscription, and the $0 send path (E11).
 
 ## TAD
@@ -291,7 +294,7 @@ circuit-breaker before admission.
 
 | Participant / job | Value exchange / payer | Native owner / exact revision | Interface / authority | Current evidence / gap | Cost, privacy, exit |
 |---|---|---|---|---|---|
-| Operator / deliver result | reduced duplication / none (internal) | this record @0.2.2 | host grants; explicit confirmation | E1–E3, E6–E11; G1 | $0; no payload persistence; exit = disable mapping |
+| Operator / deliver result | reduced duplication / none (internal) | this record @0.2.3 | host grants; explicit confirmation | E1–E3, E6–E12; G1 | $0; no payload persistence; exit = disable mapping |
 | Host plugin / channel transport | delivery reach / host-owned | host plugin (unverified) | host MCP server gate | E1 gap | unknown quota blocks live use; credentials host-side |
 | Gateway / guarded provider call | safe reuse / none | predecessor @1.1.0 at `d5bf08c7` | Tier 2 + `confirmSend`; host-bound secrets | predecessor E1–E4 (subject: its revision) | $0 local; provider cost unproven ⇒ no live send |
 | Provider / message transport | external delivery / operator | external API | operator-owned business account | absent (predecessor G2) | provider pricing unknown; exit = revoke token |
@@ -316,7 +319,7 @@ offline describe/build path; exit is pin revert with no persisted data.
 |---|---|---|---|---|
 | Gateway MCP Tier 1 | `gateway.whatsapp_cloud.describe`, `gateway.whatsapp_cloud.build_request` | Typed tool enum + args / `mcp/tools-messaging.mjs` | Read-only, zero-token, offline | Predecessor E2 at its revision; rechecked at HEAD (E6) and rehearsed over MCP HTTP (E9) |
 | Gateway MCP Tier 2 | `gateway.whatsapp_cloud.call` | Typed args + `confirmSend` / same owner | Effectful; host-bound secrets + explicit confirmation | Predecessor E2; guard and stubbed dispatch rehearsed (E9); live send unauthorized here |
-| Host plugin binding | `whatsapp-channel:whatsapp` MCP server (host `@` binding) | Unverified (G1) | Host-gated; no effect authority from this record | E1/E7: zero model-facing tools 2026-12-16; E10 post-merge recheck: bundle declares two app-only settings tools (`configure`, `manage`), still no messaging contract |
+| Host plugin binding | `whatsapp-channel:whatsapp` MCP server (host `@` binding) | Unverified (G1) | Host-gated; no effect authority from this record | E1/E7: zero model-facing tools 2026-12-16; E10/E12: two app-only settings tools (`configure`, `manage`), configuration-only bridge; host QR delivery live, no send surface |
 | HTTP webhook | `/webhooks/whatsapp-cloud` | Challenge GET + signed POST / `tools/gateway-http.mjs` | Read-only projection; no persistence | Predecessor E1/E3; V4 recheck passed (E6); signed delivery rehearsed (E9) |
 
 **Compatibility cases**: invalid tool enum refused; missing `confirmSend` refused for write tools;
@@ -417,7 +420,7 @@ provider authority. Neutral — provider naming stays inside reference-implement
 **Context:** Session discovery returned zero tools for the declared plugin MCP server (E1). Assuming a
 Feishu-equivalent schema would be an `unproven-claim`. A post-merge recheck (E10) confirmed the
 installed bundle exposes only two app-only settings tools (`configure`, `manage`) and no messaging
-contract; the decision stands.
+contract; E12 reconfirms this after reinstall; the decision stands.
 
 **Decision:** Record the surface as gap G1; mark every dependent mapping row `unverified`; proceed with
 disjoint specification work; recheck when a plugin-bound session exposes tools.
@@ -446,12 +449,12 @@ editable owner per concern; the registry pin refresh (a2ceec48 → current) stay
 
 ## MVP
 
-**Projects**: PRD F1/F2 (Must) · TAD reuse rows and invocation join · ADR-1/2/3 at `whatsapp-connector-integration@0.2.2`.
+**Projects**: PRD F1/F2 (Must) · TAD reuse rows and invocation join · ADR-1/2/3 at `whatsapp-connector-integration@0.2.3`.
 
 | Feature | VCC | Evidence Reference | Local rung | Delivered rung |
 |---|---|---|---|---|
 | F1 ownership resolution | VCC-1 | E8: two registry rows at lane candidate `cf33e7ad`; discovery total 2, one owner; fleet tests 31/31 | dev-proven (registry lane merged as PR #915, `561e5ee0`) | undocumented |
-| F2 contract grounding | VCC-2 | E1 discovery + E7/E10 rechecks (no model-facing messaging tools ⇒ gap G1 stays open, no invented schema) | spec-complete | undocumented |
+| F2 contract grounding | VCC-2 | E1 discovery + E7/E10/E12 rechecks (no model-facing messaging tools ⇒ gap G1 stays open, no invented schema) | spec-complete | undocumented |
 | Record integrity | VCC-3, VCC-4 | E3, E4, E5 (checks at the lane candidate); E6/E9 rehearsal evidence | spec-complete | undocumented |
 
 **Demo Skeleton** (budget 120 s): Hook 15 s — "send this result to my WhatsApp" meets two unjoined
@@ -469,7 +472,7 @@ the sibling `whatsapp-registry` lane (E8), not here.
 
 ### Roadmap
 
-**Owner and join**: one product-owned roadmap at `whatsapp-connector-integration@0.2.2`; the predecessor
+**Owner and join**: one product-owned roadmap at `whatsapp-connector-integration@0.2.3`; the predecessor
 roadmap stays with its plan; portfolio views reference both by continuity ID.
 
 | Phase / outcome | Pain evidence / rank | Reuse / new delta / owner | Prerequisite / exit VCC | Bounds / wait condition | Stop, recovery / next check |
@@ -487,7 +490,7 @@ its revision), source release (lane END), deployment (closed), first collection 
 
 ## GTM
 
-**Projects**: MVP slice · pain P-01 (`unvalidated`) · WTP evidence: none at `whatsapp-connector-integration@0.2.2`.
+**Projects**: MVP slice · pain P-01 (`unvalidated`) · WTP evidence: none at `whatsapp-connector-integration@0.2.3`.
 
 | Stream | Segment exists now | Distance to first dollar | Mechanism | Demand | Collected revenue |
 |---|---|---|---|---|---|
@@ -509,31 +512,31 @@ receipt; window: 14 days. **Execution-integrity VCCs**: VCC-2 (receipt before ob
 
 ## Coverage and decision record
 
-**Join**: `whatsapp-connector-integration@0.2.2` · **As of**: 2026-12-16 · **Owner**: Integration Engineering
+**Join**: `whatsapp-connector-integration@0.2.3` · **As of**: 2027-01-02 · **Owner**: Integration Engineering
 **0**: grounded opportunity (two unjoined surfaces, verified connector, unverified plugin) + unknowns (G1, demand, provider cost).
 **1**: one reviewable integration join with verified-or-gap contract and named next delta; scope: this record; window: 14 days.
 
 | ID | Disposition | Source section@revision | Evidence / gap | Owner | Next check / trigger |
 |---|---|---|---|---|---|
-| C01 | covered | PRD@0.2.2 | P-01 fixed form; pain `unvalidated`, hypothesis bounded | Product | buyer evidence at P2 walkthrough |
-| C02 | deferred | GTM@0.2.2 | no market sizing; internal increment first | Product | revisit after P2 outcome |
-| C03 | covered | ADR-1@0.2.2 | alternatives incl. FOSS; do-nothing = manual dual surfaces | Integration Engineering | revisit on provider policy change |
-| C04 | covered | PRD/TAD@0.2.2 | journey stages, Must stories, VCCs; mobile via host chat client | Product | usability at P3 |
-| C05 | covered | TAD@0.2.2 | owners, flows, boundaries, acyclic dependency order | Architecture | recheck at HEAD drift |
-| C06 | covered | TAD/ADR-2@0.2.2 | secret boundaries, fail-closed gap, $0, no persistence | Engineering | predecessor V4 recheck |
-| C07 | covered | ADR-1/2/3@0.2.2 | decisions, alternatives, consequences, recovery | Architecture | revisit triggers stated |
-| C08 | covered | MVP@0.2.2 | Must slice with E1–E11 joins; rungs derived | Evaluation | checks at candidate (E4/E5) |
-| C09 | deferred | GTM@0.2.2 | no funnel/retention observations | Product | after authorized external pilot |
-| C10 | covered | TAD/roadmap@0.2.2 | owner review, closed boundaries, rollback per phase | Release | incident at P3 |
-| C11 | covered | ADR-3/ecosystem@0.2.2 | host retains grants; provider ToS and license obligations named | Source owner | at adoption |
-| C12 | deferred | GTM@0.2.2 | unit economics unmeasured; $0 known costs only | Finance | after P2 |
+| C01 | covered | PRD@0.2.3 | P-01 fixed form; pain `unvalidated`, hypothesis bounded | Product | buyer evidence at P2 walkthrough |
+| C02 | deferred | GTM@0.2.3 | no market sizing; internal increment first | Product | revisit after P2 outcome |
+| C03 | covered | ADR-1@0.2.3 | alternatives incl. FOSS; do-nothing = manual dual surfaces | Integration Engineering | revisit on provider policy change |
+| C04 | covered | PRD/TAD@0.2.3 | journey stages, Must stories, VCCs; mobile via host chat client | Product | usability at P3 |
+| C05 | covered | TAD@0.2.3 | owners, flows, boundaries, acyclic dependency order | Architecture | recheck at HEAD drift |
+| C06 | covered | TAD/ADR-2@0.2.3 | secret boundaries, fail-closed gap, $0, no persistence | Engineering | predecessor V4 recheck |
+| C07 | covered | ADR-1/2/3@0.2.3 | decisions, alternatives, consequences, recovery | Architecture | revisit triggers stated |
+| C08 | covered | MVP@0.2.3 | Must slice with E1–E12 joins; rungs derived | Evaluation | checks at candidate (E4/E5) |
+| C09 | deferred | GTM@0.2.3 | no funnel/retention observations | Product | after authorized external pilot |
+| C10 | covered | TAD/roadmap@0.2.3 | owner review, closed boundaries, rollback per phase | Release | incident at P3 |
+| C11 | covered | ADR-3/ecosystem@0.2.3 | host retains grants; provider ToS and license obligations named | Source owner | at adoption |
+| C12 | deferred | GTM@0.2.3 | unit economics unmeasured; $0 known costs only | Finance | after P2 |
 | C13 | not-applicable | — | internal zero-spend increment; no capital request · reviewer: Sponsor | Sponsor | on funding decision |
-| C14 | covered | Context/roadmap@0.2.2 | START lane registered; plan-only authority; receipts E4 | Release | LAND/END receipts |
+| C14 | covered | Context/roadmap@0.2.3 | START lane registered; plan-only authority; receipts E4 | Release | LAND/END receipts |
 | C15 | not-applicable | — | no audience projection requested · reviewer: Product | Product | on audience request |
-| C16 | covered | GTM learn loop@0.2.2 | H-01 threshold, 14-day window, successor Context | Product | P2 result |
+| C16 | covered | GTM learn loop@0.2.3 | H-01 threshold, 14-day window, successor Context | Product | P2 result |
 
 **Coverage**: 16/16 dispositioned; 11/14 applicable covered; 3 deferred; 2 not applicable.
-**Local / delivered readiness**: spec-complete / undocumented for this record — derived from E1–E11, kept
+**Local / delivered readiness**: spec-complete / undocumented for this record — derived from E1–E12, kept
 separate from coverage; the F1 registration slice is additionally dev-proven at the registry candidate (E8).
 
 ## Evidence
@@ -551,6 +554,7 @@ separate from coverage; the F1 registration slice is additionally dev-proven at 
 | E9 | Local E2E rehearsal, 2026-12-16: scratch harness (sha256 `1f83e6dfb1c11511286bf13447cb6032390e21ca04242899505e7374064b8eff`) driving real `createGatewayServer` + MCP HTTP at `agentic-gateway@d5bf08c7` against a loopback Graph stub: `node --test` → 13/13 pass, exit 0 | Send→receipt loop correlated by `wamid`; `confirmSend` refusal with zero dispatch; upstream error fail-closed; challenge + HMAC verified; tampered signature 401; byte cap enforced; every dispatch stayed on loopback (zero external I/O); checkout clean afterwards. Scratch evidence only — permanent test placement awaits a Gateway-owner lane; confers no runtime rung on this record |
 | E10 | Post-merge G1 recheck, 2026-12-16: live session MCP discovery (keyword and server-scoped) for the plugin server, plus static inspection of the installed bundle `whatsapp-channel@0.0.1` `server.js` ListTools handler | Live session: still zero tools (no plugin server connected to chat). Bundle: registers exactly two tools — `configure` (empty input schema, read-only) and `manage` (status/prepareQr/login/cancel/reconnect/enable/disable/remove/admission/rename/avatar/pairingHistory/reviewPairing) — both `_meta.ui.visibility:["app"]` (settings-UI-only, not model-facing). No send/receive messaging tool exists; the channel is personal-account QR pairing via a local desktop bridge, not Cloud API. G1 stays open; ADR-2 keeps P3/P4 fail-closed; recheck trigger unchanged (plugin-bound session or 2026-12-30) |
 | E11 | Live-E2E receive-leg rehearsal, 2026-12-16 (operator chose the live Meta E2E path): scratch harness (sha256 `b5228596590f5094451c44a1810e6b003418a8d1d012f9733a894012f38e4133`, /tmp — ephemeral) against gateway `tools/dev.mjs --port=8787` at `/webhooks/whatsapp-cloud`, throwaway local credentials, localhost.run SSH tunnel | 6/6 pass: GET challenge correct-token 200 echo, wrong-token refused; POST valid HMAC 200, tampered/missing signature 401; public tunnel challenge echo 200. cloudflared 2026.12.0 installed but quick-tunnel DNS stayed NXDOMAIN from this network (4 URLs, incl. Cloudflare DoH) — localhost.run used instead. Operator reports the five host bindings set, but they remain absent from the execution environment (placement pending); no live Meta send or webhook subscription occurred. Scratch evidence only; confers no runtime rung |
+| E12 | Post-reinstall G1 recheck + live QR receipt, 2027-01-02: share-link reinstall of `whatsapp-channel@0.0.1` (bundle `58bf98da_whatsapp-0.0.1-new.zip`, op `0c00a309`); inspection of the new `server.js` tools and bridge schema; read-only loopback `status` probe (host-runtime token, never in chat) | Bundle unchanged: two app-only tools (`configure`, `manage`); bridge configuration-only (E10 list), no send action ⇒ G1 stays open. QR pairing live: bot `3b0336b3614283adcb6bc817` → `6583039979@s.whatsapp.net`, enabled; bridge `phase: ready`, `sdkState: ready`; welcome receipt and outbound ledger `sent`. Host delivery works; external programmable send stays with the Gateway Cloud connector, unauthorized |
 
 ## Readiness, gaps, and next action
 
@@ -561,7 +565,7 @@ evidence exists.
 
 | Gap | Missing evidence | Owner | Recheck trigger |
 |---|---|---|---|
-| G1 plugin contract | Discoverable model-facing messaging tool schemas, credential/quota model | Integration Engineering | plugin-bound session or 2026-12-30; rechecked 2026-12-16 (E7, E10): live session zero; bundle exposes two app-only settings tools, no messaging contract |
+| G1 plugin contract | Discoverable model-facing messaging tool schemas, credential/quota model | Integration Engineering | plugin-bound session or 2026-12-30; rechecked 2026-12-16 (E7, E10) and 2027-01-02 (E12): app-only tools, configuration-only bridge, no messaging contract; host QR delivery live, no send surface |
 | G2 fleet registration | — closed and merged (E8): PR #915 at `561e5ee0` | Lifecycle governance | — merged 2026-12-16 |
 | G3 registry pin freshness | — closed and merged in the same registry lane (E8): pin d5bf08c7 | Registry owner | — merged 2026-12-16 |
 | G4 predecessor rechecks | V6 remote proof; G1–G3 delivery gaps (V4 recheck now passed, E6) | Gateway owner | predecessor plan's own triggers |
@@ -575,3 +579,10 @@ Live-E2E track (E11): place the five host bindings where the execution environme
 and choose the $0 send path — free test number with ≤5 verified recipients, or a free-form reply inside a
 24-hour service window; billed template sends stay prohibited. One free-path test send then records
 provider-$0 evidence and the `wamid` receipt. No live send or deployment occurs under this revision.
+
+**Authorization request (full-live-integration instruction, 2027-01-02):** the plugin has no
+send surface (E12); gateway-routed live delivery must use the Cloud path. P3/P4 unblock only when the
+operator (1) places the five host bindings in the execution environment, (2) proves the $0 send path
+(free test number ≤5 verified recipients, or 24-hour service-window reply), and (3) grants per-send
+authority for `gateway.whatsapp_cloud.call` with `confirmSend=true`. Until then P3/P4 stay fail-closed
+(ADR-2); host-side QR delivery to the operator's own chat already works.
