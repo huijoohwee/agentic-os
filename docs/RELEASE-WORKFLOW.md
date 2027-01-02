@@ -25,18 +25,12 @@ Source closure never implies product delivery. [Deployment](../guides/DEPLOY-WOR
 
 ### Private GitHub Free pin updates
 
-Only repositories enrolled in the merged owner catalog `github-private-release.json` use this path.
-Run LAND and END with that trusted owner. Review the full candidate and verify the owner archive first.
-Supply `AGENTIC_OS_PRIVATE_RELEASE_EVIDENCE` as an absolute path outside the checkout to a personal
-0600 JSON file. Record the signed-in account's GitHub Free billing overview and Actions budget
-within 30 minutes of each effect. This is operator evidence. Never rely on quota alone.
-
+Use trusted, merged Agentic OS for LAND and END on repositories in `catalog/github-private-release.json`.
+Review the candidate and owner archive. Set `AGENTIC_OS_PRIVATE_RELEASE_EVIDENCE` to an absolute
+external 0600 JSON file. Record signed-in GitHub billing and Actions budget observations within 30 minutes.
 Include account, host-qualified repository, numeric repositoryId, profileDigest, ref, base, head,
-owner revision and archive integrity (keys `revision`, `integrity`), ISO verifiedAt, plan (`free`),
-hardCapUsd (0), usageBlocked (true), computeUsedUsd, computeIncludedUsd (12), storageUsedGB and
-storageIncludedGB (0.5). At least half of each allowance must remain for the audited Linux jobs.
+owner revision and integrity, ISO verifiedAt, plan (free), hardCapUsd (0), usageBlocked (true),
+computeUsedUsd, computeIncludedUsd (12), storageUsedGB and storageIncludedGB (0.5). Keep half free.
 
-The owner requires explicit feature denials, an unchanged workflow except its pin, a PR and a
-successful bound Actions job before direct squash. No server settings change. Other writers can
-still update main. GitHub fences the source SHA only. Recheck the base before merge and verify
-the squash parent and tree afterwards. Stop on drift and inspect the retained lane before recovery.
+This operator gate requires explicit feature denials, pin-only changes and green PR CI.
+Other writers can still update main. GitHub fences only the source. Verify the squash parent and tree.
