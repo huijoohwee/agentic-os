@@ -15,6 +15,8 @@ The action must be pinned to a revision containing these checks in each consumer
 
 Use the Gateway reference ID and its pinned index for indexed guidelines, dictionaries, schemas, catalogs and skills. Keep schema identifiers and historical evidence that require the original owner URI. New direct source routes and increases in a path's audited citation count fail. Source owners keep their own definitions.
 
+Google and GitHub sign-in has one owner, `agentic-gateway/connectors/identity-sign-in`. The check fails when a product adds a provider's sign-in address outside tests and documentation, even if the code was written from scratch. Uses already on the protected base stay until they migrate. Google Drive, Maps and model access are separate permissions and are not affected.
+
 Import shared code from its owner package. Pin installed Gateway, Design System, Sheets, Base and Geo dependencies to the owning GitHub repository and a full commit. The lock must agree on the package, source, revision and SHA-512 integrity. Peer compatibility declarations remain with libraries.
 
 For offline products, keep the native projection verifier. The gate detects exact owner bytes at any filename and refuses a new copy or a divergent edit to an audited projection. To enroll a new offline projection, add an entry keyed by the consumer file path to `.agentic-os/owner-projections.json` with `owner`, `source` and `pin`. The file must match the named source at the catalog revision. Removing a projection and importing the package also passes.
