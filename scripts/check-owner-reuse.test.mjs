@@ -271,3 +271,37 @@ test('reference projections use the enrolled owner pin and retain the cited blob
   assert.deepEqual(referenceAsset(root, ref), ['owner','source.md',cited]);
   assert.throws(() => referenceAsset(root, {...ref, digest:'invalid'}, pin));
 });
+
+test('independent packages must agree on one exact shared owner in their own locks', t => {
+  const root = mkdtempSync(join(tmpdir(), 'independent-owner-'));
+  t.after(() => rmSync(root, {recursive:true, force:true}));
+  const git = (...args) => execFileSync('git', args, {cwd:root, encoding:'utf8'}).trim();
+  git('init', '-q');
+  const owner = 'github.com/huijoohwee/agentic-design-system', name = 'agentic-design-system';
+  const independent = ['first', 'second'].map(directory => ({owner, directory}));
+  const repository = 'github.com/huijoohwee/fixture';
+  const write = (path, obj) => writeFileSync(join(root,path), JSON.stringify(obj));
+  const writePackage = (dir, pin, locked = pin) => {
+    const spec = value => 'https://codeload.github.com/huijoohwee/' + name + '/tar.gz/' + value.repeat(40);
+    const manifest = {devDependencies:{[name]:spec(pin)}};
+    mkdirSync(join(root,dir), {recursive:true});
+    write(dir + '/package.json', manifest);
+    write(dir + '/package-lock.json', {packages:{'':manifest, ['node_modules/' + name]:{
+      resolved:spec(locked), integrity:'sha512-' + 'A'.repeat(86) + '==' }}});
+  };
+  const check = () => {
+    git('add','-A');
+    git('-c','user.name=fixture','-c','user.email=fixture@example.invalid','commit','-qm','fixture');
+    return checkSharedOwnerBindings({root, repository, independent, revision:git('rev-parse','HEAD')});
+  };
+  write('package.json', {});
+  writePackage('first','a');
+  writePackage('second','a');
+  assert.equal(check(), 2);
+  writePackage('second','a','b');
+  assert.throws(check, /unverified resolved package in second\/package-lock.json/u);
+  writePackage('second','b');
+  assert.throws(check, /conflicting agentic-design-system revisions/u);
+  writePackage('third','b');
+  assert.throws(check, /unregistered owner dependency/u);
+});

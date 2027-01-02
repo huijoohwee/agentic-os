@@ -95,15 +95,16 @@ function directImports(bytes) {
   }
 }
 
-function checkPackage(role, read) {
+function checkPackage(role, read, independent = false) {
   const {manifest, package: name, entry, specifier} = role.reuse;
   const project = JSON.parse(read(manifest));
   const host = manifest === 'package.json' ? project : JSON.parse(read('package.json'));
   if ([host, project].some(pkg => overridesPackage(pkg.overrides, name) || overridesPackage(pkg.resolutions, name))) {
     fail('consumer override of ' + name);
   }
-  const lock = JSON.parse(read(manifestLock));
-  const context = dirname(manifest) === '.' ? '' : dirname(manifest);
+  const lockPath = independent ? dirname(manifest) + '/' + manifestLock : manifestLock;
+  const lock = JSON.parse(read(lockPath));
+  const context = independent || dirname(manifest) === '.' ? '' : dirname(manifest);
   const specs = declaredIn(project, name), declared = specs[0];
   if (role.reuse.archive) {
     const {archive, revision, sha256} = role.reuse, spec = 'file:' + archive;
@@ -128,7 +129,7 @@ function checkPackage(role, read) {
   const origins = [archive + revision, 'git+ssh://git@github.com/' + prefix + '.git#' + revision,
     'git+https://github.com/' + prefix + '.git#' + revision];
   if (!origins.includes(resolved?.resolved) || !/^sha512-[A-Za-z0-9+/]{86}==$/u.test(resolved.integrity ?? '')) {
-    fail('unverified resolved package in ' + manifestLock);
+    fail('unverified resolved package in ' + lockPath);
   }
   if (entry) {
     const imports = directImports(read(entry));
@@ -254,16 +255,20 @@ export function fleetBindings(repository, policy = readPolicy()) {
 
 // The owner-reuse CI action uses the same package and import contract as fleet qualification.
 // This local check needs only candidate Git objects, including the committed lockfile.
-export function checkSharedOwnerBindings({root, repository, revision, policy = readPolicy()}) {
+export function checkSharedOwnerBindings({root, repository, revision, policy = readPolicy(), independent = []}) {
   const owners = new Set(policy.responsibilities.filter(role => ['shared-ui-profile', 'gateway-resolution'].includes(role.id))
     .map(role => role.owner));
   const bindings = fleetBindings(repository, policy).filter(role => owners.has(role.owner) && role.reuse.manifest);
   const cache = new Map();
   const read = path => cache.get(path) ?? cache.set(path, readCandidate(root, revision, path)).get(path);
+  for (const {owner, directory} of independent) {
+    if (!owners.has(owner) || !/^[a-z0-9][a-z0-9.-]*$/u.test(directory)) fail('invalid independent package binding');
+    bindings.push({owner, independent: true, reuse: {manifest: directory + '/package.json', package: short(owner)}});
+  }
   checkCoverage(policy, bindings, repository, root, revision, read, owners);
   const revisions = new Map();
   for (const role of bindings) {
-    const {revision: pin} = checkPackage(role, read);
+    const {revision: pin} = checkPackage(role, read, role.independent);
     if (revisions.has(role.owner) && revisions.get(role.owner) !== pin)
       fail('conflicting ' + short(role.owner) + ' revisions in registered bindings');
     revisions.set(role.owner, pin);

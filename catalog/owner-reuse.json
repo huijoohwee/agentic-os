@@ -23,6 +23,18 @@
     "GameXR": "0a263867dfa13472efa454b2b4f8e4669151662bb6dd3bb7a7fc710ea2be03df",
     "singabldr": "b0f9795faecd2a4c230430d064cd0cf708dbdc35e6147210d165cf67406fa422"
   },
+  "independentPackages": {
+    "dy-tt": [
+      {
+        "owner": "github.com/huijoohwee/agentic-design-system",
+        "directory": "agentic-base"
+      },
+      {
+        "owner": "github.com/huijoohwee/agentic-design-system",
+        "directory": "agentic-gateway"
+      }
+    ]
+  },
   "pins": {
     "agentic-os": "c483321502bbe993a9453d27baa1407455a8bc19",
     "agentic-gateway": "5deb196355ce428460e42b8ef33b282a27179868",
