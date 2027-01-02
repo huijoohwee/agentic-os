@@ -1,21 +1,8 @@
 import { assertIdentifier, assertPositiveInteger, assertExactKeys } from "./agent-orchestration-contract.js";
+import { assertOwner, CONTINUATION_STRATEGIES } from "./running-agent-contract.js";
 import { createRunningAgentRuntime } from "./running-agents.js";
 
 const DEFAULT_MAX_CONVERSATIONS = 256;
-const CONTINUATION_STRATEGIES = new Set([
-  "application-history",
-  "session",
-  "conversation",
-  "previous-response",
-]);
-
-function assertOwner(value, methods, field) {
-  if (value === undefined) return;
-  if (!value || typeof value !== "object") throw new TypeError(`${field} must be an object when provided.`);
-  for (const method of methods) {
-    if (typeof value[method] !== "function") throw new TypeError(`${field}.${method} must be a function.`);
-  }
-}
 
 function normalizeRequirements(value = {}) {
   assertExactKeys(value, ['features', 'delivery', 'connection'], 'requirements');
@@ -77,7 +64,7 @@ export function createAgentRuntimeComposition({
   if (executeAgentStep !== undefined && typeof executeAgentStep !== "function") {
     throw new TypeError("executeAgentStep must be a function when provided.");
   }
-  if (!CONTINUATION_STRATEGIES.has(continuationStrategy)) {
+  if (!CONTINUATION_STRATEGIES.includes(continuationStrategy)) {
     throw new TypeError("continuationStrategy is unsupported.");
   }
   assertPositiveInteger(maxConversations, "maxConversations");

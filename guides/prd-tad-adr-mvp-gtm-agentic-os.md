@@ -1,18 +1,18 @@
 ---
 title: "Lean Git-native agentic harness: invariants only, ship what consumers run"
 doc_type: "PRD-TAD-ADR-MVP-GTM"
-version: "0.6.1"
-revision: "0.6.1"
-date: "2027-01-01"
+version: "0.6.2"
+revision: "0.6.2"
+date: "2027-01-02"
 lang: "en-US"
 frontmatter_contract: "required"
 owner: "ADLC pipeline architecture"
 continuity_id: "MINIMAL-HARNESS-001"
-prd_revision: "0.6.1"
-tad_revision: "0.6.1"
-adr_revision: "0.6.1"
-mvp_revision: "0.6.1"
-gtm_revision: "0.6.1"
+prd_revision: "0.6.2"
+tad_revision: "0.6.2"
+adr_revision: "0.6.2"
+mvp_revision: "0.6.2"
+gtm_revision: "0.6.2"
 local_rung: "spec-complete"
 delivered_rung: "undocumented"
 lifecycle_status: "proposed"
@@ -240,9 +240,9 @@ Read at `bb71395e0b12a5aca2cfebff42bb84e5504bac76`. *Run* means reproduced with 
 |---|---|---|---|
 | MH-R1 | Several cost-record readers disagreed. An unknown cost was stored as USD 0, a paid amount in the output passed the free-only guard, and a stored pause without a cost could not resume | One reader and one total in `running-agent-contract.js`; unknown stays null | Run. **Implemented in this revision** |
 | MH-R2 | The resume lease lasted 60 seconds, but the work may take 12 steps of 60 seconds, so an approved action ran twice. A failure after the approved step also handed the used approval back for a retry | Derive the lease from the step limits and refuse a shorter one; retire the pause once the resumed step has returned | Run, both paths. **Implemented** in lane `agent-step-limits`. A step that times out before it returns can still be retried, so its effect needs an execution receipt |
-| MH-R3 | A history over its limit discards a completed answer and its token count, then locks the conversation | Record the cost first, give the limit its own reason and keep the last valid history | Run. Proposed |
+| MH-R3 | A history over its limit discards a completed answer and its token count, then locks the conversation | Record the cost first, give the limit its own reason and keep the last valid history | Run. **Implemented** in lane `lost-answers-run-commands`: a finished turn returns its answer with `historyDropped`, an unfinished step blocks as `history_limit` without locking. Merged core measures 324,988 of 325,000 bytes |
 | MH-R4 | A refused second call on a busy composed agent ended the first call. Two calls arriving together could both start, in the composed agent and, with a pause store, in the runner | Take the lock after the last wait and release only a lock that is held | Run. **Implemented**: composed agent in this revision, runner in lane `agent-step-limits` |
-| MH-R5 | The CLI and MCP refuse the documented `run` query, trace, evaluate and compare | Add the four names in `agentic-os-argv.mjs` | Run. Proposed |
+| MH-R5 | The CLI and MCP refuse the documented `run` query, trace, evaluate and compare | Add the four names in `agentic-os-argv.mjs` | Run. **Implemented** in lane `lost-answers-run-commands` |
 | MH-R6 | Blank provider prices count as 0 and ready, two functions price the same usage differently, and readiness shows a password placed in an address | One settings reader and one price function | Run for blank prices and the address; read for pricing. Proposed |
 | MH-R7 | A step never saw what it had used or had left | Pass a frozen allowance to each step and to the model's input; limits stay outside the agent's control | Run. **Implemented** in lane `agent-step-limits`; the composed agent passes it on in this revision. Merged core measures 324,808 of 325,000 bytes |
 | MH-R8 | `agent-workflow-graph.js` has no caller in six sibling repositories, passes a blocked agent on as success and can repeat a timed-out effect | Retire it (22,262 bytes) or repair both rules | Read for callers; audit for behaviour. Owner decision; the allowance fits without removing it |

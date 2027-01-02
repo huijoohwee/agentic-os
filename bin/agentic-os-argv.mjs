@@ -77,8 +77,8 @@ export function validateCommandArguments(command, argv) {
       return portableQueryTerms(query) ? null : `query requires 1 to 12 terms in at most ${PORTABLE_QUERY_LIMIT} characters`;
     }
     case 'design-check': return exact(argv, { options: ['input'], requiredOptions: ['input'] });
-    case 'run': return ['start', 'status', 'cancel', 'retry'].includes(argv[0])
-      ? exact(argv, { min: 1, options: ['input'], requiredOptions: ['input'] }) : 'run requires start, status, cancel or retry';
+    case 'run': return ['start', 'status', 'cancel', 'retry', 'query', 'trace', 'evaluate', 'compare'].includes(argv[0])
+      ? exact(argv, { min: 1, options: ['input'], requiredOptions: ['input'] }) : 'run requires start, status, cancel, retry, query, trace, evaluate or compare';
     case 'capabilities': return exact(argv, {
       options: ['query', 'kind', 'limit', 'id', 'root', 'revision'], flags: ['include-content'],
     });

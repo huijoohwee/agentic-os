@@ -42,6 +42,14 @@ export function assertPositiveInteger(value, field) {
   return value;
 }
 
+export function assertOwner(value, methods, field) {
+  if (value === undefined) return;
+  if (!value || typeof value !== "object") throw new TypeError(`${field} must be an object when provided.`);
+  for (const method of methods) {
+    if (typeof value[method] !== "function") throw new TypeError(`${field}.${method} must be a function.`);
+  }
+}
+
 export function assertIdentifier(value, field, maxChars = 512) {
   if (typeof value !== "string" || !value.trim()) throw new TypeError(`${field} must be a non-empty string.`);
   const normalized = value.trim();
@@ -233,20 +241,24 @@ export function normalizeAdapterResponse(value, context, limits) {
     throw new RunningAgentBlock("adapter_response_invalid", "Agent adapter response must be an object.");
   }
   const costLog = normalizeCostLog(value.costLog);
-  const continuation = nextContinuation(
-    value,
-    context.continuation,
-    limits.maxHistoryItems,
-    limits.maxStateChars,
-  );
+  // An oversized history is dropped, not the answer.
+  let continuation = context.continuation, overflow;
+  try {
+    continuation = nextContinuation(value, continuation, limits.maxHistoryItems, limits.maxStateChars);
+  } catch (error) {
+    if (!(error instanceof RangeError) || continuation.strategy !== "application-history") throw error;
+    overflow = error.message;
+  }
   if (value.status === "completed") {
     return Object.freeze({
       status: value.status,
       output: normalizeBoundedJson(value.output, "response.output", limits.maxOutputChars),
       continuation,
       costLog,
+      ...(overflow && { historyDropped: true }),
     });
   }
+  if (overflow) throw Object.assign(new RunningAgentBlock("history_limit", overflow), { costLog });
   if (value.status === "paused") {
     if (value.resumeState === undefined) {
       throw new RunningAgentBlock("pause_invalid", "A paused step must return opaque resume state.");
