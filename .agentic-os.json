@@ -21,6 +21,7 @@
   ],
   "capabilities": [
     "deep-byte-audit-opt-in",
+    "governed-branch-retirement",
     "host-qualified-repository-pin",
     "integration-method:squash-preferred",
     "protected-integration:pull-request",
@@ -41,5 +42,10 @@
     "worktreeProjection": "quarantine",
     "worktreeRegistration": "quarantine"
   },
-  "profileDigest": "cbfa12ac642d52deef3378592b8a0e9ab6d479449a426777616485759b7169ff"
+  "branchRetirement": {
+    "localBranch": "retire-merged",
+    "remoteBranch": "retire-merged",
+    "remoteTrackingRef": "prune-absent"
+  },
+  "profileDigest": "0144b3c904d4763ede77e0bb8c1b15659f17e46818e0a1f7cbe412a2020be93d"
 }
