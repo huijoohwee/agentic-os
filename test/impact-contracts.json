@@ -134,6 +134,7 @@
   },
   "dependencies": {
     "src/readiness-proof.mjs": ["src/"],
+    "lib/dev-portal-page.mjs": ["lib/dev-portal.mjs"],
     "bin/agentic-os-hook-runtime.mjs": [".githooks/", "__tests__/fixtures/"],
     "__tests__/agent-doc-assets.test.mjs": ["runtime/agents/", "guides/DURABLE-WORKFLOWS.md", "__tests__/agent-workflow-graph.test.mjs"],
     "__tests__/agent-doc-history.test.mjs": ["runtime/agents/", "catalog/fleet-ownership.json"],
