@@ -101,7 +101,7 @@ export function ownerAssets(root, owner, rev) {
   }
   return [...versions].map(([path, hashes]) => [owner, path, files.get(path).hash, ...[...hashes].filter(hash => hash !== files.get(path).hash).sort()]);
 }
-export function catalog(workspace, {pins, baselines, references}) {
+export function catalog(workspace, {pins, baselines, independentPackages, references}) {
   const gateway = join(workspace, 'agentic-gateway'), revision = pins['agentic-gateway'];
   const index = read(gateway, revision, 'references/index.json');
   if (createHash('sha256').update(index).digest('hex') !== JSON.parse(read(gateway, revision, 'references/pin.json')).indexDigest) throw Error('Gateway index digest mismatch');
@@ -113,10 +113,10 @@ export function catalog(workspace, {pins, baselines, references}) {
     assets.push(...ownerAssets(root, owner, rev));
   }
   for (const ref of refs) assets.push(referenceAsset(join(workspace, ref.owner), ref, pins[ref.owner]));
-  return { baselines, pins, references: refs.map(({id, owner, path}) => ({id, owner, path})), assets };
+  return { baselines, independentPackages, pins, references: refs.map(({id, owner, path}) => ({id, owner, path})), assets };
 }
 export function serialize(policy) {
-  return JSON.stringify({baselines: policy.baselines, pins: policy.pins, references: policy.references}, null, 2).slice(0, -2) +
+  return JSON.stringify({baselines: policy.baselines, independentPackages: policy.independentPackages, pins: policy.pins, references: policy.references}, null, 2).slice(0, -2) +
     ',\n  "assets": [\n' + policy.assets.map(row => '    ' + JSON.stringify(row)).join(',\n') + '\n  ]\n}\n';
 }
 const escape = value => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -298,7 +298,9 @@ export function audit(root, repo, baseline, revision, policy = readPolicy(), opt
     try {
       checkChangedDesignStyles({repository, root, revision, base, ownerAssets: policy.assets,
         git: (cwd, args) => Buffer.from(git(cwd, args))});
-      checkSharedOwnerBindings({root, repository, revision});
+      const independent = policy.independentPackages?.[repo] ?? [];
+      if (independent.length && !Object.hasOwn(policy.baselines ?? {}, repo)) throw Error('unregistered independent consumer');
+      checkSharedOwnerBindings({root, repository, revision, independent});
     } catch (error) {
       errors.push('shared-owner-gate: ' + error.message);
     }

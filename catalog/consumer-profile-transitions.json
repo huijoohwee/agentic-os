@@ -35,6 +35,13 @@
       "baseProfileDigest": "287a957f25b82b04d7b6da0876072a883fa9ff9c2de9e8ec56d765bc1d66a814",
       "candidateProfileDigest": "251d31bfae4ab267cf741112ca2b8becb31f4a3f819fc1dc6cf31930454e7c6d",
       "reason": "Remove clean completed worktrees while retaining branches, refs, and objects."
+    },
+    {
+      "repository": "github.com/huijoohwee/dy-tt",
+      "baseRevision": "7b2c8fd566f10b562ac17a737f051f3da3a6cb8d",
+      "baseProfileDigest": "3fb899838dd0edc316e88fdf202500009ff444b675ee67bcabc53e8aa5585f43",
+      "candidateProfileDigest": "38d5b82a327ab372b3fa3a0452f9048ee1343c272342fe86381fb4a8ccdac759",
+      "reason": "Quarantine completed worktrees and registrations while retaining all branches, tracking refs and objects."
     }
   ]
 }
