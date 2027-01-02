@@ -66,6 +66,8 @@ The `allowance` tells the step what the run has used and has left: `stepsUsed`, 
 
 Malformed status, transition, output, history, response identity, interruption, event, cost, or resume state blocks the conversation. Provider-specific wire objects never become the local contract.
 
+An `application-history` over its item or character limit is the exception: it is not applied, the last valid history stays and the reported cost is kept. A completed turn returns its output with `historyDropped: true`. An unfinished step blocks with `history_limit`, and the conversation stays idle so the next turn can return a shorter history.
+
 ## Agent Loop
 
 | Stage | Input | Output | Stop condition |

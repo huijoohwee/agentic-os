@@ -64,7 +64,7 @@
       "sourceSha256": "b45877532ceb318842b9a87396a5dd4eddbf964c4b0dab8bb421408a31aa5f31",
       "destination": "runtime/agents/docs/RUNNING-AGENTS.md",
       "export": "./agent-docs/RUNNING-AGENTS.md",
-      "sha256": "143ce121be90096204c40c02a9cd231d7e246e5d46a9d03a0af490c0b8002ce6"
+      "sha256": "99898772af1966549e12b3723292ea6fdc485b1dceb0d46afcf29ae4894d7380"
     },
     {
       "source": "docs/PROGRESSIVE-AGENTS.md",

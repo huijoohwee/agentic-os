@@ -5,6 +5,7 @@ import {
   RunningAgentBlock,
   aggregateCosts,
   assertIdentifier,
+  assertOwner,
   assertPositiveInteger,
   continuationMatches,
   createEventChannel,
@@ -19,14 +20,6 @@ import {
 const LIMIT_DEFAULTS = Object.freeze({ ...RUNNING_AGENT_DEFAULTS, pausedTurnTtlMs: 86_400_000, maxPausedTurnChars: 450_000 });
 const PAUSED_TURN_SETTLEMENT_MS = 10_000;
 const PAUSED_TURN_SCHEMA = "running-agent-paused-turn/v1";
-
-function assertOwner(value, methods, field) {
-  if (value === undefined) return;
-  if (!value || typeof value !== "object") throw new TypeError(`${field} must be an object when provided.`);
-  for (const method of methods) {
-    if (typeof value[method] !== "function") throw new TypeError(`${field}.${method} must be a function.`);
-  }
-}
 
 function assertNonNegativeInteger(value, field) {
   if (!Number.isInteger(value) || value < 0) throw new TypeError(`${field} must be a non-negative integer.`);
@@ -309,6 +302,7 @@ export function createRunningAgentRuntime({
         try {
           response = normalizeAdapterResponse(rawResponse, context, limits);
         } catch (error) {
+          if (error.reasonCode === "history_limit") context.costLogs.push(error.costLog);
           throw asBlock(error, "adapter_response_invalid", "Agent adapter returned an invalid response");
         }
         context.costLogs.push(response.costLog);
@@ -325,7 +319,8 @@ export function createRunningAgentRuntime({
           record.paused = null;
           completedTurns += 1;
           emitter.runtime("turn_completed", { agent: context.agent, status: "completed" });
-          return Object.freeze({ ...resultBase(context), status: "completed", output: response.output });
+          return Object.freeze({ ...resultBase(context), status: "completed", output: response.output,
+            ...(response.historyDropped && { historyDropped: true }) });
         }
         if (response.status === "paused") {
           let resumeToken;
@@ -386,7 +381,7 @@ export function createRunningAgentRuntime({
       }
       const reasonCode = error instanceof RunningAgentBlock ? error.reasonCode : "runtime_failed";
       const message = error instanceof Error ? error.message : String(error);
-      record.status = "blocked";
+      record.status = reasonCode === "history_limit" ? "idle" : "blocked";
       record.turn = context.turn;
       record.paused = null;
       blockedTurns += 1;
@@ -436,6 +431,7 @@ export function createRunningAgentRuntime({
       blockedTurns += 1;
       return blockedResult(emptyContext, stage, reasonCode, message);
     };
+    const refusePaused = () => refuse("resume", "conversation_paused", "Resume or clear the paused turn before starting another.");
     if (!adapterConfigured) {
       return refuse("configure", "runtime_unconfigured", "An agent-step adapter is required.");
     }
@@ -443,7 +439,7 @@ export function createRunningAgentRuntime({
     if (pausedTurnStore && !conversations.has(safe.conversationId)) {
       try {
         if (await pausedTurnStore.get(safe.conversationId)) {
-          return refuse("resume", "conversation_paused", "Resume or clear the paused turn before starting another.");
+          return refusePaused();
         }
       } catch {
         return refuse("resume", "paused_state_unavailable", "Paused-turn state could not be checked.");
@@ -461,7 +457,7 @@ export function createRunningAgentRuntime({
       return refuse("serialize", "conversation_active", "This conversation already has an active turn.");
     }
     if (record?.status === "paused") {
-      return refuse("resume", "conversation_paused", "Resume or clear the paused turn before starting another.");
+      return refusePaused();
     }
     if (record?.status === "blocked") {
       return refuse("recover", "conversation_blocked", "Clear the blocked conversation before starting another turn.");
@@ -565,7 +561,7 @@ export function createRunningAgentRuntime({
     stats: () => Object.freeze({
       adapterConfigured,
       pausedTurnStoreConfigured: Boolean(pausedTurnStore),
-      continuationStrategies: Object.freeze([...CONTINUATION_STRATEGIES]),
+      continuationStrategies: CONTINUATION_STRATEGIES,
       activeRuns: activeRunIds.size,
       conversations: conversations.size,
       pausedConversations: [...conversations.values()].filter((record) => record.status === "paused").length,
