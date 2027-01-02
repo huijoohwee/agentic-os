@@ -1,0 +1,9 @@
+{
+  "github.com/huijoohwee/agentic-data": {
+    "id": 1508596484,
+    "profileDigest": "c1ff97db9f8dc2feada1157c5594b62df14af206a09ced9708e5ae7487d77d2e",
+    "workflow": ".github/workflows/check.yml",
+    "workflowDigest": "08a031b01f5a14c91b015a6a9157c2f86d38c8b181987e6eb4950fcf325d821a",
+    "check": "check"
+  }
+}

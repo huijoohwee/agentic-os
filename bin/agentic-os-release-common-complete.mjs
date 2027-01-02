@@ -1,3 +1,4 @@
+import { privateGate } from '../lib/github-private-release.mjs';
 /** Observe one published review until merge, then let existing closeout primitives run. */
 import { TextDecoder } from 'node:util';
 import { performance } from 'node:perf_hooks';
@@ -139,11 +140,13 @@ export async function runSourcePromotion({ root, argv, profile,
     promotionFail('preview-approval-required', 'Review the candidate; pass --authority-head=<exact head> to bind in-scope task authority. Outside task scope, source END needs explicit merge authorization; ask once only when END is unrequested or scope/effect expands.');
   try { await verifyReviewPreview({ repository: profile.repository, cwd: root, ref, head: plan.head, base: plan.base }); }
   catch (error) { promotionFail('review-preview-required', error.message); }
+  const verifyPrivate = privateGate({root, profile, base: plan.base, head, ref, plan, checks: checks.check_runs, out});
   // Github fences the head, while this immediate base recheck reduces (but cannot CAS-fence) base races.
   const before = api(`repos/${repository}/pulls/${plan.pr}`);
   if (before?.state !== 'open' || before?.head?.sha !== plan.head || before?.head?.repo?.full_name !== repository
       || before?.base?.repo?.full_name !== repository || before?.base?.sha !== plan.base)
     promotionFail('pre-effect-drift', 'source or base moved before the protected merge effect');
+  verifyPrivate?.(before);
   if (plan.mode === 'auto') {
     const requested = requestSourcePromotionAutoMerge({ plan, profile, root, provider, api, reviewObserver });
     out(JSON.stringify(requested));
@@ -158,6 +161,7 @@ export async function runSourcePromotion({ root, argv, profile,
   if (mergeResult === null) {
     const observed = api(`repos/${repository}/pulls/${plan.pr}`);
     if (observed?.merged === true && observed?.head?.sha === plan.head) {
+      verifyPrivate?.(observed);
       out(JSON.stringify({ schema: SOURCE_PROMOTION_SCHEMA, state: 'merged-after-uncertain-result', head: plan.head, authority: false }));
       return 0;
     }
@@ -166,6 +170,7 @@ export async function runSourcePromotion({ root, argv, profile,
   const merged = api(`repos/${repository}/pulls/${plan.pr}`);
   if (merged?.merged !== true || merged?.head?.sha !== plan.head)
     promotionFail('merge-unverified', 'merge command returned but exact source integration is not verified');
+  verifyPrivate?.(merged);
   out(JSON.stringify({ schema: SOURCE_PROMOTION_SCHEMA, state: 'merged', head: plan.head,
     mergeCommit: merged.merge_commit_sha ?? null, authority: false }));
   return 0;

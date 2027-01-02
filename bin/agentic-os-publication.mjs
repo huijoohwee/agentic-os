@@ -1,3 +1,4 @@
+import { privateBlockers } from '../lib/github-private-release.mjs';
 import { checkFleetReuse } from '../scripts/check-fleet-reuse.mjs';
 /** Native exact-candidate publication; lazy-loaded by both CLI publication routes. */
 import { git, gitLines, repoRoot, currentBranch, remoteTransport, headSha, publishExactRef,
@@ -111,10 +112,12 @@ export function cmdLand(cwd, argv, profile, policy, { out, err, projectCache, ef
     err('blocked-already-integrated: do not republish; reap can classify for public governance');
     return 1;
   }
+  const publicationBlockers = observation => privateBlockers(observation,
+    host.blockingReasons(observation, policy), {profile, root, ref, base: baseSha, head: laneHeadSha, out});
   const providerPreflight = host && providerAdapterRequired(policy)
     ? host.observe({ cwd: root, profile }) : null;
   const providerBlockers = providerPreflight
-    ? host.blockingReasons(providerPreflight, policy) : [];
+    ? publicationBlockers(providerPreflight) : [];
   if (providerPreflight && (providerPreflight.available !== true
       || providerPreflight.repo === null
       || providerBlockers.length > 0)) {
@@ -174,7 +177,7 @@ export function cmdLand(cwd, argv, profile, policy, { out, err, projectCache, ef
   }
   const observed = host.observe({ cwd: root, profile });
   const promotion = classifyPromotion(root, baseSha, laneHeadSha);
-  const observedBlockers = host.blockingReasons(observed, policy);
+  const observedBlockers = publicationBlockers(observed);
   if (observed.available !== true || observed.repo === null || observedBlockers.length > 0) {
     projectCache({ ref, state: 'published', head: laneHeadSha }, root);
     err('blocked-provider-observation-incomplete: exact published lane retained; exact repository and policy facts are required');
@@ -208,7 +211,7 @@ export function cmdLand(cwd, argv, profile, policy, { out, err, projectCache, ef
     err('blocked-provider-final-observation: provider effects retained; final observation failed');
     return 1;
   }
-  const finalProviderBlockers = host.blockingReasons(finalObserved, policy);
+  const finalProviderBlockers = publicationBlockers(finalObserved);
   if (finalObserved.available !== true || finalObserved.repo === null
       || finalProviderBlockers.length > 0) {
     projectCache({ ref, state: 'published', head: laneHeadSha,
