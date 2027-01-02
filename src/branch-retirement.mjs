@@ -326,8 +326,8 @@ export function createGitHubBranchRetirementProvider(profile, cwd) {
       const pullRequests = rows.map((row) => ({ number: row?.number,
         state: row?.merged_at ? 'MERGED' : row?.state === 'open' ? 'OPEN' : row?.state === 'closed' ? 'CLOSED' : null,
         headSha: row?.head?.sha, headBranch: row?.head?.ref, baseBranch: row?.base?.ref,
-        headRepository: row?.head?.repo?.full_name ?? null,
-        baseRepository: row?.base?.repo?.full_name ?? null, mergedAt: row?.merged_at ?? null }));
+        headRepository: row?.head?.repo?.full_name ? `${target.host}/${row.head.repo.full_name}` : null,
+        baseRepository: row?.base?.repo?.full_name ? `${target.host}/${row.base.repo.full_name}` : null, mergedAt: row?.merged_at ?? null }));
       return { complete: rows.length < 100, pullRequests, observedAt: Date.now() };
     },
     observeBranchProtection({ branch }) {
