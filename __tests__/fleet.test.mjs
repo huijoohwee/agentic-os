@@ -360,6 +360,18 @@ test('discovery returns bounded references from one ownership policy without ass
   assert.equal(discoverCapabilities(actual, { query: 'mapstools.googleapis.com/mcp' }).entries[0]?.id, 'hosted-mcp-profiles');
 });
 
+test('registered agentic-skills source surfaces its catalog and pinned skills', () => {
+  const actual = JSON.parse(readFileSync(new URL('../catalog/fleet-ownership.json', import.meta.url)));
+  const registered = actual.repositories.find(row => row.id === 'github.com/huijoohwee/agentic-skills');
+  assert.equal(registered.directory, 'agentic-skills'); assert.equal(registered.role, 'source');
+  const catalog = discoverCapabilities(actual, { query: 'reusable skills catalog' });
+  assert.equal(catalog.entries.some(e => e.id === 'skills-catalog' && e.owner === 'github.com/huijoohwee/agentic-skills'), true);
+  const skills = discoverCapabilities(actual, { query: 'skills', kind: 'skill', limit: 20 });
+  for (const id of ['portable-code-review-skill', 'accounting-review-skill', 'build-prd-skill', 'web-app-skill']) {
+    assert.equal(skills.entries.find(e => e.id === id)?.owner, 'github.com/huijoohwee/agentic-skills');
+  }
+});
+
 test('explicit source resolution binds committed bytes and rejects wrong owners, moving refs and unsafe blobs', t => {
   const root = mkdtempSync(join(tmpdir(), 'capability-owner-'));
   t.after(() => rmSync(root, { recursive: true, force: true }));
