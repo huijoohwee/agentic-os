@@ -8,6 +8,7 @@ import { readBoundedFile } from '../src/catalog-input.mjs';
 import { parseArgs } from 'node:util';
 import { remoteRepositoryIdentity } from '../src/github-rest.mjs';
 import { checkChangedDesignStyles } from '../lib/design-token-overrides.mjs';
+import { assertRepairedIntegrity } from '../lib/package-integrity.mjs';
 
 const policyFile = new URL('../catalog/fleet-ownership.json', import.meta.url);
 const limits = { milliseconds: 10000, fileBytes: 500000 };
@@ -218,9 +219,8 @@ function verify(role, root, revision, base, ownerRoot, read) {
       } catch {
         // A missing or malformed predecessor requires full owner verification on repair.
       }
-      if (previous?.revision === dependency.revision && previous.integrity !== dependency.integrity) {
-        fail('integrity changed for the same pinned owner revision');
-      }
+      if (previous?.revision === dependency.revision && previous.integrity !== dependency.integrity)
+        assertRepairedIntegrity({ownerRoot: ownerRoot ?? siblingOwner(root, role), owner: role.owner, ...dependency});
       samePackage = previous?.revision === dependency.revision && previous.resolved === dependency.resolved;
     }
     if (sameProjectionPin && samePackage) return null;
